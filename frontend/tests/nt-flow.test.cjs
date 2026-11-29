@@ -63,3 +63,16 @@ test('margin table shades daily and 5-day changes by column and leaves the total
   assert.match(html, /class="nf-total"><td>合计<\/td><td>30\.00<\/td><td style="">\+1\.00/);
   assert.match(html, /1 \/ 2/);
 });
+
+test('theme turnover table sorts by amount, keeps missing values as a dash and has no red/green shading', () => {
+  const html = F.themes({ asof: '2026-11-27', avg_days: 5, total_yi: null, latest: [
+    { theme: '银行', code: '512800', name: '银行ETF', amount_yi: 10, chg_pct: 0.5, vs_avg5: null, share: null },
+    { theme: '证券', code: '512880', name: '证券ETF', amount_yi: 30, chg_pct: null, vs_avg5: 2, share: null },
+    { theme: '酒', code: '512690', name: '酒ETF', amount_yi: null, chg_pct: null, vs_avg5: null, share: null },
+  ] });
+  assert.ok(html.indexOf('证券') < html.indexOf('银行') && html.indexOf('银行') < html.indexOf('512690'));
+  assert.match(html, /\+50\.0%/);
+  assert.match(html, /2\.00 倍/);
+  assert.doesNotMatch(html, /214,48,58|17,132,90/);
+  assert.match(F.themes(null), /暂未发布/);
+});
