@@ -152,6 +152,38 @@
     }
     return { tone: 'none', main: '无聚类', sub: count };
   }
+  /* 新出现的顶部聚类：今天已发布的两档状态对比约两周前的历史帧，只比较已发布结果，不重算 */
+  var SCALE_LABEL = { '6-12m': '6–12 月档', '12-24m': '12–24 月档' }, NEW_HOLD_DAYS = 10;
+  function frameActive(frame, scale) {
+    var w = frame && frame.w || {}, c = frame && frame.clusters || {};
+    return Boolean(w[scale]) || (Array.isArray(c[scale]) && c[scale].length > 0);
+  }
+  function newClusters(rows, items) {
+    var out = [];
+    (rows || []).forEach(function (r) {
+      if (!r || r.error || !isDate(r.asof) || !Array.isArray(r.scaleStates)) return;
+      var it = (items || []).filter(function (x) { return x && x.sym === r.sym; })[0];
+      var frames = it && it.history && Array.isArray(it.history.frames) ? it.history.frames : [];
+      var cut = dayValue(r.asof) - NEW_HOLD_DAYS * DAY, base = null;
+      frames.forEach(function (f) {
+        if (f && isDate(f.asof) && dayValue(f.asof) <= cut && (!base || f.asof > base.asof)) base = f;
+      });
+      if (!base) return;
+      r.scaleStates.forEach(function (st) {
+        if (!st || !st.windows || !st.windows.length || frameActive(base, st.scale)) return;
+        var ws = st.windows.slice().sort(function (x, y) { return String(x.start) < String(y.start) ? -1 : String(x.start) > String(y.start) ? 1 : 0; });
+        out.push({ sym: r.sym, name: r.name, scale: st.scale, label: SCALE_LABEL[st.scale] || st.scale, asof: r.asof, since: base.asof,
+          text: ws.map(function (x) { return x.start + ' 至 ' + x.end; }).join('；') });
+      });
+    });
+    return out;
+  }
+  function renderNew(list) {
+    return list.map(function (a) {
+      return '<a class="hm-new-row" href="' + esc(historyHref(a.sym)) + '"><b>' + esc(a.name) + ' 新出现顶部聚类</b><span>' + esc(a.label) + ' · 模型指向 ' + esc(a.text) +
+        '</span><small>截至 ' + esc(a.asof) + ' 收盘 · ' + esc(a.since) + ' 时还没有 · 只是时间区间，不是见顶日期</small></a>';
+    }).join('');
+  }
   function nowModel(rows) {
     var list = (rows || []).filter(function (r) { return r && !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
     if (!list.length) return null;
@@ -159,7 +191,7 @@
     var mixed = list.some(function (r) { return r.asof !== list[0].asof; });
     var items = list.map(function (r) {
       if (isDate(r.asof) && r.asof > asof) asof = r.asof;
-      var cells = r.scaleStates.map(function (st) { return nowCell(st, r.asof); });
+      var cells = r.scaleStates.map(function (st) { var c = nowCell(st, r.asof); c.scale = st && st.scale; return c; });
       if (cells.some(function (c) { return c.tone === 'hot'; })) hot.push(r.name);
       return { sym: r.sym, name: r.name, cells: cells, asof: mixed && isDate(r.asof) ? r.asof : '' };
     });
@@ -168,10 +200,13 @@
       summary: lead + (hot.length ? hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表。'
         : list.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。') };
   }
-  function renderNow(model) {
+  function renderNow(model, fresh) {
+    var isNew = {};
+    (fresh || []).forEach(function (a) { isNew[a.sym + '|' + a.scale] = true; });
     return model.items.map(function (it) {
       return '<tr><th scope="row"><a href="' + esc(chartHref(it.sym)) + '">' + esc(it.name) + '</a>' + (it.asof ? '<small>截至 ' + esc(it.asof) + '</small>' : '') + '</th>' + it.cells.map(function (c) {
-        return '<td class="' + c.tone + '"><b>' + esc(c.main) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</td>';
+        var mark = isNew[it.sym + '|' + c.scale];
+        return '<td class="' + c.tone + (mark ? ' new' : '') + '">' + (mark ? '<em>新出现</em>' : '') + '<b>' + esc(c.main) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('');
   }
@@ -294,6 +329,8 @@
     overviewP.then(function (ov) {
       var a = answer(ov), box = $('hm-answer'), date = $('hm-date');
       if (!box) return;
+      if (date && a && a.asof) date.textContent = longDate(a.asof) + ' · 收盘数据';
+      if (state.hotShown) return;
       if (!a) { box.className = 'hm-answer'; box.querySelector('span').textContent = '最新结论暂未发布'; return; }
       box.className = 'hm-answer ' + a.tone;
       box.querySelector('span').textContent = a.text;
@@ -318,6 +355,8 @@
       if (ver && it.history) ver.textContent = '模型 ' + (it.history.model_version || '—') + ' · 数据截至 ' + state.full[state.full.length - 1].d;
     });
     Promise.all(loads).then(function (items) {
+      state.items = items;
+      if (state.rows) paintNow(state.rows);
       return overviewP.then(function (ov) {
         var asof = ov && isDate(ov.asof) ? ov.asof : items.reduce(function (m, it) {
           var s = it.series, d = s.length ? s[s.length - 1].d : '';
@@ -328,10 +367,25 @@
       });
     });
 
+    /* 概览文件更新比每日结果慢：每日结果已有聚类时，页顶结论以每日结果为准 */
+    function paintHot(now, rows) {
+      var box = $('hm-answer');
+      if (!box || !now.hot.length) return;
+      var asof = rows.reduce(function (m, r) { return r && isDate(r.asof) && r.asof > m ? r.asof : m; }, '');
+      box.className = 'hm-answer on';
+      box.querySelector('span').textContent = asofLead(asof) + now.hot.join('、') + ' 出现顶部区间';
+      state.hotShown = true;
+    }
+    function paintNew(fresh) {
+      var box = $('hm-new');
+      if (!box) return;
+      box.hidden = !fresh.length;
+      box.innerHTML = renderNew(fresh);
+    }
     function paintNow(rows) {
       var now = nowModel(rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
       if (!nowRows || !nowSum) return;
-      if (now) { nowRows.innerHTML = renderNow(now); nowSum.textContent = now.summary; state.nowDone = true; }
+      if (now) { state.rows = rows; var fresh = newClusters(rows, state.items); nowRows.innerHTML = renderNow(now, fresh); nowSum.textContent = now.summary; state.nowDone = true; paintNew(fresh); paintHot(now, rows); }
       else if (!state.nowDone) { nowRows.innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>'; nowSum.textContent = '当前结果未就绪。'; }
     }
     /* 首页停在国际市场时内联脚本不取 A 股行，这张表自己取一次 */
@@ -516,7 +570,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, newClusters: newClusters, renderNew: renderNew, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });
