@@ -619,8 +619,12 @@ def fetch(asof: str, previous=None, backfill_start=None, session=None) -> dict:
 
     margin = nt_margin.update(asof, (prev or {}).get("margin"), session, _request, _trading_days, universe)
     sources["margin"] = {"ok": margin["asof"] == asof and not margin["error"], "latest_day": margin["asof"], "error": margin.pop("error")}
+    try:
+        theme_days = _trading_days(asof)
+    except Exception:
+        theme_days = None
     themes = nt_theme.update(asof, (prev or {}).get("themes"), lambda items: _turnover(items, asof, session),
-                             broad_total_yi=turnover_total)
+                             broad_total_yi=turnover_total, trading_days=theme_days)
     sources["theme_turnover"] = {"ok": themes["asof"] == asof and themes["total_yi"] is not None,
                                  "latest_day": themes["asof"], "error": themes.pop("error")}
     indices, index_errors = {}, []
