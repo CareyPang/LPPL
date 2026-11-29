@@ -205,6 +205,8 @@ td.r, th.r { text-align: right; }
 .macro-source b, .macro-source small { display: block; }
 .macro-source small { color: var(--ink-3); margin-top: 3px; }
 .macro-terms { overflow-wrap: anywhere; }
+.cot-contract { display: block; color: var(--ink-3); font-size: 10px; }
+#macro-cot th, #macro-cot td { white-space: nowrap; }
 .growth-summary { border: 1px solid var(--grid); padding: var(--s3); margin-bottom: var(--s3); font-weight: 600; }
 .growth-summary, .growth-value, .growth-meta { min-width: 0; overflow-wrap: anywhere; }
 .growth-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
@@ -1306,12 +1308,13 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       <section><h3>近 30 日业绩预告</h3><div class="chips events-filters">${types.map((t) => `<button class="chip" data-event-filter="${E(t)}" aria-pressed="${t === eventFilter}">${E(t)}</button>`).join('')}</div><div class="events-table"><table><thead><tr><th>公告日 / 报告期</th><th>代码 / 名称</th><th>类型</th><th>归母净利润</th><th>同比</th><th>其他指标 / 说明</th></tr></thead><tbody>${rows}</tbody></table></div></section><p class="note">${E(Events.note || '')}</p>`;
   }
 
+  let cotWindow = 52;
   function renderMacro() {
     const box = $('macro-body');
     if (!box) return;
     const D = Macro || {}, T = D.treasury || {}, R = D.rates || {}, F = D.fx || {};
     const S = D.sources || {};
-    const sourceLabels = { treasury: '美国财政部 Treasury', nyfed: '纽约联储 SOFR / EFFR', fed_h10: '美联储 H.10 汇率' };
+    const sourceLabels = { treasury: '美国财政部 Treasury', nyfed: '纽约联储 SOFR / EFFR', fed_h10: '美联储 H.10 汇率', cftc: 'CFTC 持仓报告' };
     const statusCards = Object.entries(sourceLabels).map(([key, label]) => {
       const source = S[key] || {};
       const state = source.ok ? '可用' : (source.stale
@@ -1374,6 +1377,19 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       <td class="r">${num(item.latest.value) ? item.latest.value.toFixed(4) : '—'}</td>
       <td class="r">${Array.isArray(item.observations) ? item.observations.length : 0}</td>
       <td>${E(item.quote || item.unit || '')}</td></tr>`).join('');
+    const C = D.cot || {}, cotWin = String((C.windows || [26, 52, 156]).includes(cotWindow) ? cotWindow : 52);
+    const lots = (v) => num(v) ? v.toLocaleString('en-US') : '—';
+    const idx = (v) => num(v) ? v.toFixed(0) : '—';
+    const cotRows = (Array.isArray(C.markets) ? C.markets : []).map((m) => `<tr>
+      <td>${E(m.label)}<small class="cot-contract">${E(m.contract || '')}${m.asof && m.asof !== C.asof ? ` · 统计日 ${E(m.asof)}` : ''}</small></td>
+      <td class="r">${idx((m.spec_index || {})[cotWin])}</td><td class="r">${idx((m.comm_index || {})[cotWin])}</td>
+      <td class="r">${lots(m.spec_net)}</td><td class="r">${num(m.spec_chg) ? (m.spec_chg > 0 ? '+' : '') + lots(m.spec_chg) : '—'}</td>
+      <td class="r">${lots(m.comm_net)}</td></tr>`).join('');
+    const cotCard = `<section class="macro-card" id="macro-cot" style="margin-top:var(--s4)"><h3>CFTC 持仓（COT）</h3><p class="note">统计日 ${E(C.asof || '—')}</p>
+        <div class="chips">${(C.windows || [26, 52, 156]).map((w) => `<button class="chip" data-cot-window="${w}" aria-pressed="${String(w) === cotWin}">${w} 周</button>`).join('')}</div>
+        <div class="table-scroll"><table><thead><tr><th>品种</th><th class="r">非商业指数</th><th class="r">商业指数</th><th class="r">非商业净持仓</th><th class="r">较上周</th><th class="r">商业净持仓</th></tr></thead>
+          <tbody>${cotRows || '<tr><td colspan="6">COT 数据暂未接入</td></tr>'}</tbody></table></div>
+        <p class="note">${E(C.note || '')} 单位：合约张数，净持仓 = 多头 − 空头；COT 指数窗口 ${cotWin} 周，历史不足时显示“—”。</p></section>`;
     const fail = !Macro ? '<p class="fail">全球宏观数据加载中或不可用。</p>' : '';
     box.innerHTML = fail + `<div class="macro-sources">${statusCards}</div>
       <div class="macro-grid" style="margin-top:var(--s4)">
@@ -1389,7 +1405,9 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         <div class="table-scroll"><table><thead><tr><th>序列</th><th>数据日</th><th class="r">最新</th><th class="r">样本 n</th><th>报价方向</th></tr></thead>
           <tbody>${fxRows || '<tr><td colspan="5">暂无可用汇率数据</td></tr>'}</tbody></table></div>
         <p class="note">H.10 数据通常滞后约一周；asof ${E(F.asof || '—')}。</p></section>
-      <p class="note">${E(D.note || '只作背景，不进入模型。')} 本卡仅展示官方观测，不计算分位。</p>`;
+      ${cotCard}
+      <p class="note">${E(D.note || '只作背景，不进入模型。')} 除 COT 指数外，本卡仅展示官方观测，不计算分位。</p>`;
+    box.querySelectorAll('[data-cot-window]').forEach((b) => b.addEventListener('click', () => { cotWindow = Number(b.dataset.cotWindow); renderMacro(); }));
   }
   function renderGrowth(data) {
     const box = $('growth-body');

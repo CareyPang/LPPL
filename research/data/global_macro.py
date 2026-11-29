@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from . import cot
+
 TREASURY_URL = (
     "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
     "daily-treasury-rates.csv/{year}/all"
@@ -396,6 +398,7 @@ def _empty_snapshot(asof: str) -> dict:
             "evidence": "descriptive",
             "note": DESCRIPTIVE_NOTE,
         },
+        "cot": {"asof": None, "windows": list(cot.WINDOWS), "markets": [], "evidence": "descriptive", "note": cot.NOTE},
     }
 
 
@@ -420,6 +423,7 @@ def fetch_macro(
         ("treasury", "treasury", "home.treasury.gov", lambda: fetch_treasury(session, asof)),
         ("nyfed", "rates", "markets.newyorkfed.org", lambda: fetch_nyfed(session)),
         ("fed_h10", "fx", "www.federalreserve.gov", lambda: fetch_h10(session)),
+        ("cftc", "cot", "publicreporting.cftc.gov", lambda: cot.fetch(session, asof)),
     )
     for source_name, section, provider, fetcher in sources:
         try:
