@@ -147,7 +147,7 @@
     if (st.windows && st.windows.length) {
       var w = st.windows[0], days = dayValue(w.start) != null && dayValue(asof) != null ? Math.round((dayValue(w.start) - dayValue(asof)) / 864e5) : null;
       var lead = days == null ? '' : days > 0 ? '约 ' + Math.max(1, Math.round(days / 7)) + ' 周后进入区间' : '已在区间内';
-      return { tone: 'hot', main: w.start + ' 至 ' + w.end, sub: [lead, count].filter(Boolean).join(' · ') };
+      return { tone: 'hot', main: st.windows.map(function (x) { return x.start + ' 至 ' + x.end; }).join('；'), sub: [lead, count].filter(Boolean).join(' · ') };
     }
     return { tone: 'none', main: '无聚类', sub: count };
   }
@@ -155,20 +155,21 @@
     var list = (rows || []).filter(function (r) { return r && !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
     if (!list.length) return null;
     var hot = [], asof = '';
+    var mixed = list.some(function (r) { return r.asof !== list[0].asof; });
     var items = list.map(function (r) {
       if (isDate(r.asof) && r.asof > asof) asof = r.asof;
       var cells = r.scaleStates.map(function (st) { return nowCell(st, r.asof); });
       if (cells.some(function (c) { return c.tone === 'hot'; })) hot.push(r.name);
-      return { sym: r.sym, name: r.name, cells: cells };
+      return { sym: r.sym, name: r.name, cells: cells, asof: mixed && isDate(r.asof) ? r.asof : '' };
     });
-    var lead = asof ? '截至 ' + asof + ' 收盘：' : '';
+    var lead = mixed ? '各指数截止日不同，见各行：' : asof ? '截至 ' + asof + ' 收盘：' : '';
     return { items: items, hot: hot,
       summary: lead + (hot.length ? hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表。'
         : list.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。') };
   }
   function renderNow(model) {
     return model.items.map(function (it) {
-      return '<tr><th scope="row"><a href="' + esc(chartHref(it.sym)) + '">' + esc(it.name) + '</a></th>' + it.cells.map(function (c) {
+      return '<tr><th scope="row"><a href="' + esc(chartHref(it.sym)) + '">' + esc(it.name) + '</a>' + (it.asof ? '<small>截至 ' + esc(it.asof) + '</small>' : '') + '</th>' + it.cells.map(function (c) {
         return '<td class="' + c.tone + '"><b>' + esc(c.main) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('');
@@ -324,12 +325,23 @@
       });
     });
 
+    function paintNow(rows) {
+      var now = nowModel(rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
+      if (!nowRows || !nowSum) return;
+      if (now) { nowRows.innerHTML = renderNow(now); nowSum.textContent = now.summary; state.nowDone = true; }
+      else if (!state.nowDone) { nowRows.innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>'; nowSum.textContent = '当前结果未就绪。'; }
+    }
+    /* 首页停在国际市场时内联脚本不取 A 股行，这张表自己取一次 */
+    function loadNowDirect() {
+      if (state.nowDone || state.nowLoading || !win.HOMEDATA) return;
+      state.nowLoading = true;
+      win.HOMEDATA.all('cn').then(paintNow, function () { paintNow([]); }).then(function () { state.nowLoading = false; });
+    }
     /* 复用内联脚本已取到的日线和实时报价 */
     function onRows(d) {
       d = d || {};
-      if (d.market && d.market !== 'cn') return;
-      var now = nowModel(d.rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
-      if (now && nowRows && nowSum) { nowRows.innerHTML = renderNow(now); nowSum.textContent = now.summary; }
+      if (d.market && d.market !== 'cn') { loadNowDirect(); return; }
+      paintNow(d.rows);
       state.row = (d.rows || []).filter(function (r) { return r && r.sym === MAIN_SYM && !r.error; })[0] || state.row;
       paintHeader();
     }

@@ -118,4 +118,10 @@ test('current top-interval table reads both scales from the published rows', () 
   assert.equal(hot.items[0].cells[1].main, '结果未就绪');
   assert.match(H.renderNow(hot), /<td class="hot"><b>2026-12-18 至 2026-12-29<\/b>/);
   assert.equal(H.nowModel([{ sym: 'x', error: 'e' }]), null);
+  const two = { scale: '6-12m', status: 'active', windows: [{ start: '2026-12-18', end: '2026-12-29' }, { start: '2027-02-01', end: '2027-02-20' }], nWindows: 25, nQualified: 9 };
+  const mixed = H.nowModel([row('上证指数', [two]), { ...row('科创50', [none]), asof: '2026-11-20' }]);
+  assert.equal(mixed.items[0].cells[0].main, '2026-12-18 至 2026-12-29；2027-02-01 至 2027-02-20');
+  assert.match(mixed.summary, /^各指数截止日不同，见各行：/);
+  assert.match(H.renderNow(mixed), /科创50<\/a><small>截至 2026-11-20<\/small>/);
+  assert.doesNotMatch(H.renderNow(quiet), /<small>截至/);
 });
