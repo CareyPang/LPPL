@@ -145,9 +145,10 @@
     if (!st || st.status === 'unavailable') return { tone: 'mut', main: '结果未就绪', sub: '' };
     var count = st.nWindows != null && st.nQualified != null ? st.nQualified + ' / ' + st.nWindows + ' 合格' : '';
     if (st.windows && st.windows.length) {
-      var w = st.windows[0], days = dayValue(w.start) != null && dayValue(asof) != null ? Math.round((dayValue(w.start) - dayValue(asof)) / 864e5) : null;
+      var ws = st.windows.slice().sort(function (x, y) { return String(x.start) < String(y.start) ? -1 : String(x.start) > String(y.start) ? 1 : 0; });
+      var w = ws[0], days = dayValue(w.start) != null && dayValue(asof) != null ? Math.round((dayValue(w.start) - dayValue(asof)) / 864e5) : null;
       var lead = days == null ? '' : days > 0 ? '约 ' + Math.max(1, Math.round(days / 7)) + ' 周后进入区间' : '已在区间内';
-      return { tone: 'hot', main: st.windows.map(function (x) { return x.start + ' 至 ' + x.end; }).join('；'), sub: [lead, count].filter(Boolean).join(' · ') };
+      return { tone: 'hot', main: ws.map(function (x) { return x.start + ' 至 ' + x.end; }).join('；'), sub: [lead, count].filter(Boolean).join(' · ') };
     }
     return { tone: 'none', main: '无聚类', sub: count };
   }
