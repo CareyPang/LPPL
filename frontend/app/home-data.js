@@ -18,12 +18,22 @@
     var context = { code: s.sym, assetType: 'index', market: s.market || 'cn', asof: '', scale: '6-12m', rule: rule };
     var decision = G.LPPLDecisionState.build({ data: data, history: H, historyStatus: historyStatus, context: context });
     var windows = (decision.top.windows || []).concat(decision.top.otherWindows || []);
+    /* 首页“当前顶部区间”：两档各用同一份结论组件判定，只取仍在截止日之后的聚类区间 */
+    var scaleStates = international ? [] : ['6-12m', '12-24m'].map(function (scale) {
+      var top = scale === context.scale ? decision.top
+        : G.LPPLDecisionState.build({ data: data, history: H, historyStatus: historyStatus, context: Object.assign({}, context, { scale: scale }) }).top;
+      var ind = D.top && D.top.indicators && D.top.indicators[scale] || {};
+      return { scale: scale, status: top.status,
+        windows: (top.windows || []).map(function (w) { return { start: w.q20_date, end: w.q80_date }; }),
+        nWindows: Number.isFinite(ind.n_windows) ? ind.n_windows : null,
+        nQualified: Number.isFinite(ind.n_qualified_box) ? ind.n_qualified_box : null };
+    });
     var win = windows.map(function (w) { return (w.scale || '') + ' · ' + w.q20_date + ' – ' + w.q80_date; }).join(' / ');
     return {
       name: D.name, sym: D.sym.sym, code: D.sym.code, market: s.market || 'cn', asof: D.asof, bars: b,
       last: b[b.length - 1], prev: b[b.length - 2],
       status: decision.top.label, statusTitle: decision.top.detail,
-      windowText: win, decision: decision, historyStatus: historyStatus,
+      windowText: win, scaleStates: scaleStates, decision: decision, historyStatus: historyStatus,
       // A late history response enriches the card; it never blocks prices or invents a zero score.
       action: G.BottomAction && historyStatus !== 'loading' ? G.BottomAction.fromDecision(decision) : null,
     };

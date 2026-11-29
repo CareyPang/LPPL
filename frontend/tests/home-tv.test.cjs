@@ -104,3 +104,18 @@ test('home page keeps the shared hooks and stays within the data contract', () =
   assert.doesNotMatch(js, /lab\/mock\/data|\.json['"]/);
   assert.doesNotMatch(html + js, new RegExp('REDAC' + 'TED'));
 });
+
+test('current top-interval table reads both scales from the published rows', () => {
+  const row = (name, states) => ({ sym: 'sh000001', name, asof: '2026-11-27', scaleStates: states });
+  const none = { scale: '6-12m', status: 'none', windows: [], nWindows: 25, nQualified: 0 };
+  const quiet = H.nowModel([row('上证指数', [none, { ...none, scale: '12-24m', nWindows: 50 }])]);
+  assert.match(quiet.summary, /^截至 2026-11-27 收盘：1 个指数两档都没有顶部聚类/);
+  assert.deepEqual(quiet.items[0].cells.map((c) => [c.main, c.sub]), [['无聚类', '0 / 25 合格'], ['无聚类', '0 / 50 合格']]);
+  const hot = H.nowModel([row('科创50', [{ scale: '6-12m', status: 'active', windows: [{ start: '2026-12-18', end: '2026-12-29' }], nWindows: 25, nQualified: 6 }, { scale: '12-24m', status: 'unavailable', windows: [] }])]);
+  assert.match(hot.summary, /科创50 有顶部聚类/);
+  assert.equal(hot.items[0].cells[0].main, '2026-12-18 至 2026-12-29');
+  assert.match(hot.items[0].cells[0].sub, /^约 3 周后进入区间 · 6 \/ 25 合格$/);
+  assert.equal(hot.items[0].cells[1].main, '结果未就绪');
+  assert.match(H.renderNow(hot), /<td class="hot"><b>2026-12-18 至 2026-12-29<\/b>/);
+  assert.equal(H.nowModel([{ sym: 'x', error: 'e' }]), null);
+});

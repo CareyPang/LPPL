@@ -140,6 +140,39 @@
     };
   }
   /* 总览每周更新一次，结论前写它的截止日，不写“今天” */
+  /* 当前顶部区间：只读首页行里已算好的两档状态，不重算模型 */
+  function nowCell(st, asof) {
+    if (!st || st.status === 'unavailable') return { tone: 'mut', main: '结果未就绪', sub: '' };
+    var count = st.nWindows != null && st.nQualified != null ? st.nQualified + ' / ' + st.nWindows + ' 合格' : '';
+    if (st.windows && st.windows.length) {
+      var w = st.windows[0], days = dayValue(w.start) != null && dayValue(asof) != null ? Math.round((dayValue(w.start) - dayValue(asof)) / 864e5) : null;
+      var lead = days == null ? '' : days > 0 ? '约 ' + Math.max(1, Math.round(days / 7)) + ' 周后进入区间' : '已在区间内';
+      return { tone: 'hot', main: w.start + ' 至 ' + w.end, sub: [lead, count].filter(Boolean).join(' · ') };
+    }
+    return { tone: 'none', main: '无聚类', sub: count };
+  }
+  function nowModel(rows) {
+    var list = (rows || []).filter(function (r) { return r && !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
+    if (!list.length) return null;
+    var hot = [], asof = '';
+    var items = list.map(function (r) {
+      if (isDate(r.asof) && r.asof > asof) asof = r.asof;
+      var cells = r.scaleStates.map(function (st) { return nowCell(st, r.asof); });
+      if (cells.some(function (c) { return c.tone === 'hot'; })) hot.push(r.name);
+      return { sym: r.sym, name: r.name, cells: cells };
+    });
+    var lead = asof ? '截至 ' + asof + ' 收盘：' : '';
+    return { items: items, hot: hot,
+      summary: lead + (hot.length ? hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表。'
+        : list.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。') };
+  }
+  function renderNow(model) {
+    return model.items.map(function (it) {
+      return '<tr><th scope="row"><a href="' + esc(chartHref(it.sym)) + '">' + esc(it.name) + '</a></th>' + it.cells.map(function (c) {
+        return '<td class="' + c.tone + '"><b>' + esc(c.main) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
   function asofLead(v) {
     var t = dayValue(v);
     if (t == null) return '最新：';
@@ -295,6 +328,8 @@
     function onRows(d) {
       d = d || {};
       if (d.market && d.market !== 'cn') return;
+      var now = nowModel(d.rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
+      if (now && nowRows && nowSum) { nowRows.innerHTML = renderNow(now); nowSum.textContent = now.summary; }
       state.row = (d.rows || []).filter(function (r) { return r && r.sym === MAIN_SYM && !r.error; })[0] || state.row;
       paintHeader();
     }
@@ -466,7 +501,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, longDate: longDate, pct: pct, chartHref: chartHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, longDate: longDate, pct: pct, chartHref: chartHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });
