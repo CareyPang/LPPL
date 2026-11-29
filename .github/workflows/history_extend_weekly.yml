@@ -67,4 +67,9 @@ jobs:
           fi
           ASOF="$(python -c 'import json; print(json.load(open("web/mock/data/overview_latest.json"))["asof"])')"
           git commit -m "chore(data): weekly history extend and overview refresh (${ASOF})"
+          # 补算要十几分钟，期间 main 可能有新提交：推送被拒就变基后重试
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main
+          done
           git push origin HEAD:main
