@@ -29,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # 结果直接推到 main：始终从 main 检出，手动从别的分支触发也不会把分支提交带进 main
+          ref: main
           fetch-depth: 0
       - name: Fetch stock-results for latest index price history
         run: git fetch --no-tags --depth=1 origin stock-results || true
