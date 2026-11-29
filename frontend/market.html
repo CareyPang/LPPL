@@ -1407,7 +1407,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         <p class="note">H.10 数据通常滞后约一周；asof ${E(F.asof || '—')}。</p></section>
       ${cotCard}
       <p class="note">${E(D.note || '只作背景，不进入模型。')} 除 COT 指数外，本卡仅展示官方观测，不计算分位。</p>`;
-    box.querySelectorAll('[data-cot-window]').forEach((b) => b.addEventListener('click', () => { cotWindow = Number(b.dataset.cotWindow); renderMacro(); }));
+    box.querySelectorAll('[data-cot-window]').forEach((b) => b.addEventListener('click', () => { cotWindow = Number(b.dataset.cotWindow); renderMacro(); const next = $('macro-body').querySelector(`[data-cot-window="${cotWindow}"]`); if (next) next.focus(); }));
   }
   function renderGrowth(data) {
     const box = $('growth-body');
