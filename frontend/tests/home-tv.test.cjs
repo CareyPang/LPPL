@@ -129,3 +129,27 @@ test('current top-interval table reads both scales from the published rows', () 
   assert.match(H.renderNow(mixed), /科创50<\/a><small>截至 2026-11-20<\/small>/);
   assert.doesNotMatch(H.renderNow(quiet), /<small>截至/);
 });
+
+test('new cluster alert compares published state with the frame about two weeks earlier', () => {
+  const st = (scale, windows) => ({ scale, status: 'x', windows, nWindows: 25, nQualified: 5 });
+  const rows = [{ sym: 'sh000688', name: '科创50', asof: '2026-11-27', scaleStates: [
+    st('6-12m', [{ start: '2027-01-20', end: '2027-02-05' }, { start: '2026-12-18', end: '2026-12-29' }]),
+    st('12-24m', [{ start: '2027-03-01', end: '2027-03-20' }])] },
+  { sym: 'sh000001', name: '上证指数', asof: '2026-11-27', scaleStates: [st('6-12m', []), st('12-24m', [])] }];
+  const frames = [
+    { asof: '2026-11-09', clusters: { '6-12m': [], '12-24m': [{ q20_date: '2027-03-01' }] }, w: {} },
+    { asof: '2026-11-16', clusters: { '6-12m': [], '12-24m': [{ q20_date: '2027-03-01' }] }, w: {} },
+    { asof: '2026-11-23', clusters: { '6-12m': [{ q20_date: '2026-12-18' }], '12-24m': [] }, w: {} }];
+  const fresh = H.newClusters(rows, [{ sym: 'sh000688', history: { frames } }, { sym: 'sh000001', history: { frames: [] } }]);
+  assert.equal(fresh.length, 1);
+  assert.deepEqual([fresh[0].sym, fresh[0].scale, fresh[0].since], ['sh000688', '6-12m', '2026-11-16']);
+  assert.equal(fresh[0].text, '2026-12-18 至 2026-12-29；2027-01-20 至 2027-02-05');
+  const html = H.renderNew(fresh);
+  assert.match(html, /href="index\.html\?code=sh000688"/);
+  assert.match(html, /科创50 新出现顶部聚类/);
+  assert.doesNotMatch(html, /概率|买入|卖出/);
+  assert.match(H.renderNow(H.nowModel(rows), fresh), /<td class="hot new"><em>新出现<\/em>/);
+  assert.doesNotMatch(H.renderNow(H.nowModel(rows)), /新出现/);
+  assert.deepEqual(H.newClusters(rows, []), []);
+  assert.equal(H.renderNew([]), '');
+});
