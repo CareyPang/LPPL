@@ -125,6 +125,7 @@ a { color: var(--ink-2); text-decoration: none; }
 .bt-views{display:flex;align-items:center;gap:4px;padding:0 16px;height:44px;border-bottom:1px solid var(--line,#E3E7EE);background:var(--surface,#fff)}
 .bt-views a{position:relative;padding:0 10px;height:44px;line-height:44px;font-weight:600;color:var(--ink-2,#4C525E);text-decoration:none}
 .bt-views a[aria-current]{color:var(--real,#1F5FD6)}.bt-views a[aria-current]::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;background:var(--real,#1F5FD6)}
+.bt-plain{max-width:1100px;margin:0 auto;padding:14px 16px 0;font-size:14px;line-height:1.7;color:var(--ink-2,#4C525E)}.bt-plain a{color:var(--accent,#2962ff)}
 .bt-views-note{margin-left:auto;font-size:12px;color:var(--ink-3,#6A6D78)}
 .recompute-notice{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;margin:10px 16px;padding:8px 12px;border:1px solid #f1dfb8;background:#fff5e0;color:var(--warn);font-size:13px;line-height:1.5}
 .recompute-notice[hidden]{display:none}
@@ -252,6 +253,7 @@ body.backtest-page .bench-view .scroll-x::-webkit-scrollbar-track{background:var
   <a href="#view=strategy" data-view="strategy">策略与冷却期</a>
   <span class="bt-views-note" data-evidence-badge="dev_only" data-evidence-label="历史回测口径" data-evidence-detail="严格 Point-in-Time：每帧只用截止日当天及以前数据，通过与未通过样本外检验均原样呈现。"></span>
 </nav>
+<p class="bt-plain" id="bt-plain">这一页是历史检验，回答“这套方法过去准不准”。结论：顶部聚类在 2000–2018 年有信号，2019 年以后的两段检验没有通过，所以本站只显示聚类和时间区间，不给概率。想看现在有没有顶部聚类、指向未来哪段时间，请看<a href="home.html#now">首页的“当前顶部区间”</a>。</p>
 <div class="recompute-notice" id="recompute-notice" hidden role="note" aria-label="历史重算说明">
   <strong id="recompute-label"></strong>
   <details>

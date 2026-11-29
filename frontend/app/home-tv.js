@@ -140,6 +140,41 @@
     };
   }
   /* 总览每周更新一次，结论前写它的截止日，不写“今天” */
+  /* 当前顶部区间：只读首页行里已算好的两档状态，不重算模型 */
+  function nowCell(st, asof) {
+    if (!st || st.status === 'unavailable') return { tone: 'mut', main: '结果未就绪', sub: '' };
+    var count = st.nWindows != null && st.nQualified != null ? st.nQualified + ' / ' + st.nWindows + ' 合格' : '';
+    if (st.windows && st.windows.length) {
+      var ws = st.windows.slice().sort(function (x, y) { return String(x.start) < String(y.start) ? -1 : String(x.start) > String(y.start) ? 1 : 0; });
+      var w = ws[0], days = dayValue(w.start) != null && dayValue(asof) != null ? Math.round((dayValue(w.start) - dayValue(asof)) / 864e5) : null;
+      var lead = days == null ? '' : days > 0 ? '约 ' + Math.max(1, Math.round(days / 7)) + ' 周后进入区间' : '已在区间内';
+      return { tone: 'hot', main: ws.map(function (x) { return x.start + ' 至 ' + x.end; }).join('；'), sub: [lead, count].filter(Boolean).join(' · ') };
+    }
+    return { tone: 'none', main: '无聚类', sub: count };
+  }
+  function nowModel(rows) {
+    var list = (rows || []).filter(function (r) { return r && !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
+    if (!list.length) return null;
+    var hot = [], asof = '';
+    var mixed = list.some(function (r) { return r.asof !== list[0].asof; });
+    var items = list.map(function (r) {
+      if (isDate(r.asof) && r.asof > asof) asof = r.asof;
+      var cells = r.scaleStates.map(function (st) { return nowCell(st, r.asof); });
+      if (cells.some(function (c) { return c.tone === 'hot'; })) hot.push(r.name);
+      return { sym: r.sym, name: r.name, cells: cells, asof: mixed && isDate(r.asof) ? r.asof : '' };
+    });
+    var lead = mixed ? '各指数截止日不同，见各行：' : asof ? '截至 ' + asof + ' 收盘：' : '';
+    return { items: items, hot: hot,
+      summary: lead + (hot.length ? hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表。'
+        : list.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。') };
+  }
+  function renderNow(model) {
+    return model.items.map(function (it) {
+      return '<tr><th scope="row"><a href="' + esc(chartHref(it.sym)) + '">' + esc(it.name) + '</a>' + (it.asof ? '<small>截至 ' + esc(it.asof) + '</small>' : '') + '</th>' + it.cells.map(function (c) {
+        return '<td class="' + c.tone + '"><b>' + esc(c.main) + '</b>' + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
   function asofLead(v) {
     var t = dayValue(v);
     if (t == null) return '最新：';
@@ -165,6 +200,8 @@
   function query(obj) {
     return Object.keys(obj).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]); }).join('&');
   }
+  /* 历史预警要看红柱和预警标记，这些画在指数页的完整历史图上 */
+  function historyHref(sym) { return 'index.html?' + query({ code: sym }); }
   function chartHref(sym) { return 'chart.html?' + query({ kind: 'index', from: 'home.html', code: sym }); }
 
   /* ---------- 主图：纯 SVG 字符串，便于测试 ---------- */
@@ -291,10 +328,23 @@
       });
     });
 
+    function paintNow(rows) {
+      var now = nowModel(rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
+      if (!nowRows || !nowSum) return;
+      if (now) { nowRows.innerHTML = renderNow(now); nowSum.textContent = now.summary; state.nowDone = true; }
+      else if (!state.nowDone) { nowRows.innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>'; nowSum.textContent = '当前结果未就绪。'; }
+    }
+    /* 首页停在国际市场时内联脚本不取 A 股行，这张表自己取一次 */
+    function loadNowDirect() {
+      if (state.nowDone || state.nowLoading || !win.HOMEDATA) return;
+      state.nowLoading = true;
+      win.HOMEDATA.all('cn').then(paintNow, function () { paintNow([]); }).then(function () { state.nowLoading = false; });
+    }
     /* 复用内联脚本已取到的日线和实时报价 */
     function onRows(d) {
       d = d || {};
-      if (d.market && d.market !== 'cn') return;
+      if (d.market && d.market !== 'cn') { loadNowDirect(); return; }
+      paintNow(d.rows);
       state.row = (d.rows || []).filter(function (r) { return r && r.sym === MAIN_SYM && !r.error; })[0] || state.row;
       paintHeader();
     }
@@ -416,7 +466,7 @@
     if (!list.length) { box.innerHTML = '<p class="hm-empty">已发布记录里还没有首次预警</p>'; return; }
     box.innerHTML = list.map(function (a) {
       var b = badgeFor(a.sym, a.name);
-      return '<a class="hm-ar" href="' + esc(chartHref(a.sym)) + '"><i class="hm-bd hm-bd-sm" style="background:' + b.color + '" aria-hidden="true">' +
+      return '<a class="hm-ar" href="' + esc(historyHref(a.sym)) + '"><i class="hm-bd hm-bd-sm" style="background:' + b.color + '" aria-hidden="true">' +
         badgeInner(b) + '</i><span class="an">' + esc(a.name) + '</span><span class="ad num">' + esc(a.date) +
         (a.weeks != null ? '<em>' + (a.weeks === 0 ? '本周' : a.weeks + ' 周前') + '</em>' : '') + '</span></a>';
     }).join('');
@@ -466,7 +516,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, longDate: longDate, pct: pct, chartHref: chartHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });

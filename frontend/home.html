@@ -31,7 +31,14 @@
   <p class="hm-sub">基于 LPPLS（对数周期幂律）模型，每个交易日收盘后更新主要指数的顶部区间。</p>
   <form class="hsrch" id="hsrch" role="search" aria-label="搜索标的"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hs-i" type="text" autocomplete="off" spellcheck="false" placeholder="搜索指数、股票代码或拼音" aria-label="搜索标的"><kbd aria-hidden="true">Ctrl K</kbd></form>
  </div>
- <div class="hm-acts"><a class="btn pri" href="chart.html?kind=index&from=home.html&code=sh000001">上证指数图表<span aria-hidden="true">→</span></a><a class="btn sec" href="backtest.html#view=bench">回测结果</a></div>
+ <div class="hm-acts"><a class="btn pri" href="chart.html?kind=index&from=home.html&code=sh000001">上证指数图表<span aria-hidden="true">→</span></a><a class="btn sec" href="#now">当前顶部区间</a></div>
+</section>
+
+<section class="hm-card hm-now" id="now" aria-labelledby="hm-now-t" data-ai-context="当前顶部区间">
+ <header><h2 id="hm-now-t">当前顶部区间</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="顶部聚类在 2000–2018 开发段有信号，2019 年以后的校准段与测试段未通过，所以只显示聚类和时间区间，不给概率。"></span></header>
+ <p class="hm-d" id="hm-now-sum" aria-live="polite">读取中…</p>
+ <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">6–12 月档</th><th scope="col">12–24 月档</th></tr></thead><tbody id="hm-now-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
+ <p class="hm-now-note">有聚类时显示模型指向的未来时间区间（多个合格拟合的临界时间集中的时段），不是精确见顶日期。“0 / 25 合格”指 25 个拟合窗口里 0 个合格。没有聚类只表示目前没有这种加速结构，不代表不会下跌。<a href="backtest.html#view=bench">这套方法过去准不准 ›</a></p>
 </section>
 
 <div class="hm-g1">
@@ -76,7 +83,7 @@
 
 <section class="hm-g2" id="today" data-ai-context="今日摘要" aria-label="今日摘要">
  <article class="hm-card hm-c3">
-  <header><h2>最近的首次预警</h2><span data-evidence-badge="descriptive" data-evidence-label="历史记录" data-evidence-detail="按已发布的周度帧标记：一轮预警里第一次出现顶部聚类的截止日（6–12 月、12–24 月尺度）。各段检验结果见回测结果页。"></span></header>
+  <header><h2>最近的首次预警</h2><span data-evidence-badge="descriptive" data-evidence-label="历史记录" data-evidence-detail="按已发布的周度帧标记：一轮预警里第一次出现顶部聚类的截止日（6–12 月、12–24 月尺度）。各段检验结果见“方法与证据”页。"></span></header>
   <p class="hm-d">每轮预警中首次出现顶部聚类的周。</p>
   <div id="hm-alerts"><p class="hm-empty">读取中…</p></div>
  </article>
@@ -90,7 +97,7 @@
   <div class="hm-q"><i>1</i><div><b>顶部区间</b><p>多个拟合窗口的临界时间集中在同一时段，以 q20–q80 日期区间表示。</p></div></div>
   <div class="hm-q"><i>2</i><div><b>首次预警</b><p>每轮预警中首次出现顶部聚类的周，图中以橙点标注。</p></div></div>
   <div class="hm-q"><i>3</i><div><b>适用范围</b><p>模型刻画价格的加速结构，不提供精确顶部日期和目标价。</p></div></div>
-  <a class="hm-more" href="backtest.html#view=bench">回测结果 ›</a>
+  <a class="hm-more" href="backtest.html#view=bench">方法与证据 ›</a>
  </article>
 </section>
 
