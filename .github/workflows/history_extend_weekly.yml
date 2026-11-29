@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   extend:
@@ -29,6 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # 结果直接推到 main：始终从 main 检出，手动从别的分支触发也不会把分支提交带进 main
+          ref: main
           fetch-depth: 0
       - name: Fetch stock-results for latest index price history
         run: git fetch --no-tags --depth=1 origin stock-results || true
@@ -57,6 +60,8 @@ jobs:
           PYTHONUTF8: "1"
         run: pytest -q tests/test_phase2_fco_cooling.py tests/test_overview_export.py
       - name: Commit & push updated history and overview if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -67,4 +72,15 @@ jobs:
           fi
           ASOF="$(python -c 'import json; print(json.load(open("web/mock/data/overview_latest.json"))["asof"])')"
           git commit -m "chore(data): weekly history extend and overview refresh (${ASOF})"
-          git push origin HEAD:main
+          # 补算要十几分钟，期间 main 可能有新提交：推送被拒就变基后重试
+          pushed=false
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then pushed=true; break; fi
+            git pull --rebase origin main
+          done
+          if [[ "$pushed" != true ]]; then
+            echo "Failed to push history after 3 attempts" >&2
+            exit 1
+          fi
+          # GITHUB_TOKEN 的推送不会触发 pages：显式发布，否则线上要等下一次别的提交
+          gh workflow run pages.yml --ref main
