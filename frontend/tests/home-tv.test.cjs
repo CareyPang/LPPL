@@ -79,6 +79,9 @@ test('index links keep identity and badges fall back without guessing a market',
   assert.equal(href.searchParams.get('kind'), 'index');
   assert.equal(href.searchParams.get('from'), 'home.html');
   assert.equal(href.searchParams.get('code'), 'sh000300');
+  const hist = new URL(H.historyHref('sh000688'), 'https://local.example/');
+  assert.equal(hist.pathname, '/index.html');
+  assert.equal(hist.searchParams.get('code'), 'sh000688');
   assert.deepEqual(H.badgeFor('sh000001'), { text: '', color: '#c2172d', mark: 'img:sse' });
   assert.equal(H.badgeFor('US_IXIC', '纳斯达克综合').mark, 'img:nasdaq');
   assert.equal(H.badgeFor('US_NDX', '纳斯达克100').text, '100');

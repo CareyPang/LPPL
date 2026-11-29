@@ -200,6 +200,8 @@
   function query(obj) {
     return Object.keys(obj).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]); }).join('&');
   }
+  /* 历史预警要看红柱和预警标记，这些画在指数页的完整历史图上 */
+  function historyHref(sym) { return 'index.html?' + query({ code: sym }); }
   function chartHref(sym) { return 'chart.html?' + query({ kind: 'index', from: 'home.html', code: sym }); }
 
   /* ---------- 主图：纯 SVG 字符串，便于测试 ---------- */
@@ -464,7 +466,7 @@
     if (!list.length) { box.innerHTML = '<p class="hm-empty">已发布记录里还没有首次预警</p>'; return; }
     box.innerHTML = list.map(function (a) {
       var b = badgeFor(a.sym, a.name);
-      return '<a class="hm-ar" href="' + esc(chartHref(a.sym)) + '"><i class="hm-bd hm-bd-sm" style="background:' + b.color + '" aria-hidden="true">' +
+      return '<a class="hm-ar" href="' + esc(historyHref(a.sym)) + '"><i class="hm-bd hm-bd-sm" style="background:' + b.color + '" aria-hidden="true">' +
         badgeInner(b) + '</i><span class="an">' + esc(a.name) + '</span><span class="ad num">' + esc(a.date) +
         (a.weeks != null ? '<em>' + (a.weeks === 0 ? '本周' : a.weeks + ' 周前') + '</em>' : '') + '</span></a>';
     }).join('');
@@ -514,7 +516,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, longDate: longDate, pct: pct, chartHref: chartHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });
