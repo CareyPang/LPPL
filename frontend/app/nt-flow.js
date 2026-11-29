@@ -128,7 +128,21 @@
       }).join('') + '</tbody></table>';
   }
 
-  var api = { cumulative: cumulative, rangeStart: rangeStart, shade: shade, heat: heat, draw: draw, indexAt: indexAt, readout: readout, signed: signed, margin: margin };
+  /* 主题 ETF 成交额：只列已发布的当日成交额与相对前几日的倍数，不着红绿（成交额不分流入流出） */
+  function themes(t) {
+    if (!t || !t.latest || !t.latest.length || !t.asof) return '<p class="sub">主题 ETF 成交额暂未发布。</p>';
+    var pct = function (v) { return num(v) ? (v * 100).toFixed(1) + '%' : '—'; };
+    var times = function (v) { return num(v) ? v.toFixed(2) + ' 倍' : '—'; };
+    var rows = t.latest.slice().sort(function (a, b) { return (num(b.amount_yi) ? b.amount_yi : -1) - (num(a.amount_yi) ? a.amount_yi : -1); });
+    return '<table class="nf-heat"><thead><tr><th>主题</th><th>ETF</th><th>成交额</th><th>较前一日</th><th>相对前 ' + (t.avg_days || 5) + ' 日均值</th><th>占主题合计</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td>' + esc(r.theme) + '</td><td>' + esc(r.code) + ' ' + esc(r.name) + '</td><td>' + (num(r.amount_yi) ? r.amount_yi.toFixed(1) : '—') + '</td>' +
+          '<td>' + (num(r.chg_pct) ? signed(r.chg_pct * 100, 1) + '%' : '—') + '</td><td>' + times(r.vs_avg5) + '</td><td>' + pct(r.share) + '</td></tr>';
+      }).join('') +
+      '<tr class="nf-total"><td>合计</td><td>' + rows.length + ' 只</td><td>' + (num(t.total_yi) ? t.total_yi.toFixed(1) : '—') + '</td><td></td><td></td><td></td></tr></tbody></table>';
+  }
+
+  var api = { cumulative: cumulative, rangeStart: rangeStart, shade: shade, heat: heat, draw: draw, indexAt: indexAt, readout: readout, signed: signed, margin: margin, themes: themes };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.NtFlow = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -12,7 +12,7 @@ from statistics import median
 import pandas as pd
 import requests
 
-from . import nt_futures, nt_margin
+from . import nt_futures, nt_margin, nt_theme
 from .sources import UA, rate_limit
 from .tencent_sina import tencent_raw
 
@@ -619,6 +619,10 @@ def fetch(asof: str, previous=None, backfill_start=None, session=None) -> dict:
 
     margin = nt_margin.update(asof, (prev or {}).get("margin"), session, _request, _trading_days, universe)
     sources["margin"] = {"ok": margin["asof"] == asof and not margin["error"], "latest_day": margin["asof"], "error": margin.pop("error")}
+    themes = nt_theme.update(asof, (prev or {}).get("themes"), lambda items: _turnover(items, asof, session),
+                             broad_total_yi=turnover_total)
+    sources["theme_turnover"] = {"ok": themes["asof"] == asof and themes["total_yi"] is not None,
+                                 "latest_day": themes["asof"], "error": themes.pop("error")}
     indices, index_errors = {}, []
     for symbol in sorted(set(INDEX_BY_CATEGORY.values()) | {ALL_SHARE_INDEX}):
         try:
@@ -654,7 +658,7 @@ def fetch(asof: str, previous=None, backfill_start=None, session=None) -> dict:
             "report_superseded":any(e["holders"].get("superseded") for e in group)})
     flags_latest = _flags_latest(etfs)
     return {"asof":asof,"generated_at":datetime.now().astimezone().isoformat(),"sources":sources,"universe":universe,
-        "etfs":etfs,"categories":categories,"totals":totals,"daily":totals_daily,"cffex":cffex,"futures":futures,"margin":margin,
+        "etfs":etfs,"categories":categories,"totals":totals,"daily":totals_daily,"cffex":cffex,"futures":futures,"margin":margin,"themes":themes,
         "indices":indices,"index_by_category":INDEX_BY_CATEGORY,"all_share_index":ALL_SHARE_INDEX,
         "flags_latest":flags_latest,"flag_rule":_flag_rule_text(),
         "notes":[NOTE,FLAG_NOTE,"中信期货代客为全部客户合计，常被视作机构套保参考，不等于国家队。"]}
