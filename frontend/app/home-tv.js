@@ -371,9 +371,11 @@
     function paintHot(now, rows) {
       var box = $('hm-answer');
       if (!box || !now.hot.length) return;
-      var asof = rows.reduce(function (m, r) { return r && isDate(r.asof) && r.asof > m ? r.asof : m; }, '');
+      /* 只用有聚类的那几行自己的截止日；它们不一致时不写日期 */
+      var dates = rows.filter(function (r) { return r && now.hot.indexOf(r.name) >= 0; }).map(function (r) { return r.asof; });
+      var same = dates.length && dates.every(function (d) { return isDate(d) && d === dates[0]; });
       box.className = 'hm-answer on';
-      box.querySelector('span').textContent = asofLead(asof) + now.hot.join('、') + ' 出现顶部区间';
+      box.querySelector('span').textContent = (same ? asofLead(dates[0]) : '最新：') + now.hot.join('、') + ' 出现顶部区间';
       state.hotShown = true;
     }
     function paintNew(fresh) {
