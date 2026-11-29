@@ -919,3 +919,20 @@ test('replay bars take the locked state as of each frame, not from the finished 
   assert.match(source, /CPAlertLedger\.lockedAsOf\(frames/);
   assert.doesNotMatch(source, /lockedRanges/);
 });
+
+test('job progress is an elapsed-time estimate and never claims completion', () => {
+  const window = {};
+  vm.runInNewContext(source, { window, URLSearchParams, URL });
+  const P = window.StockView.jobProgress, t0 = Date.parse('2026-11-29T09:56:29Z');
+  assert.equal(P('history', 'idle', '2026-11-29T09:56:29Z', t0), null);
+  assert.equal(P('history', 'history_ready', '2026-11-29T09:56:29Z', t0), null);
+  const mid = P('history', 'history_running', '2026-11-29T09:56:29Z', t0 + 605e3);
+  assert.equal(mid.percent, 50);
+  assert.match(mid.text, /历史回放计算中 · 已等待 10 分 5 秒 · 通常 13–27 分钟（按已用时间估计）/);
+  const late = P('history', 'publishing', '2026-11-29T09:56:29Z', t0 + 3600e3);
+  assert.equal(late.percent, 95);
+  assert.match(late.text, /结果发布中.*比通常时间长，任务仍在服务器上运行/);
+  const unknown = P('current', 'queued', null, t0);
+  assert.equal(unknown.percent, null);
+  assert.match(unknown.text, /^当前分析排队中 · 通常 2–4 分钟/);
+});

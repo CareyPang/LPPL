@@ -7,6 +7,21 @@
     stale: '缓存可查看 · 刷新未完成', failed: '本次更新未完成',
   };
   const active = value => ['submitting', 'queued', 'running', 'current_running', 'history_running', 'publishing', 'reconnecting', 'reconciliation_required'].includes(value);
+  /* 服务器只回阶段、不回百分比：进度条按已用时间对比近期通常耗时估算，封顶 95% */
+  const TYPICAL = { current: { minutes: 3, text: '通常 2–4 分钟' }, history: { minutes: 20, text: '通常 13–27 分钟' } };
+  function jobProgress(mode, status, requestedAt, now) {
+    if (!active(status) || !TYPICAL[mode]) return null;
+    const started = Date.parse(requestedAt || ''), elapsed = Number.isFinite(started) ? Math.max(0, Math.floor((now - started) / 1000)) : null;
+    const typical = TYPICAL[mode], minutes = elapsed == null ? null : Math.floor(elapsed / 60);
+    const waited = elapsed == null ? '' : '已等待 ' + (minutes ? minutes + ' 分 ' : '') + (elapsed % 60) + ' 秒';
+    const over = elapsed != null && elapsed > typical.minutes * 90;
+    return {
+      percent: elapsed == null ? null : Math.min(95, Math.round(elapsed / (typical.minutes * 60) * 100)),
+      text: [(mode === 'history' ? '历史回放' : '当前分析') + labels[status], waited,
+        over ? '比通常时间长，任务仍在服务器上运行' : typical.text + '（按已用时间估计）',
+        '可以离开本页，稍后回来结果仍在'].filter(Boolean).join(' · '),
+    };
+  }
   const number = value => value != null && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '—';
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   function normalizedWindow(start, end, total) {
@@ -926,6 +941,26 @@
       setRangePreset([...doc.querySelectorAll('[data-days]')].find(button => Number(button.dataset.days) === days));
       $('market-zoom-hint').hidden = !exists;
     }
+    let progressTimer = null;
+    function paintProgress() {
+      const box = $('job-progress');
+      if (!box) return;
+      const rows = !state || staticCode ? [] : ['history', 'current'].map(mode => {
+        const job = (state.tasks || []).find(item => item.code === state.code && item.mode === mode);
+        return jobProgress(mode, state[mode + 'Status'], job?.requested_at, Date.now());
+      }).filter(Boolean);
+      box.hidden = !rows.length;
+      box.replaceChildren(...rows.map(row => {
+        const line = doc.createElement('div'), bar = doc.createElement('progress'), text = doc.createElement('span');
+        line.className = 'job-progress-row'; bar.max = 100;
+        if (row.percent != null) bar.value = row.percent;
+        bar.setAttribute('aria-label', row.text); text.textContent = row.text;
+        line.append(bar, text);
+        return line;
+      }));
+      if (rows.length && !progressTimer) progressTimer = root.setInterval(paintProgress, 1000);
+      if (!rows.length && progressTimer) { root.clearInterval(progressTimer); progressTimer = null; }
+    }
     function update(next) {
       if (staticCode) return;
       state = next;
@@ -990,6 +1025,7 @@
       $('refresh-current').textContent = active(next.currentStatus) ? '当前分析' + labels[next.currentStatus] : '更新当前分析';
       $('compute-history').textContent = active(next.historyStatus) ? '历史回放' + labels[next.historyStatus] :
         next.history ? '更新历史回放' : '生成104周回放';
+      paintProgress();
       $('resume-jobs').hidden = !['currentStatus', 'historyStatus'].some(key => next[key] === 'paused');
       const recent = [...new Set([...next.tasks.map(job => job.code), ...(next.recent || [])])].slice(0, 8);
       const container = $('recent-stocks');
@@ -1025,6 +1061,7 @@
         $('refresh-current').disabled = true;
         $('compute-history').disabled = true;
         $('resume-jobs').hidden = true;
+        paintProgress();
         $('first-visible-note').textContent = '';
         visibility?.observe(null, null);
         $('query-status').textContent = '读取已发布美股结果…';
@@ -1271,5 +1308,5 @@
     if (initial) select(initial);
     return Object.assign(session, { focusDate, historyAvailability, enterHistory, exitHistory, setEvents });
   }
-  root.StockView = { mount };
+  root.StockView = { mount, jobProgress };
 })(window);
