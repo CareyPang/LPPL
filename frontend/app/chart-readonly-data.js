@@ -134,7 +134,7 @@
     // Only fields sealed in this exact frame travel with a historical model.
     // Never attach today's dashboard or whole-history performance summary.
     ['fco_neg_intensity', 'bottom_score', 'bottom_factors', 'bottom_first_alert_flag',
-      'cooling_state', 'bottom', 'data_version', 'score_version'].forEach(function (key) {
+      'cooling_state', 'bottom', 'data_version', 'score_version', 'phase', 'dd_52w', 'w'].forEach(function (key) {
       if (Object.prototype.hasOwnProperty.call(frame, key)) raw[key] = frame[key];
     });
     if (stockMeta) raw.stock_meta = stockMeta;

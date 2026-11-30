@@ -476,3 +476,21 @@ test('scores above the gate and non-zero scores keep the plain number', () => {
   const zero = setup(); score(zero, 0, { valuation: 0.4, clearing: 0 });
   assert.equal(Decision.build(zero).bottom.gate, null);
 });
+
+test('a valuation published as 0.30 after rounding still reports the gate without a misleading number', () => {
+  const input = setup(); score(input, 0, { valuation: 0.3, clearing: 0.5 });
+  const gate = Decision.build(input).bottom.gate;
+  assert.equal(gate.id, 'valuation_gate');
+  assert.match(gate.detail, /^估值项略低于门槛 0\.30 · 回撤项 0\.50/);
+});
+
+test('phase=top is a top interval only when the frame carries a 6-12m window, whatever dd_52w rounds to', () => {
+  const shallow = setup(), f1 = shallow.history.frames.at(-1);
+  delete f1.bottom_factors;
+  Object.assign(f1, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.12 });
+  assert.equal(Decision.build(shallow).bottom.gate.id, 'not_in_pullback');
+  const topped = setup(), f2 = topped.history.frames.at(-1);
+  delete f2.bottom_factors;
+  Object.assign(f2, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.05, w: { '6-12m': ['2026-12-01', '2027-02-01'] } });
+  assert.equal(Decision.build(topped).bottom.gate.id, 'top_interval');
+});

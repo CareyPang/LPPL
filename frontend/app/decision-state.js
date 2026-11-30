@@ -116,19 +116,26 @@
   function scoreGate(record, factors, score) {
     if (!record || score !== 0) return null;
     var valuation = unit(factors.valuation), clearing = unit(factors.clearing);
-    if (valuation != null && valuation < VALUATION_MIN) {
+    // 发布值保留两位小数，0.2999 会显示成 0.30；真过门槛时 0.6 × 估值项 已不低于 18 分，
+    // 所以“显示为 0.30 且记 0”也是没过门槛，这时不写具体数字。
+    if (valuation != null && Number(valuation.toFixed(2)) <= VALUATION_MIN) {
+      var shown = valuation.toFixed(2);
       return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛',
-        detail: '估值项 ' + valuation.toFixed(2) + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）' +
+        detail: (Number(shown) < VALUATION_MIN ? '估值项 ' + shown + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）'
+          : '估值项略低于门槛 ' + VALUATION_MIN.toFixed(2)) +
           (clearing == null ? '' : ' · 回撤项 ' + clearing.toFixed(2)) + '。估值项低于门槛时底分不计。' };
     }
     if (record.phase === 'top' && !own(record, 'bottom_factors')) {
-      var dd = number(record.dd_52w);
-      if (dd != null && dd > -0.12) {
-        return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落',
-          detail: '距 52 周高点 ' + (dd * 100).toFixed(1) + '%，回撤不到 12%，不进入底分评分。' };
+      // 与发布端一致：当周有 6–12 月顶部区间（w['6-12m'] 为起止日期）才算“有顶部区间”，
+      // 否则 phase=top 只可能来自回撤不到 12%。不用四舍五入后的 dd_52w 判断。
+      var w6 = record.w && record.w['6-12m'];
+      if (Array.isArray(w6) && w6.length === 2 && w6[0]) {
+        return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分',
+          detail: '当周有 6–12 月顶部区间，不进入底分评分。' };
       }
-      return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分',
-        detail: '当周有 6–12 月顶部区间，不进入底分评分。' };
+      var dd = number(record.dd_52w);
+      return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落',
+        detail: (dd == null ? '' : '距 52 周高点 ' + (dd * 100).toFixed(1) + '%，') + '回撤未达 12%，不进入底分评分。' };
     }
     return null;
   }
