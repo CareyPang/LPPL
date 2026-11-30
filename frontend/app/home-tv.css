@@ -244,3 +244,13 @@ body.home-tv{margin:0;background:#fff;color:var(--ink);font:14px/1.5 var(--font)
 .hm-now-note{margin:12px 0 0;font-size:12px;line-height:1.6;color:var(--mut)}
 .hm-now-note a{margin-left:6px;color:var(--blue);white-space:nowrap}
 .hm-now-t tbody th small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--mut)}
+/* 市场状态：四格读数，描述统计 */
+.hm-mkt{margin-top:20px;padding:18px 20px;scroll-margin-top:72px}
+.hm-mkt header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-mkt header .more{margin-left:auto;color:var(--blue);font-size:14px;font-weight:600}
+.hm-mk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.hm-mk div{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.hm-mk dt{font-size:12px;color:var(--mut)}
+.hm-mk dd{margin:2px 0 0;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.hm-mk small{display:block;font-size:12px;color:var(--mut)}
+@media (max-width:720px){.hm-mk{grid-template-columns:repeat(2,minmax(0,1fr))}}
