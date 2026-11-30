@@ -39,6 +39,14 @@
     const stamp = value => Date.parse(value.requested_at || value.generated_at || '') || 0;
     return stamp(incoming) >= stamp(previous);
   }
+  /* 浏览器的断网报错是英文原文（Failed to fetch 等），页面上统一写中文 */
+  function say(error, fallback) {
+    const text = error && error.message || '';
+    if (!text) return fallback || '';
+    if (/failed to fetch|networkerror|load failed|network request failed/i.test(text)) return '网络连接失败，请检查网络后重试。';
+    return text;
+  }
+
   function stale(current, market) {
     if (!current) return true;
     if (!market) return false;
@@ -165,7 +173,7 @@
             return;
           }
           e[job.mode + 'Status'] = 'reconnecting';
-          e.issues[job.mode] = error.message || '连接暂时中断，任务仍保留。';
+          e.issues[job.mode] = say(error, '连接暂时中断，任务仍保留。');
           emit();
         } finally { watcher.busy = false; }
         if (closed || watches.get(key) !== watcher) return;
@@ -230,7 +238,7 @@
         if (e[mode] && mode === 'current') { e.refreshFailed = true; e.stale = true; }
         e.issues[mode] = error.code === 'REQUEST_TIMEOUT' ?
           '提交结果未确认，后台任务可能仍在继续。可再次查询，服务端会复用已有任务。' :
-          error.message || '暂时不能创建任务，已有结果不受影响。';
+          say(error, '暂时不能创建任务，已有结果不受影响。');
         emit();
         return null;
       }
@@ -252,7 +260,7 @@
       const latest = Promise.resolve().then(() => api.latest(code))
         .then(value => applyCurrent(e, value)).catch(() => {});
       const remote = Promise.resolve().then(() => api.remote(code, 'latest'))
-        .then(value => applyCurrent(e, value)).catch(error => { e.issues.cached = error.message; emit(); });
+        .then(value => applyCurrent(e, value)).catch(error => { e.issues.cached = say(error); emit(); });
       const market = Promise.resolve().then(() => api.market(code)).then(value => {
         if (generation !== e.generation) return;
         if (!value || value.code !== code || !Array.isArray(value.price)) throw Error('行情返回格式不正确。');
@@ -270,7 +278,7 @@
         if (generation !== e.generation) return;
         e.marketStatus = e.market ? 'stale' : 'failed';
         e.issues.market = e.market ?
-          '行情刷新未完成，保留截至 ' + e.market.asof + ' 的缓存日线。' : error.message;
+          '行情刷新未完成，保留截至 ' + e.market.asof + ' 的缓存日线。' : say(error, '行情暂时读取不到。');
         emit();
       });
       // History is deliberately outside the readiness barrier.

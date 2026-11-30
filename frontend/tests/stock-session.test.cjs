@@ -669,3 +669,13 @@ test('a reused published result is not shown as outdated only because the code r
   assert.equal(state.reused, 'current');
   assert.equal(state.currentStatus, 'current_ready');
 });
+
+test('browser network errors are shown in Chinese, not the raw English message', async t => {
+  const h = harness({ latest: async () => null, market: async () => { throw new TypeError('Failed to fetch'); } });
+  t.after(() => h.session.destroy());
+  await h.session.select('000001');
+  await settle();
+  const snapshot = h.session.snapshot();
+  assert.equal(snapshot.marketStatus, 'failed');
+  assert.equal(snapshot.issues.market, '网络连接失败，请检查网络后重试。');
+});
