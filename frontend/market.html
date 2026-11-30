@@ -1124,6 +1124,8 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         state.expanded = !state.expanded;
         render();
         if (!state.expanded) $('h-news').scrollIntoView({ block: 'start' });
+        const next = $('news-body').querySelector('[data-news-more]');
+        if (next) next.focus({ preventScroll: true });
         return;
       }
       if (ev.target.closest('[data-retry-stock-directory]')) { loadStockDirectory(); return; }
