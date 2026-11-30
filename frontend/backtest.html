@@ -48,7 +48,7 @@ a { color: var(--ink-2); text-decoration: none; }
 .bar { border-bottom: 1px solid var(--line); background: var(--surface); }
 .bar-in { padding: var(--s2) var(--s4); --od-gap: var(--s4); }
 .brand { font: 600 15px/1 var(--f-m); letter-spacing: .04em; }
-.brand small { display: block; font: 500 10px/1 var(--f-u); color: var(--ink-3); letter-spacing: .12em; margin-top: var(--s1); }
+.brand small { display: block; font: 500 12px/1 var(--f-u); color: var(--ink-3); letter-spacing: .12em; margin-top: var(--s1); }
 .nav { margin-left: auto; --od-gap: var(--s4); font-size: 13px; flex-wrap: wrap; }
 .nav a { padding: var(--s2) 0; border-bottom: 1px solid transparent; }
 .nav a:hover { color: var(--ink); border-bottom-color: var(--ink-3); }
@@ -657,11 +657,11 @@ body.backtest-page .bench-view .scroll-x::-webkit-scrollbar-track{background:var
           : '—') + medTag;
       const conv = episode.convergence || null;
       const convBadge = conv && conv.status === 'locked'
-        ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:700;color:#B4232C;background:#FFF0F1;border:1px solid #F7C7CA">🔒 整轮复盘：高危锁定</span>`
+        ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:12px;font-weight:700;color:#B4232C;background:#FFF0F1;border:1px solid #F7C7CA">🔒 整轮复盘：高危锁定</span>`
         : conv && conv.status === 'drifting'
-          ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:10px;color:#8A5600;background:#FFF7EB;border:1px solid #F3D9B1">🟡 整轮复盘：漂移观察</span>`
+          ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:12px;color:#8A5600;background:#FFF7EB;border:1px solid #F3D9B1">🟡 整轮复盘：漂移观察</span>`
           : conv && conv.status === 'converging'
-            ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:10px;color:#1F5FD6;background:#EEF4FF;border:1px solid #C9DCFF">整轮复盘：初步锚定</span>`
+            ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 5px;border-radius:3px;font-size:12px;color:#1F5FD6;background:#EEF4FF;border:1px solid #C9DCFF">整轮复盘：初步锚定</span>`
             : '';
       const secondaryText = Array.isArray(clusters) && clusters.length > 1
         ? clusters.slice(1).map((cluster) =>
