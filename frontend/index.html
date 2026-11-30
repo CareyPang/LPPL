@@ -1481,7 +1481,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       (window.CPEvidenceBadge ? window.CPEvidenceBadge.html(ev.code, { label: ev.label, detail: ev.detail }) : '');
     appendEvidenceHelp($('vs'));
     if (!decisionPanel && window.LPPLDecisionPanel) {
-      decisionPanel = window.LPPLDecisionPanel.mount($('legacy-decision-panel'), { document, badge: window.CPEvidenceBadge });
+      decisionPanel = window.LPPLDecisionPanel.mount($('legacy-decision-panel'), { document, badge: window.CPEvidenceBadge, showSummary: false });
     }
     if (decisionPanel) decisionPanel.render(R.decision);
   }
@@ -1516,7 +1516,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       : '截止日 ' + R.asof) + ' · 日波动 ' + U.pct(rm.sigma, 2);
 
     renderUnifiedDecision(R);
-    if (!planTabPinned) planTab = R.decision && ['active', 'other_scale'].includes(R.decision.top.status) ? 0 : 1;
+    if (!planTabPinned) planTab = 0;
     renderScaleBar();
     $('ph-tip').textContent = RuleLabels.renderCaption(['box', 'standard']);
     appendEvidenceHelp($('ph-tip'));
@@ -1597,7 +1597,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       },
       {
         badge: 'descriptive',
-        lead: view.conclusion.title + '。' + view.conclusion.detail,
+        lead: (view.bottom.label || '底部条件暂未覆盖') + (view.bottom.stale ? '（旧评分' + (view.bottom.asof ? '，截至 ' + view.bottom.asof : '') + '，待更新）' : '') + '。' + (view.cooling.detail || ''),
         rows: coolRows,
       },
       {

@@ -101,6 +101,9 @@ test('cooling stays descriptive when the score is below 60', () => {
   assert.equal(state.bottom.status, 'neutral');
   assert.equal(state.cooling.status, 'blocked');
   assert.equal(state.conclusion.status, 'neutral');
+  // 先讲顶部：标题是顶部状态，底分放在说明里
+  assert.equal(state.conclusion.title, state.top.label);
+  assert.match(state.conclusion.detail, /^顶部：.+ 底部：底分低于 60 分/);
 });
 
 test('scores 59.9 and 60 use the unrounded bottom tiers', () => {
