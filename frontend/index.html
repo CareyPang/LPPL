@@ -1397,6 +1397,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     const t = R.top, dp = t.drawdown_price || {}, vf = dp.valuation_floor, kv = [];
     const confidence = t.lppls_confidence || {};
     const indicators = t.indicators || {};
+    const foldedScales = [];
     SCALES.forEach((scale) => {
       const evidence = confidence.scale_evidence?.[scale]
         || indicators[scale]?.evidence
@@ -1429,8 +1430,11 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
           value += [start, change].filter(Boolean).map((text) => `；${text}`).join('');
         }
       }
-      kv.push([SCN[scale], value, '']);
+      // 主要两档始终列出；其余尺度只有形成区间时才单列，否则合并成一行。
+      if (PRIMARY_SCALES.includes(scale) || hasCluster) kv.push([SCN[scale], value, '']);
+      else foldedScales.push(SCN[scale]);
     });
+    if (foldedScales.length) kv.push(['其余尺度', foldedScales.join('、') + '：没有顶部区间，详见“六尺度参数”页签', '']);
     kv.push(['二波', '无有效预测', '']);
     $('kv').innerHTML = kv.map((row) => `<li><span class="k">${E(row[0])}</span><span class="v ${row[2]}">${E(row[1])}</span></li>`).join('');
     $('cluster-note').textContent = CPTopClusters.NOTE;
