@@ -157,7 +157,6 @@
           scoreCard.append(empty);
         }
       }
-      grid.append(scoreCard);
 
       var contextStack = node('div', 'decision-context-stack');
       var topCard = node('article', 'decision-top-card');
@@ -205,7 +204,7 @@
         blockers.forEach(function (message) { list.append(node('li', '', message)); });
         checks.append(list);
       } else if (!cooling.detail) checks.append(node('p', 'decision-check-empty', '详细条件随当前标的的研究记录展示。'));
-      contextStack.append(checks); grid.append(contextStack); wrapper.append(grid);
+      contextStack.append(checks); grid.append(contextStack, scoreCard); wrapper.append(grid);
 
       if (provenance.historyStatus === 'error') {
         var historyError = node('div', 'decision-history-error');
