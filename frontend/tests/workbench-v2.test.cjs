@@ -83,4 +83,6 @@ test('scale picker shows the two primary scales and folds the rest into 更多�
   // 选中的尺度在折叠区时保持展开；方向键只在可见的格子之间移动。
   assert.match(html, /more\.some\(\(state\) => state\.scale === selectedScale\)/);
   assert.match(html, /button\.offsetParent !== null/);
+  // 焦点在展开按钮上时方向键不切换尺度
+  assert.match(html, /if \(current < 0\) return;/);
 });

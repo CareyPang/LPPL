@@ -1795,8 +1795,9 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
   $('phs').addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const radios = [...$('phs').querySelectorAll('button[role="radio"]:not(:disabled)')].filter((button) => button.offsetParent !== null);
-    if (!radios.length) return;
     const current = radios.indexOf(e.target.closest('button[role="radio"]'));
+    // 焦点在“更多尺度”的展开按钮上时，方向键不切换尺度。
+    if (current < 0) return;
     const direction = e.key === 'ArrowLeft' ? -1 : 1;
     const next = radios[(current + direction + radios.length) % radios.length];
     e.preventDefault();
