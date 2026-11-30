@@ -111,14 +111,22 @@
       } else {
         var scoreOverview = node('div', 'decision-score-overview');
         var scoreFigure = node('div', 'decision-score-figure');
-        scoreFigure.setAttribute('aria-label', finite(bottom.score) ? '底部条件综合分 ' + number(bottom.score) + ' 分，满分 100' : '底部条件分暂无可用数据');
-        scoreFigure.append(node('strong', 'decision-score-number', number(bottom.score, 1)), node('span', 'decision-score-total', '/ 100'));
+        if (bottom.gate) {
+          // 分数被记 0 时写原因，不显示“0 / 100”。
+          scoreCard.dataset.scoreGate = bottom.gate.id;
+          scoreFigure.setAttribute('aria-label', '底分：' + bottom.gate.label);
+          scoreFigure.append(node('strong', 'decision-score-gate', bottom.gate.label));
+        } else {
+          scoreFigure.setAttribute('aria-label', finite(bottom.score) ? '底部条件综合分 ' + number(bottom.score) + ' 分，满分 100' : '底部条件分暂无可用数据');
+          scoreFigure.append(node('strong', 'decision-score-number', number(bottom.score, 1)), node('span', 'decision-score-total', '/ 100'));
+        }
         var scoreContext = node('div', 'decision-score-context');
         scoreContext.append(node('p', 'decision-score-asof', bottom.asof ? '评分截至 ' + bottom.asof : '尚无对应日期的评分记录'));
         if (bottom.stale) scoreContext.append(pill('旧评分 · 待更新', 'amber'));
-        if (finite(bottom.delta) && bottom.previousAsOf) {
+        if (!bottom.gate && finite(bottom.delta) && bottom.previousAsOf) {
           scoreContext.append(node('p', 'decision-score-delta', '较 ' + bottom.previousAsOf + ' ' + (bottom.delta > 0 ? '+' : '') + number(bottom.delta) + ' 分'));
         }
+        if (bottom.gate) scoreContext.append(node('p', 'decision-score-gate-detail', bottom.gate.detail));
         scoreOverview.append(scoreFigure, scoreContext);
         scoreCard.append(scoreOverview);
         if (bottom.scheme) scoreCard.append(node('p', 'decision-scheme', bottom.scheme));

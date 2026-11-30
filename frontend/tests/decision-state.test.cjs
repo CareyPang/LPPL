@@ -448,3 +448,31 @@ test('a stock without a published bottom score says stocks are not scored instea
     assert.equal(state.bottom.label, '个股无底分');
   } else assert.fail('fixture still carries a bottom score: ' + JSON.stringify([state.bottom.score, state.bottom.status]));
 });
+
+test('a zero score says why: valuation below the registered gate', () => {
+  const input = setup(); score(input, 0, { valuation: 0.22, clearing: 1 });
+  const state = Decision.build(input);
+  assert.equal(state.bottom.score, 0);
+  assert.equal(state.bottom.gate.id, 'valuation_gate');
+  assert.equal(state.bottom.label, '估值未达门槛');
+  assert.match(state.bottom.gate.detail, /估值项 0\.22（门槛 0\.30） · 回撤项 1\.00/);
+  assert.match(state.conclusion.detail, /底部：估值未达门槛。估值项 0\.22/);
+});
+
+test('a zero score says why: index is not in a pullback, so it is not scored', () => {
+  const input = setup();
+  const frame = input.history.frames.at(-1);
+  delete frame.bottom_factors;
+  Object.assign(frame, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.092 });
+  const state = Decision.build(input);
+  assert.equal(state.bottom.gate.id, 'not_in_pullback');
+  assert.equal(state.bottom.label, '未回落，不评分');
+  assert.match(state.bottom.gate.detail, /距 52 周高点 -9\.2%/);
+});
+
+test('scores above the gate and non-zero scores keep the plain number', () => {
+  const input = setup(); score(input, 47);
+  assert.equal(Decision.build(input).bottom.gate, null);
+  const zero = setup(); score(zero, 0, { valuation: 0.4, clearing: 0 });
+  assert.equal(Decision.build(zero).bottom.gate, null);
+});

@@ -109,6 +109,29 @@
       medianDrawdown50w: number(s.median_post_min_50w), label: '50周后上涨比例',
       detail: n + '个事件已有50周结果；按信号周收盘与50周后收盘比较。历史汇总，不参与本次结论。' };
   }
+  // 已登记的底分 V2 规则（research/eval/bottom_dashboard.py 的 BOTTOM_VALUATION_MIN）：
+  // 估值分项低于 0.30 时底分记 0。这里只用它区分“记 0 的原因”，不重算分数。
+  var VALUATION_MIN = 0.30;
+  // 分数为 0 时说明原因：没进入回落（不评分）、估值没过门槛（记 0）。其余情况返回 null，照常显示分数。
+  function scoreGate(record, factors, score) {
+    if (!record || score !== 0) return null;
+    var valuation = unit(factors.valuation), clearing = unit(factors.clearing);
+    if (valuation != null && valuation < VALUATION_MIN) {
+      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛',
+        detail: '估值项 ' + valuation.toFixed(2) + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）' +
+          (clearing == null ? '' : ' · 回撤项 ' + clearing.toFixed(2)) + '。估值项低于门槛时底分不计。' };
+    }
+    if (record.phase === 'top' && !own(record, 'bottom_factors')) {
+      var dd = number(record.dd_52w);
+      if (dd != null && dd > -0.12) {
+        return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落',
+          detail: '距 52 周高点 ' + (dd * 100).toFixed(1) + '%，回撤不到 12%，不进入底分评分。' };
+      }
+      return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分',
+        detail: '当周有 6–12 月顶部区间，不进入底分评分。' };
+    }
+    return null;
+  }
   function bottomState(raw, history, context, symbol, cutoff, historical, invalid, modelStale) {
     var allowed = !invalid && cutoff, entries = allowed ? frameEntries(history, cutoff) : [];
     var rawDate = date(raw.asof), record = null, source = '';
@@ -134,9 +157,11 @@
       versionDifferences(effectiveVersions(record, history), prior, history).length === 0 &&
       scheme.id !== 'unspecified' && factorScheme(prior.bottom_factors || {}, context, symbol).id === scheme.id;
     var label = ({ missing: context.assetType === 'stock' ? '个股无底分' : '底分未覆盖', neutral: '底部条件不足', candidate: '底部条件分达标' })[status];
+    var gate = scoreGate(record, factors, score);
+    if (gate && status === 'neutral') label = gate.label;
     if (versionMismatch) label = record ? '已发布底分 · 历史评分版本不符' : '评分记录版本不符';
     return { score: score, asof: scoreDate, stale: !!record && (!historical && (scoreDate < cutoff || modelStale)), status: status,
-      label: label, notScored: status === 'missing' && context.assetType === 'stock' && !versionMismatch,
+      label: label, gate: gate, notScored: status === 'missing' && context.assetType === 'stock' && !versionMismatch,
       tone: status === 'candidate' ? 'blue' : 'gray',
       components: components(factors, scheme), scheme: scheme.label, schemeId: scheme.id,
       delta: comparable ? score - scoreOf(prior) : null, previousAsOf: prior ? prior.asof : '',
@@ -237,7 +262,7 @@
     }
     // 先讲顶部，再讲底部：没有顶部区间时标题写顶部状态，底分情况放在说明里。
     if (bottom.score < 60) return result('neutral', 'gray', top.label,
-      '顶部：' + top.detail + ' 底部：底分低于 60 分，估值或回撤深度未达到门槛。',
+      '顶部：' + top.detail + ' 底部：' + (bottom.gate ? bottom.gate.label + '。' + bottom.gate.detail : '底分低于 60 分，估值或回撤深度未达到门槛。'),
       '跟踪下一期结果是否出现顶部聚类；底部看底分是否达到 60 分。');
     return result('bottom_probe', 'green', '底部条件满足',
       // 回放某个历史截止日时不引用之后才有的检验结果。

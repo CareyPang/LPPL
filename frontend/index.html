@@ -1757,7 +1757,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
         const sc = s[s.length - 1] >= s[0] ? 'var(--up)' : 'var(--dn)';
         const a = D._action;
         const tag = a
-          ? `<span class="tk-tag" data-tone="${E(a.tone)}" title="${E(a.positionLabel + ' · ' + a.positionText)}">${a.tier === 'top_risk' ? '区间提醒' : a.score != null ? ('底分 ' + a.score + (a.scoreStale ? '·旧档' : '')) : '未覆盖'}</span>`
+          ? `<span class="tk-tag" data-tone="${E(a.tone)}" title="${E(a.scoreGate && a.tier !== 'top_risk' ? '底分：' + a.scoreGate.label + '。' + a.scoreGate.detail : a.positionLabel + ' · ' + a.positionText)}">${a.tier === 'top_risk' ? '区间提醒' : a.score != null ? ((a.scoreGate ? a.scoreGate.short : '底分 ' + a.score) + (a.scoreStale ? '·旧档' : '')) : '未覆盖'}</span>`
           : '';
         return `<button class="tk" type="button" data-c="${E(D.name)}" aria-current="false" title="${E(D.name)} · ${q.date}${a ? ' · ' + a.shortBadge : ''}"><span class="tk-n">${star ? '<span class="tk-star" aria-label="自选">★</span>' : ''}${E(D.name)}</span><svg class="tk-s" viewBox="0 0 ${sw} ${sh}" aria-hidden="true"><path d="${sp}" stroke="${sc}"/></svg><span class="tk-v ${cls}">${U.px(q.close)} ${U.sp(ch, 2)}</span>${tag}</button>`;
       }
