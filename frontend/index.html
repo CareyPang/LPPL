@@ -1597,7 +1597,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       },
       {
         badge: 'descriptive',
-        lead: (view.bottom.label || '底部条件暂未覆盖') + '。' + (view.cooling.detail || ''),
+        lead: (view.bottom.label || '底部条件暂未覆盖') + (view.bottom.stale ? '（旧评分' + (view.bottom.asof ? '，截至 ' + view.bottom.asof : '') + '，待更新）' : '') + '。' + (view.cooling.detail || ''),
         rows: coolRows,
       },
       {
