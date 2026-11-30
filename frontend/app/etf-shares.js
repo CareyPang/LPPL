@@ -111,7 +111,8 @@
     });
     c.strokeStyle = '#1f5fd6'; c.lineWidth = 1.6; c.stroke();
     c.fillStyle = '#6a6d78'; c.textBaseline = 'alphabetic';
-    var n = Math.min(5, rows.length), seen = {};
+    /* 每个日期标签约 66px 宽，窄屏按可用宽度减少标签数，避免互相压住 */
+    var n = Math.min(5, rows.length, Math.max(2, Math.floor(pw / 78))), seen = {};
     for (var k = 0; k < n; k++) {
       var i = n > 1 ? Math.round(k * (rows.length - 1) / (n - 1)) : 0;
       if (seen[i]) continue; seen[i] = 1;
