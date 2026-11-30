@@ -448,3 +448,49 @@ test('a stock without a published bottom score says stocks are not scored instea
     assert.equal(state.bottom.label, '个股无底分');
   } else assert.fail('fixture still carries a bottom score: ' + JSON.stringify([state.bottom.score, state.bottom.status]));
 });
+
+test('a zero score says why: valuation below the registered gate', () => {
+  const input = setup(); score(input, 0, { valuation: 0.22, clearing: 1 });
+  const state = Decision.build(input);
+  assert.equal(state.bottom.score, 0);
+  assert.equal(state.bottom.gate.id, 'valuation_gate');
+  assert.equal(state.bottom.label, '估值未达门槛');
+  assert.match(state.bottom.gate.detail, /估值项 0\.22（门槛 0\.30） · 回撤项 1\.00/);
+  assert.match(state.conclusion.detail, /底部：估值未达门槛。估值项 0\.22/);
+});
+
+test('a zero score says why: index is not in a pullback, so it is not scored', () => {
+  const input = setup();
+  const frame = input.history.frames.at(-1);
+  delete frame.bottom_factors;
+  Object.assign(frame, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.092 });
+  const state = Decision.build(input);
+  assert.equal(state.bottom.gate.id, 'not_in_pullback');
+  assert.equal(state.bottom.label, '未回落，不评分');
+  assert.match(state.bottom.gate.detail, /距 52 周高点 -9\.2%/);
+});
+
+test('scores above the gate and non-zero scores keep the plain number', () => {
+  const input = setup(); score(input, 47);
+  assert.equal(Decision.build(input).bottom.gate, null);
+  const zero = setup(); score(zero, 0, { valuation: 0.4, clearing: 0 });
+  assert.equal(Decision.build(zero).bottom.gate, null);
+});
+
+test('a valuation published as 0.30 after rounding still reports the gate without a misleading number', () => {
+  const input = setup(); score(input, 0, { valuation: 0.3, clearing: 0.5 });
+  const gate = Decision.build(input).bottom.gate;
+  assert.equal(gate.id, 'valuation_gate');
+  assert.match(gate.detail, /^估值项略低于门槛 0\.30 · 回撤项 0\.50/);
+});
+
+test('phase=top is a top interval only when the frame carries a 6-12m window, whatever dd_52w rounds to', () => {
+  const shallow = setup(), f1 = shallow.history.frames.at(-1);
+  delete f1.bottom_factors;
+  Object.assign(f1, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.12 });
+  assert.equal(Decision.build(shallow).bottom.gate.id, 'not_in_pullback');
+  const topped = setup(), f2 = topped.history.frames.at(-1);
+  delete f2.bottom_factors;
+  Object.assign(f2, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.05, w: { '6-12m': ['2026-12-01', '2027-02-01'] } });
+  assert.equal(Decision.build(topped).bottom.gate.id, 'top_interval');
+});

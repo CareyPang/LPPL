@@ -163,7 +163,7 @@ function renderRadar(L){
 }
 function actionMarkup(act, historyStatus){
  if(!act)return historyStatus==='loading'?'<div class="act-strip" data-tone="gray"><span class="act-meta">底部条件独立读取中，行情可先查看</span></div>':'';
- return `<div class="act-strip" data-tone="${E(act.tone)}"><span class="act-pos">${E(act.glyph)} ${E(act.positionLabel)}${act.positionText?' · '+E(act.positionText):''}</span><span class="act-meta">${act.score!=null?'底部条件 '+act.score+'/100 · '+E(act.scoreAsOf)+(act.scoreStale?' 待更新':'')+' · ':''}${E(act.canBuyLabel)}</span></div>`;
+ return `<div class="act-strip" data-tone="${E(act.tone)}"><span class="act-pos">${E(act.glyph)} ${E(act.positionLabel)}${act.positionText?' · '+E(act.positionText):''}</span><span class="act-meta">${act.score!=null?(act.scoreGate?'底分：'+E(act.scoreGate.label):'底部条件 '+act.score+'/100')+' · '+E(act.scoreAsOf)+(act.scoreStale?' 待更新':'')+' · ':''}${E(act.canBuyLabel)}</span></div>`;
 }
 function updateDecisionRow(row){
  if(!IDXROWS)return;

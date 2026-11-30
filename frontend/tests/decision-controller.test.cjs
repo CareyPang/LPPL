@@ -70,3 +70,12 @@ test('historical frame retains only its sealed score and cooling fields', () => 
   assert.equal(empty.raw.fco_neg_intensity, undefined);
   assert.equal(empty.raw.cooling_state, undefined);
 });
+
+test('packed replay frames keep phase, drawdown and the 6-12m window so a zero score can state its reason', () => {
+  const frame = { asof: '2026-11-27', fco_neg_intensity: 0, phase: 'top', dd_52w: -0.092, w: {} };
+  const packed = Reader.packedFrame({ symbol: 'sh000016', frames: [frame] }, frame,
+    { code: 'sh000016', asof: '2026-11-27', name: '上证50' }, [], '上证50');
+  assert.equal(packed.raw.phase, 'top');
+  assert.equal(packed.raw.dd_52w, -0.092);
+  assert.deepEqual(packed.raw.w, {});
+});

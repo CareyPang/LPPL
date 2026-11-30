@@ -111,6 +111,7 @@
     const glyph = ({ red: '🔴', amber: '🟡', green: '🟢', emerald: '🟢', blue: '🔵', gray: '⚪' })[tone] || '•';
     return { tier, tone, glyph, score: b.score == null ? null : b.score,
       scoreAsOf: b.asof || '', scoreStale: !!b.stale,
+      scoreGate: b.gate ? { id: b.gate.id, label: b.gate.label, short: b.gate.short, detail: b.gate.detail } : null,
       positionLabel: c.title, positionText: b.stale ? '底分待更新' : top.status === 'active' ? '查看时间区间' : '',
       canBuy: c.status === 'bottom_probe', canBuyLabel: c.next || c.detail || '',
       shortBadge: c.title, targetPct: null, vehicle: c.next || '', reason: c.detail || '',
