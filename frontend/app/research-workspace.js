@@ -192,7 +192,7 @@
     const savedReplay = replaying && inspectRecord?.asset?.id === asset.id && inspectRecord.asof === replayRequest.asof;
     const s = savedReplay ? inspectRecord : replaying ? Core.summarize(asset, null, replayRequest.asof + 'T00:00:00.000Z')
       : inspectRecord?.asset?.id === asset.id ? inspectRecord : summaryOf(asset);
-    $('detail-kind').textContent = inspectRecord ? 'SAVED OBSERVATION · 本机历史记录' : 'RESEARCH DESK · 当前结果';
+    $('detail-kind').textContent = inspectRecord ? '本机历史记录' : '当前结果';
     $('detail-heading').textContent = asset.name;
     $('detail-code').textContent = identity(asset);
     const incomplete = s.coverage.filter(c => !c.computed).length;
