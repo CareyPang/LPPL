@@ -86,3 +86,9 @@ test('scale picker shows the two primary scales and folds the rest into 更多�
   // 焦点在展开按钮上时方向键不切换尺度
   assert.match(html, /if \(current < 0\) return;/);
 });
+
+test('cluster list always shows the two primary scales and folds other scales that have no interval', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /if \(PRIMARY_SCALES\.includes\(scale\) \|\| hasCluster\) kv\.push\(\[SCN\[scale\], value, ''\]\);/);
+  assert.match(html, /kv\.push\(\['其余尺度', foldedScales\.join\('、'\)/);
+});
