@@ -179,6 +179,7 @@ td.r, th.r { text-align: right; }
 .news-filter button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
 .news-new-items { position: sticky; top: 8px; z-index: 5; display: block; margin: var(--s2) 0; padding: 8px 14px; border: 1px solid var(--blue); border-radius: 999px; background: var(--surface); color: var(--blue); font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 2px 10px #0002; }
 .news-grid > section { min-width: 0; }
+.news-more { display: block; margin: var(--s2) auto 0; }
 .news-list { display: grid; gap: var(--s2); min-width: 0; }
 .news-item a { display: block; overflow-wrap: anywhere; }
 .news-item b { overflow-wrap: anywhere; }
@@ -607,13 +608,22 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     }
   });
 
+  /* 数据文件里的时间戳是 UTC，页面统一按北京时间写 */
+  function bjStamp(value) {
+    const date = new Date(value || '');
+    if (!Number.isFinite(date.getTime())) return '';
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(date).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} 北京时间`;
+  }
   function srcLine(names) {
     const S = (M && M.sources) || {};
     const metas = names.map((n) => S[n]).filter(Boolean);
     if (!metas.length) return '';
     const m = metas[0];
     const host = m.url_host || m.provider || '';
-    const fetched = m.fetched_at ? String(m.fetched_at).replace('T', ' ').slice(0, 16) + ' UTC' : '';
+    const fetched = bjStamp(m.fetched_at);
     return E([host, fetched].filter(Boolean).join(' · '));
   }
   function failMsg(names) {
@@ -1021,9 +1031,14 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       if (ymd === bjParts(yd).year + '-' + bjParts(yd).month + '-' + bjParts(yd).day) return `昨天 · ${md}`;
       return `${y}年${md}`;
     };
+    const NEWS_FOLD = 20;
     const feed = (rows, filter, watchlist, watchOnly) => {
       const now = Date.now(), tp = bjParts(new Date(now)), todayYmd = `${tp.year}-${tp.month}-${tp.day}`;
-      const shown = LPPLNewsFeed.dedupe(rows, filter, watchlist, watchOnly).slice(0, 80);
+      const all = LPPLNewsFeed.dedupe(rows, filter, watchlist, watchOnly).slice(0, 80);
+      const shown = newsRefreshState && newsRefreshState.expanded ? all : all.slice(0, NEWS_FOLD);
+      const more = all.length > shown.length
+        ? `<button type="button" class="chip news-more" data-news-more>展开其余 ${all.length - shown.length} 条</button>`
+        : (all.length > NEWS_FOLD ? '<button type="button" class="chip news-more" data-news-more>收起</button>' : '');
       const newItems = state.newCount
         ? `<button type="button" class="news-new-items" data-load-news aria-live="polite">有 ${state.newCount} 条新快讯，点击加载</button>`
         : '';
@@ -1041,7 +1056,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         const title = /^https?:\/\//i.test(r.url) ? `<a href="${E(r.url)}" target="_blank" rel="noreferrer">${E(r.title)}</a>` : `<b>${E(r.title)}</b>`;
         html += `<article class="news-card" data-news-key="${E(LPPLNewsFeed.key(r, r.k))}"><div class="news-meta">${r.ks.map((k) => `<span class="news-src ${k}">${SRC[k]}</span>`).join('')}<span class="m">${hm}</span><span class="news-rel">${E(relTime(r.d, now))}</span></div>${title}</article>`;
       }
-      return directoryStatus + newItems + chips + `<div class="news-feed">${html}</div>`;
+      return directoryStatus + newItems + chips + `<div class="news-feed">${html}</div>` + more;
     };
     if (newsRefreshState) {
       newsRefreshState.render();
@@ -1105,6 +1120,12 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     state.render = render;
     $('news-body').addEventListener('click', (ev) => {
       if (ev.target.closest('[data-retry-news]')) { refresh(true); return; }
+      if (ev.target.closest('[data-news-more]')) {
+        state.expanded = !state.expanded;
+        render();
+        if (!state.expanded) $('h-news').scrollIntoView({ block: 'start' });
+        return;
+      }
       if (ev.target.closest('[data-retry-stock-directory]')) { loadStockDirectory(); return; }
       if (ev.target.closest('[data-load-news]')) {
         const cards = Array.from($('news-body').querySelectorAll('.news-card[data-news-key]'));
@@ -1540,7 +1561,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
   }
 
   function renderAll() {
-    $('asof').textContent = '截止 ' + (M.asof || '—') + ' · 生成 ' + String(M.generated_at || '').replace('T', ' ').slice(0, 16) + ' UTC';
+    $('asof').textContent = '截止 ' + (M.asof || '—') + ' · 生成 ' + (bjStamp(M.generated_at) || '—');
     for (const fn of [renderBoard, renderLimit, renderSentiment, renderLadder, renderStrength, renderThemes, renderHot, renderLHB, renderNews, renderNB, renderMargin, renderVal]) {
       try { fn(); } catch (e) { console.error(e); }
     }
@@ -1689,7 +1710,13 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         [summaryQuoteResult?.reason, publishedIndexReason].find(Boolean) || 'unavailable',
     );
     $('index-performance-body').innerHTML = summaryIndexSelection.rows.length
-      ? `<p class="note">${summaryIndexSelection.rows.map((row) => `<span class="${row.change.startsWith('-') ? 'dn' : 'up'}">${E(row.name)} ${E(row.change)}</span>`).join(' · ')} · ${summaryIndexSelection.source === 'published' ? '已发布日线收盘' : '行情仅作描述'}。</p>`
+      ? (() => {
+        /* 各指数收盘日相同时只写一次日期 */
+        const tails = summaryIndexSelection.rows.map((row) => (/（收盘 (\d{4}-\d{2}-\d{2})）$/.exec(row.change) || [])[1] || '');
+        const day = tails[0] && tails.every((d) => d === tails[0]) ? tails[0] : '';
+        const text = (row) => (day ? row.change.replace(/（收盘 \d{4}-\d{2}-\d{2}）$/, '') : row.change);
+        return `<p class="note">${summaryIndexSelection.rows.map((row) => `<span class="${row.change.startsWith('-') ? 'dn' : 'up'}">${E(row.name)} ${E(text(row))}</span>`).join(' · ')} · ${summaryIndexSelection.source === 'published' ? (day ? E(day) + ' ' : '') + '已发布日线收盘' : (day ? E(day) + ' 收盘 · ' : '') + '行情仅作描述'}。</p>`;
+      })()
       : statusMarkup(summaryIndexSelection.reason, '指数表现', 'data-retry-summary="index"');
   }
   function renderModelRanges() {
