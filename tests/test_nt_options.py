@@ -24,7 +24,7 @@ class _Response:
 
 def _fake_get(chains, spot_day=ASOF, spot=4.0):
     """chains: {月份 YYMM: [(行权价, 认购持仓, 认沽持仓, 认购价, 认沽价, 行情日)]}"""
-    expire = {"2612": "2026-12-23", "2701": "2027-01-27"}
+    expire = {"2612": "2026-12-23", "2701": "2027-01-27", "2703": "2027-03-24"}
 
     def line(name, fields):
         return f'var hq_str_{name}="{",".join(fields)}";'
@@ -103,3 +103,11 @@ def test_stale_quotes_are_not_recorded_and_previous_reading_is_kept():
     assert out["asof"] == "2026-11-30" and "510300" in out["error"]
     out = nt_options.update(ASOF, None, _fake_get({"2612": [(4.0, 50, 40, 0.07, 0.06, ASOF)]}, spot_day="2026-11-30"), ITEM)
     assert out["underlyings"] == [] and out["asof"] is None and "现价行情日" in out["error"]
+
+
+def test_month_expiring_today_does_not_use_up_a_slot():
+    day = "2026-12-23"
+    chains = {"2612": [(4.0, 50, 40, 0.07, 0.06, day)], "2701": [(4.0, 5, 4, 0.11, 0.10, day)],
+              "2703": [(4.0, 3, 2, 0.15, 0.14, day)]}
+    out = nt_options.update(day, None, _fake_get(chains, spot_day=day), ITEM)
+    assert [e["month"] for e in out["underlyings"][0]["expiries"]] == ["2027-01", "2027-03"]

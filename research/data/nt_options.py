@@ -116,9 +116,11 @@ def fetch_underlying(item: dict, asof: str, get) -> dict:
         raise ValueError(f"{item['code']} 现价行情日不是 {asof}")
     spot = float(spot_fields[3])
     data = get(API_URL.format(method="getStockName"), params={"exchange": "null", "cate": item["name"]}).json()
-    months = [m.replace("-", "") for m in data["result"]["data"]["contractMonth"][1:]][:MONTHS]
+    months = [m.replace("-", "") for m in data["result"]["data"]["contractMonth"][1:]]
     expiries = []
     for month in months:
+        if len(expiries) == MONTHS:
+            break
         label = f"{month[:4]}-{month[4:]}"
         remain = get(API_URL.format(method="getRemainderDay"), params={"date": label}).json()["result"]["data"]
         if not str(remain.get("expireDay", "")).startswith(label):
