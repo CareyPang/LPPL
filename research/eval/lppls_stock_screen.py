@@ -230,13 +230,17 @@ def load_cn(dirs: list[Path]):
 
 
 def prepare_us(frame: pd.DataFrame, code: str) -> pd.DataFrame | None:
-    """新浪美股日线（lppls_stock_screen_fetch 的输出）；复权价有非正数或非有限值的整只剔除。"""
+    """新浪美股日线（lppls_stock_screen_fetch 的输出）；复权价从第一个非正数或非有限值起截掉，之前的照用。"""
     f = frame[frame.close > 0].drop_duplicates("date").sort_values("date").reset_index(drop=True)
-    if f.empty or not np.isfinite(f.adj).all() or (f.adj <= 0).any():
+    bad = ~np.isfinite(f.adj.to_numpy()) | (f.adj.to_numpy() <= 0)
+    if bad.any():
+        f = f.iloc[:int(bad.argmax())]
+    if f.empty:
         return None
     amount = f.amount.where(f.amount > 0, f.close * f.volume)
-    return pd.DataFrame({"date": f.date, "code": code, "adj": f.adj, "open_adj": f.open.where(f.open > 0, f.close) * f.adj / f.close,
-                         "raw": f.close, "amount": amount, "traded": True, "ok": True, "buyable": True})
+    has_open = f.open > 0
+    return pd.DataFrame({"date": f.date, "code": code, "adj": f.adj, "open_adj": f.open.where(has_open, f.close) * f.adj / f.close,
+                         "raw": f.close, "amount": amount, "traded": True, "ok": True, "buyable": has_open})
 
 
 def load_us(folder: Path):
@@ -261,7 +265,7 @@ def main() -> None:
     parser.add_argument("--market", choices=sorted(MARKETS), required=True)
     parser.add_argument("--segment", choices=sorted(SEGMENTS), required=True)
     parser.add_argument("--stocks", type=Path, nargs="+", required=True)
-    parser.add_argument("--index", type=Path, default=Path("web/mock/data/sh000001_bars.json"))
+    parser.add_argument("--index", type=Path, help="行情状态用的指数日线 JSON（dates、close）；A 股默认上证指数")
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--c", type=float)
     parser.add_argument("--procs", type=int, default=os.cpu_count())
@@ -297,7 +301,10 @@ def main() -> None:
     rows = picked.merge(fits, on=["date", "code"], how="inner")
     if len(rows) != len(picked):
         raise SystemExit(f"拟合未跑完：{len(rows)} / {len(picked)}")
-    bars = json.loads(args.index.read_text(encoding="utf-8"))
+    if args.index is None and args.market != "cn":
+        parser.error("港股、美股评分必须用 --index 给出恒生指数 / 标普 500 的日线")
+    index = args.index or Path("web/mock/data/sh000001_bars.json")
+    bars = json.loads(index.read_text(encoding="utf-8"))
     regime = regimes(pd.Series(bars["close"], index=bars["dates"], dtype=float))
     result = {"schema": "lppls_stock_screen_v1", "market": args.market, "segment": args.segment,
               "window": [rows.date.min(), rows.date.max()], "screened": int(len(rows)),

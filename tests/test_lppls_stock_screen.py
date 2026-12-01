@@ -88,7 +88,9 @@ def test_us_jump_inside_fit_window_is_excluded_but_older_jump_is_not():
     assert abs(clean.r60.iloc[0] - (_us_frame().adj.iloc[-1] / _us_frame().open_adj.iloc[-60] - 1)) < 1e-9
 
 
-def test_us_history_with_bad_adjusted_prices_is_dropped():
-    frame = pd.DataFrame({"date": ["2020-01-02", "2020-01-03"], "open": 1.0, "close": 1.0, "volume": 1.0,
-                          "amount": 0.0, "adj": [1.0, -2.0]})
-    assert screen.prepare_us(frame, "T") is None
+def test_us_bad_adjusted_price_only_cuts_what_follows():
+    frame = pd.DataFrame({"date": ["2020-01-02", "2020-01-03", "2020-01-06"], "open": [1.0, 0.0, 1.0], "close": 1.0,
+                          "volume": 1.0, "amount": 0.0, "adj": [1.0, 1.0, -2.0]})
+    kept = screen.prepare_us(frame, "T")
+    assert list(kept.date) == ["2020-01-02", "2020-01-03"] and list(kept.buyable) == [True, False]
+    assert screen.prepare_us(frame.assign(adj=-1.0), "T") is None
