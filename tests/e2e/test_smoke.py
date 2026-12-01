@@ -46,6 +46,7 @@ NAV_PAGES = (
     "index.html?code=sh000001",
     "stock.html",
     "market.html",
+    "alert.html",
     "backtest.html#view=bench",
     "tools.html",
     "chart.html?code=sh601838&scale=6-12m",
@@ -1776,10 +1777,10 @@ def test_backtest_sidebar_links_switch_views(page: Page) -> None:
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto(f"{BASE_URL}/backtest.html?sym=sh000001#view=strategy")
     bench = page.locator(
-        '.odn-sidebar .odn-side-link[href="backtest.html#view=bench"]'
+        '.odn-sidebar .odn-side-help a[href="backtest.html#view=bench"]'
     )
     strategy = page.locator(
-        '.odn-sidebar .odn-side-link[href="backtest.html#view=strategy"]'
+        '.odn-sidebar .odn-side-help a[href="backtest.html#view=strategy"]'
     )
     assert page.locator('.odn-sidebar a[href*="view=scenario"]').count() == 0
     bench.click()
@@ -1925,7 +1926,7 @@ def test_legacy_three_segment_hash_redirects_to_bench_view(page: Page) -> None:
     page.goto(f"{BASE_URL}/index.html?code=sh000001&asof=2007-10-12#p-bench")
     page.wait_for_url(re.compile(r"/backtest\.html\?sym=sh000001#view=bench$"))
     expect(page.locator("#bench-view")).to_be_visible()
-    expect(page.locator('.odn-sidebar .odn-side-link[href="backtest.html#view=bench"]')).to_have_attribute(
+    expect(page.locator('.odn-sidebar .odn-side-help a[href="backtest.html#view=bench"]')).to_have_attribute(
         "aria-current", "location"
     )
     assert not any(
@@ -1950,7 +1951,7 @@ def test_backtest_bench_loads_latest_fixture_without_replay_or_overflow(page: Pa
         re.search(r"/(?:replay|request)(?:/|$)", urlsplit(url).path, re.I)
         for _, url, _ in page._e2e_requests
     )
-    expect(page.locator('.odn-sidebar .odn-side-link[href="backtest.html#view=bench"]')).to_have_attribute(
+    expect(page.locator('.odn-sidebar .odn-side-help a[href="backtest.html#view=bench"]')).to_have_attribute(
         "aria-current", "location"
     )
     for width, height in ((1440, 900), (1024, 768), (390, 844)):

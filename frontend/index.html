@@ -1664,7 +1664,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       },
     ][planTab];
     const badgeHtml = window.CPEvidenceBadge ? window.CPEvidenceBadge.html(P.badge) : '';
-    const backtestLink = `<a href="backtest.html#view=bench">方法与证据 ›</a>`;
+    const backtestLink = `<a href="backtest.html#view=bench">三段验证 ›</a>`;
     const rowsHtml = `<ol class="pl-rows">` + P.rows.map((r) => `<li><b>${E(r[0])}</b><span>${E(r[1])}</span></li>`).join('') + '</ol>';
     $('plan').innerHTML = `<p class="pl-lead">${E(P.lead)} ${badgeHtml}</p>` +
       (planTab === 1 ? `<p><a class="decision-jump" href="#legacy-decision-panel">查看彩色底部条件面板</a></p><details class="legacy-raw-observations"><summary>展开冲击与环境原始观测</summary>${rowsHtml}</details>` : rowsHtml) +

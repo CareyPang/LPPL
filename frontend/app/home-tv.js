@@ -311,7 +311,7 @@
   /* ---------- 页面挂载 ---------- */
   function mount(win) {
     var doc = win.document;
-    if (!doc.body || !doc.body.classList.contains('home-tv')) return;
+    if (!doc.body || !doc.body.classList.contains('home-tv') || doc.body.classList.contains('alert-page')) return;
     var $ = function (id) { return doc.getElementById(id); };
     var reduce = win.matchMedia ? win.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
     pressFeel(doc, reduce);

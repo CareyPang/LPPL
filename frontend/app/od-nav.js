@@ -1,7 +1,7 @@
 /* 临界点 · 全站侧栏与页面导航（Open Design 维护）
    桌面侧栏提供五个任务入口，窄屏保留页面级导航条
    用法：在页面 <main> 之前放
-     <script src="app/od-nav.js" data-section="home|stock|terminal|chart|market|nt|backtest|tools"></script>
+     <script src="app/od-nav.js" data-section="home|stock|terminal|chart|market|nt|alert|backtest|tools"></script>
    页面可用以下标记把已有元素交给顶栏（元素本身与其脚本逻辑不变）：
      [data-od-sub]   其子元素移入第二层左侧（作为子页签）
      [data-od-tools] 其子元素移入第二层右侧（页面工具）
@@ -124,15 +124,19 @@
     { t: '标的目录', h: 'stock.html', page: 'stock' }
     ] },
     { k: 'market', t: '市场', h: 'market.html', sections: ['market', 'nt'], sub: MARKET_SUB },
-    { k: 'backtest', t: '方法与证据', h: 'backtest.html#view=bench', sections: ['backtest'], sub: [
-      { t: '三段验证', h: 'backtest.html#view=bench', key: 'bench' },
-      { t: '策略与冷却期', h: 'backtest.html#view=strategy', key: 'strategy' }
+    { k: 'alert', t: '预警', h: 'alert.html', sections: ['alert'], sub: [
+      { t: '当前顶部区间', h: 'alert.html#top', ids: ['top', 'new'] },
+      { t: '底分状态', h: 'alert.html#bottom', ids: ['bottom'] },
+      { t: '未来两周事件', h: 'alert.html#events', ids: ['events'] },
+      { t: '期权隐含波动范围', h: 'alert.html#options', ids: ['options', 'rules'] }
     ] },
     { k: 'tools', t: '工具', h: 'tools.html', sections: ['tools'], sub: [] }
   ];
   var SUB_MAX = 7; /* 子页签最多 7 项，其余收进「更多 ▾」 */
   var HELP = [
     { t: '用户指南', h: 'guide.html' },
+    { t: '三段验证', h: 'backtest.html#view=bench', key: 'bench' },
+    { t: '策略与冷却期', h: 'backtest.html#view=strategy', key: 'strategy' },
     { t: '研究仪表盘', h: 'lab/dashboard.html' },
     { t: '数据状态', h: 'market.html#s-fresh' }
   ];
@@ -254,6 +258,7 @@
   '.odn-side-help{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin-top:10px;padding-top:8px;border-top:1px solid #2a2a2a}' +
   '.odn-side-help a{padding:4px 6px;border-radius:6px;color:#8c8c8c;text-decoration:none;font-size:11px;white-space:nowrap}' +
   '.odn-side-help a:hover{background:#1f1f1f;color:#fff}' +
+  '.odn-side-help a[aria-current]{color:#fff;font-weight:600}.odn-sidebar-light .odn-side-help a[aria-current]{color:#131722}' +
   '.odn-sidebar-light{background:#fff;color:#131722;border-right-color:#e3e7ef}' +
   '.odn-sidebar-light .odn-side-brand i{background:#1f5fd6}' +
   '.odn-sidebar-light .odn-side-main:hover,.odn-sidebar-light .odn-side-main[aria-current=page]{background:#eaf1fd;color:#1f5fd6}' +
@@ -402,6 +407,7 @@
   HELP.forEach(function (item) {
     var a = el('a', '', esc(item.t));
     a.href = item.h;
+    if (item.key) sidebarLinks.push({ a: a, mainKey: '', ids: [], key: item.key, page: '' });
     sideHelp.appendChild(a);
   });
   sideFooter.appendChild(sideHelp);

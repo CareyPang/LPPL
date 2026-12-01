@@ -27,7 +27,7 @@ test('main navigation has the five user-task entries and their intended sections
       ['home', '首页'],
       ['stock', '标的'],
       ['market', '市场'],
-      ['backtest', '方法与证据'],
+      ['alert', '预警'],
       ['tools', '工具'],
     ],
   );
@@ -35,8 +35,11 @@ test('main navigation has the five user-task entries and their intended sections
   assert.match(main[1], /sections: \['market', 'nt'\]/);
   assert.match(main[1], /index\.html\?code=sh000001/);
   assert.doesNotMatch(main[1], /view=scenario|FCO 历史回测/);
-  assert.match(main[1], /backtest\.html#view=strategy/);
-  assert.match(main[1], /backtest\.html#view=bench/);
+  assert.match(main[1], /sections: \['alert'\]/);
+  assert.doesNotMatch(main[1], /backtest\.html/);
+  const help = nav.match(/var HELP = \[([\s\S]*?)\n  \];/);
+  assert.match(help[1], /backtest\.html#view=strategy/);
+  assert.match(help[1], /backtest\.html#view=bench/);
   assert.doesNotMatch(main[1], /chart\.html/);
 });
 
@@ -109,7 +112,7 @@ test('home navigation anchors and assistant context remain on the published page
   assert.match(index, /location\.hash !== '#p-bench'/);
   assert.match(index, /target\.searchParams\.set\('sym', symbol\)/);
   assert.match(index, /location\.replace\(target\.href\)/);
-  assert.match(index, /方法与证据 ›/);
+  assert.match(index, /三段验证 ›/);
   assert.match(index, /link\.href = 'backtest\.html#view=bench'/);
   assert.match(index, /appendEvidenceHelp\(\$\('vs'\)\)/);
   assert.match(index, /appendEvidenceHelp\(\$\('ph-tip'\)\)/);
