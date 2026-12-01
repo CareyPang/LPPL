@@ -230,7 +230,7 @@ def load_cn(dirs: list[Path]):
 
 
 def prepare_us(frame: pd.DataFrame, code: str) -> pd.DataFrame | None:
-    """新浪美股日线（lppls_stock_screen_fetch 的输出）；复权价从第一个非正数或非有限值起截掉，之前的照用。"""
+    """美股（新浪）或港股（Yahoo）取数脚本输出的日线；复权价从第一个非正数或非有限值起截掉，之前的照用。"""
     f = frame[frame.close > 0].drop_duplicates("date").sort_values("date").reset_index(drop=True)
     bad = ~np.isfinite(f.adj.to_numpy()) | (f.adj.to_numpy() <= 0)
     if bad.any():
@@ -277,8 +277,6 @@ def main() -> None:
 
         if lppls_scan.SIGN != MARKETS[args.market]["sign"]:
             raise SystemExit(f"{args.market} 须在 LPPLS_SIGN={MARKETS[args.market]['sign']} 下运行")
-        if args.market == "hk":
-            raise SystemExit("港股的数据源还没有定")
         frames, dropped = (list(load_cn(args.stocks)), 0) if args.market == "cn" else load_us(args.stocks[0])
         dates = pd.Index(sorted({d for f in frames for d in f.date[[0, len(f) - 1]]} | set(max(frames, key=len).date)))
         asofs = month_ends(dates, *SEGMENTS[args.segment])
