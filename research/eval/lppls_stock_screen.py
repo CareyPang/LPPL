@@ -22,6 +22,7 @@ MARKETS = {
 }
 HOLD, EXTRA_HOLDS, MIN_BARS, YEAR = 60, (20, 120), 500, 250
 DROP, RISE, CAP = 0.35, 0.50, 300
+JUMP = 0.40  # 美股：截止日前 500 根里有单日复权涨跌 ≥ 40% 的不进粗筛（复权因子漏记拆股）
 GRID_C, DEFAULT_C, TIE = (0.2, 0.35, 0.5), 0.5, 0.003
 SEED, DRAWS = 20261201, 2000
 SCALES = {"conf_6_12": (127, 252), "conf_12_24": (253, 504)}
@@ -62,6 +63,8 @@ def coarse(frame: pd.DataFrame, market: str, asofs: list[str]) -> pd.DataFrame:
     adj = bars.adj.to_numpy()
     high = bars.adj.rolling(YEAR, min_periods=YEAR).max().to_numpy()
     amount = bars.amount.rolling(cfg["amount_days"], min_periods=cfg["amount_days"]).mean().to_numpy()
+    move = bars.adj.pct_change().abs()
+    jump = move.rolling(MIN_BARS, min_periods=1).max().to_numpy() >= JUMP
     full = frame.reset_index(drop=True)
     where = pd.Series(full.index, index=full.date)
     rows = []
@@ -69,7 +72,7 @@ def coarse(frame: pd.DataFrame, market: str, asofs: list[str]) -> pd.DataFrame:
         day = bars.date[i]
         j = int(where[day]) + 1  # 买入日在全部日历行里的位置（含停牌行）
         row = {"date": day, "code": bars.code[i], "raw": bars.raw[i], "amount": amount[i],
-               "drop": adj[i] / high[i] - 1, "rise": adj[i] / adj[i - YEAR] - 1, "n_bars": i + 1,
+               "drop": adj[i] / high[i] - 1, "rise": adj[i] / adj[i - YEAR] - 1, "n_bars": i + 1, "jump": bool(jump[i]),
                "buyable": bool(j < len(full) and full.buyable[j])}
         if j < len(full):
             entry = full.open_adj[j]
@@ -79,6 +82,9 @@ def coarse(frame: pd.DataFrame, market: str, asofs: list[str]) -> pd.DataFrame:
                 last = min(hold, len(path)) if hold == HOLD else hold
                 row[f"r{hold}"] = path[last - 1] / entry - 1 if len(path) >= last else np.nan
             seg = path[:HOLD] / entry - 1
+            before = np.concatenate([[adj[i]], path[:HOLD - 1]])[:len(seg)]
+            steps = np.abs(path[:HOLD] / before - 1)
+            row["jump_ahead"] = bool((steps >= JUMP).any())
             row["worst_up"], row["worst_down"] = float(seg.max()), float(seg.min())
             row["short_window"] = bool(len(full) - j < HOLD)
         rows.append(row)
@@ -89,7 +95,7 @@ def screened(table: pd.DataFrame, market: str) -> pd.DataFrame:
     cfg = MARKETS[market]
     if market == "us":
         rank = table.groupby("date").amount.rank(ascending=False, method="first")
-        keep = (rank <= cfg["top"]) & (table.raw >= cfg["min_price"]) & (table.rise >= RISE)
+        keep = (rank <= cfg["top"]) & (table.raw >= cfg["min_price"]) & (table.rise >= RISE) & ~table.jump
     elif market == "hk":
         keep = (table.amount >= cfg["amount"]) & (table.rise >= RISE)
     else:
@@ -185,6 +191,8 @@ def summarise(rows: pd.DataFrame, market: str, c: float, regime: pd.Series, judg
             **{f"excess_hold{h}": float((side * (sig[f"r{h}"] - sig.date.map(control[f"r{h}"].median()))).mean()) - cfg["cost"]
                - cfg["borrow"] * h / YEAR for h in EXTRA_HOLDS},
         }
+    if len(sig) and "jump_ahead" in sig:
+        out["descriptive"]["without_jump_ahead"] = block(sig[~sig.jump_ahead.astype(bool)])
     if judge:
         live = [v for v in by_regime.values() if v["n"] >= 50]
         checks = {
@@ -221,6 +229,32 @@ def load_cn(dirs: list[Path]):
             yield prepare_cn(pd.concat(parts, ignore_index=True).drop_duplicates("date").sort_values("date"))
 
 
+def prepare_us(frame: pd.DataFrame, code: str) -> pd.DataFrame | None:
+    """新浪美股日线（lppls_stock_screen_fetch 的输出）；复权价有非正数或非有限值的整只剔除。"""
+    f = frame[frame.close > 0].drop_duplicates("date").sort_values("date").reset_index(drop=True)
+    if f.empty or not np.isfinite(f.adj).all() or (f.adj <= 0).any():
+        return None
+    amount = f.amount.where(f.amount > 0, f.close * f.volume)
+    return pd.DataFrame({"date": f.date, "code": code, "adj": f.adj, "open_adj": f.open.where(f.open > 0, f.close) * f.adj / f.close,
+                         "raw": f.close, "amount": amount, "traded": True, "ok": True, "buyable": True})
+
+
+def load_us(folder: Path):
+    """返回 (frames, 剔除数)。"""
+    frames, dropped = [], 0
+    for path in sorted(folder.glob("*.csv")):
+        raw = pd.read_csv(path, dtype={"date": str})
+        if len(raw) < MIN_BARS:
+            dropped += 1
+            continue
+        frame = prepare_us(raw, path.stem)
+        if frame is None or len(frame) < MIN_BARS:
+            dropped += 1
+        else:
+            frames.append(frame)
+    return frames, dropped
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=("fit", "score"))
@@ -239,9 +273,9 @@ def main() -> None:
 
         if lppls_scan.SIGN != MARKETS[args.market]["sign"]:
             raise SystemExit(f"{args.market} 须在 LPPLS_SIGN={MARKETS[args.market]['sign']} 下运行")
-        if args.market != "cn":
-            raise SystemExit("港股、美股的取数还没有实现")
-        frames = list(load_cn(args.stocks))
+        if args.market == "hk":
+            raise SystemExit("港股的数据源还没有定")
+        frames, dropped = (list(load_cn(args.stocks)), 0) if args.market == "cn" else load_us(args.stocks[0])
         dates = pd.Index(sorted({d for f in frames for d in f.date[[0, len(f) - 1]]} | set(max(frames, key=len).date)))
         asofs = month_ends(dates, *SEGMENTS[args.segment])
         table = pd.concat([coarse(f, args.market, asofs) for f in frames], ignore_index=True)
@@ -250,7 +284,9 @@ def main() -> None:
         codes = set(picked.code)
         series = {f.code.iloc[0]: pd.Series(np.log(f.adj[f.traded].to_numpy()), index=pd.DatetimeIndex(f.date[f.traded]))
                   for f in frames if f.code.iloc[0] in codes}
-        print(json.dumps({"asofs": len(asofs), "fits": len(picked)}), flush=True)
+        jumpy = int(table.jump.sum()) if "jump" in table else 0
+        print(json.dumps({"asofs": len(asofs), "fits": len(picked), "stocks": len(frames), "dropped_stocks": dropped,
+                          "dropped_jump_rows": jumpy}), flush=True)
         run_fits(picked, series, work / "fits", args.procs)
         return
     dev = args.segment == "dev"

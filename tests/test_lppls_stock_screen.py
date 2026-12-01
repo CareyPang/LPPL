@@ -65,3 +65,30 @@ def test_choose_keeps_default_when_close_and_skips_thin_grids():
     assert screen.choose([r(0.2, 900, 0.012), r(0.35, 500, 0.011), r(0.5, 300, 0.010)])["c"] == 0.5
     assert screen.choose([r(0.2, 900, 0.03), r(0.35, 500, 0.011), r(0.5, 300, 0.010)])["c"] == 0.2
     assert screen.choose([r(0.2, 900, 0.01), r(0.35, 150, 0.09), r(0.5, 100, 0.02)])["c"] == 0.2
+
+
+def _us_frame(n=700, split_at=None):
+    dates = pd.bdate_range("2012-01-02", periods=n).strftime("%Y-%m-%d")
+    close = 10 * np.exp(np.linspace(0, 2, n))
+    adj = close.copy()
+    if split_at is not None:
+        adj[split_at:] = adj[split_at:] / 2
+    return screen.prepare_us(pd.DataFrame({"date": dates, "open": close, "close": close, "volume": 1e6,
+                                           "amount": close * 1e6, "adj": adj}), "T")
+
+
+def test_us_jump_inside_fit_window_is_excluded_but_older_jump_is_not():
+    asof = _us_frame().date.iloc[-61]
+    clean = screen.coarse(_us_frame(), "us", [asof])
+    recent = screen.coarse(_us_frame(split_at=400), "us", [asof])
+    old = screen.coarse(_us_frame(split_at=100), "us", [asof])
+    assert not clean.jump.iloc[0] and recent.jump.iloc[0] and not old.jump.iloc[0]
+    assert screen.screened(recent, "us").empty and len(screen.screened(clean, "us")) == 1
+    assert not clean.jump_ahead.iloc[0]
+    assert abs(clean.r60.iloc[0] - (_us_frame().adj.iloc[-1] / _us_frame().open_adj.iloc[-60] - 1)) < 1e-9
+
+
+def test_us_history_with_bad_adjusted_prices_is_dropped():
+    frame = pd.DataFrame({"date": ["2020-01-02", "2020-01-03"], "open": 1.0, "close": 1.0, "volume": 1.0,
+                          "amount": 0.0, "adj": [1.0, -2.0]})
+    assert screen.prepare_us(frame, "T") is None
