@@ -15,9 +15,12 @@
     return (d > 0 ? '+' : '') + d.toFixed(1) + '%';
   };
 
-  function find(options, sym) {
+  /* asof：页面正在看的日期；给了就只返回不晚于它的读数 */
+  function find(options, sym, asof) {
     var list = (options && options.underlyings) || [];
-    for (var i = 0; i < list.length; i++) if (list[i].index === sym) return list[i];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].index === sym) return asof && !(list[i].asof <= asof) ? null : list[i];
+    }
     return null;
   }
 
@@ -41,8 +44,8 @@
       }).join('') + '</div>';
   }
 
-  /* u：一个标的；which：到期月份序号 */
-  function html(u, which) {
+  /* u：一个标的；which：到期月份序号；band：行权价离现价的取值范围（小数） */
+  function html(u, which, band) {
     if (!u || !u.expiries || !u.expiries.length) return '';
     var i = Math.min(Math.max(which || 0, 0), u.expiries.length - 1), e = u.expiries[i];
     var tabs = u.expiries.length > 1 ? '<div class="opt-tabs" role="tablist" aria-label="到期月份">' + u.expiries.map(function (x, k) {
@@ -59,7 +62,8 @@
       li('平值隐含波动率（年化）', num(e.atm_iv) ? (e.atm_iv * 100).toFixed(1) + '%' : '—') +
       li('期权价格对应的到期前涨跌范围', range) +
       '</ul>' + bars(e, u.spot) +
-      '<p class="ph-tip">行权价是 ETF 价格，括号里是离现价的距离，指数可按同样的百分比换算。涨跌范围是把隐含波动率按剩余天数折算的一倍标准差，反映期权价格里包含的波动幅度，不含方向。持仓只说明合约集中在哪里，看不到买卖双方是谁。</p>';
+      '<p class="ph-tip">行权价是 ETF 价格，括号里是离现价的距离，指数可按同样的百分比换算。涨跌范围是把隐含波动率按剩余天数折算的一倍标准差，反映期权价格里包含的波动幅度，不含方向。持仓只说明合约集中在哪里，看不到买卖双方是谁。' +
+      (num(band) ? '上面的行权价和分布图只取现价上下 ' + Math.round(band * 100) + '% 以内，持仓比按全部合约算。' : '') + '</p>';
   }
 
   return { find: find, html: html };
