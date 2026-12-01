@@ -1,12 +1,12 @@
 {
   "asof": "2026-11-30",
-  "generated": "2026-11-30T21:43:11.593936+00:00",
+  "generated": "2026-12-01T00:05:57.645273+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
     "candidate_count": 292,
-    "available_count": 292,
-    "missing": 8,
+    "available_count": 287,
+    "missing": 13,
     "missing_codes": [
       {
         "code": "920092",
@@ -47,14 +47,39 @@
         "code": "001381",
         "name": "皇冠新材",
         "error": "部分区间缺少足够个股日线或对应基准日期"
+      },
+      {
+        "code": "000678",
+        "name": "襄阳轴承",
+        "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz000678%2Cday%2C%2C%2C40%2Cqfq"
+      },
+      {
+        "code": "002086",
+        "name": "东方海洋",
+        "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002086%2Cday%2C%2C%2C40%2Cqfq"
+      },
+      {
+        "code": "002185",
+        "name": "华天科技",
+        "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002185%2Cday%2C%2C%2C40%2Cqfq"
+      },
+      {
+        "code": "301052",
+        "name": "果麦文化",
+        "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz301052%2Cday%2C%2C%2C40%2Cqfq"
+      },
+      {
+        "code": "002651",
+        "name": "利君股份",
+        "error": "HTTPError: 501 Server Error: Not Implemented for url: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz002651%2Cday%2C%2C%2C40%2Cqfq"
       }
     ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
     "candidate_count": 292,
-    "available_count": 292,
-    "near": 80,
+    "available_count": 287,
+    "near": 79,
     "triggered": 29,
     "stale_bar": 0
   },
@@ -621,8 +646,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney"
+        "hot_ths"
       ],
       "dev_3d": 22.388880168070347,
       "dev_10d": 20.012124735584027,
@@ -1155,9 +1179,9 @@
         "limit_pools_zt",
         "dragon_tiger"
       ],
-      "dev_3d": 40.481332567168124,
-      "dev_10d": 46.492142177772706,
-      "dev_30d": 64.44612347154495,
+      "dev_3d": 40.57377444267198,
+      "dev_10d": 46.59162621779605,
+      "dev_30d": 64.56306401234436,
       "thresholds": {
         "3d": {
           "up": 30.0,
@@ -1454,7 +1478,8 @@
       "last_bar_date": "2026-11-30",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 28.23322499509184,
       "dev_10d": 14.898109802759716,
@@ -1519,43 +1544,6 @@
         "remaining_pp": 2.1082382306165925
       },
       "remaining_pp": 2.1082382306165925,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002651",
-      "name": "利君股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-11-30",
-      "stale_bar": false,
-      "candidate_sources": [
-        "dragon_tiger"
-      ],
-      "dev_3d": 17.77202007513745,
-      "dev_10d": 34.764189752922526,
-      "dev_30d": 29.546695190082527,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 2.2279799248625487
-      },
-      "remaining_pp": 2.2279799248625487,
       "near": true,
       "triggered": false
     },
@@ -1752,7 +1740,8 @@
       "last_bar_date": "2026-11-30",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 17.55301950537309,
       "dev_10d": 8.177560439642662,
@@ -2008,6 +1997,45 @@
       "remaining_pp": 3.0644287846125984,
       "near": true,
       "triggered": false
+    },
+    {
+      "code": "600584",
+      "name": "长电科技",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-11-30",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 16.872333018177944,
+      "dev_10d": 12.538300861510955,
+      "dev_30d": 4.17490239325976,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 3.127666981822056
+      },
+      "remaining_pp": 3.127666981822056,
+      "near": true,
+      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -2015,7 +2043,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-11-30",
-    "file": "versions/abnormal/2026-11-30/20261130T214311Z_e797b1e9.json.gz",
-    "sha256": "e797b1e9a81c10c07c7d5a8453cd35fd460a9b69645e971b8aa62726026a051e"
+    "file": "versions/abnormal/2026-11-30/20261201T000557Z_0e786d29.json.gz",
+    "sha256": "0e786d2902930eaa8c1db4068cad31b2714c71bc65d825d54da1f0a89e6de9cb"
   }
 }
