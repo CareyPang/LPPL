@@ -36,8 +36,8 @@ def fetch(symbol: str) -> pd.DataFrame | None:
     response = requests.get(URL.format(symbol), params=params, headers=HEADERS, timeout=30)
     if response.status_code in REFUSED:
         raise PermissionError(f"Yahoo 返回 {response.status_code}")
-    if response.status_code == 404:
-        return None
+    if response.status_code == 404 or (response.status_code == 400 and "Data doesn't exist" in response.text):
+        return None  # 400 且写明区间内没有数据：2025-09-30 之后才上市
     response.raise_for_status()
     chart = response.json()["chart"]["result"][0]
     stamps = chart.get("timestamp")
