@@ -189,6 +189,19 @@ a { color: var(--ink-2); text-decoration: none; }
 .ph-tip { margin: var(--s2) 0 0; font-size: 12px; color: var(--ink-2); }
 .hist-blk > summary { cursor: pointer; list-style: none; }
 .hist-blk > summary::-webkit-details-marker { display: none; }
+.opt-tabs { display: flex; gap: 6px; margin: 0 0 var(--s2); }
+.opt-tabs button { padding: 3px 10px; border: 1px solid var(--line); background: none; color: var(--ink-2); font: 500 12px/1.4 var(--f-u); cursor: pointer; border-radius: 3px; }
+.opt-tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--ink-3); }
+.opt-bars { margin: var(--s2) 0 0; }
+.opt-row { display: grid; grid-template-columns: 1fr 48px 1fr; gap: 6px; align-items: center; height: 14px; font: 400 12px/1 var(--f-m); color: var(--ink-2); }
+.opt-head { height: 18px; color: var(--ink-3); font-family: var(--f-u); }
+.opt-head span:first-child { text-align: right; }
+.opt-k { text-align: center; }
+.opt-near .opt-k { color: var(--ink); font-weight: 600; }
+.opt-put, .opt-call { display: flex; height: 8px; }
+.opt-put { justify-content: flex-end; }
+.opt-put i, .opt-call i { display: block; height: 100%; background: var(--ink-3); opacity: .55; }
+.opt-call i { opacity: .9; }
 .hist-summary { margin-left: 6px; font: 400 11px/1.3 var(--f-u); letter-spacing: 0; color: var(--ink-2); }
 .kv { list-style: none; min-width: 0; margin: 0; padding: 0; }
 .kv li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); padding: 6px 0; border-bottom: 1px solid var(--grid); min-width: 0; }
@@ -483,6 +496,10 @@ footer p { margin: 0; max-width: 110ch; }
       <summary class="blk-k">历史耗散与势能背景 <span data-evidence-badge="descriptive" data-evidence-label="历史分位"></span><span class="hist-summary" id="hist-summary"></span></summary>
       <ul class="kv" id="hist-kv"></ul>
     </details>
+    <details class="blk hist-blk" id="opt-blk" hidden>
+      <summary class="blk-k">ETF 期权持仓 <span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="对应 ETF 期权的当日持仓与隐含波动率，未做历史检验，不进入结论与评分。"></span><span class="hist-summary" id="opt-summary"></span></summary>
+      <div id="opt-body"></div>
+    </details>
     <section class="blk">
       <p class="blk-k">光标所在日</p>
       <div class="cur-d" id="cur-d">—</div>
@@ -531,6 +548,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
 <script src="app/bottom-action.js"></script>
 <script src="app/alert-ledger.js"></script>
 <script src="app/index-history.js"></script>
+<script src="app/index-options.js"></script>
 <script src="app/chart-tools.js"></script>
 <script src="app/watchlist.js"></script>
 <script>
@@ -1505,7 +1523,23 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     if (decisionPanel) decisionPanel.render(R.decision);
   }
 
+  let optData = null, optSym = '', optExpiry = 0;
+  function renderOptions() {
+    const u = optSym ? IndexOptions.find(optData, optSym) : null, box = $('opt-blk');
+    box.hidden = !u;
+    if (!u) return;
+    const e = u.expiries[Math.min(optExpiry, u.expiries.length - 1)];
+    $('opt-summary').textContent = e && e.atm_iv != null ? `隐含波动率 ${(e.atm_iv * 100).toFixed(1)}%` : '';
+    $('opt-body').innerHTML = IndexOptions.html(u, optExpiry);
+  }
+  $('opt-body').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-opt-expiry]');
+    if (b) { optExpiry = Number(b.dataset.optExpiry); renderOptions(); }
+  });
+  LPPL.ntEtf().then((d) => { optData = d && d.options; renderOptions(); }).catch(() => {});
+
   function render(R) {
+    optSym = R.sym.isIndex ? String(R.sym.code || '').toLowerCase() : ''; optExpiry = 0; renderOptions();
     const bars = R.bars, T = R.T, rm = R.rm, N = bars.length, last = bars[N - 1].date;
     const name = R.sym.isIndex ? R.sym.label : (R.data.name || R.sym.label);
     const latestClosed = isLatestClosed(R), lag = lagSessions(R);
