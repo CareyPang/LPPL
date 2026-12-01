@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "asof": "2026-12-01",
-  "generated_at": "2026-12-01T11:12:56.171533+00:00",
+  "generated_at": "2026-12-01T22:34:34.104500+00:00",
   "summary": {
     "core_met": 1,
     "core_total": 3,
@@ -228,7 +228,7 @@
       "id": "us10y",
       "name": "美债 10 年",
       "role": "core",
-      "status": "not_met",
+      "status": "partial",
       "value": {
         "last_five": [
           {
@@ -258,8 +258,8 @@
       "asof": "2026-11-30",
       "source": "美国财政部 daily treasury yield curve（10 Yr）",
       "rule": "最近 5 个有观测的美国交易日收盘收益率全部 < 4.50%。",
-      "note": "",
-      "missing_reason": null,
+      "note": "本次取数失败，沿用上次 2026-11-30 数据",
+      "missing_reason": "本次来源暂不可用，显示上次可用数据。",
       "recent": [
         {
           "date": "2026-09-02",
@@ -509,16 +509,16 @@
       "role": "confirm",
       "status": "not_met",
       "value": {
-        "latest_rs": 3.3740498308347435,
-        "ma20": 3.06515966784276,
-        "consecutive_above_days": 2,
+        "latest_rs": 3.3058767793409056,
+        "ma20": 3.090600029395971,
+        "consecutive_above_days": 3,
         "last_cross_date": "2026-11-27"
       },
       "unit": "RS",
-      "asof": "2026-11-30",
+      "asof": "2026-12-01",
       "source": "国证指数官网（980017 国证芯片）；腾讯日线（sh000300 沪深300）",
       "rule": "RS_t = close(sz980017 国证芯片) / close(sh000300)；MA20 为 RS 的 20 日简单均线；最近 10 个交易日 RS 全部 > MA20（重新站上 20 日均线并维持两周）。",
-      "note": "已连续站上 2 日；最近一次上穿 2026-11-27。",
+      "note": "已连续站上 3 日；最近一次上穿 2026-11-27。",
       "missing_reason": null,
       "recent": [
         {
@@ -925,6 +925,11 @@
           "date": "2026-11-30",
           "rs": 3.3740498308347435,
           "ma20": 3.06515966784276
+        },
+        {
+          "date": "2026-12-01",
+          "rs": 3.3058767793409056,
+          "ma20": 3.090600029395971
         }
       ]
     }
@@ -932,7 +937,7 @@
   "version": {
     "kind": "growth",
     "asof": "2026-12-01",
-    "file": "versions/growth/2026-12-01/20261201T111256Z_2905198e.json.gz",
-    "sha256": "2905198eff94bc353530390704d97421c7a69d964cabdd1cfcc362ac036c2d17"
+    "file": "versions/growth/2026-12-01/20261201T223434Z_4391cc70.json.gz",
+    "sha256": "4391cc70044306271e08e9ddfbb598c7568a92d4590813ebe5c2347fcf9af0f9"
   }
 }
