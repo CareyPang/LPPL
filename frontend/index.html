@@ -1523,14 +1523,15 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     if (decisionPanel) decisionPanel.render(R.decision);
   }
 
-  let optData = null, optSym = '', optExpiry = 0;
+  let optData = null, optSym = '', optAsof = '', optExpiry = 0;
   function renderOptions() {
-    const u = optSym ? IndexOptions.find(optData, optSym) : null, box = $('opt-blk');
+    /* 回看历史日期时，晚于该日的期权读数不显示 */
+    const u = optSym ? IndexOptions.find(optData, optSym, optAsof) : null, box = $('opt-blk');
     box.hidden = !u;
     if (!u) return;
     const e = u.expiries[Math.min(optExpiry, u.expiries.length - 1)];
     $('opt-summary').textContent = e && e.atm_iv != null ? `隐含波动率 ${(e.atm_iv * 100).toFixed(1)}%` : '';
-    $('opt-body').innerHTML = IndexOptions.html(u, optExpiry);
+    $('opt-body').innerHTML = IndexOptions.html(u, optExpiry, optData.wall_band);
   }
   $('opt-body').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-opt-expiry]');
@@ -1539,7 +1540,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
   LPPL.ntEtf().then((d) => { optData = d && d.options; renderOptions(); }).catch(() => {});
 
   function render(R) {
-    optSym = R.sym.isIndex ? String(R.sym.code || '').toLowerCase() : ''; optExpiry = 0; renderOptions();
+    optSym = R.sym.isIndex ? String(R.sym.code || '').toLowerCase() : ''; optAsof = isLatestClosed(R) ? '' : R.asof; optExpiry = 0; renderOptions();
     const bars = R.bars, T = R.T, rm = R.rm, N = bars.length, last = bars[N - 1].date;
     const name = R.sym.isIndex ? R.sym.label : (R.data.name || R.sym.label);
     const latestClosed = isLatestClosed(R), lag = lagSessions(R);
