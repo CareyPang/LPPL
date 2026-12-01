@@ -1,5 +1,5 @@
 /* 研究助手（DeepSeek）：只把页面上已经显示的内容发给 Worker /ai；不读取、不计算业务数据。
-   用法：<script src="app/ai-assistant.js" data-page="home|stock|index|backtest|market|tools"></script>
+   用法：<script src="app/ai-assistant.js" data-page="home|stock|index|backtest|market|tools|alert"></script>
    [data-ai-context="标题"] 标记要带上的页面区块（隐藏的不带）；[data-ai-anchor] 是窄屏时对话框插入的位置（其后）。 */
 (function (root) {
   'use strict';
@@ -13,7 +13,10 @@
       '为什么事后确认的顶不算命中率？', '开发段、校准段、测试段有什么区别？'],
     market: ['今日摘要里的几项分别表示什么？', '自选相关快讯如何筛选？', '模型区间变化该如何理解？'],
     tools: ['这些工具的计算方式是什么？', '房贷等额本息和等额本金有什么区别？'],
+    alert: ['顶部区间为什么只写区间不写日期？', '底分没评分是什么意思？', '期权隐含波动范围是怎么算出来的？'],
   };
+  // 查询服务只认这几个页面名；预警页按市场页提交
+  var API_PAGE = { alert: 'market' };
   var MAX_CONTEXT = 8000, MAX_KEEP = 12, MAX_SEND = 6, WIDE = 1200;
   var HOME_STORAGE_KEY = 'lppl.assistant.home';
   var me = document.currentScript;
@@ -177,7 +180,7 @@
     if (!history.length) log.textContent = '';
     var requestKey = historyKey;
     var prior = history.slice(-MAX_SEND);
-    var payload = { page: page, question: question, context: collectContext(), history: prior };
+    var payload = { page: API_PAGE[page] || page, question: question, context: collectContext(), history: prior };
     var encoder = new TextEncoder();
     while (prior.length && encoder.encode(JSON.stringify(payload)).length > 60000) {
       prior.shift();
