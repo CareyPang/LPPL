@@ -1,11 +1,11 @@
 {
   "asof": "2026-12-02",
-  "generated": "2026-12-02T09:36:06.041417+00:00",
+  "generated": "2026-12-02T11:06:57.029023+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 157,
-    "available_count": 157,
+    "candidate_count": 156,
+    "available_count": 156,
     "missing": 5,
     "missing_codes": [
       {
@@ -37,10 +37,10 @@
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 157,
-    "available_count": 157,
-    "near": 51,
-    "triggered": 26,
+    "candidate_count": 156,
+    "available_count": 156,
+    "near": 50,
+    "triggered": 25,
     "stale_bar": 0
   },
   "rules": {
@@ -696,43 +696,6 @@
       "dev_3d": 23.56427615653709,
       "dev_10d": 53.420229040037604,
       "dev_30d": 97.76576642896062,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "600641",
-      "name": "先导基电",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-02",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": 25.89477820416335,
-      "dev_10d": 16.194123454155918,
-      "dev_30d": -8.192544823468262,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1809,6 +1772,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zb",
+        "hot_ths",
         "hot_eastmoney"
       ],
       "dev_3d": 16.306252108518237,
@@ -1884,8 +1848,7 @@
       "last_bar_date": "2026-12-02",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zb",
-        "hot_eastmoney"
+        "limit_pools_zb"
       ],
       "dev_3d": 15.522558613003579,
       "dev_10d": 27.93540340277798,
@@ -1987,6 +1950,44 @@
       "remaining_pp": 4.830548840325768,
       "near": true,
       "triggered": false
+    },
+    {
+      "code": "300339",
+      "name": "润和软件",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-02",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 25.071798539550617,
+      "dev_10d": 31.73194068533862,
+      "dev_30d": 36.42148547901881,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 30.0,
+        "remaining_pp": 4.928201460449383
+      },
+      "remaining_pp": 4.928201460449383,
+      "near": true,
+      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1994,7 +1995,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-02",
-    "file": "versions/abnormal/2026-12-02/20261202T093606Z_d67e0436.json.gz",
-    "sha256": "d67e04368187610c3c20e6a8c55a39d0d0e3491db150987e2b694cefcfb07a7e"
+    "file": "versions/abnormal/2026-12-02/20261202T110657Z_70ac7935.json.gz",
+    "sha256": "70ac79351667934372adbffcb4c316a1a681a740a2d8e8c478c991a92f4faeb6"
   }
 }
