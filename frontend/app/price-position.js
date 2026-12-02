@@ -87,17 +87,17 @@
 
   /* 本股历史触发：只统计已走完 20 个交易日的事件 */
   function history(bars, end) {
-    var out = { R1: [], R2: [], R3: [] }, lastHit = -1e9, prevAbove = false;
+    var out = { R1: [], R2: [], R3: [], r1Last: -1 }, lastHit = -1e9, prevAbove = false;
     for (var i = 60; i <= end; i++) {
       var L = levels(bars, i), c = bars[i].close, usable = i >= 250 && i + HOLD <= end && continuous(bars, i);
       if (c >= L.l10 && c <= L.l10 * (1 + R1.k * L.amp) && c > bars[i - 1].close && i - lastHit > 10) {
-        lastHit = i;
+        lastHit = out.r1Last = i;
         var a = usable ? tradeReturn(bars, i + 1, L.l10, L.h10) : null;
         if (a) out.R1.push({ date: L.date, ret: a.ret - COST, stopped: a.stopped });
       }
       var above = c > L.h60;
       if (above && !prevAbove && usable) {
-        var b = tradeReturn(bars, i + 1, L.h60 * (1 - R2.k * L.amp), null);
+        var b = tradeReturn(bars, i + 1, L.h60 * (1 - R2.k * L.amp), L.h60 > bars[i + 1].open ? L.h60 : null);
         if (b) out.R2.push({ date: L.date, ret: b.ret - COST, stopped: b.stopped });
       }
       prevAbove = above;
@@ -119,11 +119,11 @@
     var i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1);
     if (i < 120) return null;
     var L = levels(bars, i), c = L.close, band = L.l10 * (1 + R1.k * L.amp), rb = reboundState(bars, i);
-    var r1 = c >= L.l10 && c <= band && c > bars[i - 1].close;
+    var h = history(bars, i), r1 = h.r1Last === i;
     var r2 = c > L.h60 && !(bars[i - 1].close > extreme(bars, i - 61, i - 2, 'high', Math.max));
     return { levels: L, r1: { on: r1, low: L.l10, band: band, high: L.h10 }, r2: { on: r2, high: L.h60, floor: L.h60 * (1 - R2.k * L.amp) },
       r3: { median: rb.median, segments: rb.done.length, inRebound: rb.inRebound, start: rb.start, level: rb.inRebound && rb.median != null ? rb.start * (1 + rb.median) : null, fired: rb.fired },
-      history: history(bars, i), bars: i + 1, first: bars[0].date };
+      history: h, bars: i + 1, first: bars[0].date };
   }
 
   function badge(level, opts) { var B = (typeof self !== 'undefined' ? self : {}).CPEvidenceBadge; return B ? B.html(level, opts) : ''; }
