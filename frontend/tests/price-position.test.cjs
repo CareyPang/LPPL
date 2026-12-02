@@ -41,6 +41,18 @@ test('trade return sells half at the target, stops on a close below the stop and
   assert.equal(PP.tradeReturn(bars, 30, 9, 12), null);
 });
 
+test('pullback is not marked within ten sessions of an earlier trigger', () => {
+  const bars = flat(200);
+  bars[190].close = 10.05; bars[195].close = 10.05;
+  assert.equal(PP.view(bars, 190).r1.on, true);
+  assert.equal(PP.view(bars, 195).r1.on, false);
+});
+
+test('stock page keeps the calculator out of the assistant context', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../stock.html'), 'utf8');
+  assert.match(page, /<details class="pp-calc" data-ai-exclude>/);
+});
+
 test('rebound needs five finished segments before it gives a level', () => {
   assert.equal(PP.reboundState(flat(300), 299).median, null);
 });
