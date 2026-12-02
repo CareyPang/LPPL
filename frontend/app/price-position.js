@@ -44,12 +44,13 @@
     };
   }
 
-  /* 与 research/eval/price_level_rules.py 的 trade_return 同口径；不判断涨跌停 */
-  function tradeReturn(bars, buy, stop, target) {
+  /* 与 research/eval/price_level_rules.py 的 trade_return 同口径；不判断涨跌停。
+     gapFill=false（R2）：减半一律按目标价记，登记里只有 R1 写了“开盘已高于则按开盘价” */
+  function tradeReturn(bars, buy, stop, target, gapFill) {
     var entry = bars[buy].open, half = false, proceeds = 0, last = buy + HOLD - 1;
     if (last >= bars.length) return null;
     for (var d = buy; d <= last; d++) {
-      if (d > buy && !half && target != null && bars[d].high >= target) { proceeds += 0.5 * Math.max(target, bars[d].open); half = true; }
+      if (d > buy && !half && target != null && bars[d].high >= target) { proceeds += 0.5 * (gapFill === false ? target : Math.max(target, bars[d].open)); half = true; }
       var rest = half ? 0.5 : 1;
       if (d === last) return { ret: (proceeds + rest * bars[d].close) / entry - 1, stopped: false };
       if (bars[d].close < stop) {
@@ -97,7 +98,7 @@
       }
       var above = c > L.h60;
       if (above && !prevAbove && usable) {
-        var b = tradeReturn(bars, i + 1, L.h60 * (1 - R2.k * L.amp), L.h60 > bars[i + 1].open ? L.h60 : null);
+        var b = tradeReturn(bars, i + 1, L.h60 * (1 - R2.k * L.amp), L.h60 > bars[i + 1].open ? L.h60 : null, false);
         if (b) out.R2.push({ date: L.date, ret: b.ret - COST, stopped: b.stopped });
       }
       prevAbove = above;

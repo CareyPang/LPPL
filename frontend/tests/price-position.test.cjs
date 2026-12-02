@@ -39,6 +39,9 @@ test('trade return sells half at the target, stops on a close below the stop and
   assert.equal(r.stopped, true);
   assert.ok(Math.abs(r.ret + 0.15) < 1e-9);
   assert.equal(PP.tradeReturn(bars, 30, 9, 12), null);
+  const gap = flat(40); gap[7].open = 13; gap[7].high = 13.2;
+  assert.ok(Math.abs(PP.tradeReturn(gap, 5, 9, 12).ret - 0.15) < 1e-9);
+  assert.ok(Math.abs(PP.tradeReturn(gap, 5, 9, 12, false).ret - 0.1) < 1e-9);
 });
 
 test('pullback is not marked within ten sessions of an earlier trigger', () => {
