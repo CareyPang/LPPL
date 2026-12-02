@@ -210,6 +210,19 @@
     .table th, .table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
     .table th { font: 500 12px var(--f-u); color: var(--ink-3); background: #F6F8FB; }
     .table tbody tr:hover { background: #F3F6FC; }
+    #price-position { margin-top: var(--s5); }
+    #price-position h2 { font: 600 18px var(--serif); margin: 0 0 var(--s3); }
+    #price-position .pp-sub { font: 600 14px var(--f-u); margin: var(--s5) 0 var(--s3); letter-spacing: 0; }
+    #price-position .pp-scroll, #price-position .pp-calc-scroll { overflow-x: auto; max-width: 100%; }
+    #price-position .pp-calc-scroll td, #price-position .pp-calc-scroll th { padding: 8px; }
+    @media (max-width: 520px) { #price-position .pp-levels th:nth-child(4), #price-position .pp-levels td:nth-child(4) { display: none; } #price-position .pp-rules .cp-evb-pop { right: auto; left: 0; width: 220px; } #price-position .pp-rules thead { display: none; } #price-position .pp-rules tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } #price-position .pp-rules td { display: block; border: 0; padding: 2px 0; } #price-position .pp-rules td[data-label]::before { content: attr(data-label) "："; color: var(--ink-3); } #price-position .pp-scroll { overflow: visible; } }
+    #price-position .pp-rules td { white-space: normal; min-width: 96px; }
+    #price-position .pp-levels { max-width: 640px; }
+    #price-position .pp-now td { font-weight: 600; background: #F6F8FB; }
+    #price-position .pp-calc { margin-top: var(--s4); font-size: 13px; }
+    #price-position .pp-calc summary { cursor: pointer; color: var(--ink-2); }
+    #price-position .pp-calc form { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); margin: var(--s3) 0; }
+    #price-position .pp-calc input { width: 120px; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: 13px var(--f-m); }
     .range { color: var(--amber); }
     .disclaimer, .dip-disclaimer { font-size: 12.5px; color: var(--ink-3); margin: var(--s3) 0 0; }
     .badge { display: inline-block; border: 1px solid rgba(154, 91, 0, .45); color: var(--warn); border-radius: 999px; padding: 2px 10px; margin: 0 var(--s2) var(--s2) 0; font-size: 12px; }
@@ -350,6 +363,7 @@
   <script src="app/scale-bar.js"></script>
   <script src="app/top-clusters.js"></script>
   <script src="app/chart-tools.js"></script>
+  <script src="app/price-position.js"></script>
   <script src="app/stock-view.js"></script>
   <script src="app/stock-watchlist.js"></script>
   <script src="app/watchlist.js"></script>
@@ -466,6 +480,20 @@
       </div>
       <p id="quote-readout" class="quote-readout" aria-live="polite"></p>
       <p class="note">红涨绿跌；行情为已收盘、未复权日线。成交量保留供应商原始单位；模型历史使用后复权数据，价格刻度分别显示。</p>
+    </section>
+    <section class="card" id="price-position" hidden aria-labelledby="price-position-title" data-ai-context="行情位置">
+      <h2 id="price-position-title">行情位置</h2>
+      <div data-pp-body></div>
+      <details class="pp-calc" data-ai-exclude>
+        <summary>成本与仓位计算</summary>
+        <form data-pp-calc hidden>
+          <label>成本价 <input name="cost" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>持有股数 <input name="shares" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label>总资金（元） <input name="capital" type="number" min="0" step="1000" inputmode="numeric"></label>
+        </form>
+        <div data-pp-calc-out></div>
+        <p class="note">输入只在本页计算，不保存、不上传。</p>
+      </details>
     </section>
     <div id="analysis-pending" class="pending-result" hidden>当前分析在后台更新，行情和已有结果可继续查看。</div>
 

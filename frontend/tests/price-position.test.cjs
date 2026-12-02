@@ -1,0 +1,88 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const PP = require('../app/price-position.js');
+
+function day(i) { return new Date(Date.UTC(2024, 0, 1) + i * 864e5).toISOString().slice(0, 10); }
+function flat(n, price = 10) {
+  return Array.from({ length: n }, (_, i) => ({ date: day(i), open: price, high: price * 1.01, low: price * 0.99, close: price, volume: 1 }));
+}
+
+test('levels exclude the current day from prior high and low and include it in averages', () => {
+  const bars = flat(130);
+  bars[129] = { ...bars[129], high: 20, low: 5, close: 12 };
+  bars[125].high = 11; bars[100].low = 9;
+  const L = PP.levels(bars, 129);
+  assert.equal(L.h10, 11);
+  assert.equal(L.h60, 11);
+  assert.equal(L.l10, 9.9);
+  assert.equal(L.l60, 9);
+  assert.ok(Math.abs(L.ma20 - (19 * 10 + 12) / 20) < 1e-9);
+  assert.ok(L.amp > 0.02);
+});
+
+test('a later bar does not change the levels computed for an earlier day', () => {
+  const bars = flat(200);
+  const before = PP.view(bars.slice(0, 150)).levels;
+  bars[160].high = 99;
+  assert.deepEqual(PP.view(bars, 149).levels, before);
+});
+
+test('trade return sells half at the target, stops on a close below the stop and exits on day 20', () => {
+  const bars = flat(40);
+  assert.ok(Math.abs(PP.tradeReturn(bars, 5, 9, 12).ret) < 1e-9);
+  const hit = flat(40); hit[7].high = 12.5;
+  assert.ok(Math.abs(PP.tradeReturn(hit, 5, 9, 12).ret - 0.1) < 1e-9);
+  const stop = flat(40); stop[6].close = 8.9; stop[6].low = 8.8; stop[7].open = 8.5;
+  const r = PP.tradeReturn(stop, 5, 9, 12);
+  assert.equal(r.stopped, true);
+  assert.ok(Math.abs(r.ret + 0.15) < 1e-9);
+  assert.equal(PP.tradeReturn(bars, 30, 9, 12), null);
+  const gap = flat(40); gap[7].open = 13; gap[7].high = 13.2;
+  assert.ok(Math.abs(PP.tradeReturn(gap, 5, 9, 12).ret - 0.15) < 1e-9);
+  assert.ok(Math.abs(PP.tradeReturn(gap, 5, 9, 12, false).ret - 0.1) < 1e-9);
+});
+
+test('pullback is not marked within ten sessions of an earlier trigger', () => {
+  const bars = flat(200);
+  bars[190].close = 10.05; bars[195].close = 10.05;
+  assert.equal(PP.view(bars, 190).r1.on, true);
+  assert.equal(PP.view(bars, 195).r1.on, false);
+});
+
+test('stock page keeps the calculator out of the assistant context', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../stock.html'), 'utf8');
+  assert.match(page, /<details class="pp-calc" data-ai-exclude>/);
+});
+
+test('rebound needs five finished segments before it gives a level', () => {
+  assert.equal(PP.reboundState(flat(300), 299).median, null);
+});
+
+test('markup lists levels and rule conditions without trade wording or probability', () => {
+  const bars = flat(300);
+  for (let i = 280; i < 300; i++) bars[i] = { ...bars[i], close: 10 + (i - 280) * 0.05, high: 10.2 + (i - 280) * 0.05 };
+  const html = PP.html(PP.view(bars));
+  assert.ok(html.includes('60 日前高'));
+  assert.ok(html.includes('R1 回踩'));
+  assert.ok(html.includes('不足 5 段'));
+  assert.doesNotMatch(html, /买入|卖出|止损|止盈|支撑|压力|概率|目标价/);
+  assert.ok(PP.html(PP.view(flat(50))).includes('不足 120 个交易日'));
+});
+
+test('calculator reports loss at prior lows from cost, shares and capital', () => {
+  const v = PP.view(flat(200));
+  const r = PP.calc(v, 11, 1000, 100000);
+  assert.ok(Math.abs(r.pnl - (10 / 11 - 1)) < 1e-9);
+  assert.ok(Math.abs(r.rows[0].amount - (9.9 - 11) * 1000) < 1e-6);
+  assert.ok(Math.abs(r.rows[0].share + 0.011) < 1e-9);
+  assert.equal(PP.calc(v, null), null);
+  assert.doesNotMatch(PP.calcHtml(r), /买入|卖出|止损|止盈/);
+});
+
+test('stock page loads the module before the view and has the panel', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../stock.html'), 'utf8');
+  assert.ok(page.indexOf('app/price-position.js') < page.indexOf('app/stock-view.js'));
+  assert.ok(page.includes('id="price-position"'));
+});

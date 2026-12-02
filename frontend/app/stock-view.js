@@ -564,6 +564,9 @@
       writeQueryParam('focus', date);
       return { ok: true };
     }
+    function paintPosition() {
+      root.PricePosition?.render($('price-position'), allPrices, historyMode ? historyCutoffIndex : null);
+    }
     function activateHistory(frame, eventDate, eventId) {
       const cutoffIndex = lastIndexAtOrBefore(allPrices, frame.asof);
       if (cutoffIndex < 0) return { ok: false, reason: '行情历史不够，无法显示当时 K 线' };
@@ -571,6 +574,7 @@
       historyMode = true;
       historyFrame = frame;
       historyCutoffIndex = cutoffIndex;
+      paintPosition();
       focusEvent = null;
       scenario = historyScenario(frame, lastCurrent);
       renderHistoryBanner();
@@ -598,6 +602,7 @@
       renderHistoryBanner();
       writeQueryParam('asof', null);
       options.onHistoryChange?.(null);
+      paintPosition();
       updateScenario(state || {});
       updateMarketDate(state?.market, state?.current, state?.code, state?.marketStatus);
       const end = allPrices.length;
@@ -940,6 +945,7 @@
       }
       setRangePreset([...doc.querySelectorAll('[data-days]')].find(button => Number(button.dataset.days) === days));
       $('market-zoom-hint').hidden = !exists;
+      paintPosition();
     }
     let progressTimer = null;
     function paintProgress() {
@@ -1056,6 +1062,7 @@
         $('asof').textContent = '—';
         $('results').hidden = true;
         $('market-panel').hidden = true;
+        showMarket(null, code, false);
         $('task-stages').hidden = true;
         $('analysis-pending').hidden = true;
         $('refresh-current').disabled = true;
