@@ -1,8 +1,8 @@
 {
  "symbol": "US_AVGO",
  "name": "博通",
- "asof": "2026-11-30",
- "data_version": "us_AVGO_20261130_5d93202ba4d7d5ee",
+ "asof": "2026-12-01",
+ "data_version": "us_AVGO_20261201_337a1674e8f25a0c",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "us",
@@ -62,12 +62,12 @@
    ]
   },
   "bubble": {
-   "start": "2025-03-20",
-   "duration_days": 427,
-   "scale": "12-24m",
+   "start": "2026-04-27",
+   "duration_days": 152,
+   "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": 1.074,
-   "size_realized": 0.722,
+   "size_model": -0.372,
+   "size_realized": -0.18,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -103,12 +103,12 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-04-24",
+    "best_t1": "2026-04-27",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
      "m_hi": 0.5,
-     "w_lo": 0.167,
+     "w_lo": 0.0,
      "w_hi": 0.0,
      "tc_lo": 0.0,
      "tc_hi": 0.5,
@@ -149,7 +149,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2025-03-20",
+    "best_t1": "2025-03-21",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -318,7 +318,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-11-30",
+   "table_asof": "2026-12-01",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -800,8 +800,8 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": 0.722,
-    "duration_days": 427,
+    "size_realized": -0.18,
+    "duration_days": 152,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
    },
@@ -847,12 +847,12 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": true,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.3243,
-  "elapsed_days_since_peak": 125,
+  "drawdown_from_peak": -0.2877,
+  "elapsed_days_since_peak": 126,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": false,
-  "note": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.43 倍），严禁左侧重仓抄底。",
+  "note": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.45 倍），严禁左侧重仓抄底。",
   "dashboard": {
    "verdict": "aftershock_block",
    "verdict_light": "red",
@@ -867,15 +867,15 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 2 次 · 波动比 1.43×",
+     "value_text": "大阴线 2 次 · 波动比 1.45×",
      "pct": null,
      "light": "red",
      "active": true,
-     "drawdown_from_peak": -0.3243,
-     "elapsed_days_since_peak": 125,
+     "drawdown_from_peak": -0.2877,
+     "elapsed_days_since_peak": 126,
      "dead_cat_risk": false,
      "drop_threshold": -0.045,
-     "plain_text": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.43 倍），严禁左侧重仓抄底。",
+     "plain_text": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.45 倍），严禁左侧重仓抄底。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -909,9 +909,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.94× · 年内分位 81%",
-     "pct": 0.8056,
-     "ratio20": 0.94,
+     "value_text": "5/20日量比 0.86× · 年内分位 57%",
+     "pct": 0.5675,
+     "ratio20": 0.86,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -936,11 +936,11 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 -0.3%",
+     "value_text": "距 20 日线 +4.8%",
      "pct": null,
-     "light": "red",
+     "light": "yellow",
      "passed_bottom": false,
-     "plain_text": "价格仍在 20 日线下方运行，右侧趋势尚未扭转，不急于抢跑。",
+     "plain_text": "价格刚反抽至 20 日线上方，但 20 日线仍在下行，防反抽回落。",
      "bottom_rule": "收盘站上 20 日线且 20 日线走平/拐头向上",
      "top_rule": "跌破 20 日线且反弹无力",
      "is_proxy": false
@@ -952,7 +952,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-11-24",
    "2023-11-27",
    "2023-11-28",
    "2023-11-29",
@@ -1707,10 +1706,10 @@
    "2026-11-24",
    "2026-11-25",
    "2026-11-27",
-   "2026-11-30"
+   "2026-11-30",
+   "2026-12-01"
   ],
   "open": [
-   94.382,
    94.497,
    90.992,
    91.805,
@@ -2465,10 +2464,10 @@
    301.29,
    286.98,
    305.21,
-   323.03
+   323.03,
+   332.51
   ],
   "high": [
-   94.857,
    94.968,
    92.049,
    92.879,
@@ -3223,10 +3222,10 @@
    309.18,
    301.27,
    313.12,
-   329.81
+   329.81,
+   346.06
   ],
   "low": [
-   93.587,
    91.901,
    90.432,
    90.937,
@@ -3981,10 +3980,10 @@
    297.8,
    278.0,
    304.75,
-   318.8
+   318.8,
+   330.0
   ],
   "close": [
-   94.761,
    91.989,
    91.613,
    91.078,
@@ -4739,10 +4738,10 @@
    301.08,
    300.86,
    312.34,
-   324.3
+   324.3,
+   341.86
   ],
   "volume": [
-   2302773,
    9696098,
    3902017,
    3483209,
@@ -5497,7 +5496,8 @@
    31269808,
    34349489,
    16999371,
-   35686767
+   35686767,
+   26396592
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5551,7 +5551,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": false,
-  "n_bars": 2724,
+  "n_bars": 2725,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5573,9 +5573,8 @@
  "dip": null,
  "dip_note": "美股暂无抄底事件库",
  "fit_code_version": "0bd3436ecf79c09fd264ba39742665059af8532aeca692b9acd7b80329af7783",
- "fit_input_hash": "964b6b025362c9e7a55053f30a7a06fccdb66591e9b4e0453511f66cee7613f1",
+ "fit_input_hash": "000d629fecf48bd4b2bd6263d7048948fb86eee770265c97ea922206a0855a92",
  "history_input_hashes": {
-  "2023-11-27": "1323d197920c75c0b894cf6eec42ffeb925b35f8463fd6bb5dc597a45eb965b4",
   "2023-11-28": "4441587b9756175c5c8c17c666e912c4ce85b4ee643e3b70572363775bc4d75f",
   "2023-11-29": "ff6a0c8af71df3c8df8f330bfd41a565bec8a629ae2db5a6b15447ba4d9d16ea",
   "2023-11-30": "76e6eb86e366e0c7105b9932d7f0c7065af7dd109928858e8ee01fc94cd024e7",
@@ -6329,10 +6328,11 @@
   "2026-11-24": "a40cf08957527e44fe0ff801d197a4f5d2677feee28ba0d3e45edb3f1606d867",
   "2026-11-25": "951dfffd47d4fe995fc73293dde3b55547d6e817cd490294446275714a946eef",
   "2026-11-27": "1af73fbbb28028c2ae8fbfa0ff7403ea099dbb99ce59798afbe3670782b6c36d",
-  "2026-11-30": "964b6b025362c9e7a55053f30a7a06fccdb66591e9b4e0453511f66cee7613f1"
+  "2026-11-30": "964b6b025362c9e7a55053f30a7a06fccdb66591e9b4e0453511f66cee7613f1",
+  "2026-12-01": "000d629fecf48bd4b2bd6263d7048948fb86eee770265c97ea922206a0855a92"
  },
  "code": "US_AVGO",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-01T22:44:14.769872+00:00"
+ "generated_at": "2026-12-02T17:50:22.645633+00:00"
 }
