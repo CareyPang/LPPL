@@ -1062,6 +1062,7 @@
         $('asof').textContent = '—';
         $('results').hidden = true;
         $('market-panel').hidden = true;
+        showMarket(null, code, false);
         $('task-stages').hidden = true;
         $('analysis-pending').hidden = true;
         $('refresh-current').disabled = true;
