@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预警 · 临界点</title>
+<meta name="description" content="A 股主要指数当前的顶部时间区间、新出现的顶部聚类、底分状态、未来两周已公告事件和 ETF 期权隐含波动范围。">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="app/home-tv.css">
+<style>
+.al-head{padding:20px 0 4px}.al-head h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.al-head p{margin:6px 0 0;font-size:14px;color:var(--mut)}
+.al-nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:13px}.al-nav a{color:var(--blue)}
+.al-card{margin-top:16px;padding:18px 20px;scroll-margin-top:72px}.al-card header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.al-card .hm-new{margin:8px 0 0}.al-card .hm-now-note a,.al-card .hm-d a{color:var(--blue)}
+.al-todo{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.7}.al-todo li{padding:8px 0;border-top:1px solid var(--line)}.al-todo b{font-weight:600}.al-todo span{color:var(--mut)}
+@media(max-width:640px){.hm{padding:8px 14px}.al-card{padding:14px}.al-head h1{font-size:22px}}
+</style>
+<script src="app/chart-page-core.js"></script>
+<script src="app/decision-state.js"></script>
+<script src="app/bottom-action.js"></script>
+<script src="app/home-data.js"></script>
+<script src="app/lppl-data.js"></script>
+<script src="app/evidence-badge.js"></script>
+</head>
+<body class="vs-home home-tv alert-page">
+<script src="app/od-nav.js" data-section="alert" data-theme="light"></script>
+<main class="hm">
+<div class="al-head hero-copy">
+ <h1>预警</h1>
+ <p>朝前看的读数集中在这一页，每个交易日收盘后更新。各板块的可信程度不同，见标题旁的徽章。</p>
+ <nav class="al-nav" aria-label="本页板块"><a href="#top">当前顶部区间</a><a href="#new">今日变化</a><a href="#bottom">底分状态</a><a href="#events">未来两周事件</a><a href="#options">期权隐含波动范围</a><a href="#rules">行情位置规则</a></nav>
+</div>
+
+<section class="hm-card al-card" id="top" aria-labelledby="al-top-t" data-ai-context="当前顶部区间">
+ <header><h2 id="al-top-t">当前顶部区间</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="顶部聚类在 2000–2018 开发段有信号，2019 年以后的校准段与测试段未通过，所以只显示聚类和时间区间，不给概率。"></span></header>
+ <p class="hm-d" id="al-now-sum" aria-live="polite">读取中…</p>
+ <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">6–12 月档</th><th scope="col">12–24 月档</th></tr></thead><tbody id="al-now-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
+ <p class="hm-now-note">有聚类时显示模型指向的未来时间区间，不是精确见顶日期。没有聚类只表示目前没有这种加速结构，不代表不会下跌。<a href="backtest.html#view=bench">这套方法过去准不准 ›</a></p>
+</section>
+
+<section class="hm-card al-card" id="new" aria-labelledby="al-new-t" data-ai-context="今日变化">
+ <header><h2 id="al-new-t">今日变化</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="把今天已发布的两档状态和约两周前的已发布结果对比，只比较已发布结果，不重算。"></span></header>
+ <div class="hm-new" id="al-new" aria-live="polite"><p class="hm-d">读取中…</p></div>
+</section>
+
+<section class="hm-card al-card" id="bottom" aria-labelledby="al-bottom-t" data-ai-context="底分状态">
+ <header><h2 id="al-bottom-t">底分状态</h2><span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="底分由估值和回落幅度等条件相加得到，没有通过样本外检验，只描述当前状态。"></span></header>
+ <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">底分</th><th scope="col">数据日</th></tr></thead><tbody id="al-bottom-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
+</section>
+
+<section class="hm-card al-card" id="events" aria-labelledby="al-events-t" data-ai-context="未来两周事件">
+ <header><h2 id="al-events-t">未来两周事件</h2><span data-evidence-badge="descriptive" data-evidence-label="事实记录" data-evidence-detail="交易所和公司已经公告的限售股解禁、除权除息日期，是事实记录，不进入任何模型。"></span></header>
+ <div id="al-events" aria-live="polite"><p class="hm-d">读取中…</p></div>
+ <p class="hm-now-note">美联储议息、宏观数据公布日和期权到期日还没有接入。<a href="market.html#s-events">全部公告事件 ›</a></p>
+</section>
+
+<section class="hm-card al-card" id="options" aria-labelledby="al-options-t" data-ai-context="期权隐含波动范围">
+ <header><h2 id="al-options-t">期权隐含波动范围</h2><span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="由 ETF 期权价格反推的隐含波动率，按剩余天数折算成一倍标准差。反映期权价格里包含的波动幅度，不分方向，没有做过预测检验。"></span></header>
+ <div id="al-options" aria-live="polite"><p class="hm-d">读取中…</p></div>
+ <p class="hm-now-note">这是期权市场价格算出来的幅度，不是模型的预测。各行权价的持仓分布在对应指数页。美股个股的期权读数还没有接入。</p>
+</section>
+
+<section class="hm-card al-card" id="rules" aria-labelledby="al-rules-t" data-ai-context="行情位置规则">
+ <header><h2 id="al-rules-t">行情位置规则</h2><span data-evidence-badge="dev_failed" data-evidence-label="未过样本外" data-evidence-detail="回踩、突破、反弹减仓三条规则先登记后检验，2022-01 至 2025-08 测试段三条都未通过，所以不显示触发名单和买卖提示。"></span></header>
+ <ul class="al-todo">
+  <li><b>回踩</b> <span>22.4 万次，扣成本后比对照多 1.04%，比对照好的次数占 54.0%（要求 55%），熊市为负。未通过。</span></li>
+  <li><b>突破</b> <span>5.8 万次，扣成本后比对照少 0.36%，比对照好的次数占 40.2%。未通过。</span></li>
+  <li><b>反弹减仓</b> <span>1.4 万次，扣成本后比对照少 0.64%。未通过。</span></li>
+ </ul>
+ <p class="hm-now-note">检验范围：全市场 A 股，2022-01-04 至 2025-08-29。没有通过的规则不在这里列出今天触发了哪些股票。</p>
+</section>
+</main>
+<script src="app/home-tv.js"></script>
+<script src="app/alert-page.js"></script>
+<script src="app/ai-assistant.js" data-page="alert"></script>
+</body></html>

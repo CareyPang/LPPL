@@ -85,7 +85,7 @@
   views.addEventListener('click', function (e) { var a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); show(a.dataset.view, true); });
   var sidebar = document.querySelector('.odn-sidebar');
   if (sidebar) sidebar.addEventListener('click', function (e) {
-    var a = e.target.closest('.odn-side-link');
+    var a = e.target.closest('.odn-side-link, .odn-side-help a');
     if (!a) return;
     var target = new URL(a.href);
     if (target.pathname !== location.pathname) return;
