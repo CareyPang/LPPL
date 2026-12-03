@@ -559,3 +559,42 @@ test('stock: a scale that was not computed is not reported as "computed, none"',
   assert.match(state.lines[0].text, /这次没有计算，不能判断/);
   assert.doesNotMatch(state.lines[0].text, /算过/);
 });
+
+test('stock: stance lists each scale as window / computed-none / not computed and carries no trade wording', () => {
+  const { input } = stockInput([]);
+  input.data.raw.cooling_state.dashboard.dimensions.push(
+    { id: 'turnover', name: '成交地量', light: 'green', value_text: '5/20日量比 1.06×' },
+    { id: 'erp', name: '股债性价比', light: 'gray', value_text: '当日快照未同步' });
+  input.data.raw.cooling_state.dashboard.dimensions[0].name = '冲击与止跌检查';
+  input.data.raw.top.indicators = Object.assign({}, input.data.raw.top.indicators,
+    { '1-3m': { signal_status: 'not_computed' }, '12-24m': { signal_status: 'no_qualified_fit' } });
+  const state = Decision.build(input);
+  const byScale = Object.fromEntries(state.top.scales.map((s) => [s.scale, s.status]));
+  assert.equal(byScale['1-3m'], 'not_computed');
+  assert.equal(byScale['12-24m'], 'none');
+  const flat = state.stance.flat.map((i) => i.text).join(' '), holding = state.stance.holding.map((i) => i.text).join(' ');
+  assert.match(flat, /没有计算的：[^。]*1–3个月/);
+  assert.match(flat, /算过没有的：[^。]*12–24个月/);
+  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n股债性价比：无数据/);
+  assert.match(holding, /离前高 −31\.3%，已过 101 个交易日/);
+  assert.doesNotMatch(flat + holding, /买入|卖出|止损|止盈|加仓|减仓/);
+  assert.equal(state.stance.flat[2].link, 'price-position');
+});
+
+test('index pages and unavailable stock models have no stance block', () => {
+  assert.equal(Decision.build(setup()).stance, null);
+  const { input } = stockInput([]);
+  input.data.modelStatus = 'pending';
+  assert.equal(Decision.build(input).stance, null);
+});
+
+test('sealed replay frames: a scale with a confidence value was computed even without a window', () => {
+  const { input } = stockInput([]);
+  input.data.raw.top = { scale_windows: [], lppls_confidence: input.data.raw.top.lppls_confidence, computed_scales: ['6-12m', '12-24m'] };
+  const state = Decision.build(input);
+  const byScale = Object.fromEntries(state.top.scales.map((s) => [s.scale, s.status]));
+  assert.equal(byScale['6-12m'], 'none');
+  assert.equal(byScale['12-24m'], 'none');
+  assert.equal(byScale['1-3m'], 'not_computed');
+  assert.doesNotMatch(state.lines[0].text, /没有计算/);
+});
