@@ -211,6 +211,14 @@
     if (!unavailable && Core) Core.SCALES.filter(function (s) { return s !== scale; }).forEach(function (s) {
       other = other.concat(permitted(s, rawBands(top, s)).filter(function (b) { return b.q80_date >= reference; }));
     });
+    // 每个尺度一行：有未过期的区间 / 算过没有 / 这次没有计算。只转述已发布结果。
+    var scales = unavailable || !Core ? [] : Core.SCALES.map(function (s) {
+      var indicator = top.indicators && top.indicators[s] || {};
+      var st = indicator.signal_status || (s === '6-12m' ? top.signal_status : '') || '';
+      var live = s === scale ? active : other.filter(function (b) { return b.scale === s; });
+      return { scale: s, label: LABELS[s] || s, windows: live,
+        status: live.length ? 'window' : !st || st === 'not_computed' ? 'not_computed' : 'none' };
+    });
     var structure = signal === 'signal' && Core && Core.NUMERIC_EVIDENCE.has(evidence) && !expired.length;
     var status = unavailable ? 'unavailable' : active.length ? 'active' : other.length ? 'other_scale' : structure ? 'structure' : expired.length ? 'expired' : 'none';
     var labels = { unavailable: '顶部结果未就绪', active: '当前有顶部区间', other_scale: '其他尺度有顶部区间', structure: '有加速迹象，未形成顶部聚类', expired: '旧顶部区间已过', none: '本尺度未形成顶部区间' };
@@ -226,7 +234,7 @@
       none: signal === 'no_qualified_fit' ? '本尺度没有合格拟合，可对照其他尺度与底部条件。' : '按所选尺度与口径，目前没有可展示区间。',
     };
     return { status: status, label: labels[status], tone: status === 'active' || status === 'other_scale' ? 'red' : status === 'structure' ? 'amber' : 'gray',
-      windows: active, expiredWindows: expired, otherWindows: other, detail: details[status], structureStatus: signal, evidence: evidence, scale: scale };
+      windows: active, expiredWindows: expired, otherWindows: other, scales: scales, detail: details[status], structureStatus: signal, evidence: evidence, scale: scale };
   }
   function coolingState(raw, cutoff, invalid) {
     var cs = !invalid && date(raw.asof) && raw.asof <= cutoff ? raw.cooling_state : null;
@@ -236,7 +244,11 @@
     var light = red ? 'red' : dashboard.verdict_light || shock && shock.light || 'gray';
     var figures = shock && typeof shock.value_text === 'string' ? shock.value_text.trim() : '';
     var drawdown = cs ? number(cs.drawdown_from_peak) : null, elapsed = cs ? number(cs.elapsed_days_since_peak) : null;
-    return { status: red ? 'blocked' : light === 'green' ? 'clear' : light === 'yellow' ? 'watch' : 'unavailable', light: light,
+    var checks = dimensions.filter(function (d) { return d && d.name; }).map(function (d) {
+      return { id: d.id || '', name: String(d.name), text: typeof d.value_text === 'string' ? d.value_text.trim() : '',
+        state: d.light === 'green' ? 'pass' : d.light === 'red' || d.light === 'yellow' ? 'fail' : 'no_data' };
+    });
+    return { status: red ? 'blocked' : light === 'green' ? 'clear' : light === 'yellow' ? 'watch' : 'unavailable', light: light, checks: checks,
       figures: figures, drawdown: drawdown, elapsedDays: elapsed,
       detail: red ? '冲击与止跌检查尚未通过' + (figures ? '：' + figures + '。' : '。') : light === 'green' ? '已发布冷却检查通过。' : light === 'yellow' ? '部分条件已满足，仍需继续观察。' : '当前未提供独立的冷却检查结果。' };
   }
@@ -289,6 +301,39 @@
         text: bottom.score != null ? '已发布底部条件分 ' + bottom.score + ' 分（' + bottom.asof + '）。'
           : '个股不评分，底分只对指数发布，可对照所属指数。' }
     ];
+  }
+  // 空仓 / 持有各看哪几项：只列已发布的状态，不写买卖字样；价位在个股页“行情位置”板块。
+  function stockStance(top, cooling, data, invalid) {
+    if (invalid || data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') return null;
+    var withWindow = top.scales.filter(function (s) { return s.status === 'window'; });
+    var none = top.scales.filter(function (s) { return s.status === 'none'; });
+    var skipped = top.scales.filter(function (s) { return s.status === 'not_computed'; });
+    var names = function (list) { return list.map(function (s) { return s.label; }).join('、'); };
+    var future = withWindow.map(function (s) {
+      return s.label + ' ' + s.windows.map(function (b) { return b.q20_date + ' 至 ' + b.q80_date; }).join('、');
+    }).join('；');
+    var topText = (future ? '有顶部区间：' + future + '。' : '各档目前都没有顶部区间。') +
+      (none.length ? '算过没有的：' + names(none) + '。' : '') + (skipped.length ? '没有计算的：' + names(skipped) + '。' : '');
+    var topTone = future ? 'red' : 'gray';
+    var checks = cooling.checks.map(function (c) {
+      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '无数据' })[c.state] + (c.text && c.state !== 'no_data' ? '（' + c.text + '）' : '');
+    }).join('\n');
+    var checkTone = cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray';
+    var drawdown = cooling.drawdown != null ? '离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
+      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日。' : '。') : '';
+    var levels = { label: '价位', tone: 'gray', link: 'price-position' };
+    return {
+      flat: [
+        { label: '顶部区间', tone: topTone, text: topText },
+        { label: '止跌检查', tone: checkTone, text: checks || '当前结果没有附带止跌检查。' },
+        Object.assign({ text: '前低、均线和登记规则的触发价位' }, levels)
+      ],
+      holding: [
+        { label: '顶部区间', tone: topTone, text: topText },
+        { label: '位置', tone: 'gray', text: drawdown || '当前结果没有附带离前高的数据。' },
+        Object.assign({ text: '前低、均线价位，以及按成本和股数算的盈亏' }, levels)
+      ]
+    };
   }
   function conclusionFor(top, bottom, cooling, data, invalid, modelStale, historical) {
     var f = bottom.factors, blockers = [];
@@ -371,9 +416,10 @@
     var cooling = coolingState(raw, cutoff, invalid);
     var conclusion = conclusionFor(top, bottom, cooling, data, invalid, modelStale, historical);
     var lines = data.assetType === 'stock' ? stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) : null;
+    var stance = data.assetType === 'stock' ? stockStance(top, cooling, data, invalid) : null;
     if (historyMismatch && bottom.score == null) bottom.label = '底分来源身份不匹配';
     var evidenceCode = bottom.score != null ? 'descriptive' : top.evidence || 'none';
-    return { symbol: symbol, asof: cutoff, rule: rule, historical: historical, top: top, bottom: bottom, cooling: cooling, conclusion: conclusion, lines: lines,
+    return { symbol: symbol, asof: cutoff, rule: rule, historical: historical, top: top, bottom: bottom, cooling: cooling, conclusion: conclusion, lines: lines, stance: stance,
       evidence: { code: evidenceCode, label: bottom.score != null ? '已发布条件解释' : '按尺度证据展示',
         detail: '底部分读取已发布结果；分数与历史上涨比例分开展示。顶部区间沿用所选尺度和口径的证据等级。' },
       provenance: { modelAsOf: modelAsOf, marketAsOf: marketAsOf, scoreAsOf: bottom.asof,

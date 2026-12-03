@@ -830,6 +830,29 @@
     });
   }
 
+  function renderStockStance(stance) {
+    var host = el('stock-stance');
+    if (!host) return;
+    host.hidden = !stance;
+    [['stance-flat', 'flat'], ['stance-holding', 'holding']].forEach(function (pair) {
+      var list = el(pair[0]);
+      list.replaceChildren();
+      (stance && stance[pair[1]] || []).forEach(function (item) {
+        var row = document.createElement('li'); row.dataset.tone = item.tone || 'gray';
+        var label = document.createElement('b'); label.textContent = item.label;
+        var text = document.createElement('span'); text.textContent = item.text;
+        row.append(label, text);
+        if (item.link === 'price-position') {
+          var link = document.createElement('a');
+          link.href = 'stock.html?code=' + encodeURIComponent(context.stockCode) + '#price-position';
+          link.textContent = '见行情位置';
+          row.appendChild(link);
+        }
+        list.appendChild(row);
+      });
+    });
+  }
+
   function presentAnalysisResult(raw, requested, job) {
     if (requested.symbol !== context.code || !Reader.sameSymbol(raw.symbol, context)) throw new Error('回测结果与当前标的不匹配。');
     var nextContext = Object.assign({}, context, { asof:raw.asof });
@@ -906,6 +929,7 @@
           var summary = el('terminal-alert-status').closest('.terminal-summary');
           if (summary) summary.dataset.tone = view.conclusion.tone;
           renderStockConclusion(view.lines, summary);
+          renderStockStance(view.stance);
         }
       });
     }
