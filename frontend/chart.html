@@ -185,6 +185,9 @@
       </section>
 
       <div class="module-status" aria-label="各模块读取状态" role="status"><span id="market-status">行情等待中</span><span id="model-status">模型等待中</span><span id="events-status" hidden>事件等待中</span></div>
+      <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden>
+        <dl id="stock-conclusion-lines"></dl>
+      </section>
       <section class="terminal-summary" aria-label="提醒与区间摘要">
         <div class="terminal-summary-state"><p class="terminal-label">提醒状态</p><p id="terminal-alert-status" class="terminal-summary-value">正在读取</p></div>
         <div class="terminal-summary-window"><p class="terminal-label"><span class="terminal-window-key" aria-hidden="true"></span>顶部时间区间</p><p id="terminal-alert-window" class="terminal-summary-value">—</p></div>
@@ -207,7 +210,10 @@
             <button class="period-button" type="button" data-period="60" aria-pressed="false">60分钟</button>
             <button class="period-button" type="button" data-period="30" aria-pressed="false">30分钟</button>
           </div>
-          <div id="scale-selector" class="scale-selector" role="group" aria-label="时间尺度"></div>
+          <div id="scale-picker" class="scale-picker">
+            <button id="scale-toggle" class="scale-toggle" type="button" aria-expanded="false" aria-controls="scale-selector">时间尺度：<span id="scale-current"></span></button>
+            <div id="scale-selector" class="scale-selector" role="group" aria-label="时间尺度" hidden></div>
+          </div>
           <div id="drawing-toolbar" aria-label="本机画线工具"></div>
           <p id="intraday-notice" class="calendar-notice" role="status" hidden></p>
           <div id="chart-host" class="chart-host" tabindex="0"></div>
@@ -249,6 +255,7 @@
       <section id="terminal-history" class="terminal-history" aria-labelledby="terminal-history-title" hidden>
         <header class="terminal-section-heading"><h2 id="terminal-history-title">历史区间记录</h2><a id="terminal-backtest-link" class="terminal-backtest-link" href="backtest.html">查看回测评估 <span aria-hidden="true">↗</span></a></header>
         <p id="terminal-history-note" class="terminal-history-note" role="status">选择记录，回到对应日期查看行情与区间。</p>
+        <div id="terminal-replay-summary" class="terminal-replay-summary" hidden></div>
         <div id="terminal-history-list" class="terminal-history-list" aria-label="已封存的历史区间记录"></div>
         <button id="terminal-history-more" class="terminal-history-more" type="button" hidden>查看更多记录</button>
       </section>
@@ -272,6 +279,7 @@
   <script src="app/evidence-badge.js"></script>
   <script src="app/decision-panel.js"></script>
   <script src="app/ai-assistant.js" data-page="stock" data-default="closed"></script>
+  <script src="app/replay-summary.js"></script>
   <script src="app/unified-terminal.js"></script>
   <script src="app/long-horizon.js"></script>
   <script src="app/global-analysis.js"></script>

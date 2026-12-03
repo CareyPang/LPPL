@@ -234,8 +234,58 @@
     var shock = dimensions.find(function (d) { return d && d.id === 'omori'; });
     var red = shock && shock.light === 'red' || dashboard.verdict_light === 'red' || cs && cs.phase === 'cooling_after_top';
     var light = red ? 'red' : dashboard.verdict_light || shock && shock.light || 'gray';
+    var figures = shock && typeof shock.value_text === 'string' ? shock.value_text.trim() : '';
+    var drawdown = cs ? number(cs.drawdown_from_peak) : null, elapsed = cs ? number(cs.elapsed_days_since_peak) : null;
     return { status: red ? 'blocked' : light === 'green' ? 'clear' : light === 'yellow' ? 'watch' : 'unavailable', light: light,
-      detail: red ? '冲击与止跌检查尚未通过。' : light === 'green' ? '已发布冷却检查通过。' : light === 'yellow' ? '部分条件已满足，仍需继续观察。' : '当前未提供独立的冷却检查结果。' };
+      figures: figures, drawdown: drawdown, elapsedDays: elapsed,
+      detail: red ? '冲击与止跌检查尚未通过' + (figures ? '：' + figures + '。' : '。') : light === 'green' ? '已发布冷却检查通过。' : light === 'yellow' ? '部分条件已满足，仍需继续观察。' : '当前未提供独立的冷却检查结果。' };
+  }
+  var STOCK_STALE_LAG = 3;
+  function tradingDaysAfter(bars, from, to) {
+    if (!Array.isArray(bars) || !bars.length) return null;
+    var seen = {}, count = 0;
+    bars.forEach(function (bar) {
+      var day = String(bar && (bar.date || bar.time) || '').slice(0, 10);
+      if (day > from && day <= to && !seen[day]) { seen[day] = true; count++; }
+    });
+    return count || null;
+  }
+  function lagText(lag) {
+    if (!lag) return '';
+    return '模型截至 ' + lag.modelAsOf + '，行情截至 ' + lag.marketAsOf +
+      (lag.days ? '，差 ' + lag.days + ' 个交易日' : '') + '。';
+  }
+  // 个股第一屏三行：顶部有没有区间、离前高与止跌检查、底部不评分。只转述已发布结果，不重算。
+  function stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) {
+    var scale = LABELS[top.scale] || top.scale || '';
+    var topText, topTone = top.tone;
+    if (invalid) { topText = invalid; topTone = 'gray'; }
+    else if (data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') {
+      topText = '模型结果还没有读到，暂时不能判断有没有顶部区间。'; topTone = 'gray';
+    } else {
+      var dates = top.windows.map(function (band) { return band.q20_date + ' 至 ' + band.q80_date; }).join('、');
+      topText = ({
+        active: scale + '档有顶部区间' + (dates ? '：' + dates : '') + '。',
+        other_scale: scale + '档没有顶部区间，其他尺度有。',
+        structure: scale + '档算过，有加速迹象，合格拟合数量不够，没有形成顶部区间。',
+        expired: scale + '档算过，现在没有顶部区间；此前的区间已过期。',
+        none: scale + '档算过，没有顶部区间。'
+      })[top.status] || top.label;
+      topText += modelStale ? '模型截至 ' + modelAsOf + '，结果待更新。' : lag ? lagText(lag) : '模型截至 ' + modelAsOf + '。';
+    }
+    var parts = [];
+    if (cooling.drawdown != null) parts.push('离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
+      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日' : ''));
+    var check = ({ blocked: '止跌检查未通过', clear: '止跌检查通过', watch: '止跌检查部分通过' })[cooling.status];
+    if (check) parts.push(check + (cooling.figures ? '（' + cooling.figures + '）' : ''));
+    return [
+      { id: 'top', label: '顶部', tone: topTone, text: topText },
+      { id: 'position', label: '位置', tone: cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray',
+        text: parts.length ? parts.join('；') + '。' : '当前结果没有附带离前高与止跌检查的数据。' },
+      { id: 'bottom', label: '底部', tone: 'gray',
+        text: bottom.score != null ? '已发布底部条件分 ' + bottom.score + ' 分（' + bottom.asof + '）。'
+          : '个股不评分，底分只对指数发布，可对照所属指数。' }
+    ];
   }
   function conclusionFor(top, bottom, cooling, data, invalid, modelStale, historical) {
     var f = bottom.factors, blockers = [];
@@ -264,7 +314,10 @@
       if (bottom.versionMismatch) return result('incomplete', 'gray', '评分记录版本不符', '历史评分与当前模型或评分方案的版本不同，未合并使用。', '读取与当前模型同版本的评分记录。');
       if (bottom.status === 'loading') return result('incomplete', 'gray', '评分记录读取中', '行情与顶部结果可以先查看，底部评分独立读取。', '读取完成后自动更新，无需离开图表。');
       if (bottom.status === 'error') return result('incomplete', 'gray', '评分记录读取失败', '行情与已读取的顶部结果仍保留，暂未取得底部评分。', '重试读取评分记录。');
-      if (bottom.notScored) return result('incomplete', 'gray', '个股没有底分', '底分按指数发布（估值用指数口径的股权风险溢价与破净率），个股不单独评分。', '继续查看行情和顶部区间；底部条件可对照所属指数。');
+      // 个股：标题讲顶部状态，底分不适用放进说明。
+      if (bottom.notScored) return result('incomplete', 'gray', top.label,
+        '顶部：' + top.detail + ' 底部：个股不评分，底分只对指数发布（估值用指数口径的股权风险溢价与破净率）。',
+        '跟踪下一期结果是否出现顶部聚类；底部条件可对照所属指数。');
       return result('incomplete', 'gray', '底部条件尚未覆盖', '当前结果没有可核对的已发布底分。', '继续查看行情和顶部区间，等待本标的底部分项。');
     }
     // 先讲顶部，再讲底部：没有顶部区间时标题写顶部状态，底分情况放在说明里。
@@ -291,9 +344,14 @@
     if (historical && (!date(context.asof) || modelAsOf !== context.asof || date(raw.asof) && raw.asof !== context.asof)) invalid = '没有该截止日的精确模型，未改用最新结果。';
     var history = options.history || null, historyMismatch = history && (!history.symbol || !sameSymbol(history.symbol, symbol, context));
     if (historyMismatch) history = null;
-    var modelStale = !historical && (input.stale === true || raw.stale === true ||
-      [input.freshness, input.asof_freshness, raw.asof_freshness, raw.freshness].some(explicitlyStale) ||
-      !!(marketAsOf && modelAsOf && marketAsOf > modelAsOf));
+    var flaggedStale = input.stale === true || raw.stale === true ||
+      [input.freshness, input.asof_freshness, raw.asof_freshness, raw.freshness].some(explicitlyStale);
+    var behind = !!(marketAsOf && modelAsOf && marketAsOf > modelAsOf);
+    // 个股：行情只比模型新一两个交易日时照常给结论，另写明两个日期；满 3 个交易日才标待更新。
+    var lagDays = behind ? tradingDaysAfter(input.bars, modelAsOf, marketAsOf) : 0;
+    var shortLag = behind && !flaggedStale && data.assetType === 'stock' && lagDays != null && lagDays < STOCK_STALE_LAG;
+    var modelStale = !historical && (flaggedStale || behind && !shortLag);
+    var lag = !historical && behind ? { modelAsOf: modelAsOf, marketAsOf: marketAsOf, days: lagDays, tolerated: shortLag } : null;
     var reference = historical ? cutoff : [cutoff, marketAsOf].filter(Boolean).sort().pop() || '';
     var top = topState(data, context, options.bands, reference, invalid);
     top.stale = modelStale;
@@ -309,15 +367,16 @@
     }
     var cooling = coolingState(raw, cutoff, invalid);
     var conclusion = conclusionFor(top, bottom, cooling, data, invalid, modelStale, historical);
+    var lines = data.assetType === 'stock' ? stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) : null;
     if (historyMismatch && bottom.score == null) bottom.label = '底分来源身份不匹配';
     var evidenceCode = bottom.score != null ? 'descriptive' : top.evidence || 'none';
-    return { symbol: symbol, asof: cutoff, rule: rule, historical: historical, top: top, bottom: bottom, cooling: cooling, conclusion: conclusion,
+    return { symbol: symbol, asof: cutoff, rule: rule, historical: historical, top: top, bottom: bottom, cooling: cooling, conclusion: conclusion, lines: lines,
       evidence: { code: evidenceCode, label: bottom.score != null ? '已发布条件解释' : '按尺度证据展示',
         detail: '底部分读取已发布结果；分数与历史上涨比例分开展示。顶部区间沿用所选尺度和口径的证据等级。' },
       provenance: { modelAsOf: modelAsOf, marketAsOf: marketAsOf, scoreAsOf: bottom.asof,
         modelVersion: input.modelVersion || raw.model_version || '', firstVisibleAt: input.firstVisibleAt || raw.first_visible_at || null,
         dataSource: input.dataSource || raw.source || raw.data_version || '', scoreSource: bottom.source,
-        stale: modelStale, staleReason: modelStale ? input.staleReason || raw.stale_reason || '' : '',
+        lag: lag, stale: modelStale, staleReason: modelStale ? input.staleReason || raw.stale_reason || '' : '',
         historyStatus: options.historyStatus || (history ? 'ready' : 'unavailable') } };
   }
   return { build: build };

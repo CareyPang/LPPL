@@ -62,7 +62,10 @@
     var el = function (id) { return doc.getElementById(id); };
     if (!el('terminal-context')) return { render: function () {} };
     var mode = new URLSearchParams(options.search).get('mode') === 'replay' || context.asof ? 'replay' : 'diagnosis';
-    var dates = [], historyFailed = false, historyStarted = false, current = null, futureRun = 0, historyData = null, historyLimit = 12;
+    var dates = [], historyFailed = false, historyStarted = false, current = null, futureRun = 0, historyData = null, historyLimit = 12, replayBars = null;
+    var Replay = options.replaySummary || typeof window !== 'undefined' && window.LPPLReplaySummary ||
+      (typeof require === 'function' ? require('./replay-summary.js') : null);
+    var stockReplay = context.assetType === 'stock' && context.market === 'cn';
     el('terminal-context').hidden = false;
     function go(changes) { options.navigate(href(context, Object.assign({ mode: mode }, changes))); }
     function renderControls() {
@@ -79,6 +82,7 @@
       el('terminal-show-future').disabled = !context.asof || !current;
       el('terminal-replay-status').textContent = el('terminal-show-future').checked ? '后来行情已展开；模型与证据仍固定在 ' + context.asof + '。' : historyFailed ? '历史目录当前不可用，可重试页面；不会用最新模型替代历史。' :
         dates.length ? dates.length + ' 个已封存截止日 · 前后按钮只切换已有记录。历史重放不等于当时已公开发布。' :
+        stockReplay ? '这只股票还没有生成历史回放，所以这里没有结论。本页只读取已有结果，不会自动开始计算。' :
         '暂无已封存的历史截止日；不会自动启动回测。';
       renderHistory();
     }
@@ -90,6 +94,7 @@
       var frames = (historyData && historyData.frames || []).filter(function (f) { return !context.asof || f.asof <= context.asof; })
         .slice().sort(function (a, b) { return b.asof.localeCompare(a.asof); });
       el('terminal-history-note').textContent = frames.length ? '按截止日封存，点击查看当时区间。首次可见时间单独记录，不把历史计算当作提前发布。' : '该标的暂无历史记录。';
+      renderReplaySummary();
       el('terminal-history-list').replaceChildren();
       frames.slice(0, historyLimit).forEach(function (frame) {
         var item = doc.createElement('a');
@@ -112,6 +117,47 @@
         el('terminal-history-list').appendChild(item);
       });
       el('terminal-history-more').hidden = frames.length <= historyLimit;
+    }
+    // 个股：回放有结果时先给汇总；没有结果时说明原因和去哪里生成。
+    function renderReplaySummary() {
+      var host = el('terminal-replay-summary');
+      if (!host) return;
+      host.replaceChildren(); host.hidden = true;
+      if (!stockReplay || !Replay || mode !== 'replay' || historyFailed) return;
+      function add(tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; host.appendChild(n); return n; }
+      var all = historyData && historyData.frames || [];
+      host.hidden = false;
+      if (!all.length) {
+        if (historyStarted && !historyData) { host.hidden = true; return; }
+        add('p', 'terminal-replay-headline', '还没有这只股票的历史回放。');
+        var hint = add('p', 'terminal-replay-note', '历史回放要另外计算（约 104 周，每周一次）。');
+        var link = doc.createElement('a');
+        link.href = 'stock.html?code=' + encodeURIComponent(context.stockCode);
+        link.textContent = '去个股页生成 104 周回放';
+        hint.append(' ', link, '，完成后回到这里看汇总。');
+        return;
+      }
+      var summary = Replay.summarize(historyData, replayBars);
+      var head = add('p', 'terminal-replay-headline', Replay.headline(summary));
+      if (options.badge && typeof options.badge.html === 'function') {
+        var holder = doc.createElement('span'); holder.innerHTML = options.badge.html('descriptive'); head.append(' ', holder);
+      } else { var tag = doc.createElement('span'); tag.className = 'terminal-replay-tag'; tag.textContent = '描述统计'; head.append(' ', tag); }
+      var rows = Replay.rows(summary);
+      if (rows.length) {
+        var table = add('table', 'terminal-replay-table');
+        var headRow = table.createTHead().insertRow();
+        var heads = ['尺度', '首次出现', '持续', '当日收盘', '当时指向的区间', '之后 ' + summary.horizon + ' 个交易日收盘'];
+        heads.forEach(function (t) {
+          var th = doc.createElement('th'); th.scope = 'col'; th.textContent = t; headRow.appendChild(th);
+        });
+        var body = table.createTBody();
+        rows.forEach(function (r) {
+          var tr = body.insertRow();
+          [r.scale, r.first, r.weeks, r.close, r.window, r.after].forEach(function (t, i) { var td = tr.insertCell(); td.textContent = t; td.dataset.label = heads[i]; });
+        });
+      }
+      add('p', 'terminal-replay-note', (rows.length ? '涨跌按首次出现当日收盘算，价格与图表同口径。' : '') +
+        '只统计出现过几次和之后的涨跌，不是准确率；样本只有这一只股票。历史回放是事后重算，不等于当时已发布。');
     }
     function option(code, name, kind, group, displayCode) {
       var label = optionLabel(options.core, code, name, displayCode);
@@ -207,9 +253,16 @@
       .then(function (history) {
         var first = history && history.frames && history.frames[0];
         if (first && !reader.historyFrame(history, Object.assign({}, context, { asof: first.asof }))) throw Error('历史目录资产不匹配');
-        historyFailed = false; historyData = history; dates = datesFrom(history, adapter.REPLAYS && adapter.REPLAYS[context.code]); renderControls();
+        historyFailed = false; historyData = history || { frames: [] }; dates = datesFrom(history, adapter.REPLAYS && adapter.REPLAYS[context.code]); renderControls();
+        if (stockReplay && history && history.frames && history.frames.length && !replayBars) {
+          laterBars(adapter, reader, options.core, context).then(function (bars) { replayBars = bars; renderHistory(); }).catch(function () {});
+        }
       })
-      .catch(function () { historyFailed = true; historyStarted = false; dates = datesFrom(null, adapter.REPLAYS && adapter.REPLAYS[context.code]); renderControls(); });
+      .catch(function (error) {
+        // 个股历史文件 404 是“还没生成”，不是读取失败。
+        if (stockReplay && Number(error && error.status) === 404) { historyFailed = false; historyData = { frames: [] }; dates = []; renderControls(); return; }
+        historyFailed = true; historyStarted = false; dates = datesFrom(null, adapter.REPLAYS && adapter.REPLAYS[context.code]); renderControls();
+      });
     }
     if (mode === 'replay') loadHistory();
     return { syncContext:function () {
