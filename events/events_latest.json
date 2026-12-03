@@ -1,6 +1,6 @@
 {
   "asof": "2026-12-03",
-  "generated": "2026-12-03T09:42:09.848228+00:00",
+  "generated": "2026-12-03T10:43:42.433253+00:00",
   "window": {
     "lift": [
       "2026-12-03",
@@ -19,18 +19,19 @@
     "lift": {
       "ok": true,
       "provider": "datacenter-web.eastmoney.com",
-      "n": 162,
-      "source_rows_n": 162,
+      "n": 163,
+      "source_rows_n": 163,
       "stale": false,
-      "fetched_at": "2026-12-03T09:42:06.443340+00:00"
+      "fetched_at": "2026-12-03T10:43:38.969023+00:00"
     },
     "dividend": {
-      "ok": true,
+      "ok": false,
       "provider": "datacenter-web.eastmoney.com",
       "n": 42,
       "source_rows_n": 42,
-      "stale": false,
-      "fetched_at": "2026-12-03T09:42:08.243957+00:00"
+      "stale": true,
+      "fetched_at": "2026-12-03T10:43:40.466545+00:00",
+      "error": "RuntimeError: 东财 RPT_SHAREBONUS_DET 排序字段缺失: ('EX_DIVIDEND_DATE', 'SECURITY_CODE', 'REPORT_DATE', 'PRETAX_BONUS_RMB', 'ASSIGN_PROGRESS', 'IMPL_PLAN_PROFILE')"
     },
     "forecast": {
       "ok": true,
@@ -38,7 +39,7 @@
       "n": 11,
       "source_rows_n": 22,
       "stale": false,
-      "fetched_at": "2026-12-03T09:42:09.848204+00:00"
+      "fetched_at": "2026-12-03T10:43:42.433228+00:00"
     }
   },
   "lift": [
@@ -444,6 +445,19 @@
       "free_shares_type": "首发机构配售股份",
       "batch_holder_num": 1.0,
       "first_seen_at": "2026-11-16T12:52:15.008548+00:00"
+    },
+    {
+      "code": "600186",
+      "name": "莲花控股",
+      "free_date": "2026-12-09",
+      "free_shares_raw": 179127.8641,
+      "free_shares_raw_label": "东财 FREE_SHARES（口径未核实）",
+      "current_free_shares_10k": 214.035,
+      "lift_market_cap_10k": 2367.2271,
+      "free_ratio": 0.001196302159,
+      "free_shares_type": "股权激励限售股份",
+      "batch_holder_num": 8.0,
+      "first_seen_at": "2026-12-03T10:43:42.433253+00:00"
     },
     {
       "code": "000958",
@@ -3055,8 +3069,8 @@
       "dividend_n": 11
     },
     "2026-12-09": {
-      "lift_n": 3,
-      "lift_cap": 182871.33524999997,
+      "lift_n": 4,
+      "lift_cap": 185238.56235,
       "dividend_n": 8
     },
     "2026-12-10": {
@@ -3145,7 +3159,7 @@
   "version": {
     "kind": "events",
     "asof": "2026-12-03",
-    "file": "versions/events/2026-12-03/20261203T094209Z_e785df06.json.gz",
-    "sha256": "e785df06ac5518d04572e27fb0297442c6ff129e7ed715542be6f47bc27a41e0"
+    "file": "versions/events/2026-12-03/20261203T104342Z_67b44d0f.json.gz",
+    "sha256": "67b44d0f0945ac254d0bc9f2dac6a3f350ed7ea48080a59269d5f1d37c895f59"
   }
 }
