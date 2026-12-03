@@ -56,3 +56,8 @@ test('wording stays descriptive and the panel is collapsed with a descriptive ba
   assert.match(page, /id="micro-panel"[^>]*hidden>[\s\S]{0,200}data-evidence-badge="descriptive"/);
   assert.ok(page.indexOf('app/micro-analysis.js') < page.indexOf('app/chart-page.js'));
 });
+
+test('微观分析面板不进入研究助手的页面上下文', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chart.html'), 'utf8');
+  assert.match(html, /id="micro-panel"[^>]*data-ai-exclude/);
+});
