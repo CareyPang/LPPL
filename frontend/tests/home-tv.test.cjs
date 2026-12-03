@@ -40,12 +40,12 @@ test('ranges slice the published weeks and label the change honestly', () => {
 test('today answer reads only the published has_top flags', () => {
   assert.equal(H.answer(null), null);
   const none = H.answer({ asof: '2026-11-26', indices: [{ sym: 'sh000001', name: '上证指数', has_top: false }, { sym: 'sh000300', name: '沪深300', has_top: false }] });
-  assert.equal(none.text, '截至 11 月 26 日收盘：2 个主要指数都未出现顶部区间');
+  assert.equal(none.text, '周度汇总 · 截至 11 月 26 日收盘：2 个主要指数都未出现顶部区间');
   assert.equal(none.tone, 'off');
   const some = H.answer({ asof: '2026-11-26', indices: [{ sym: 'sh000001', name: '上证指数', has_top: true }, { sym: 'sh000300', name: '沪深300', has_top: 'yes' }] });
-  assert.equal(some.text, '截至 11 月 26 日收盘：上证指数 出现顶部区间');
+  assert.equal(some.text, '周度汇总 · 截至 11 月 26 日收盘：上证指数 出现顶部区间');
   assert.equal(some.count, 1);
-  assert.equal(H.answer({ indices: [{ sym: 'sh000001', has_top: false }] }).text, '最新：1 个主要指数都未出现顶部区间');
+  assert.equal(H.answer({ indices: [{ sym: 'sh000001', has_top: false }] }).text, '周度汇总 · 最新：1 个主要指数都未出现顶部区间');
   assert.equal(H.longDate('2026-11-26'), '11 月 26 日 周四');
 });
 
@@ -152,4 +152,20 @@ test('new cluster alert compares published state with the frame about two weeks 
   assert.doesNotMatch(H.renderNow(H.nowModel(rows)), /新出现/);
   assert.deepEqual(H.newClusters(rows, []), []);
   assert.equal(H.renderNew([]), '');
+});
+
+test('unready scales are reported as pending, never as "no cluster"', () => {
+  const none = (scale) => ({ scale, status: 'none', windows: [], nWindows: 25, nQualified: 0 });
+  const wait = (scale) => ({ scale, status: 'unavailable', windows: [] });
+  const row = (name, states) => ({ sym: name, name, asof: '2026-12-02', scaleStates: states });
+  const both = H.nowModel([row('上证指数', [wait('6-12m'), wait('12-24m')])]);
+  assert.doesNotMatch(both.summary, /两档都没有顶部聚类/);
+  assert.match(both.summary, /检查了 1 个指数，上证指数 的结果还没读全，尚未查完/);
+  assert.match(H.topAnswer(both).text, /^截至 12 月 2 日收盘：1 个主要指数中 0 个未出现顶部区间，1 个待更新，尚未查完$/);
+  const part = H.nowModel([row('上证指数', [none('6-12m'), none('12-24m')]), row('科创50', [none('6-12m')]), { sym: 'sz399006', name: '创业板指', error: 'e' }]);
+  assert.match(part.summary, /检查了 3 个指数，1 个指数两档都没有顶部聚类；科创50、创业板指 的结果还没读全/);
+  assert.deepEqual(part.items[2].cells.map((c) => c.main), ['结果未就绪', '结果未就绪']);
+  const quiet = H.nowModel([row('上证指数', [none('6-12m'), none('12-24m')])]);
+  assert.equal(H.topAnswer(quiet).text, '截至 12 月 2 日收盘：1 个主要指数都未出现顶部区间');
+  assert.equal(H.topAnswer(null), null);
 });

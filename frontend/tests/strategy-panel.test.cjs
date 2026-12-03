@@ -90,3 +90,32 @@ test('registered rule chips select backend metrics and show descriptive signal q
   assert.match(html, /历史回放/);
   assert.match(html, /100\.00%/);
 });
+
+test('loading, confirmed-unpublished and failed are three different screens', async () => {
+  const handlers = {};
+  const el = { innerHTML: '', addEventListener: (type, fn) => { handlers[type] = fn; } };
+  const panel = SP.mount({ el });
+  /* 慢但最终成功：从“正在读取”直接进入净值曲线，中间不出现“未发布” */
+  panel.loading();
+  assert.match(el.innerHTML, /正在读取策略回放/);
+  assert.doesNotMatch(el.innerHTML, /未发布<\/p>|没有这只标的|读取失败/);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.match(el.innerHTML, /data-status="loading"/);
+  panel.set(published);
+  assert.match(el.innerHTML, /class="sp-eq"/);
+  assert.doesNotMatch(el.innerHTML, /正在读取|策略回测结果未发布/);
+  /* 失败：有原位重试，不写未发布 */
+  let retried = 0;
+  panel.fail(() => { retried += 1; });
+  assert.match(el.innerHTML, /读取失败[\s\S]*data-retry/);
+  assert.doesNotMatch(el.innerHTML, /策略回测结果未发布/);
+  handlers.click({ target: { closest: (sel) => sel === 'button[data-retry]' ? {} : null } });
+  assert.equal(retried, 1);
+  /* 已读到的结果在重试失败时保留 */
+  panel.set(published);
+  panel.fail(() => {}, true);
+  assert.match(el.innerHTML, /data-retry[\s\S]*class="sp-eq"/);
+  /* 服务器确认没有文件 */
+  panel.set(null);
+  assert.match(el.innerHTML, /策略回测结果未发布[\s\S]*已确认服务器上没有/);
+});

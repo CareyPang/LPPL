@@ -136,7 +136,7 @@
     return {
       total: list.length, count: tops.length, names: names, tone: tops.length ? 'on' : 'off',
       asof: isDate(overview.asof) ? overview.asof : null,
-      text: asofLead(overview.asof) + (tops.length ? names.join('、') + ' 出现顶部区间' : list.length + ' 个主要指数都未出现顶部区间'),
+      text: '周度汇总 · ' + asofLead(overview.asof) + (tops.length ? names.join('、') + ' 出现顶部区间' : list.length + ' 个主要指数都未出现顶部区间'),
     };
   }
   /* 总览每周更新一次，结论前写它的截止日，不写“今天” */
@@ -184,21 +184,44 @@
         '</span><small>截至 ' + esc(a.asof) + ' 收盘 · ' + esc(a.since) + ' 时还没有 · 只是时间区间，不是见顶日期</small></a>';
     }).join('');
   }
+  /* 每个指数应有两档结果；缺一档或整行读取失败都算“待更新”，不能写成“没有聚类” */
   function nowModel(rows) {
-    var list = (rows || []).filter(function (r) { return r && !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
+    var all = (rows || []).filter(function (r) { return r && (r.name || r.sym); });
+    var list = all.filter(function (r) { return !r.error && Array.isArray(r.scaleStates) && r.scaleStates.length; });
     if (!list.length) return null;
-    var hot = [], asof = '';
+    var hot = [], pending = [], quiet = [], asof = '', scales = Object.keys(SCALE_LABEL);
     var mixed = list.some(function (r) { return r.asof !== list[0].asof; });
-    var items = list.map(function (r) {
-      if (isDate(r.asof) && r.asof > asof) asof = r.asof;
-      var cells = r.scaleStates.map(function (st) { var c = nowCell(st, r.asof); c.scale = st && st.scale; return c; });
-      if (cells.some(function (c) { return c.tone === 'hot'; })) hot.push(r.name);
-      return { sym: r.sym, name: r.name, cells: cells, asof: mixed && isDate(r.asof) ? r.asof : '' };
+    var items = all.map(function (r) {
+      var name = r.name || r.sym, ok = list.indexOf(r) >= 0;
+      if (ok && isDate(r.asof) && r.asof > asof) asof = r.asof;
+      var cells = scales.map(function (scale) {
+        var st = ok ? r.scaleStates.filter(function (x) { return x && x.scale === scale; })[0] : null;
+        var c = nowCell(st, r.asof); c.scale = scale; return c;
+      });
+      var isHot = cells.some(function (c) { return c.tone === 'hot'; }), wait = cells.some(function (c) { return c.tone === 'mut'; });
+      if (isHot) hot.push(name);
+      if (wait) pending.push(name);
+      if (!isHot && !wait) quiet.push(name);
+      return { sym: r.sym, name: name, cells: cells, asof: ok && mixed && isDate(r.asof) ? r.asof : '' };
     });
     var lead = mixed ? '各指数截止日不同，见各行：' : asof ? '截至 ' + asof + ' 收盘：' : '';
-    return { items: items, hot: hot,
-      summary: lead + (hot.length ? hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表。'
-        : list.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。') };
+    var parts = [];
+    if (hot.length) parts.push(hot.join('、') + ' 有顶部聚类，模型指向的时间区间见下表');
+    if (quiet.length) parts.push(quiet.length + ' 个指数两档都没有顶部聚类');
+    if (pending.length) parts.push(pending.join('、') + ' 的结果还没读全，尚未查完，不能当作没有聚类');
+    var summary = !hot.length && !pending.length
+      ? lead + all.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。'
+      : lead + '检查了 ' + all.length + ' 个指数，' + parts.join('；') + '。';
+    return { items: items, hot: hot, pending: pending, quiet: quiet, total: all.length, asof: mixed ? '' : asof, summary: summary };
+  }
+  /* 页顶结论与下表共用同一份当日结果 */
+  function topAnswer(now) {
+    if (!now) return null;
+    var lead = now.asof ? asofLead(now.asof) : '最新：';
+    var wait = now.pending.length ? '，' + now.pending.length + ' 个待更新' : '';
+    if (now.hot.length) return { tone: 'on', text: lead + now.hot.join('、') + ' 出现顶部区间' + wait };
+    if (now.pending.length) return { tone: '', text: lead + now.total + ' 个主要指数中 ' + now.quiet.length + ' 个未出现顶部区间' + wait + '，尚未查完' };
+    return { tone: 'off', text: lead + now.total + ' 个主要指数都未出现顶部区间' };
   }
   function renderNow(model, fresh) {
     var isNew = {};
@@ -328,9 +351,7 @@
     var overviewP = (L.overview ? Promise.resolve(L.overview()) : Promise.resolve(null)).catch(function () { return null; });
     overviewP.then(function (ov) {
       var a = answer(ov), box = $('hm-answer'), date = $('hm-date');
-      if (!box) return;
-      if (date && a && a.asof) date.textContent = longDate(a.asof) + ' · 收盘数据';
-      if (state.hotShown) return;
+      if (!box || state.dailyShown) return;
       if (!a) { box.className = 'hm-answer'; box.querySelector('span').textContent = '最新结论暂未发布'; return; }
       box.className = 'hm-answer ' + a.tone;
       box.querySelector('span').textContent = a.text;
@@ -367,16 +388,14 @@
       });
     });
 
-    /* 概览文件更新比每日结果慢：每日结果已有聚类时，页顶结论以每日结果为准 */
-    function paintHot(now, rows) {
-      var box = $('hm-answer');
-      if (!box || !now.hot.length) return;
-      /* 只用有聚类的那几行自己的截止日；它们不一致时不写日期 */
-      var dates = rows.filter(function (r) { return r && now.hot.indexOf(r.name) >= 0; }).map(function (r) { return r.asof; });
-      var same = dates.length && dates.every(function (d) { return isDate(d) && d === dates[0]; });
-      box.className = 'hm-answer on';
-      box.querySelector('span').textContent = (same ? asofLead(dates[0]) : '最新：') + now.hot.join('、') + ' 出现顶部区间';
-      state.hotShown = true;
+    /* 概览文件每周更新一次：每日结果读到后，页顶结论和日期都以每日结果为准 */
+    function paintTop(now) {
+      var box = $('hm-answer'), date = $('hm-date'), a = topAnswer(now);
+      if (!box || !a) return;
+      box.className = 'hm-answer' + (a.tone ? ' ' + a.tone : '');
+      box.querySelector('span').textContent = a.text;
+      if (date && now.asof) date.textContent = longDate(now.asof) + ' · 收盘数据';
+      state.dailyShown = true;
     }
     function paintNew(fresh) {
       var box = $('hm-new');
@@ -387,7 +406,7 @@
     function paintNow(rows) {
       var now = nowModel(rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
       if (!nowRows || !nowSum) return;
-      if (now) { state.rows = rows; var fresh = newClusters(rows, state.items); nowRows.innerHTML = renderNow(now, fresh); nowSum.textContent = now.summary; state.nowDone = true; paintNew(fresh); paintHot(now, rows); }
+      if (now) { state.rows = rows; var fresh = newClusters(rows, state.items); nowRows.innerHTML = renderNow(now, fresh); nowSum.textContent = now.summary; state.nowDone = true; paintNew(fresh); paintTop(now); }
       else if (!state.nowDone) { nowRows.innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>'; nowSum.textContent = '当前结果未就绪。'; }
     }
     /* 首页停在国际市场时内联脚本不取 A 股行，这张表自己取一次 */
@@ -572,7 +591,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, newClusters: newClusters, renderNew: renderNew, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, topAnswer: topAnswer, renderNow: renderNow, newClusters: newClusters, renderNew: renderNew, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });
