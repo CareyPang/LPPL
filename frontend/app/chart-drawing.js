@@ -209,6 +209,7 @@
     var key = '';
     var records = [];
     var manager = null;
+    var editable = true;
     var currentSeries = target.series;
     var visible = true;
     var undoStack = [];
@@ -407,6 +408,7 @@
           return label.id === 'caption' && label.text === 'Add text' ? '输入文字' : undefined;
         },
       });
+      manager.setInteractive(editable);
       manager.importJSON(JSON.stringify(records.map(function (item) { return item.drawing; })));
       temporarilyHidden.forEach(function (id) {
         if (manager.get(id)) manager.setHidden(id, true);
@@ -721,6 +723,14 @@
         if (manager) manager.setDrawingsVisible(!!value);
       },
       drawingsVisible: function () { return !!manager && manager.drawingsVisible(); },
+      // 工具栏不可见时停止编辑：放下当前工具和未完成的画线，已有画线只显示不可改。
+      setEditable: function (value) {
+        editable = !!value;
+        if (!manager) return;
+        if (!editable) { cancelTextEditor(); manager.cancelPending(); manager.setTool(null); }
+        manager.setInteractive(editable);
+        render();
+      },
       detach: detach,
     };
   }

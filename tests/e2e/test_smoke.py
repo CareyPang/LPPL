@@ -1092,7 +1092,14 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     expect(page.locator("[data-drawing-history]")).to_be_visible()
     page.screenshot(path=str(screenshot_dir / "chart_asof_shown_1440.png"))
 
+    # 带着选中的工具退出全屏：工具要放下，普通视图里点图表不能再存出新画线。
+    page.locator('[data-drawing-tool="horizontal-line"]').click()
     page.locator("#fullscreen-exit").click()
+    page.locator("#chart-host").click(position={"x": 300, "y": 200})
+    page.wait_for_timeout(300)
+    assert page.evaluate(
+        "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001')).items.length"
+    ) == 4
     page.set_viewport_size({"width": 390, "height": 844})
     dimensions = page.evaluate(
         "() => ({scrollWidth:document.documentElement.scrollWidth, innerWidth})"
