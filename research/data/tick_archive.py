@@ -29,6 +29,8 @@ CSI300_URL = (
     "autofile/cons/000300cons.xls"
 )
 SESSION_END = "15:00:59"
+OPEN = "09:30:00"
+CLOSE_AUCTION = "15:00:00"
 MAX_PAGES = 300
 LARGE = 1_000_000.0  # 单笔成交额不低于 100 万元记为大单
 MEDIUM = 200_000.0  # 20 万至 100 万元记为中单，其余为小单
@@ -163,7 +165,14 @@ def direction_entropy(rows: list[dict], word: int = ENTROPY_WORD) -> float | Non
     return -sum(c / n * math.log2(c / n) for c in counts.values())
 
 
+def neutralize_auctions(rows: list[dict]) -> list[dict]:
+    """集合竞价撮合的那一笔（开盘 09:30 之前、收盘 15:00:00 起）没有主动方，方向一律记中性。"""
+    return [dict(r, side="M") if r["time"] < OPEN or r["time"] >= CLOSE_AUCTION else r for r in rows]
+
+
 def summarize(day: str, code: str, rows: list[dict]) -> dict:
+    rows = neutralize_auctions(rows)
+
     def net(low: float, high: float) -> float:
         picked = [r for r in rows if low <= r["amount"] < high]
         return (sum(r["amount"] for r in picked if r["side"] == "B")

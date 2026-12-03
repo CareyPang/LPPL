@@ -72,3 +72,13 @@ def test_collect_records_wrong_day_as_missing(monkeypatch, tmp_path):
     result = ta.collect(["002025"], "2026-12-03", tmp_path)
     assert result["collected"] == 0
     assert "2026-12-02" in result["missing"]["002025"]
+
+
+def test_auction_ticks_count_in_amount_but_not_in_net():
+    rows = _rows("BB", amount=2_000_000.0) + _rows("S", amount=3_000_000.0)
+    rows[0]["time"] = "09:25:00"
+    rows[2]["time"] = "15:00:02"
+    s = ta.summarize("2026-12-03", "002025", rows)
+    assert s["amount"] == 7_000_000.0
+    assert s["neutral_amount"] == 5_000_000.0
+    assert s["net_amount"] == s["large_net"] == 2_000_000.0
