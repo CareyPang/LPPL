@@ -125,7 +125,9 @@
       host.replaceChildren(); host.hidden = true;
       if (!stockReplay || !Replay || mode !== 'replay' || historyFailed) return;
       function add(tag, cls, text) { var n = doc.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; host.appendChild(n); return n; }
-      var all = historyData && historyData.frames || [];
+      // 指定截止日时只汇总当时已有的结果和行情，不带出之后的。
+      var cutoff = context.asof || '';
+      var all = (historyData && historyData.frames || []).filter(function (f) { return !cutoff || f.asof <= cutoff; });
       host.hidden = false;
       if (!all.length) {
         if (historyStarted && !historyData) { host.hidden = true; return; }
@@ -137,7 +139,9 @@
         hint.append(' ', link, '，完成后回到这里看汇总。');
         return;
       }
-      var summary = Replay.summarize(historyData, replayBars);
+      var summary = Replay.summarize({ frames: all }, !cutoff ? replayBars : (replayBars || []).filter(function (bar) {
+        return String(bar.date || bar.time || '').slice(0, 10) <= cutoff;
+      }));
       var head = add('p', 'terminal-replay-headline', Replay.headline(summary));
       if (options.badge && typeof options.badge.html === 'function') {
         var holder = doc.createElement('span'); holder.innerHTML = options.badge.html('descriptive'); head.append(' ', holder);
