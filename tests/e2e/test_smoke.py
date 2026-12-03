@@ -96,6 +96,14 @@ def drawing_pixel_diff(
 
 
 @pytest.mark.e2e
+def open_drawing_tools(page: Page) -> None:
+    """画线工具只在全屏图表里显示。"""
+    button = page.locator("#chart-fullscreen")
+    if button.get_attribute("aria-pressed") != "true":
+        button.click()
+    expect(page.locator("#drawing-toolbar")).to_be_visible()
+
+
 def test_flow_1_home_search_finds_maotai(page: Page) -> None:
     page.goto(f"{BASE_URL}/home.html")
     page.locator("#hs-i").click()
@@ -959,6 +967,7 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     expect(page.locator("#drawing-toolbar")).to_contain_text(
         "画线仅保存在此浏览器，是你自己的标注，不是模型结果"
     )
@@ -981,6 +990,7 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' && "
         "document.querySelector('#drawing-toolbar')?.dataset.drawingCount === '1'"
     )
+    open_drawing_tools(page)
     expect(page.locator("[data-drawing-visibility]")).to_have_text("全部隐藏")
     expect(page.locator("[data-drawing-history]")).to_be_hidden()
     expect(page.locator("[data-drawing-history]")).not_to_contain_text("晚于当前截止日")
@@ -1016,6 +1026,8 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     assert "TEST-PRIVATE-NOTE" not in page.locator("#chart-page").inner_text()
     page.screenshot(path=str(screenshot_dir / "chart_1440.png"))
 
+    page.locator("#fullscreen-exit").click()
+    expect(page.locator("#drawing-toolbar")).to_be_hidden()
     without_path = screenshot_dir / "export_without_notes.png"
     with_path = screenshot_dir / "export_with_notes.png"
     include = page.locator("#include-drawings")
@@ -1045,6 +1057,7 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     visibility = page.locator("[data-drawing-visibility]")
     expect(visibility).to_have_text("显示我的画线")
     page.screenshot(path=str(screenshot_dir / "chart_asof_hidden_1440.png"))
@@ -1066,10 +1079,12 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     page.wait_for_function(
         "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001')).items.length === 4"
     )
-    visible_image = host.screenshot()
+    # 全屏下工具栏文字变化会让图表区宽高变动，两张图用同一块区域截取。
+    clip = host.bounding_box()
+    visible_image = page.screenshot(clip=clip)
     visibility.click()
     expect(visibility).to_have_text("显示我的画线")
-    hidden_image = host.screenshot()
+    hidden_image = page.screenshot(clip=clip)
     view_diff = drawing_pixel_diff(page, hidden_image, visible_image)
     assert view_diff["changed"] > 50, view_diff
     page.screenshot(path=str(screenshot_dir / "chart_asof_hidden_1440.png"))
@@ -1077,11 +1092,14 @@ def test_chart_drawings_persist_history_exports_and_mobile_toolbar(
     expect(page.locator("[data-drawing-history]")).to_be_visible()
     page.screenshot(path=str(screenshot_dir / "chart_asof_shown_1440.png"))
 
+    page.locator("#fullscreen-exit").click()
     page.set_viewport_size({"width": 390, "height": 844})
     dimensions = page.evaluate(
         "() => ({scrollWidth:document.documentElement.scrollWidth, innerWidth})"
     )
     assert dimensions["scrollWidth"] <= dimensions["innerWidth"] + 1, dimensions
+    expect(page.locator("#drawing-toolbar")).to_be_hidden()
+    open_drawing_tools(page)
     tool = page.locator('[data-drawing-tool="trend-line"]')
     tool.click()
     expect(tool).to_have_attribute("aria-pressed", "true")
@@ -1097,6 +1115,7 @@ def test_chart_drawings_merge_between_tabs(page: Page) -> None:
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     page.locator('[data-drawing-tool="horizontal-line"]').click()
     page.locator("#chart-host").click(position={"x": 330, "y": 180})
     page.wait_for_function(
@@ -1111,6 +1130,7 @@ def test_chart_drawings_merge_between_tabs(page: Page) -> None:
             "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' && "
             "document.querySelector('#drawing-toolbar')?.dataset.drawingCount === '1'"
         )
+        open_drawing_tools(second)
         second.locator('[data-drawing-tool="horizontal-line"]').click()
         second.locator("#chart-host").click(position={"x": 420, "y": 230})
         second.wait_for_function(
@@ -1139,6 +1159,7 @@ def test_chart_clear_all_cancels_draft_and_removes_other_tab_records(page: Page)
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     storage_count = (
         "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001') || "
         "'{\"items\":[]}').items.length"
@@ -1156,6 +1177,7 @@ def test_chart_clear_all_cancels_draft_and_removes_other_tab_records(page: Page)
         second.wait_for_function(
             "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
         )
+        open_drawing_tools(second)
         second.locator('[data-drawing-tool="horizontal-line"]').click()
         second.locator("#chart-host").click(position={"x": 420, "y": 230})
         second.wait_for_function(storage_count + " === 1")
@@ -1172,6 +1194,7 @@ def test_chart_clear_all_cancels_draft_and_removes_other_tab_records(page: Page)
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     page.wait_for_function(storage_count + " === 0")
 
 
@@ -1182,6 +1205,7 @@ def test_chart_drawings_survive_back_navigation(page: Page) -> None:
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     page.locator('[data-drawing-tool="horizontal-line"]').click()
     page.locator("#chart-host").click(position={"x": 350, "y": 190})
     page.wait_for_function(
@@ -1194,6 +1218,7 @@ def test_chart_drawings_survive_back_navigation(page: Page) -> None:
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' && "
         "document.querySelector('#drawing-toolbar')?.dataset.drawingCount === '1'"
     )
+    open_drawing_tools(page)
     expect(page.locator("[data-drawing-visibility]")).to_have_text("全部隐藏")
     expect(page.locator("#drawing-toolbar")).to_be_visible()
     page.locator('[data-drawing-tool="horizontal-line"]').click()
@@ -1210,6 +1235,7 @@ def test_chart_text_drawings_persist_only_after_submission(page: Page) -> None:
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     storage_count = (
         "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001') || "
         "'{\"items\":[]}').items.length"
@@ -1279,6 +1305,7 @@ def test_deleting_text_drawing_closes_editor_without_saving_it(page: Page) -> No
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     storage_count = (
         "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001') || "
         "'{\"items\":[]}').items.length"
@@ -1311,6 +1338,7 @@ def test_chart_undo_with_empty_history_preserves_open_note_draft(page: Page) -> 
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     storage_count = (
         "() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001') || "
         "'{\"items\":[]}').items.length"
@@ -1396,6 +1424,7 @@ def test_chart_undo_keeps_history_drawings_hidden(page: Page) -> None:
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     page.locator('[data-drawing-tool="horizontal-line"]').click()
     page.locator("#chart-host").click(position={"x": 350, "y": 190})
     page.wait_for_function(
@@ -1407,6 +1436,7 @@ def test_chart_undo_keeps_history_drawings_hidden(page: Page) -> None:
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' && "
         "document.querySelector('#drawing-toolbar')?.dataset.drawingCount === '1'"
     )
+    open_drawing_tools(page)
     visibility = page.locator("[data-drawing-visibility]")
     expect(visibility).to_have_text("显示我的画线")
     host = page.locator("#chart-host")
@@ -1497,6 +1527,7 @@ def test_chart_stock_archive_20250523_keeps_cutoff_and_drawings(page: Page) -> N
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     expect(page.locator("#asof-tag")).to_have_text("历史截止日 2025-05-23 · 封存回放")
     assert (page.locator("#chart-page").get_attribute("data-last-bar-date") or "") <= "2025-05-23"
     assert page.locator("#evidence-state").inner_text().strip()
@@ -1547,6 +1578,7 @@ def test_chart_drawing_rebinds_after_close_only_series_switch(page: Page) -> Non
     page.wait_for_function(
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
+    open_drawing_tools(page)
     page.locator('[data-drawing-tool="horizontal-line"]').click()
     page.locator("#chart-host").click(position={"x": 400, "y": 200})
     page.wait_for_function(
@@ -1559,6 +1591,7 @@ def test_chart_drawing_rebinds_after_close_only_series_switch(page: Page) -> Non
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' && "
         "document.querySelector('#chart-page')?.dataset.priceMode === 'close'"
     )
+    open_drawing_tools(page)
     expect(page.locator("#price-mode-note")).to_contain_text(
         "真实收盘线，不补造 K 线"
     )
@@ -1628,6 +1661,7 @@ def test_workspace_chart_replay_round_trip_preserves_research_context(page: Page
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true' || "
         "document.querySelector('#error-panel')?.hidden === false"
     )
+    open_drawing_tools(page)
     expect(page.locator("#chart-page")).to_have_attribute("data-loaded", "true")
     assert page.locator("#chart-page").get_attribute("data-code") == "sh600519"
     archive_date = page.locator("#asof-tag").inner_text()
