@@ -131,6 +131,10 @@
       host.hidden = false;
       if (!all.length) {
         if (historyStarted && !historyData) { host.hidden = true; return; }
+        if (historyData && (historyData.frames || []).length) {
+          add('p', 'terminal-replay-headline', '所选截止日早于最早一期历史回放（' + datesFrom(historyData)[0] + '），当时还没有可汇总的结果。');
+          return;
+        }
         add('p', 'terminal-replay-headline', '还没有这只股票的历史回放。');
         var hint = add('p', 'terminal-replay-note', '历史回放要另外计算（约 104 周，每周一次）。');
         var link = doc.createElement('a');
