@@ -550,3 +550,12 @@ test('stock: an explicit stale flag is not relaxed by the short-lag rule; indice
   assert.equal(state.provenance.stale, true);
   assert.equal(state.lines, null);
 });
+
+test('stock: a scale that was not computed is not reported as "computed, none"', () => {
+  const { input } = stockInput([]);
+  input.context.scale = '1-3m';
+  input.data.raw.top.indicators = Object.assign({}, input.data.raw.top.indicators, { '1-3m': { signal_status: 'not_computed' } });
+  const state = Decision.build(input);
+  assert.match(state.lines[0].text, /这次没有计算，不能判断/);
+  assert.doesNotMatch(state.lines[0].text, /算过/);
+});

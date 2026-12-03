@@ -263,6 +263,7 @@
     else if (data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') {
       topText = '模型结果还没有读到，暂时不能判断有没有顶部区间。'; topTone = 'gray';
     } else {
+      var computed = !!top.structureStatus && top.structureStatus !== 'not_computed';
       var dates = top.windows.map(function (band) { return band.q20_date + ' 至 ' + band.q80_date; }).join('、');
       topText = ({
         active: scale + '档有顶部区间' + (dates ? '：' + dates : '') + '。',
@@ -271,6 +272,8 @@
         expired: scale + '档算过，现在没有顶部区间；此前的区间已过期。',
         none: scale + '档算过，没有顶部区间。'
       })[top.status] || top.label;
+      // 这一档没有发布计算结果时，不能写成“算过，没有”。
+      if (!computed && (top.status === 'none' || top.status === 'expired')) { topText = scale + '档这次没有计算，不能判断有没有顶部区间。'; topTone = 'gray'; }
       topText += modelStale ? '模型截至 ' + modelAsOf + '，结果待更新。' : lag ? lagText(lag) : '模型截至 ' + modelAsOf + '。';
     }
     var parts = [];
