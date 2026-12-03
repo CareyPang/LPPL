@@ -8,6 +8,13 @@
   var SCALES = ['6-12m', '12-24m'], HORIZON = 60;
   var LABELS = { '6-12m': '6–12个月', '12-24m': '12–24个月' };
   function windowOf(frame, scale) {
+    // 有按尺度发布的聚类时用主聚类的区间；frame.w 是合格拟合的汇总范围，可能跨出每个聚类。
+    var clusters = frame && frame.clusters;
+    if (clusters && Object.prototype.hasOwnProperty.call(clusters, scale)) {
+      var list = Array.isArray(clusters[scale]) ? clusters[scale] : [];
+      var main = list.filter(function (c) { return c && c.rank === 'main'; })[0] || list[0];
+      return main && main.q20_date && main.q80_date ? [String(main.q20_date), String(main.q80_date)] : null;
+    }
     var w = frame && frame.w && frame.w[scale];
     return Array.isArray(w) && w.length === 2 && w[0] && w[1] ? [String(w[0]), String(w[1])] : null;
   }

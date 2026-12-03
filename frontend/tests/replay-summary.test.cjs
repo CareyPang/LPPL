@@ -39,3 +39,13 @@ test('no windows: says none appeared; missing bars are reported, not guessed', (
   assert.equal(Replay.rows(s)[0].after, '行情未覆盖该日');
   assert.equal(Replay.headline(Replay.summarize(null, [])), '');
 });
+
+test('published per-scale clusters take precedence over the pooled fit range', () => {
+  const s = Replay.summarize({ frames: [
+    { asof: '2026-01-02', w: { '6-12m': ['2026-03-01', '2026-09-01'] },
+      clusters: { '6-12m': [{ rank: 'secondary', q20_date: '2026-08-01', q80_date: '2026-09-01' }, { rank: 'main', q20_date: '2026-03-01', q80_date: '2026-03-20' }] } },
+    { asof: '2026-01-09', w: { '12-24m': ['2026-03-01', '2026-09-01'] }, clusters: { '12-24m': [] } },
+  ] }, []);
+  assert.equal(s.episodes.length, 1);
+  assert.deepEqual(s.episodes[0].window, ['2026-03-01', '2026-03-20']);
+});
