@@ -838,6 +838,8 @@
       var list = el(pair[0]);
       list.replaceChildren();
       (stance && stance[pair[1]] || []).forEach(function (item) {
+        // 行情位置板块只有 A 股个股页有，且只按最新行情算；回放和境外个股不给这一行。
+        if (item.link === 'price-position' && (context.market !== 'cn' || context.asof)) return;
         var row = document.createElement('li'); row.dataset.tone = item.tone || 'gray';
         var label = document.createElement('b'); label.textContent = item.label;
         var text = document.createElement('span'); text.textContent = item.text;
