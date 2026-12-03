@@ -79,3 +79,18 @@ test('packed replay frames keep phase, drawdown and the 6-12m window so a zero s
   assert.equal(packed.raw.dd_52w, -0.092);
   assert.deepEqual(packed.raw.w, {});
 });
+
+test('A-share stocks have no bottom-score record: no request, no read error', async () => {
+  const context = { code: 'sz002025', stockCode: '002025', assetType: 'stock', market: 'cn', asof: '', scale: '6-12m' };
+  const views = [], calls = [];
+  const controller = Controller.attach({ context,
+    adapter: { history: () => { calls.push('index'); }, stock: { history: () => { calls.push('stock'); return null; } } },
+    reader: { ...Reader, timed: work => Promise.resolve().then(work), globalAsset: () => null },
+    state: { build: ({ historyStatus }) => ({ provenance: {}, historyStatus }) },
+    onChange: view => views.push(view)
+  });
+  controller.render({ modelAsOf: '2026-12-02' }); await tick();
+  assert.deepEqual(calls, []);
+  assert.equal(views.at(-1).provenance.historyStatus, 'unavailable');
+  assert.equal(views.at(-1).provenance.historyError, '');
+});

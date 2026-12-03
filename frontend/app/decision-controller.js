@@ -27,6 +27,11 @@
       if (slots.has(identity)) return;
       var slot = { status: 'loading', history: null, error: '' };
       slots.set(identity, slot);
+      // 个股没有底部评分记录（底分只对指数发布），不发请求，也不报读取失败。
+      if (context.assetType === 'stock' && !reader.globalAsset(adapter, context)) {
+        slot.status = 'unavailable'; slot.promise = Promise.resolve();
+        return;
+      }
       var captured = Object.assign({}, context), token = revision;
       var work = function () {
         if (reader.globalAsset(adapter, captured)) return adapter.global.history(captured.code);

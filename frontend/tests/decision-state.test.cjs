@@ -494,3 +494,68 @@ test('phase=top is a top interval only when the frame carries a 6-12m window, wh
   Object.assign(f2, { fco_neg_intensity: 0, phase: 'top', dd_52w: -0.05, w: { '6-12m': ['2026-12-01', '2027-02-01'] } });
   assert.equal(Decision.build(topped).bottom.gate.id, 'top_interval');
 });
+
+function stockInput(marketDates) {
+  const input = setup();
+  input.data.symbol = input.data.raw.symbol = input.context.code = 'sz002025';
+  input.context.stockCode = '002025';
+  input.data.assetType = input.context.assetType = 'stock'; input.context.market = 'cn';
+  delete input.data.raw.bottom_score; input.history = null;
+  const asof = input.data.modelAsOf || input.data.raw.asof;
+  input.data.bars = [{ date: asof, close: 60 }].concat(marketDates.map((date) => ({ date, close: 62 })));
+  input.data.marketAsOf = input.data.bars[input.data.bars.length - 1].date;
+  input.data.raw.cooling_state = { phase: 'cooling_after_top', drawdown_from_peak: -0.3128, elapsed_days_since_peak: 101,
+    dashboard: { verdict_light: 'red', dimensions: [{ id: 'omori', light: 'red', value_text: '大阴线 3 次 · 波动比 1.60×' }] } };
+  return { input, asof };
+}
+function nextDays(asof, n) {
+  const out = []; const d = new Date(asof + 'T00:00:00Z');
+  for (let i = 0; i < n; i++) { d.setUTCDate(d.getUTCDate() + 1); out.push(d.toISOString().slice(0, 10)); }
+  return out;
+}
+
+test('stock: quotes one trading day ahead of the model keep the conclusion and state both dates', () => {
+  const { input, asof } = stockInput([]);
+  const days = nextDays(asof, 1); input.data.bars.push({ date: days[0], close: 62 }); input.data.marketAsOf = days[0];
+  const state = Decision.build(input);
+  assert.equal(state.provenance.stale, false);
+  assert.notEqual(state.conclusion.status, 'stale_watch');
+  assert.deepEqual(state.provenance.lag, { modelAsOf: asof, marketAsOf: days[0], days: 1, tolerated: true });
+  assert.deepEqual(state.lines.map((l) => l.id), ['top', 'position', 'bottom']);
+  assert.match(state.lines[0].text, new RegExp('模型截至 ' + asof + '，行情截至 ' + days[0] + '，差 1 个交易日'));
+  assert.match(state.lines[1].text, /离前高 −31\.3%，已过 101 个交易日；止跌检查未通过（大阴线 3 次 · 波动比 1\.60×）/);
+  assert.match(state.lines[2].text, /个股不评分/);
+  assert.match(state.cooling.detail, /大阴线 3 次/);
+});
+
+test('stock: three or more trading days behind is still marked as waiting for update', () => {
+  const { input, asof } = stockInput([]);
+  nextDays(asof, 3).forEach((date) => input.data.bars.push({ date, close: 62 }));
+  input.data.marketAsOf = input.data.bars[input.data.bars.length - 1].date;
+  const state = Decision.build(input);
+  assert.equal(state.provenance.stale, true);
+  assert.equal(state.provenance.lag.days, 3);
+  assert.match(state.lines[0].text, /结果待更新/);
+});
+
+test('stock: an explicit stale flag is not relaxed by the short-lag rule; indices keep the old rule', () => {
+  const { input, asof } = stockInput([]);
+  const day = nextDays(asof, 1)[0]; input.data.bars.push({ date: day, close: 62 }); input.data.marketAsOf = day;
+  input.data.stale = true;
+  assert.equal(Decision.build(input).provenance.stale, true);
+  const index = setup();
+  const d = nextDays(index.data.modelAsOf || index.data.raw.asof, 1)[0];
+  index.data.bars = [{ date: d, close: 1 }]; index.data.marketAsOf = d;
+  const state = Decision.build(index);
+  assert.equal(state.provenance.stale, true);
+  assert.equal(state.lines, null);
+});
+
+test('stock: a scale that was not computed is not reported as "computed, none"', () => {
+  const { input } = stockInput([]);
+  input.context.scale = '1-3m';
+  input.data.raw.top.indicators = Object.assign({}, input.data.raw.top.indicators, { '1-3m': { signal_status: 'not_computed' } });
+  const state = Decision.build(input);
+  assert.match(state.lines[0].text, /这次没有计算，不能判断/);
+  assert.doesNotMatch(state.lines[0].text, /算过/);
+});

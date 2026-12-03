@@ -82,7 +82,7 @@ const server = http.createServer((req,res) => {
       await shot(page,'replay-after-'+width);
       await page.locator('#terminal-show-future').uncheck();
       assert.equal(await page.evaluate(()=>window.__qaData.bars.length),beforeCount);
-      await page.locator('[data-scale="3-6m"]').click();
+      await page.locator('#scale-toggle').click(); await page.locator('[data-scale="3-6m"]').click();
       assert.equal(new URL(page.url()).searchParams.get('asof'),asof);
       assert.ok(await page.locator('#terminal-history-list a').count()>0);
       pass(width+': exact history, later-price toggle leaves model unchanged, scale and ledger stay aligned');

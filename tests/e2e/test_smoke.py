@@ -1467,7 +1467,7 @@ def test_chart_undo_keeps_history_drawings_hidden(page: Page) -> None:
 
 
 @pytest.mark.e2e
-def test_chart_current_score_reads_history_once_and_replay_reuses_it(page: Page) -> None:
+def test_chart_stock_skips_score_history_and_replay_reads_it_once(page: Page) -> None:
     history_requests = []
 
     def serve_history(route) -> None:
@@ -1480,14 +1480,17 @@ def test_chart_current_score_reads_history_once_and_replay_reuses_it(page: Page)
         "() => document.querySelector('#chart-page')?.dataset.loaded === 'true'"
     )
     page.wait_for_function(
-        "() => document.querySelector('#chart-page')?.dataset.decisionHistoryStatus === 'ready'"
+        "() => document.querySelector('#chart-page')?.dataset.decisionHistoryStatus === 'unavailable'"
     )
     expect(page.locator("#terminal-history")).to_be_hidden()
-    assert len(history_requests) == 1
+    # 个股没有底部评分记录：当前诊断不读历史文件，进入历史回测才读一次。
+    assert len(history_requests) == 0
     expect(page.locator("#chart-page")).to_have_attribute("data-bottom-score", "")
+    expect(page.locator(".decision-history-error")).to_have_count(0)
     page.locator("#terminal-mode-replay").click()
     expect(page.locator("#terminal-history")).to_be_visible()
     expect(page.locator("#terminal-history-note")).to_have_text("该标的暂无历史记录。")
+    expect(page.locator("#terminal-replay-summary")).to_contain_text("还没有这只股票的历史回放")
     assert len(history_requests) == 1
     page.locator("#terminal-mode-diagnosis").click()
     page.locator("#terminal-mode-replay").click()
