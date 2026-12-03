@@ -240,12 +240,19 @@
       var button = document.querySelector('[data-scale="' + value + '"]');
       button.setAttribute('aria-pressed', String(value === scale));
     });
+    el('scale-current').textContent = scaleLabels[scale] || scale;
+    if (!preserveFocus) toggleScales(false);
     if (chart && selectedPeriod === 'd') chart.setScale(scale);
     if (!preserveFocus) {
       context.focus = '';
       updateAddress(scale, '');
     }
     if (current) renderEvidence(current, scale);
+  }
+
+  function toggleScales(open) {
+    el('scale-selector').hidden = !open;
+    el('scale-toggle').setAttribute('aria-expanded', String(open));
   }
 
   async function selectPeriod(period) {
@@ -255,7 +262,7 @@
     Array.from(el('period-selector').querySelectorAll('[data-period]')).forEach(function (button) {
       button.setAttribute('aria-pressed', String(button.dataset.period === period));
     });
-    el('scale-selector').hidden = period !== 'd';
+    el('scale-picker').hidden = period !== 'd';
     el('obv-caption').hidden = true;
     if (period === 'd') {
       intradayRequest += 1;
@@ -593,6 +600,8 @@
     button.addEventListener('click', function () { selectScale(scale, false); });
     el('scale-selector').appendChild(button);
   });
+  el('scale-current').textContent = scaleLabels[context.scale] || context.scale;
+  el('scale-toggle').addEventListener('click', function () { toggleScales(el('scale-selector').hidden); });
   el('period-selector').hidden = context.assetType !== 'stock' || context.market !== 'cn' || !!context.asof;
   page.dataset.period = selectedPeriod;
   el('period-selector').querySelectorAll('[data-period]').forEach(function (button) {
@@ -802,6 +811,24 @@
     }
   }
 
+  // 个股第一屏三行结论（顶部 / 位置 / 底部）；有这三行时不再重复显示下面的摘要格。
+  function renderStockConclusion(lines, summary) {
+    var host = el('stock-conclusion'), list = el('stock-conclusion-lines');
+    if (!host || !list) return;
+    var show = Array.isArray(lines) && lines.length > 0;
+    host.hidden = !show;
+    if (summary) summary.hidden = show;
+    list.replaceChildren();
+    if (!show) return;
+    lines.forEach(function (line) {
+      var row = document.createElement('div');
+      row.className = 'stock-conclusion-row'; row.dataset.line = line.id; row.dataset.tone = line.tone || 'gray';
+      var label = document.createElement('dt'); label.textContent = line.label;
+      var text = document.createElement('dd'); text.textContent = line.text;
+      row.append(label, text); list.appendChild(row);
+    });
+  }
+
   function presentAnalysisResult(raw, requested, job) {
     if (requested.symbol !== context.code || !Reader.sameSymbol(raw.symbol, context)) throw new Error('回测结果与当前标的不匹配。');
     var nextContext = Object.assign({}, context, { asof:raw.asof });
@@ -837,6 +864,7 @@
     if (root.LPPLGlobalAnalysis) analysisJob = root.LPPLGlobalAnalysis.attach({ document:document, adapter:LPPL, context:context, onResult:presentAnalysisResult });
     if (root.LPPLUnifiedTerminal && context.valid) terminal = root.LPPLUnifiedTerminal.attach({
       document: document, adapter: LPPL, reader: Reader, core: Core, context: context, search: root.location.search,
+      badge: root.CPEvidenceBadge, replaySummary: root.LPPLReplaySummary,
       navigate: function (url) { root.location.assign(url); },
       replaceAddress: function (values) {
         var params = new URLSearchParams(root.location.search);
@@ -875,6 +903,7 @@
           el('terminal-alert-detail').textContent = view.conclusion.detail + ' ' + view.conclusion.next;
           var summary = el('terminal-alert-status').closest('.terminal-summary');
           if (summary) summary.dataset.tone = view.conclusion.tone;
+          renderStockConclusion(view.lines, summary);
         }
       });
     }

@@ -175,7 +175,7 @@ const server = http.createServer((req, res) => {
     await page.goto(origin + '/chart.html?code=sh000001&asof=' + indexRaw.asof + '&scale=6-12m&from=research-workspace.html');
     await page.waitForFunction(() => document.querySelector('#chart-page').dataset.loaded === 'true');
     assert.equal(await page.locator('#chart-page').getAttribute('data-model-as-of'), indexRaw.asof);
-    await page.locator('[data-scale="3-6m"]').click();
+    await page.locator('#scale-toggle').click(); await page.locator('[data-scale="3-6m"]').click();
     assert.equal(new URL(page.url()).searchParams.get('asof'), indexRaw.asof);
     assert.match(await page.locator('#asof-notice').innerText(), /真实提前发布分开/);
     if (output) await page.screenshot({ path:path.join(output, 'chart-index-archive.png'), fullPage:true });

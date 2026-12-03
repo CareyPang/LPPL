@@ -21,7 +21,7 @@ fs.mkdirSync(out,{recursive:true});
     const before=errors.length;
     await page.goto(base+path,{waitUntil:'domcontentloaded'});
     try{await page.waitForFunction(()=>document.querySelector('#chart-page').dataset.loaded==='true'||!document.querySelector('#error-panel').hidden,{timeout:25000});}catch{}
-    try{await page.waitForFunction(()=>['ready','error'].includes(document.querySelector('#chart-page').dataset.decisionHistoryStatus),{timeout:14000});}catch{}
+    try{await page.waitForFunction(()=>['ready','error','unavailable'].includes(document.querySelector('#chart-page').dataset.decisionHistoryStatus),{timeout:14000});}catch{}
     await page.waitForTimeout(250);
     const snap=await page.evaluate(()=>({dataset:{...document.querySelector('#chart-page').dataset},width:innerWidth,scrollWidth:document.documentElement.scrollWidth,summary:document.querySelector('.terminal-summary').innerText,panel:document.querySelector('#decision-panel-host').innerText,error:document.querySelector('#error-panel').innerText,canvas:document.querySelectorAll('#chart-host canvas').length}));
     const checks={noOverflow:snap.scrollWidth<=width,noJsErrors:errors.length===before};
