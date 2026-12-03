@@ -60,10 +60,14 @@ jobs:
           cp "$RUNNER_TEMP/tick_daily.csv" ticks/tick_daily.csv
           git add ticks/tick_daily.csv
           if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "分笔：当日汇总 ${DAY}"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "分笔：当日汇总 ${DAY}"
+            pushed=false
             for attempt in 1 2 3; do
-              git push origin HEAD:stock-results && break
+              if git push origin HEAD:stock-results; then pushed=true; break; fi
               git fetch --no-tags origin stock-results
               git rebase origin/stock-results
             done
+            [[ "$pushed" == true ]] || { echo "三次推送都失败，当日汇总没有发布"; exit 1; }
           fi
