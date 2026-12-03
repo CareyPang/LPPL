@@ -212,12 +212,13 @@
       other = other.concat(permitted(s, rawBands(top, s)).filter(function (b) { return b.q80_date >= reference; }));
     });
     // 每个尺度一行：有未过期的区间 / 算过没有 / 这次没有计算。只转述已发布结果。
+    var sealed = Array.isArray(top.computed_scales) ? top.computed_scales : [];
     var scales = unavailable || !Core ? [] : Core.SCALES.map(function (s) {
       var indicator = top.indicators && top.indicators[s] || {};
       var st = indicator.signal_status || (s === '6-12m' ? top.signal_status : '') || '';
       var live = s === scale ? active : other.filter(function (b) { return b.scale === s; });
       return { scale: s, label: LABELS[s] || s, windows: live,
-        status: live.length ? 'window' : !st || st === 'not_computed' ? 'not_computed' : 'none' };
+        status: live.length ? 'window' : sealed.includes(s) || st && st !== 'not_computed' ? 'none' : 'not_computed' };
     });
     var structure = signal === 'signal' && Core && Core.NUMERIC_EVIDENCE.has(evidence) && !expired.length;
     var status = unavailable ? 'unavailable' : active.length ? 'active' : other.length ? 'other_scale' : structure ? 'structure' : expired.length ? 'expired' : 'none';
@@ -234,7 +235,7 @@
       none: signal === 'no_qualified_fit' ? '本尺度没有合格拟合，可对照其他尺度与底部条件。' : '按所选尺度与口径，目前没有可展示区间。',
     };
     return { status: status, label: labels[status], tone: status === 'active' || status === 'other_scale' ? 'red' : status === 'structure' ? 'amber' : 'gray',
-      windows: active, expiredWindows: expired, otherWindows: other, scales: scales, detail: details[status], structureStatus: signal, evidence: evidence, scale: scale };
+      windows: active, expiredWindows: expired, otherWindows: other, scales: scales, detail: details[status], structureStatus: signal, computed: sealed.includes(scale) || !!signal && signal !== 'not_computed', evidence: evidence, scale: scale };
   }
   function coolingState(raw, cutoff, invalid) {
     var cs = !invalid && date(raw.asof) && raw.asof <= cutoff ? raw.cooling_state : null;
@@ -275,7 +276,7 @@
     else if (data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') {
       topText = '模型结果还没有读到，暂时不能判断有没有顶部区间。'; topTone = 'gray';
     } else {
-      var computed = !!top.structureStatus && top.structureStatus !== 'not_computed';
+      var computed = top.computed;
       var dates = top.windows.map(function (band) { return band.q20_date + ' 至 ' + band.q80_date; }).join('、');
       topText = ({
         active: scale + '档有顶部区间' + (dates ? '：' + dates : '') + '。',

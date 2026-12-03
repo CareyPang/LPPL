@@ -587,3 +587,14 @@ test('index pages and unavailable stock models have no stance block', () => {
   input.data.modelStatus = 'pending';
   assert.equal(Decision.build(input).stance, null);
 });
+
+test('sealed replay frames: a scale with a confidence value was computed even without a window', () => {
+  const { input } = stockInput([]);
+  input.data.raw.top = { scale_windows: [], lppls_confidence: input.data.raw.top.lppls_confidence, computed_scales: ['6-12m', '12-24m'] };
+  const state = Decision.build(input);
+  const byScale = Object.fromEntries(state.top.scales.map((s) => [s.scale, s.status]));
+  assert.equal(byScale['6-12m'], 'none');
+  assert.equal(byScale['12-24m'], 'none');
+  assert.equal(byScale['1-3m'], 'not_computed');
+  assert.doesNotMatch(state.lines[0].text, /没有计算/);
+});
