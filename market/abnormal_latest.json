@@ -1,31 +1,26 @@
 {
   "asof": "2026-12-03",
-  "generated": "2026-12-03T08:51:26.653681+00:00",
+  "generated": "2026-12-03T09:32:58.420318+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 165,
-    "available_count": 165,
-    "missing": 2,
+    "candidate_count": 166,
+    "available_count": 166,
+    "missing": 1,
     "missing_codes": [
       {
         "code": "920304",
         "name": "迪尔化工",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920092",
-        "name": "汉鑫科技",
         "error": "部分区间缺少足够个股日线或对应基准日期"
       }
     ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 165,
-    "available_count": 165,
-    "near": 46,
-    "triggered": 26,
+    "candidate_count": 166,
+    "available_count": 166,
+    "near": 47,
+    "triggered": 27,
     "stale_bar": 0
   },
   "rules": {
@@ -128,8 +123,7 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "hot_eastmoney"
       ],
       "dev_3d": 29.965944583886937,
       "dev_10d": 27.696707770168018,
@@ -512,8 +506,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt",
-        "hot_ths",
-        "dragon_tiger"
+        "hot_ths"
       ],
       "dev_3d": -20.41157644580802,
       "dev_10d": 14.991945141805529,
@@ -550,8 +543,7 @@
       "last_bar_date": "2026-12-03",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "dragon_tiger"
+        "limit_pools_zt"
       ],
       "dev_3d": 20.6539239254845,
       "dev_10d": 12.729080051402208,
@@ -997,7 +989,8 @@
       "last_bar_date": "2026-12-03",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 56.066830267897025,
       "dev_10d": 84.60222474499226,
@@ -1039,6 +1032,43 @@
       "dev_3d": 36.061884669479596,
       "dev_10d": 29.879226573998928,
       "dev_30d": -3.2566960326958494,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 30.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "688826",
+      "name": "频准激光",
+      "board": "科创板",
+      "benchmark": "sh000688",
+      "last_bar_date": "2026-12-03",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": 30.226628259223197,
+      "dev_10d": 18.133852451494327,
+      "dev_30d": 6.640246756766022,
       "thresholds": {
         "3d": {
           "up": 30.0,
@@ -1375,7 +1405,8 @@
       "last_bar_date": "2026-12-03",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 18.540437308555145,
       "dev_10d": 28.637168018696446,
@@ -1412,8 +1443,7 @@
       "last_bar_date": "2026-12-03",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "dragon_tiger"
+        "limit_pools_zt"
       ],
       "dev_3d": 28.494379593101783,
       "dev_10d": 24.195463398586757,
@@ -1526,7 +1556,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "dragon_tiger"
+        "hot_eastmoney"
       ],
       "dev_3d": 17.58153431784383,
       "dev_10d": 20.57570581827339,
@@ -1930,43 +1960,6 @@
       "remaining_pp": 5.190586743686257,
       "near": false,
       "triggered": false
-    },
-    {
-      "code": "000545",
-      "name": "金浦钛业",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-03",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 14.699146164914602,
-      "dev_10d": 9.365443687765863,
-      "dev_30d": 4.877048817998664,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 5.300853835085398
-      },
-      "remaining_pp": 5.300853835085398,
-      "near": false,
-      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1974,7 +1967,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-03",
-    "file": "versions/abnormal/2026-12-03/20261203T085126Z_caa4eaaf.json.gz",
-    "sha256": "caa4eaaf8131d9363da8387b84700a1c450be09163909d69e8522a30881bdc46"
+    "file": "versions/abnormal/2026-12-03/20261203T093258Z_3bb2300a.json.gz",
+    "sha256": "3bb2300a6bb32389a3a1694ce67a501afd0e2a24d838c6dfc6dceb5445780279"
   }
 }
