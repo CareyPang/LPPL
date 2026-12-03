@@ -95,7 +95,6 @@ def drawing_pixel_diff(
     )
 
 
-@pytest.mark.e2e
 def open_drawing_tools(page: Page) -> None:
     """画线工具只在全屏图表里显示。"""
     button = page.locator("#chart-fullscreen")
@@ -104,6 +103,7 @@ def open_drawing_tools(page: Page) -> None:
     expect(page.locator("#drawing-toolbar")).to_be_visible()
 
 
+@pytest.mark.e2e
 def test_flow_1_home_search_finds_maotai(page: Page) -> None:
     page.goto(f"{BASE_URL}/home.html")
     page.locator("#hs-i").click()
