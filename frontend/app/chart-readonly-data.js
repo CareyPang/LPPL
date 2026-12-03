@@ -122,6 +122,10 @@
     var top = frame.top || { scale_windows: windows, scale_clusters: frame.clusters || {},
       lppls_confidence: { scale_evidence: frame.scale_evidence || history.scale_evidence || {},
         evidence: frame.evidence || history.evidence || 'none' } };
+    // 封存帧里带置信度的尺度是当时算过的；没有区间不等于没有计算。
+    if (!frame.top) top.computed_scales = Object.keys(frame.conf || {}).filter(function (scale) {
+      return Number.isFinite(frame.conf[scale]);
+    });
     var stockMeta = frame.stock_meta || history.stock_meta;
     if (!stockMeta && (frame.stock_evidence || history.stock_evidence)) {
       stockMeta = { evidence: frame.stock_evidence || history.stock_evidence };

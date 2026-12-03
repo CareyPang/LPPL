@@ -94,3 +94,9 @@ test('A-share stocks have no bottom-score record: no request, no read error', as
   assert.equal(views.at(-1).provenance.historyStatus, 'unavailable');
   assert.equal(views.at(-1).provenance.historyError, '');
 });
+
+test('packed replay frames list the scales that carry a sealed confidence value', () => {
+  const frame = { asof: '2026-11-03', conf: { '6-12m': 0, '12-24m': 0 }, w: { '6-12m': null, '12-24m': null } };
+  const r = Reader.packedFrame({ symbol: 'sz300843', frames: [frame] }, frame, { code: 'sz300843', asof: '2026-11-03' }, [], 'x');
+  assert.deepEqual(r.top.computed_scales, ['6-12m', '12-24m']);
+});
