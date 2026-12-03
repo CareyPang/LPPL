@@ -14,3 +14,5 @@
   .chart-drawing-toolbar button { flex:1 1 auto; min-width:0; padding-inline:8px; }
   .chart-drawing-tools { gap:5px; }
 }
+/* 画线工具只在全屏图表里显示；已保存的画线在普通视图照常显示。 */
+.chart-card:not(:fullscreen):not(.chart-expanded) #drawing-toolbar { display:none; }

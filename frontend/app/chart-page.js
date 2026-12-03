@@ -665,6 +665,7 @@
   var fullscreenCard = el('chart-card');
   function fullscreenState(active) {
     el('fullscreen-exit').hidden = !active;
+    if (drawing) drawing.setEditable(active);
     el('chart-fullscreen').setAttribute('aria-pressed', String(active));
     el('chart-fullscreen').textContent = active ? '退出全屏' : '全屏图表';
     if (active) el('fullscreen-exit').focus();
@@ -858,6 +859,7 @@
     chart = LPPLChart.mount(el('chart-host'), { height: 520 });
     chart.setScale(context.scale);
     drawing = root.ChartDrawing.attach(chart, { symbol: context.code, asof: context.asof });
+    drawing.setEditable(!!document.fullscreenElement || fullscreenCard.classList.contains('chart-expanded'));
     if (root.LPPLLongHorizon) longHorizon = root.LPPLLongHorizon.attach({ document: document, context: context, badge: root.CPEvidenceBadge });
     if (longHorizon && LPPL.longWindowEvidence) LPPL.longWindowEvidence().then(r => longHorizon.setEvidence(r && r.data)).catch(() => {});
     if (root.LPPLAftershock) aftershock = root.LPPLAftershock.attach({ document:document, badge:root.CPEvidenceBadge });
