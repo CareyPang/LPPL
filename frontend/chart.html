@@ -219,6 +219,15 @@
           <div id="chart-host" class="chart-host" tabindex="0"></div>
           <p id="obv-caption" class="evidence-note" hidden></p>
           <p id="price-mode-note" class="evidence-note"></p>
+          <div id="micro-analysis" class="micro-analysis" hidden>
+            <button id="micro-toggle" class="scale-toggle" type="button" aria-expanded="false" aria-controls="micro-panel">微观分析</button>
+            <div id="micro-panel" class="micro-panel" hidden>
+              <h3>成交量、OBV、买卖失衡与方向熵 <span data-evidence-badge="descriptive"></span></h3>
+              <p id="micro-status" class="evidence-note" role="status"></p>
+              <table class="micro-table"><tbody id="micro-rows"></tbody></table>
+              <p class="evidence-note">这些数只描述成交的状态，分不出吸筹还是出货，没有检验过之后的涨跌，不进入顶部、底部和上面的结论。分钟线没有买卖方向，买卖比例按每根的涨跌估算；大单、小单净额要用逐笔成交，逐笔只能从存档开始日起一天天累积，累积后在这里显示。</p>
+            </div>
+          </div>
           <div id="loading" class="loading" role="status">正在加载标的与图表数据…</div>
           <p id="calendar-notice" class="calendar-notice" role="status" hidden>日历未覆盖：未来区间超出已发布交易日历范围。</p>
         </section>
@@ -280,6 +289,7 @@
   <script src="app/decision-panel.js"></script>
   <script src="app/ai-assistant.js" data-page="stock" data-default="closed"></script>
   <script src="app/replay-summary.js"></script>
+  <script src="app/micro-analysis.js"></script>
   <script src="app/unified-terminal.js"></script>
   <script src="app/long-horizon.js"></script>
   <script src="app/global-analysis.js"></script>

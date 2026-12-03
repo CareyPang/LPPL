@@ -635,6 +635,12 @@
   root.addEventListener('scroll', scheduleIdentityStrip, { passive: true });
   root.addEventListener('resize', scheduleIdentityStrip, { passive: true });
   if (root.ResizeObserver) new root.ResizeObserver(scheduleIdentityStrip).observe(page);
+  el('micro-toggle').addEventListener('click', function () {
+    var open = el('micro-panel').hidden;
+    el('micro-panel').hidden = !open;
+    el('micro-toggle').setAttribute('aria-expanded', String(open));
+    if (open) void loadMicroAnalysis();
+  });
   var evidenceToggle = el('evidence-toggle');
   var mobile = root.matchMedia('(max-width:600px)');
   function evidenceOpen(open) {
@@ -813,6 +819,39 @@
   }
 
   // 个股第一屏三行结论（顶部 / 位置 / 底部）；有这三行时不再重复显示下面的摘要格。
+  var microRun = 0, microLoadedFor = '';
+  function microAvailable() { return context.assetType === 'stock' && context.market === 'cn' && !context.asof && !!root.LPPLMicroAnalysis; }
+  async function loadMicroAnalysis() {
+    var Micro = root.LPPLMicroAnalysis, key = context.stockCode + '|' + (current && current.asof || '');
+    if (!Micro || microLoadedFor === key) return;
+    var run = ++microRun, status = el('micro-status'), body = el('micro-rows');
+    function draw(dailyStats, minuteStats) {
+      var sparks = Micro.sparks(dailyStats, minuteStats);
+      body.replaceChildren();
+      Micro.rows(dailyStats, minuteStats).forEach(function (item) {
+        var row = document.createElement('tr');
+        var name = document.createElement('th'); name.scope = 'row'; name.textContent = item.name;
+        var value = document.createElement('td'); value.textContent = item.value;
+        var basis = document.createElement('small'); basis.textContent = item.basis; value.appendChild(basis);
+        var chartCell = document.createElement('td'); chartCell.className = 'micro-spark-cell'; chartCell.innerHTML = sparks[item.key] || '';
+        row.append(name, value, chartCell); body.appendChild(row);
+      });
+    }
+    var dailyStats = Micro.daily(current && current.bars || []);
+    draw(dailyStats, null);
+    status.textContent = '30 分钟线读取中…';
+    try {
+      var data = await LPPL.stock.kline(context.stockCode, '30');
+      if (run !== microRun) return;
+      if (!data || data.schema !== 'kline_obv.v1') throw new Error('分钟线格式无效');
+      draw(dailyStats, Micro.intraday(data.bars));
+      status.textContent = '小图是最近 60 个交易日。';
+      microLoadedFor = key;
+    } catch (error) {
+      if (run !== microRun) return;
+      status.textContent = '30 分钟线读取失败，只显示日线两项：' + error.message;
+    }
+  }
   function renderStockConclusion(lines, summary) {
     var host = el('stock-conclusion'), list = el('stock-conclusion-lines');
     if (!host || !list) return;
@@ -906,6 +945,8 @@
           var summary = el('terminal-alert-status').closest('.terminal-summary');
           if (summary) summary.dataset.tone = view.conclusion.tone;
           renderStockConclusion(view.lines, summary);
+          el('micro-analysis').hidden = !microAvailable();
+          if (microAvailable() && !el('micro-panel').hidden) void loadMicroAnalysis();
         }
       });
     }
