@@ -1,29 +1,30 @@
 {
   "asof": "2026-12-04",
-  "generated_at": "2026-12-04T08:37:05.298120+00:00",
+  "generated_at": "2026-12-04T08:51:12.421793+00:00",
   "sources": {
     "board_flow_industry": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-04T08:33:04.116947+00:00",
+      "fetched_at": "2026-12-04T08:47:15.469211+00:00",
       "ok": true,
-      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A2&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=4"
+      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A2&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=5"
     },
     "board_flow_concept": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-04T08:33:08.946474+00:00",
+      "fetched_at": "2026-12-04T08:47:21.524871+00:00",
       "ok": true,
-      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A3&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
+      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A3&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=2"
     },
     "board_flow_region": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-04T08:34:01.282736+00:00",
+      "fetched_at": "2026-12-04T08:48:21.315650+00:00",
       "ok": true,
       "fallback_from": "RuntimeError: Eastmoney board hosts failed: push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_history": {
       "url_host": "push2his.eastmoney.com",
-      "fetched_at": "2026-12-04T08:34:02.604150+00:00",
-      "ok": true,
+      "fetched_at": "2026-12-04T08:48:26.303957+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: ConnectionError; ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
       "provider": "eastmoney",
       "code": "BK0475",
       "reference_board": true,
@@ -32,79 +33,79 @@
     },
     "limit_pools": {
       "url_host": "push2ex.eastmoney.com",
-      "fetched_at": "2026-12-04T08:34:08.529941+00:00",
+      "fetched_at": "2026-12-04T08:48:31.109311+00:00",
       "ok": true
     },
     "themes": {
       "url_host": "zx.10jqka.com.cn",
-      "fetched_at": "2026-12-04T08:34:09.717871+00:00",
+      "fetched_at": "2026-12-04T08:48:32.440093+00:00",
       "ok": true
     },
     "breadth": {
       "url_host": "push2delay.eastmoney.com",
-      "fetched_at": "2026-12-04T08:34:58.736054+00:00",
+      "fetched_at": "2026-12-04T08:49:26.396735+00:00",
       "ok": true
     },
     "board_strength": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-04T08:35:38.311805+00:00",
+      "fetched_at": "2026-12-04T08:49:36.512486+00:00",
       "ok": true,
       "provider": "sina",
-      "fallback_from": "push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: ReadTimeout; ReadTimeout: HTTPSConnectionPool(host='push2.eastmoney.com', port=443): Read timed out. (read timeout=15); push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140"
+      "fallback_from": "push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140"
     },
     "hot_ths": {
       "url_host": "dq.10jqka.com.cn",
-      "fetched_at": "2026-12-04T08:35:39.677489+00:00",
+      "fetched_at": "2026-12-04T08:49:37.741402+00:00",
       "ok": true
     },
     "hot_eastmoney": {
       "url_host": "emappdata.eastmoney.com",
-      "fetched_at": "2026-12-04T08:35:41.546742+00:00",
+      "fetched_at": "2026-12-04T08:49:39.497518+00:00",
       "ok": true
     },
     "dragon_tiger": {
       "url_host": "datacenter-web.eastmoney.com",
-      "fetched_at": "2026-12-04T08:35:43.793862+00:00",
+      "fetched_at": "2026-12-04T08:49:41.504920+00:00",
       "ok": true
     },
     "news_cls": {
       "url_host": "www.cls.cn",
-      "fetched_at": "2026-12-04T08:35:44.927581+00:00",
+      "fetched_at": "2026-12-04T08:49:42.511072+00:00",
       "ok": true
     },
     "news_eastmoney": {
       "url_host": "np-weblist.eastmoney.com",
-      "fetched_at": "2026-12-04T08:35:46.037475+00:00",
+      "fetched_at": "2026-12-04T08:49:43.302118+00:00",
       "ok": true
     },
     "northbound": {
       "url_host": "www.hkex.com.hk",
-      "fetched_at": "2026-12-04T08:35:46.938555+00:00",
+      "fetched_at": "2026-12-04T08:49:43.984410+00:00",
       "ok": true
     },
     "index_valuation_000300": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-04T08:35:50.391832+00:00",
+      "fetched_at": "2026-12-04T08:49:46.892637+00:00",
       "ok": true
     },
     "index_valuation_000905": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-04T08:35:52.980947+00:00",
+      "fetched_at": "2026-12-04T08:49:48.871604+00:00",
       "ok": true
     },
     "index_valuation_000016": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-04T08:35:55.267509+00:00",
+      "fetched_at": "2026-12-04T08:49:51.081174+00:00",
       "ok": true
     },
     "index_valuation_000852": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-04T08:35:57.291426+00:00",
+      "fetched_at": "2026-12-04T08:49:52.912616+00:00",
       "ok": true
     },
     "margin": {
       "url_host": "sse.szse.official",
-      "fetched_at": "2026-12-04T08:37:05.298106+00:00",
+      "fetched_at": "2026-12-04T08:51:12.421781+00:00",
       "ok": true,
       "provider": "sse.szse.official",
       "asof": "2026-12-02",
@@ -4547,985 +4548,7 @@
         "main_pct_10d": null
       }
     ],
-    "history_sample": {
-      "code": "BK0475",
-      "reference_board": true,
-      "rows": [
-        {
-          "date": "2026-06-10",
-          "main_net": 587610368.0,
-          "small_net": -394361856.0,
-          "medium_net": -193248256.0,
-          "large_net": 60803328.0,
-          "super_net": 526807040.0
-        },
-        {
-          "date": "2026-06-11",
-          "main_net": -833655808.0,
-          "small_net": 521924096.0,
-          "medium_net": 311731968.0,
-          "large_net": -173967616.0,
-          "super_net": -659688192.0
-        },
-        {
-          "date": "2026-06-12",
-          "main_net": 1877177344.0,
-          "small_net": -1065879808.0,
-          "medium_net": -811297792.0,
-          "large_net": 676446464.0,
-          "super_net": 1200730880.0
-        },
-        {
-          "date": "2026-06-15",
-          "main_net": 1444840448.0,
-          "small_net": -1004578304.0,
-          "medium_net": -440262400.0,
-          "large_net": 1108011264.0,
-          "super_net": 336829184.0
-        },
-        {
-          "date": "2026-06-16",
-          "main_net": -1034419152.0,
-          "small_net": 355690752.0,
-          "medium_net": 678728448.0,
-          "large_net": -71598080.0,
-          "super_net": -962821072.0
-        },
-        {
-          "date": "2026-06-17",
-          "main_net": -1833538464.0,
-          "small_net": 1148588288.0,
-          "medium_net": 684950272.0,
-          "large_net": -119296768.0,
-          "super_net": -1714241696.0
-        },
-        {
-          "date": "2026-06-18",
-          "main_net": -3650028544.0,
-          "small_net": 1986213376.0,
-          "medium_net": 1663815168.0,
-          "large_net": -587602944.0,
-          "super_net": -3062425600.0
-        },
-        {
-          "date": "2026-06-22",
-          "main_net": 434859520.0,
-          "small_net": -110583296.0,
-          "medium_net": -324276224.0,
-          "large_net": 318875904.0,
-          "super_net": 115983616.0
-        },
-        {
-          "date": "2026-06-23",
-          "main_net": 2868747264.0,
-          "small_net": -2222025984.0,
-          "medium_net": -646721280.0,
-          "large_net": 1145469696.0,
-          "super_net": 1723277568.0
-        },
-        {
-          "date": "2026-06-24",
-          "main_net": -1649420800.0,
-          "small_net": 1016850176.0,
-          "medium_net": 632570368.0,
-          "large_net": -297584640.0,
-          "super_net": -1351836160.0
-        },
-        {
-          "date": "2026-06-25",
-          "main_net": -1146782720.0,
-          "small_net": 967252736.0,
-          "medium_net": 179529984.0,
-          "large_net": -25220608.0,
-          "super_net": -1121562112.0
-        },
-        {
-          "date": "2026-06-26",
-          "main_net": -1559570176.0,
-          "small_net": 794529792.0,
-          "medium_net": 765040640.0,
-          "large_net": -747980032.0,
-          "super_net": -811590144.0
-        },
-        {
-          "date": "2026-06-29",
-          "main_net": 633725952.0,
-          "small_net": -450908928.0,
-          "medium_net": -182817024.0,
-          "large_net": 378695168.0,
-          "super_net": 255030784.0
-        },
-        {
-          "date": "2026-06-30",
-          "main_net": -1635596288.0,
-          "small_net": 880231936.0,
-          "medium_net": 755364352.0,
-          "large_net": 36741888.0,
-          "super_net": -1672338176.0
-        },
-        {
-          "date": "2026-07-01",
-          "main_net": 687093856.0,
-          "small_net": -633528320.0,
-          "medium_net": -53565184.0,
-          "large_net": 227883520.0,
-          "super_net": 459210336.0
-        },
-        {
-          "date": "2026-07-02",
-          "main_net": 652415232.0,
-          "small_net": -509328384.0,
-          "medium_net": -143086848.0,
-          "large_net": 320768768.0,
-          "super_net": 331646464.0
-        },
-        {
-          "date": "2026-07-03",
-          "main_net": 18114992.0,
-          "small_net": 406757632.0,
-          "medium_net": -424872704.0,
-          "large_net": 124526848.0,
-          "super_net": -106411856.0
-        },
-        {
-          "date": "2026-07-06",
-          "main_net": 1474843392.0,
-          "small_net": -116800256.0,
-          "medium_net": -1358042624.0,
-          "large_net": 497780480.0,
-          "super_net": 977062912.0
-        },
-        {
-          "date": "2026-07-07",
-          "main_net": 646961568.0,
-          "small_net": -170646016.0,
-          "medium_net": -476315648.0,
-          "large_net": -188810752.0,
-          "super_net": 835772320.0
-        },
-        {
-          "date": "2026-07-08",
-          "main_net": 222861056.0,
-          "small_net": 324648704.0,
-          "medium_net": -547510016.0,
-          "large_net": -361988352.0,
-          "super_net": 584849408.0
-        },
-        {
-          "date": "2026-07-09",
-          "main_net": -663899968.0,
-          "small_net": 628934144.0,
-          "medium_net": 34965760.0,
-          "large_net": -850437888.0,
-          "super_net": 186537920.0
-        },
-        {
-          "date": "2026-07-10",
-          "main_net": 923771392.0,
-          "small_net": -386968576.0,
-          "medium_net": -536802560.0,
-          "large_net": -356394240.0,
-          "super_net": 1280165632.0
-        },
-        {
-          "date": "2026-07-13",
-          "main_net": -575423232.0,
-          "small_net": 824968448.0,
-          "medium_net": -249544960.0,
-          "large_net": -238578432.0,
-          "super_net": -336844800.0
-        },
-        {
-          "date": "2026-07-14",
-          "main_net": -1420643328.0,
-          "small_net": 1559793664.0,
-          "medium_net": -139150336.0,
-          "large_net": -181630720.0,
-          "super_net": -1239012608.0
-        },
-        {
-          "date": "2026-07-15",
-          "main_net": -2132490752.0,
-          "small_net": 1299408640.0,
-          "medium_net": 833082112.0,
-          "large_net": -931893760.0,
-          "super_net": -1200596992.0
-        },
-        {
-          "date": "2026-07-16",
-          "main_net": -1394000240.0,
-          "small_net": 1189441536.0,
-          "medium_net": 204558592.0,
-          "large_net": -808055808.0,
-          "super_net": -585944432.0
-        },
-        {
-          "date": "2026-07-17",
-          "main_net": -1117158656.0,
-          "small_net": 1539080192.0,
-          "medium_net": -421921792.0,
-          "large_net": -731347456.0,
-          "super_net": -385811200.0
-        },
-        {
-          "date": "2026-07-20",
-          "main_net": 367011584.0,
-          "small_net": 200677120.0,
-          "medium_net": -567688960.0,
-          "large_net": -309733376.0,
-          "super_net": 676744960.0
-        },
-        {
-          "date": "2026-07-21",
-          "main_net": -2870245376.0,
-          "small_net": 2745730816.0,
-          "medium_net": 124514560.0,
-          "large_net": -842768384.0,
-          "super_net": -2027476992.0
-        },
-        {
-          "date": "2026-07-22",
-          "main_net": -734588928.0,
-          "small_net": 127832320.0,
-          "medium_net": 606756352.0,
-          "large_net": -145239552.0,
-          "super_net": -589349376.0
-        },
-        {
-          "date": "2026-07-23",
-          "main_net": -1246832896.0,
-          "small_net": 969271808.0,
-          "medium_net": 277560832.0,
-          "large_net": -176881920.0,
-          "super_net": -1069950976.0
-        },
-        {
-          "date": "2026-07-24",
-          "main_net": -1868831344.0,
-          "small_net": 1244096512.0,
-          "medium_net": 624734720.0,
-          "large_net": -424404736.0,
-          "super_net": -1444426608.0
-        },
-        {
-          "date": "2026-07-27",
-          "main_net": -336579040.0,
-          "small_net": -9960960.0,
-          "medium_net": 346540288.0,
-          "large_net": -148649728.0,
-          "super_net": -187929312.0
-        },
-        {
-          "date": "2026-07-28",
-          "main_net": 1527127040.0,
-          "small_net": -640977920.0,
-          "medium_net": -886149120.0,
-          "large_net": 419064576.0,
-          "super_net": 1108062464.0
-        },
-        {
-          "date": "2026-07-29",
-          "main_net": -1873975040.0,
-          "small_net": 1013725440.0,
-          "medium_net": 860249600.0,
-          "large_net": -555909632.0,
-          "super_net": -1318065408.0
-        },
-        {
-          "date": "2026-07-30",
-          "main_net": 2457556736.0,
-          "small_net": -1482446080.0,
-          "medium_net": -975110656.0,
-          "large_net": 601014272.0,
-          "super_net": 1856542464.0
-        },
-        {
-          "date": "2026-07-31",
-          "main_net": -583167744.0,
-          "small_net": 554406912.0,
-          "medium_net": 28761088.0,
-          "large_net": -1206195456.0,
-          "super_net": 623027712.0
-        },
-        {
-          "date": "2026-08-03",
-          "main_net": -531045632.0,
-          "small_net": 78370048.0,
-          "medium_net": 452675584.0,
-          "large_net": -584262400.0,
-          "super_net": 53216768.0
-        },
-        {
-          "date": "2026-08-04",
-          "main_net": -1904451584.0,
-          "small_net": 1450008064.0,
-          "medium_net": 454443776.0,
-          "large_net": -299712512.0,
-          "super_net": -1604739072.0
-        },
-        {
-          "date": "2026-08-05",
-          "main_net": -888339456.0,
-          "small_net": 539880704.0,
-          "medium_net": 348458752.0,
-          "large_net": -158636544.0,
-          "super_net": -729702912.0
-        },
-        {
-          "date": "2026-08-06",
-          "main_net": -79432448.0,
-          "small_net": -93998592.0,
-          "medium_net": 173431040.0,
-          "large_net": 179037952.0,
-          "super_net": -258470400.0
-        },
-        {
-          "date": "2026-08-07",
-          "main_net": -1150113024.0,
-          "small_net": 453979392.0,
-          "medium_net": 696133888.0,
-          "large_net": -293655296.0,
-          "super_net": -856457728.0
-        },
-        {
-          "date": "2026-08-10",
-          "main_net": 185113264.0,
-          "small_net": -174598656.0,
-          "medium_net": -10514688.0,
-          "large_net": 134636032.0,
-          "super_net": 50477232.0
-        },
-        {
-          "date": "2026-08-11",
-          "main_net": 26195600.0,
-          "small_net": -521020672.0,
-          "medium_net": 494825216.0,
-          "large_net": -253987072.0,
-          "super_net": 280182672.0
-        },
-        {
-          "date": "2026-08-12",
-          "main_net": 622181872.0,
-          "small_net": -478419968.0,
-          "medium_net": -143762176.0,
-          "large_net": 102123008.0,
-          "super_net": 520058864.0
-        },
-        {
-          "date": "2026-08-13",
-          "main_net": 1885086128.0,
-          "small_net": -882291456.0,
-          "medium_net": -1002794752.0,
-          "large_net": 338667520.0,
-          "super_net": 1546418608.0
-        },
-        {
-          "date": "2026-08-14",
-          "main_net": 213499088.0,
-          "small_net": -145074688.0,
-          "medium_net": -68424448.0,
-          "large_net": 474421504.0,
-          "super_net": -260922416.0
-        },
-        {
-          "date": "2026-08-17",
-          "main_net": 164387728.0,
-          "small_net": 254774528.0,
-          "medium_net": -419161856.0,
-          "large_net": 24876544.0,
-          "super_net": 139511184.0
-        },
-        {
-          "date": "2026-08-18",
-          "main_net": 597585152.0,
-          "small_net": -403668480.0,
-          "medium_net": -193916928.0,
-          "large_net": 249543680.0,
-          "super_net": 348041472.0
-        },
-        {
-          "date": "2026-08-19",
-          "main_net": -389923072.0,
-          "small_net": -92696832.0,
-          "medium_net": 482619648.0,
-          "large_net": 4449792.0,
-          "super_net": -394372864.0
-        },
-        {
-          "date": "2026-08-20",
-          "main_net": 94190848.0,
-          "small_net": 474290176.0,
-          "medium_net": -568481280.0,
-          "large_net": -309323520.0,
-          "super_net": 403514368.0
-        },
-        {
-          "date": "2026-08-21",
-          "main_net": -849395152.0,
-          "small_net": 1035278336.0,
-          "medium_net": -185883392.0,
-          "large_net": -544127744.0,
-          "super_net": -305267408.0
-        },
-        {
-          "date": "2026-08-24",
-          "main_net": 287024384.0,
-          "small_net": 144332800.0,
-          "medium_net": -431356928.0,
-          "large_net": 77878016.0,
-          "super_net": 209146368.0
-        },
-        {
-          "date": "2026-08-25",
-          "main_net": -1195614208.0,
-          "small_net": 474555648.0,
-          "medium_net": 721058816.0,
-          "large_net": -299073024.0,
-          "super_net": -896541184.0
-        },
-        {
-          "date": "2026-08-26",
-          "main_net": -547244800.0,
-          "small_net": 590242048.0,
-          "medium_net": -42997504.0,
-          "large_net": -377907712.0,
-          "super_net": -169337088.0
-        },
-        {
-          "date": "2026-08-27",
-          "main_net": -1211495168.0,
-          "small_net": 919403008.0,
-          "medium_net": 292092160.0,
-          "large_net": -560247296.0,
-          "super_net": -651247872.0
-        },
-        {
-          "date": "2026-08-28",
-          "main_net": -591374848.0,
-          "small_net": 225968384.0,
-          "medium_net": 365406464.0,
-          "large_net": -500178944.0,
-          "super_net": -91195904.0
-        },
-        {
-          "date": "2026-08-31",
-          "main_net": 1880653056.0,
-          "small_net": -1157505024.0,
-          "medium_net": -723147776.0,
-          "large_net": 140305920.0,
-          "super_net": 1740347136.0
-        },
-        {
-          "date": "2026-09-01",
-          "main_net": 540546560.0,
-          "small_net": -613789440.0,
-          "medium_net": 73242624.0,
-          "large_net": -401865472.0,
-          "super_net": 942412032.0
-        },
-        {
-          "date": "2026-09-02",
-          "main_net": -511031552.0,
-          "small_net": 1041495552.0,
-          "medium_net": -530464000.0,
-          "large_net": -268660480.0,
-          "super_net": -242371072.0
-        },
-        {
-          "date": "2026-09-03",
-          "main_net": -1748387328.0,
-          "small_net": 1549057792.0,
-          "medium_net": 199329536.0,
-          "large_net": -435448320.0,
-          "super_net": -1312939008.0
-        },
-        {
-          "date": "2026-09-04",
-          "main_net": -37918464.0,
-          "small_net": -289988096.0,
-          "medium_net": 327906560.0,
-          "large_net": 525696512.0,
-          "super_net": -563614976.0
-        },
-        {
-          "date": "2026-09-07",
-          "main_net": -1695075328.0,
-          "small_net": 871762944.0,
-          "medium_net": 823312640.0,
-          "large_net": -1472619520.0,
-          "super_net": -222455808.0
-        },
-        {
-          "date": "2026-09-08",
-          "main_net": -162483712.0,
-          "small_net": 120780032.0,
-          "medium_net": 41703424.0,
-          "large_net": -216144640.0,
-          "super_net": 53660928.0
-        },
-        {
-          "date": "2026-09-09",
-          "main_net": -265560816.0,
-          "small_net": 659595520.0,
-          "medium_net": -394034688.0,
-          "large_net": -14840320.0,
-          "super_net": -250720496.0
-        },
-        {
-          "date": "2026-09-10",
-          "main_net": 337296896.0,
-          "small_net": -384659200.0,
-          "medium_net": 47361792.0,
-          "large_net": 283554816.0,
-          "super_net": 53742080.0
-        },
-        {
-          "date": "2026-09-11",
-          "main_net": -395451136.0,
-          "small_net": 233872896.0,
-          "medium_net": 161577984.0,
-          "large_net": 361428992.0,
-          "super_net": -756880128.0
-        },
-        {
-          "date": "2026-09-14",
-          "main_net": -846595584.0,
-          "small_net": 323399936.0,
-          "medium_net": 523195648.0,
-          "large_net": -437290752.0,
-          "super_net": -409304832.0
-        },
-        {
-          "date": "2026-09-15",
-          "main_net": -1707262208.0,
-          "small_net": 1225617152.0,
-          "medium_net": 481645312.0,
-          "large_net": -1363859712.0,
-          "super_net": -343402496.0
-        },
-        {
-          "date": "2026-09-16",
-          "main_net": -515766384.0,
-          "small_net": 246903296.0,
-          "medium_net": 268863232.0,
-          "large_net": -118361856.0,
-          "super_net": -397404528.0
-        },
-        {
-          "date": "2026-09-17",
-          "main_net": -974575392.0,
-          "small_net": 955912960.0,
-          "medium_net": 18662144.0,
-          "large_net": -60356608.0,
-          "super_net": -914218784.0
-        },
-        {
-          "date": "2026-09-18",
-          "main_net": -238173728.0,
-          "small_net": -116058624.0,
-          "medium_net": 354232320.0,
-          "large_net": -149260288.0,
-          "super_net": -88913440.0
-        },
-        {
-          "date": "2026-09-21",
-          "main_net": 811808560.0,
-          "small_net": -674525952.0,
-          "medium_net": -137282560.0,
-          "large_net": 409498112.0,
-          "super_net": 402310448.0
-        },
-        {
-          "date": "2026-09-22",
-          "main_net": -47487888.0,
-          "small_net": -640265216.0,
-          "medium_net": 687752960.0,
-          "large_net": 397088000.0,
-          "super_net": -444575888.0
-        },
-        {
-          "date": "2026-09-23",
-          "main_net": -1035212112.0,
-          "small_net": 432707584.0,
-          "medium_net": 602504704.0,
-          "large_net": -479936768.0,
-          "super_net": -555275344.0
-        },
-        {
-          "date": "2026-09-24",
-          "main_net": 150986528.0,
-          "small_net": -181584896.0,
-          "medium_net": 30598144.0,
-          "large_net": 65774592.0,
-          "super_net": 85211936.0
-        },
-        {
-          "date": "2026-09-28",
-          "main_net": -896960544.0,
-          "small_net": 467605504.0,
-          "medium_net": 429355264.0,
-          "large_net": 14447872.0,
-          "super_net": -911408416.0
-        },
-        {
-          "date": "2026-09-29",
-          "main_net": -134974144.0,
-          "small_net": 350119680.0,
-          "medium_net": -215145472.0,
-          "large_net": 200832000.0,
-          "super_net": -335806144.0
-        },
-        {
-          "date": "2026-09-30",
-          "main_net": -86997760.0,
-          "small_net": 763414784.0,
-          "medium_net": -676417024.0,
-          "large_net": -480263424.0,
-          "super_net": 393265664.0
-        },
-        {
-          "date": "2026-10-08",
-          "main_net": -1094552832.0,
-          "small_net": 248886784.0,
-          "medium_net": 845665792.0,
-          "large_net": -366516992.0,
-          "super_net": -728035840.0
-        },
-        {
-          "date": "2026-10-09",
-          "main_net": -1464721920.0,
-          "small_net": 1068846080.0,
-          "medium_net": 395876096.0,
-          "large_net": -674104576.0,
-          "super_net": -790617344.0
-        },
-        {
-          "date": "2026-10-12",
-          "main_net": 867660032.0,
-          "small_net": -1107266048.0,
-          "medium_net": 239606016.0,
-          "large_net": 785893888.0,
-          "super_net": 81766144.0
-        },
-        {
-          "date": "2026-10-13",
-          "main_net": -185250816.0,
-          "small_net": -507014912.0,
-          "medium_net": 692265728.0,
-          "large_net": -242702848.0,
-          "super_net": 57452032.0
-        },
-        {
-          "date": "2026-10-14",
-          "main_net": -675228928.0,
-          "small_net": 346990080.0,
-          "medium_net": 328238848.0,
-          "large_net": 291014144.0,
-          "super_net": -966243072.0
-        },
-        {
-          "date": "2026-10-15",
-          "main_net": -679960576.0,
-          "small_net": -227800064.0,
-          "medium_net": 907760384.0,
-          "large_net": 29279744.0,
-          "super_net": -709240320.0
-        },
-        {
-          "date": "2026-10-16",
-          "main_net": -228243200.0,
-          "small_net": 67286784.0,
-          "medium_net": 160956416.0,
-          "large_net": -306760960.0,
-          "super_net": 78517760.0
-        },
-        {
-          "date": "2026-10-19",
-          "main_net": 329946368.0,
-          "small_net": -168072448.0,
-          "medium_net": -161873664.0,
-          "large_net": 157430528.0,
-          "super_net": 172515840.0
-        },
-        {
-          "date": "2026-10-20",
-          "main_net": -120851712.0,
-          "small_net": -1621793536.0,
-          "medium_net": 1742645248.0,
-          "large_net": 46475008.0,
-          "super_net": -167326720.0
-        },
-        {
-          "date": "2026-10-21",
-          "main_net": -285363456.0,
-          "small_net": -260294144.0,
-          "medium_net": 545657600.0,
-          "large_net": -401412096.0,
-          "super_net": 116048640.0
-        },
-        {
-          "date": "2026-10-22",
-          "main_net": -250843392.0,
-          "small_net": -1062877696.0,
-          "medium_net": 1313721088.0,
-          "large_net": 83061248.0,
-          "super_net": -333904640.0
-        },
-        {
-          "date": "2026-10-23",
-          "main_net": -2990732544.0,
-          "small_net": 222788864.0,
-          "medium_net": 2767943680.0,
-          "large_net": -976008448.0,
-          "super_net": -2014724096.0
-        },
-        {
-          "date": "2026-10-26",
-          "main_net": 76684288.0,
-          "small_net": 180716032.0,
-          "medium_net": -257400064.0,
-          "large_net": 218077952.0,
-          "super_net": -141393664.0
-        },
-        {
-          "date": "2026-10-27",
-          "main_net": 769581056.0,
-          "small_net": -1083543552.0,
-          "medium_net": 313962496.0,
-          "large_net": 247047168.0,
-          "super_net": 522533888.0
-        },
-        {
-          "date": "2026-10-28",
-          "main_net": 781145088.0,
-          "small_net": -686778112.0,
-          "medium_net": -94366976.0,
-          "large_net": 267683840.0,
-          "super_net": 513461248.0
-        },
-        {
-          "date": "2026-10-29",
-          "main_net": 111467264.0,
-          "small_net": 538778624.0,
-          "medium_net": -650245632.0,
-          "large_net": 33657344.0,
-          "super_net": 77809920.0
-        },
-        {
-          "date": "2026-10-30",
-          "main_net": -103999232.0,
-          "small_net": -141435904.0,
-          "medium_net": 245435136.0,
-          "large_net": -3421952.0,
-          "super_net": -100577280.0
-        },
-        {
-          "date": "2026-11-02",
-          "main_net": -1949459456.0,
-          "small_net": 1428441856.0,
-          "medium_net": 521017600.0,
-          "large_net": -651324416.0,
-          "super_net": -1298135040.0
-        },
-        {
-          "date": "2026-11-03",
-          "main_net": -2626982656.0,
-          "small_net": 624986368.0,
-          "medium_net": 2001996544.0,
-          "large_net": -269960704.0,
-          "super_net": -2357021952.0
-        },
-        {
-          "date": "2026-11-04",
-          "main_net": -1533481984.0,
-          "small_net": 1311800320.0,
-          "medium_net": 221681408.0,
-          "large_net": -842822144.0,
-          "super_net": -690659840.0
-        },
-        {
-          "date": "2026-11-05",
-          "main_net": 850560768.0,
-          "small_net": -293484800.0,
-          "medium_net": -557076224.0,
-          "large_net": 877322752.0,
-          "super_net": -26761984.0
-        },
-        {
-          "date": "2026-11-06",
-          "main_net": 852760576.0,
-          "small_net": -632973056.0,
-          "medium_net": -219787264.0,
-          "large_net": 1031089152.0,
-          "super_net": -178328576.0
-        },
-        {
-          "date": "2026-11-09",
-          "main_net": 978803712.0,
-          "small_net": -199609088.0,
-          "medium_net": -779194624.0,
-          "large_net": 772943616.0,
-          "super_net": 205860096.0
-        },
-        {
-          "date": "2026-11-10",
-          "main_net": -125745120.0,
-          "small_net": 288832000.0,
-          "medium_net": -163086848.0,
-          "large_net": 205702912.0,
-          "super_net": -331448032.0
-        },
-        {
-          "date": "2026-11-11",
-          "main_net": -321137152.0,
-          "small_net": 499056128.0,
-          "medium_net": -177918720.0,
-          "large_net": -273106688.0,
-          "super_net": -48030464.0
-        },
-        {
-          "date": "2026-11-12",
-          "main_net": 745964288.0,
-          "small_net": -110717184.0,
-          "medium_net": -635247104.0,
-          "large_net": 736970496.0,
-          "super_net": 8993792.0
-        },
-        {
-          "date": "2026-11-13",
-          "main_net": 1225672704.0,
-          "small_net": -943927808.0,
-          "medium_net": -281744896.0,
-          "large_net": 927293696.0,
-          "super_net": 298379008.0
-        },
-        {
-          "date": "2026-11-16",
-          "main_net": 388940288.0,
-          "small_net": -457909760.0,
-          "medium_net": 68969216.0,
-          "large_net": 1118542080.0,
-          "super_net": -729601792.0
-        },
-        {
-          "date": "2026-11-17",
-          "main_net": -1354427392.0,
-          "small_net": 934429184.0,
-          "medium_net": 419997952.0,
-          "large_net": 23712512.0,
-          "super_net": -1378139904.0
-        },
-        {
-          "date": "2026-11-18",
-          "main_net": -2633210112.0,
-          "small_net": 2123592448.0,
-          "medium_net": 509617664.0,
-          "large_net": -997784576.0,
-          "super_net": -1635425536.0
-        },
-        {
-          "date": "2026-11-19",
-          "main_net": -1929012992.0,
-          "small_net": 1373260288.0,
-          "medium_net": 555752704.0,
-          "large_net": -270711808.0,
-          "super_net": -1658301184.0
-        },
-        {
-          "date": "2026-11-20",
-          "main_net": -624495360.0,
-          "small_net": -719043840.0,
-          "medium_net": 1343539200.0,
-          "large_net": -32735232.0,
-          "super_net": -591760128.0
-        },
-        {
-          "date": "2026-11-23",
-          "main_net": 1810674432.0,
-          "small_net": -2452760320.0,
-          "medium_net": 642086400.0,
-          "large_net": 670414336.0,
-          "super_net": 1140260096.0
-        },
-        {
-          "date": "2026-11-24",
-          "main_net": 541007872.0,
-          "small_net": 213698560.0,
-          "medium_net": -754706432.0,
-          "large_net": 355721472.0,
-          "super_net": 185286400.0
-        },
-        {
-          "date": "2026-11-25",
-          "main_net": -1019087616.0,
-          "small_net": -311181056.0,
-          "medium_net": 1330268672.0,
-          "large_net": 493379328.0,
-          "super_net": -1512466944.0
-        },
-        {
-          "date": "2026-11-26",
-          "main_net": 178493184.0,
-          "small_net": -285595136.0,
-          "medium_net": 107101696.0,
-          "large_net": 461383680.0,
-          "super_net": -282890496.0
-        },
-        {
-          "date": "2026-11-27",
-          "main_net": -3551185408.0,
-          "small_net": 2591070464.0,
-          "medium_net": 960115200.0,
-          "large_net": -1557974784.0,
-          "super_net": -1993210624.0
-        },
-        {
-          "date": "2026-11-30",
-          "main_net": -106435584.0,
-          "small_net": 1067247616.0,
-          "medium_net": -960812032.0,
-          "large_net": -769605376.0,
-          "super_net": 663169792.0
-        },
-        {
-          "date": "2026-12-01",
-          "main_net": -1039344896.0,
-          "small_net": 661746688.0,
-          "medium_net": 377597952.0,
-          "large_net": -47667968.0,
-          "super_net": -991676928.0
-        },
-        {
-          "date": "2026-12-02",
-          "main_net": -58221312.0,
-          "small_net": 349334016.0,
-          "medium_net": -291112704.0,
-          "large_net": 417955840.0,
-          "super_net": -476177152.0
-        },
-        {
-          "date": "2026-12-03",
-          "main_net": -1139814912.0,
-          "small_net": 486834944.0,
-          "medium_net": 652980224.0,
-          "large_net": -321188864.0,
-          "super_net": -818626048.0
-        },
-        {
-          "date": "2026-12-04",
-          "main_net": 470973696.0,
-          "small_net": -1019365376.0,
-          "medium_net": 548391424.0,
-          "large_net": 788232192.0,
-          "super_net": -317258496.0
-        }
-      ],
-      "column_order_verified": false,
-      "verified": false,
-      "verified_asof": "2026-12-04",
-      "matched_fields": [],
-      "verify_reason": "snapshot 来自新浪，无法交叉核对列顺序"
-    }
+    "history_sample": null
   },
   "limit_pools": {
     "evidence": "descriptive",
@@ -8550,7 +7573,7 @@
         "amount_yuan": 1089100414192.45
       }
     ],
-    "snapshot_at": "2026-12-04T08:34:10.488421+00:00",
+    "snapshot_at": "2026-12-04T08:48:33.037406+00:00",
     "dist": {
       "zt": 37,
       "gt10": 4,
@@ -10290,19 +9313,19 @@
       },
       {
         "rank": 16,
-        "code": "000062",
-        "name": "深圳华强",
-        "price": 26.67,
-        "pct": 2.22,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 17,
         "code": "300308",
         "name": "中际旭创",
         "price": 440.0,
         "pct": -9.12,
-        "rank_chg": 91.0
+        "rank_chg": 92.0
+      },
+      {
+        "rank": 17,
+        "code": "000062",
+        "name": "深圳华强",
+        "price": 26.67,
+        "pct": 2.22,
+        "rank_chg": -2.0
       },
       {
         "rank": 18,
@@ -10314,27 +9337,27 @@
       },
       {
         "rank": 19,
-        "code": "002579",
-        "name": "中京电子",
-        "price": 18.12,
-        "pct": -9.99,
-        "rank_chg": 7.0
-      },
-      {
-        "rank": 20,
         "code": "300366",
         "name": "创意信息",
         "price": 8.28,
         "pct": 20.0,
-        "rank_chg": 121.0
+        "rank_chg": 122.0
       },
       {
-        "rank": 21,
+        "rank": 20,
         "code": "600198",
         "name": "大唐电信",
         "price": 8.01,
         "pct": 10.03,
-        "rank_chg": 12.0
+        "rank_chg": 13.0
+      },
+      {
+        "rank": 21,
+        "code": "002579",
+        "name": "中京电子",
+        "price": 18.12,
+        "pct": -9.99,
+        "rank_chg": 5.0
       },
       {
         "rank": 22,
@@ -10346,19 +9369,19 @@
       },
       {
         "rank": 23,
-        "code": "002407",
-        "name": "多氟多",
-        "price": 21.37,
-        "pct": -9.98,
-        "rank_chg": -14.0
-      },
-      {
-        "rank": 24,
         "code": "600895",
         "name": "张江高科",
         "price": 31.42,
         "pct": 10.01,
-        "rank_chg": 33.0
+        "rank_chg": 34.0
+      },
+      {
+        "rank": 24,
+        "code": "002407",
+        "name": "多氟多",
+        "price": 21.37,
+        "pct": -9.98,
+        "rank_chg": -15.0
       },
       {
         "rank": 25,
@@ -10410,11 +9433,11 @@
       },
       {
         "rank": 31,
-        "code": "300339",
-        "name": "润和软件",
-        "price": 42.4,
-        "pct": 0.95,
-        "rank_chg": 69.0
+        "code": "300502",
+        "name": "新易盛",
+        "price": 196.5,
+        "pct": -8.24,
+        "rank_chg": 49.0
       },
       {
         "rank": 32,
@@ -10426,11 +9449,11 @@
       },
       {
         "rank": 33,
-        "code": "300502",
-        "name": "新易盛",
-        "price": 196.5,
-        "pct": -8.24,
-        "rank_chg": 47.0
+        "code": "300339",
+        "name": "润和软件",
+        "price": 42.4,
+        "pct": 0.95,
+        "rank_chg": 67.0
       },
       {
         "rank": 34,
@@ -10458,19 +9481,19 @@
       },
       {
         "rank": 37,
-        "code": "688027",
-        "name": "国盾量子",
-        "price": 435.5,
-        "pct": 5.43,
-        "rank_chg": -14.0
-      },
-      {
-        "rank": 38,
         "code": "600371",
         "name": "万向德农",
         "price": 13.31,
         "pct": 10.0,
-        "rank_chg": 302.0
+        "rank_chg": 303.0
+      },
+      {
+        "rank": 38,
+        "code": "688027",
+        "name": "国盾量子",
+        "price": 435.5,
+        "pct": 5.43,
+        "rank_chg": -15.0
       },
       {
         "rank": 39,
@@ -10482,27 +9505,27 @@
       },
       {
         "rank": 40,
-        "code": "002281",
-        "name": "光迅科技",
-        "price": 112.0,
-        "pct": -9.46,
-        "rank_chg": -9.0
-      },
-      {
-        "rank": 41,
-        "code": "000525",
-        "name": "红太阳",
-        "price": 5.24,
-        "pct": -8.07,
-        "rank_chg": -24.0
-      },
-      {
-        "rank": 42,
         "code": "600120",
         "name": "浙江东方",
         "price": 4.6,
         "pct": 10.05,
-        "rank_chg": 307.0
+        "rank_chg": 309.0
+      },
+      {
+        "rank": 41,
+        "code": "002281",
+        "name": "光迅科技",
+        "price": 112.0,
+        "pct": -9.46,
+        "rank_chg": -10.0
+      },
+      {
+        "rank": 42,
+        "code": "000525",
+        "name": "红太阳",
+        "price": 5.24,
+        "pct": -8.07,
+        "rank_chg": -25.0
       },
       {
         "rank": 43,
@@ -10514,27 +9537,27 @@
       },
       {
         "rank": 44,
-        "code": "300520",
-        "name": "科大国创",
-        "price": 26.59,
-        "pct": 3.1,
-        "rank_chg": -30.0
-      },
-      {
-        "rank": 45,
         "code": "002298",
         "name": "中电鑫龙",
         "price": 8.69,
         "pct": 10.0,
-        "rank_chg": 316.0
+        "rank_chg": 317.0
       },
       {
-        "rank": 46,
+        "rank": 45,
         "code": "603919",
         "name": "金徽酒",
         "price": 17.2,
         "pct": 9.97,
-        "rank_chg": 2758.0
+        "rank_chg": 2759.0
+      },
+      {
+        "rank": 46,
+        "code": "300520",
+        "name": "科大国创",
+        "price": 26.59,
+        "pct": 3.1,
+        "rank_chg": -32.0
       },
       {
         "rank": 47,
@@ -10678,7 +9701,7 @@
       {
         "code": "300366",
         "name": "创意信息",
-        "reason": "日涨幅达到15%的前5只证券；日换手率达到30%的前5只证券；连续三个交易日内，涨幅偏离值累计达到30%的证券",
+        "reason": "日换手率达到30%的前5只证券；日涨幅达到15%的前5只证券；连续三个交易日内，涨幅偏离值累计达到30%的证券",
         "close": 8.28,
         "pct": 20.0,
         "net": 163880196.5,
@@ -10722,7 +9745,7 @@
       {
         "code": "000536",
         "name": "华映科技",
-        "reason": "日振幅值达到15%的前5只证券；日涨幅偏离值达到7%的前5只证券",
+        "reason": "日涨幅偏离值达到7%的前5只证券；日振幅值达到15%的前5只证券",
         "close": 3.97,
         "pct": 9.9723,
         "net": 42025191.11,
@@ -10916,6 +9939,54 @@
     "cls": [
       {
         "source": "财联社",
+        "time": "2026-12-04 16:48",
+        "title": "恒瑞医药：氟唑帕利胶囊获批新增前列腺癌适应症",
+        "url": "https://api3.cls.cn/share/article/2553250?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:48",
+        "title": "康泰生物：三价流感疫苗获药品注册证书",
+        "url": "https://api3.cls.cn/share/article/2553248?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:47",
+        "title": "中证指数公司修订中证车联网主题指数等2条指数编制方案",
+        "url": "https://api3.cls.cn/share/article/2553246?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:44",
+        "title": "城镇燃气经营安全强制性国标发布 明年6月1日起实施",
+        "url": "https://api3.cls.cn/share/article/2553242?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:42",
+        "title": "俄罗斯一处核中心发生“严重意外”",
+        "url": "https://api3.cls.cn/share/article/2553239?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:39",
+        "title": "智元与澳门、横琴签署合作协议 拟在澳门设立本地运营主体",
+        "url": "https://api3.cls.cn/share/article/2553233?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:37",
+        "title": "印度对涉华丁基橡胶作出反倾销终裁",
+        "url": "https://api3.cls.cn/share/article/2553229?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-04 16:37",
+        "title": "鹏鼎控股：11月合并营收45.36亿元 同比增长18.75%",
+        "url": "https://api3.cls.cn/share/article/2553228?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
         "time": "2026-12-04 16:32",
         "title": "财联社12月4日电，Zara联合创始人奥特加的净资产约为1350亿美元，位列全球第12位，反超LVMH集团首席执行官阿尔诺。",
         "url": "https://api3.cls.cn/share/article/2553220?os=web&sv=7.7.5&app="
@@ -11045,57 +10116,69 @@
         "time": "2026-12-04 16:08",
         "title": "财联社12月4日电，瑞士再保险跌6.3%，其设定的2027年盈利目标逊于市场预期。",
         "url": "https://api3.cls.cn/share/article/2553171?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 16:07",
-        "title": "亚马逊正与三星电子、SK海力士洽谈 采购先进存储组件",
-        "url": "https://api3.cls.cn/share/article/2553170?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 16:04",
-        "title": "正虹科技：11月销售生猪收入1187.74万元 环比增长132.24%",
-        "url": "https://api3.cls.cn/share/article/2553167?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 16:03",
-        "title": "我国新增16个国家先进制造业集群",
-        "url": "https://api3.cls.cn/share/article/2553166?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 16:02",
-        "title": "财联社12月4日电，欧洲斯托克50指数开盘跌0.5%，德国DAX指数跌0.3%，英国富时100指数涨0.2%，法国CAC40指数平开。\n",
-        "url": "https://api3.cls.cn/share/article/2553165?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 16:01",
-        "title": "财联社12月4日电，阿斯麦股价在阿姆斯特丹下跌5.3%。",
-        "url": "https://api3.cls.cn/share/article/2553164?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 15:59",
-        "title": "2026空天信息产业国际生态大会开幕式今日举行",
-        "url": "https://api3.cls.cn/share/article/2553162?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 15:58",
-        "title": "财联社12月4日电，荷兰批发近月天然气价格下跌5%，至每兆瓦时77.335欧元。",
-        "url": "https://api3.cls.cn/share/article/2553160?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-04 15:57",
-        "title": "财联社12月4日电，据上期所，本周铜库存减少5474吨，铝库存减少25793吨，锌库存减少7668吨，铅库存减少665吨，镍库存减少1071吨，锡库存增加154",
-        "url": "https://api3.cls.cn/share/article/2553159?os=web&sv=7.7.5&app="
       }
     ],
     "eastmoney": [
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:45",
+        "title": "城镇燃气经营安全强制性国标发布 明年6月1日起实施"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:43",
+        "title": "索通发展：四季度单吨毛利仍有望保持改善"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:42",
+        "title": "盾安环境成立创新科技公司 含AI及机器人业务"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:39",
+        "title": "飞凯材料：取得9000万元股票回购专项贷款承诺书"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:38",
+        "title": "金埔园林：拟2000万元至3000万元回购公司股份"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:37",
+        "title": "中关村：下属公司山东华素取得发明专利证书"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:37",
+        "title": "印度对涉华丁基橡胶作出反倾销终裁"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:37",
+        "title": "鹏鼎控股：11月合并营收45.36亿元 同比增长18.75%"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:35",
+        "title": "一汽-大众燃油车基盘收缩：CC确认停产"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:35",
+        "title": "阿里开源 Qwen4-35B-A3B 平头哥真武芯片提供大规模推理服务"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:33",
+        "title": "智元与澳门、横琴签署合作协议 拟在澳门设立本地运营主体"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-04 16:33",
+        "title": "微亿智造登陆港交所 开盘暴涨90%后回落"
+      },
       {
         "source": "东方财富",
         "time": "2026-12-04 16:31",
@@ -11185,66 +10268,6 @@
         "source": "东方财富",
         "time": "2026-12-04 16:12",
         "title": "金螳螂：子公司美瑞德被移出失信被执行人名单"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:10",
-        "title": "中国稀土：子公司收到《不起诉决定书》"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:10",
-        "title": "12月4日港股收盘：恒指跌1.17% 宁德时代领跌成分股"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:09",
-        "title": "比尔·盖茨：国会下届会议应优先考虑人工智能问题"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:08",
-        "title": "ST人福：子公司特利加压素注射液获药品注册证书"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:07",
-        "title": "和顺电气：取得金融机构不超5400万元回购专项贷款承诺函"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:07",
-        "title": "亚马逊正与三星电子、SK海力士洽谈 采购先进存储组件"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:02",
-        "title": "欧洲斯托克50指数开盘跌0.5%"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:02",
-        "title": "正虹科技：11月销售生猪收入1187.74万元 环比增长132.24%"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 16:01",
-        "title": "阿斯麦股价在阿姆斯特丹下跌5.3%"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 15:59",
-        "title": "2026空天信息产业国际生态大会开幕式今日举行"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 15:59",
-        "title": "上期所本周铜铝锌铅镍库存下降 锡橡胶库存上升"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-04 15:58",
-        "title": "荷兰批发近月天然气价格下跌5%"
       }
     ]
   },
@@ -11334,7 +10357,7 @@
   "version": {
     "kind": "market",
     "asof": "2026-12-04",
-    "file": "versions/market/2026-12-04/20261204T083705Z_5c203a2a.json.gz",
-    "sha256": "5c203a2a70f862eefa98252d55622a5dbdc9fbb9ba45bbe84a54c759382fe7b7"
+    "file": "versions/market/2026-12-04/20261204T085112Z_2f644cd3.json.gz",
+    "sha256": "2f644cd38ad8f51bd38c03b920f0a4f80d5a2f3bdc1846876c24862ebd60434a"
   }
 }
