@@ -78,7 +78,7 @@
   function render(M, tab) {
     if (!M.published) {
       return '<div class="sp-unpub"><p class="sp-unpub-t">策略回测结果未发布</p>' +
-        '<p>后端还没有产出这只标的的策略回放 JSON。这里将来显示的是<b>事前登记规则的历史回放</b>：净值曲线与买入持有对比、开发 / 校准 / 测试三段分别的汇总、逐笔交易和假设（A 股 T+1、涨跌停不可成交、佣金印花税与滑点）。</p>' +
+        '<p>已确认服务器上没有这只标的的策略回放文件。这里将来显示的是<b>事前登记规则的历史回放</b>：净值曲线与买入持有对比、开发 / 校准 / 测试三段分别的汇总、逐笔交易和假设（A 股 T+1、涨跌停不可成交、佣金印花税与滑点）。</p>' +
         '<p class="sp-dim">规则与字段见 <a href="lab/guide.html">用户指南</a>；只开放事前登记的规则，不提供自由调参。</p></div>';
     }
     var ruleNav = M.rules.length ? '<div class="sp-rules" role="group" aria-label="策略规则">' + M.rules.map(function (r) {
@@ -106,16 +106,36 @@
     return head + '<div class="sp-body">' + body + '</div>';
   }
 
+  /* 四种状态分开写：正在读取 / 已读取 / 确认未发布（服务器明确没有这个文件）/ 读取失败 */
+  function renderLoading() {
+    return '<p class="sp-empty" data-status="loading" role="status">正在读取策略回放…文件较大，可能需要十几秒。读完之前不代表“未发布”。</p>';
+  }
+  function renderError() {
+    return '<p class="sp-gate" data-status="error" role="alert">策略数据读取失败（网络或服务器错误），不是“未发布”。<button type="button" class="sp-retry" data-retry>重试</button></p>';
+  }
+
   function mount(o) {
-    var el = o.el, state = { seg: o.segment || 'test', tab: o.tab || 'metrics', data: null };
-    function draw() { el.innerHTML = render(model(state.data, state.seg, state.rule), state.tab); }
+    var el = o.el, state = { seg: o.segment || 'test', tab: o.tab || 'metrics', data: null, status: 'unpublished', retry: null };
+    function draw() {
+      if (state.status === 'loading') { el.innerHTML = renderLoading(); return; }
+      var body = state.status === 'error' && !state.data ? '' : render(model(state.data, state.seg, state.rule), state.tab);
+      el.innerHTML = (state.status === 'error' ? renderError() : '') + body;
+    }
     el.addEventListener('click', function (e) {
+      if (e.target.closest('button[data-retry]')) { if (state.retry) state.retry(); return; }
       var r = e.target.closest('button[data-rule]'); if (r) { state.rule = r.dataset.rule; draw(); return; }
       var s = e.target.closest('button[data-seg]'); if (s) { state.seg = s.dataset.seg; draw(); return; }
       var t = e.target.closest('a[data-tab]'); if (t) { e.preventDefault(); state.tab = t.dataset.tab; draw(); }
     });
     draw();
-    return { set: function (data) { state.data = data; draw(); }, state: state, redraw: draw };
+    return {
+      /* set(null) 只在服务器确认没有文件时调用 */
+      set: function (data) { state.data = data; state.status = data ? 'ready' : 'unpublished'; draw(); },
+      loading: function (keep) { if (!keep) state.data = null; state.status = 'loading'; draw(); },
+      /* keep=true：同一标的重试失败时保留已读到的结果 */
+      fail: function (retry, keep) { if (!keep) state.data = null; state.status = 'error'; state.retry = retry || null; draw(); },
+      state: state, redraw: draw,
+    };
   }
-  return { SEGMENTS: SEGMENTS, TABS: TABS, METRIC_DEFS: METRIC_DEFS, fmt: fmt, show: show, statusText: statusText, model: model, render: render, mount: mount };
+  return { SEGMENTS: SEGMENTS, TABS: TABS, METRIC_DEFS: METRIC_DEFS, fmt: fmt, show: show, statusText: statusText, model: model, render: render, renderLoading: renderLoading, renderError: renderError, mount: mount };
 });
