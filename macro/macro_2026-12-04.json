@@ -1,41 +1,40 @@
 {
   "asof": "2026-12-04",
-  "generated": "2026-12-03T22:31:09+00:00",
+  "generated": "2026-12-04T11:13:52+00:00",
   "evidence": "descriptive",
   "note": "只作市场背景，不进入 LPPLS 报警或任何模型。",
   "sources": {
     "treasury": {
       "provider": "home.treasury.gov",
-      "asof": "2026-11-30",
-      "fetched_at": "2026-12-03T22:31:09+00:00",
-      "ok": false,
-      "stale": true,
-      "error": "HTTPError: 404 Client Error: Not Found for url: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv"
+      "asof": "2026-12-03",
+      "fetched_at": "2026-12-04T11:13:53+00:00",
+      "ok": true,
+      "stale": false
     },
     "nyfed": {
       "provider": "markets.newyorkfed.org",
       "asof": "2026-12-02",
-      "fetched_at": "2026-12-03T22:31:09+00:00",
+      "fetched_at": "2026-12-04T11:13:53+00:00",
       "ok": true,
       "stale": false
     },
     "fed_h10": {
       "provider": "www.federalreserve.gov",
       "asof": "2026-11-23",
-      "fetched_at": "2026-12-03T22:31:10+00:00",
+      "fetched_at": "2026-12-04T11:13:53+00:00",
       "ok": true,
       "stale": false
     },
     "cftc": {
       "provider": "publicreporting.cftc.gov",
       "asof": "2026-11-24",
-      "fetched_at": "2026-12-03T22:31:13+00:00",
+      "fetched_at": "2026-12-04T11:13:55+00:00",
       "ok": true,
       "stale": false
     }
   },
   "treasury": {
-    "asof": "2026-11-30",
+    "asof": "2026-12-03",
     "tenors": [
       "1 Mo",
       "1.5 Month",
@@ -53,85 +52,67 @@
       "30 Yr"
     ],
     "latest": {
-      "date": "2026-11-30",
+      "date": "2026-12-03",
       "curve": {
-        "1 Mo": 4.28,
-        "1.5 Month": 4.29,
-        "2 Mo": 4.31,
-        "3 Mo": 4.32,
-        "4 Mo": 4.4,
-        "6 Mo": 4.5,
-        "1 Yr": 4.64,
-        "2 Yr": 4.74,
-        "3 Yr": 4.74,
-        "5 Yr": 4.76,
-        "7 Yr": 4.83,
-        "10 Yr": 4.93,
-        "20 Yr": 5.35,
-        "30 Yr": 5.31
+        "1 Mo": 4.29,
+        "1.5 Month": 4.3,
+        "2 Mo": 4.35,
+        "3 Mo": 4.34,
+        "4 Mo": 4.45,
+        "6 Mo": 4.52,
+        "1 Yr": 4.71,
+        "2 Yr": 4.86,
+        "3 Yr": 4.89,
+        "5 Yr": 4.92,
+        "7 Yr": 4.99,
+        "10 Yr": 5.08,
+        "20 Yr": 5.47,
+        "30 Yr": 5.42
       }
     },
     "20d_ago": {
-      "date": "2026-10-29",
+      "date": "2026-11-03",
       "curve": {
-        "1 Mo": 4.06,
-        "1.5 Month": 4.08,
-        "2 Mo": 4.17,
-        "3 Mo": 4.18,
-        "4 Mo": 4.21,
-        "6 Mo": 4.28,
-        "1 Yr": 4.42,
+        "1 Mo": 4.03,
+        "1.5 Month": 4.09,
+        "2 Mo": 4.15,
+        "3 Mo": 4.21,
+        "4 Mo": 4.18,
+        "6 Mo": 4.26,
+        "1 Yr": 4.4,
         "2 Yr": 4.61,
-        "3 Yr": 4.73,
-        "5 Yr": 4.78,
-        "7 Yr": 4.87,
-        "10 Yr": 4.98,
+        "3 Yr": 4.68,
+        "5 Yr": 4.74,
+        "7 Yr": 4.83,
+        "10 Yr": 4.95,
         "20 Yr": 5.35,
         "30 Yr": 5.32
       }
     },
     "250d_ago": {
-      "date": "2025-11-28",
+      "date": "2025-12-03",
       "curve": {
-        "1 Mo": 4.05,
-        "1.5 Month": 3.97,
-        "2 Mo": 3.99,
-        "3 Mo": 3.88,
-        "4 Mo": 3.86,
-        "6 Mo": 3.74,
-        "1 Yr": 3.61,
-        "2 Yr": 3.47,
-        "3 Yr": 3.49,
-        "5 Yr": 3.59,
-        "7 Yr": 3.78,
-        "10 Yr": 4.02,
-        "20 Yr": 4.62,
-        "30 Yr": 4.67
+        "1 Mo": 3.83,
+        "1.5 Month": 3.8,
+        "2 Mo": 3.78,
+        "3 Mo": 3.72,
+        "4 Mo": 3.73,
+        "6 Mo": 3.68,
+        "1 Yr": 3.57,
+        "2 Yr": 3.49,
+        "3 Yr": 3.5,
+        "5 Yr": 3.62,
+        "7 Yr": 3.82,
+        "10 Yr": 4.06,
+        "20 Yr": 4.68,
+        "30 Yr": 4.73
       }
     },
     "spreads": {
-      "10y_minus_2y": 0.19,
-      "10y_minus_3m": 0.61
+      "10y_minus_2y": 0.22,
+      "10y_minus_3m": 0.74
     },
     "series_250d": [
-      {
-        "date": "2025-12-01",
-        "2y": 3.54,
-        "10y": 4.09,
-        "10y_minus_2y": 0.55
-      },
-      {
-        "date": "2025-12-02",
-        "2y": 3.51,
-        "10y": 4.09,
-        "10y_minus_2y": 0.58
-      },
-      {
-        "date": "2025-12-03",
-        "2y": 3.49,
-        "10y": 4.06,
-        "10y_minus_2y": 0.57
-      },
       {
         "date": "2025-12-04",
         "2y": 3.52,
@@ -1613,6 +1594,24 @@
         "2y": 4.74,
         "10y": 4.93,
         "10y_minus_2y": 0.19
+      },
+      {
+        "date": "2026-12-01",
+        "2y": 4.84,
+        "10y": 5.06,
+        "10y_minus_2y": 0.22
+      },
+      {
+        "date": "2026-12-02",
+        "2y": 4.86,
+        "10y": 5.07,
+        "10y_minus_2y": 0.21
+      },
+      {
+        "date": "2026-12-03",
+        "2y": 4.86,
+        "10y": 5.08,
+        "10y_minus_2y": 0.22
       }
     ],
     "evidence": "descriptive",
@@ -12624,7 +12623,7 @@
   "version": {
     "kind": "macro",
     "asof": "2026-12-04",
-    "file": "versions/macro/2026-12-04/20261203T223109Z_596ef807.json.gz",
-    "sha256": "596ef8077dbb76bb4c33d41b21171e51b263b5e92e2ded692f56049b86c475f4"
+    "file": "versions/macro/2026-12-04/20261204T111352Z_3148b3a9.json.gz",
+    "sha256": "3148b3a9bdf6b6b033d8531ad2557685f4a47fc2bfb08afc75a26b5b2398ca2b"
   }
 }
