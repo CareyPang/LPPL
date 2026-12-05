@@ -581,8 +581,17 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   assert.equal(state.stance.flat[2].link, 'price-position');
 });
 
-test('index pages and unavailable stock models have no stance block', () => {
-  assert.equal(Decision.build(setup()).stance, null);
+test('index: stance lists top windows, the published bottom score and cooling checks, with no price row or trade wording', () => {
+  const state = Decision.build(setup());
+  assert.deepEqual(state.stance.flat.map((i) => i.label), ['顶部区间', '底分', '止跌检查']);
+  assert.deepEqual(state.stance.holding.map((i) => i.label), ['顶部区间', '位置']);
+  const text = state.stance.flat.concat(state.stance.holding).map((i) => i.text).join(' ');
+  assert.doesNotMatch(text, /买入|卖出|止损|止盈|加仓|减仓/);
+  assert.equal(state.stance.flat.concat(state.stance.holding).some((i) => i.link), false);
+  assert.equal(state.lines, null);
+});
+
+test('unavailable stock models have no stance block', () => {
   const { input } = stockInput([]);
   input.data.modelStatus = 'pending';
   assert.equal(Decision.build(input).stance, null);
@@ -597,4 +606,24 @@ test('sealed replay frames: a scale with a confidence value was computed even wi
   assert.equal(byScale['12-24m'], 'none');
   assert.equal(byScale['1-3m'], 'not_computed');
   assert.doesNotMatch(state.lines[0].text, /没有计算/);
+});
+
+test('index: a gated score shows its reason instead of 0, and unevaluated scales are not reported as clear', () => {
+  const gated = setup();
+  score(gated, 0, { valuation: 0.1 });
+  const row = Decision.build(gated).stance.flat[1].text;
+  assert.match(row, /估值未达门槛/);
+  assert.doesNotMatch(row, /0 分/);
+
+  const partial = setup();
+  partial.data.top.computed_scales = ['6-12m'];
+  partial.data.raw.top = partial.data.top;
+  const top = Decision.build(partial).stance.flat[0].text;
+  assert.match(top, /^算过的各档都没有顶部区间。.*没有计算的/);
+});
+
+test('index: a score older than the data date says so', () => {
+  const input = setup();
+  input.history.frames.pop();
+  assert.match(Decision.build(input).stance.flat[1].text, /2026-11-16.*早于当前数据日期/);
 });

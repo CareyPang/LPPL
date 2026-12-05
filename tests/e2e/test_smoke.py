@@ -289,6 +289,9 @@ def test_chart_30m_obv_renders_worker_fixture(page: Page) -> None:
 def test_flow_4_index_chip_updates_header(page: Page) -> None:
     page.goto(f"{BASE_URL}/index.html?code=sh000001")
     expect(page.locator("#sym-n")).to_contain_text("上证指数")
+    expect(page.locator("#stance-flat li b")).to_have_text(["顶部区间", "底分", "止跌检查"])
+    expect(page.locator("#stance-holding li b")).to_have_text(["顶部区间", "位置"])
+    expect(page.locator("#stock-conclusion")).not_to_contain_text(re.compile("买入|卖出|加仓|减仓|止损|止盈"))
     # The header renders before its quote refresh starts. Wait for this exact
     # intercepted request to finish so teardown cannot race route.fulfill().
     with page.expect_response(
