@@ -132,8 +132,9 @@
     if (!s.n) return '0 次';
     return s.n + ' 次，' + (sell ? '之后 20 日下跌 ' + (s.n - s.win) : '收益为正 ' + s.win) + ' 次，平均 ' + pct(s.mean) + (s.stopped ? '，跌破下沿退出 ' + s.stopped + ' 次' : '');
   }
-  function html(v) {
+  function html(v, opts) {
     if (!v) return '<p class="note">已发布日线不足 120 个交易日，不计算价位。</p>';
+    var levelsOnly = !!(opts && opts.levelsOnly);
     var L = v.levels, c = L.close;
     var row = function (name, value, how) { return '<tr><td>' + name + '</td><td>' + px(value) + '</td><td>' + gap(value, c) + '</td><td>' + how + '</td></tr>'; };
     var levelRows = [
@@ -147,6 +148,10 @@
       body += row(r[0], r[1], r[2]);
     });
     if (!placed) body += '<tr class="pp-now"><td>收盘</td><td>' + px(c) + '</td><td>—</td><td>' + esc(L.date) + '</td></tr>';
+    if (levelsOnly) {
+      return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>点位</th><th>距收盘</th><th>算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+        '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。点位只用 ' + esc(L.date) + ' 及以前的日线算出。' + (opts.historical ? '个股的回踩、突破、反弹规则不套用到指数。' : '回踩、突破、反弹三条登记规则是在个股上检验的，没有通过，这里不套用到指数。') + '</p>';
+    }
     var h = v.history, r3 = v.r3;
     var r3Cond = r3.median == null ? '已结束的反弹段 ' + r3.segments + ' 段，不足 5 段，不计算'
       : !r3.inRebound ? '历史反弹幅度中位数 ' + pct(r3.median) + '；当前不在反弹段内'
@@ -181,11 +186,11 @@
       r.rows.map(function (x) { return '<tr><td>' + x.name + '</td><td>' + px(x.price) + '</td><td>' + pct(x.move) + '</td><td>' + money(x.amount) + '</td><td>' + pct(x.share, 2) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
 
-  function render(el, bars, end) {
+  function render(el, bars, end, opts) {
     if (!el) return;
     var v = view(bars, end), body = el.querySelector('[data-pp-body]'), form = el.querySelector('[data-pp-calc]'), outEl = el.querySelector('[data-pp-calc-out]');
     el.hidden = !(Array.isArray(bars) && bars.length);
-    if (body) body.innerHTML = html(v);
+    if (body) body.innerHTML = html(v, opts);
     if (!form || !outEl) return;
     form.hidden = !v;
     var paint = function () {
