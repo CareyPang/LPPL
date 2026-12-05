@@ -2467,6 +2467,7 @@ def test_research_workspace_shared_navigation_and_mobile_layout(page: Page) -> N
 CHECKLIST_FORBIDDEN = ("买入", "卖出", "加仓", "减仓", "止损", "止盈", "建仓", "清仓", "准确率", "胜率")
 
 
+@pytest.mark.e2e
 def test_index_condition_checklist_counts_and_frequencies(page: Page) -> None:
     page.goto(f"{BASE_URL}/index.html?code=sh000001")
     box = page.locator("#condition-checklist")
@@ -2493,6 +2494,7 @@ def test_index_condition_checklist_counts_and_frequencies(page: Page) -> None:
         assert word not in text
 
 
+@pytest.mark.e2e
 def test_index_condition_checklist_replay_hides_later_statistics(page: Page) -> None:
     page.goto(f"{BASE_URL}/index.html?code=sh000001&asof=2015-06-12")
     box = page.locator("#condition-checklist")
