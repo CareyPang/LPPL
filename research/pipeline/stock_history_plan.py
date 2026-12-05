@@ -48,13 +48,33 @@ def shards(codes: list[str], count: int) -> list[list[str]]:
     return [codes[i::count] for i in range(count)] if codes else []
 
 
+def prepare(path: Path) -> tuple[str, str]:
+    """Return the published record's fit code version and variant.
+
+    A record published by an on-demand query points at a price snapshot sealed on
+    that runner. Drop the pointer so the history run seals its own, as it does for
+    nightly records; publication still checks every frame's input fingerprint.
+    """
+    record = json.loads(path.read_text(encoding="utf-8"))
+    meta = record.get("stock_meta") or {}
+    if meta.pop("price_snapshot", None) is not None:
+        path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    return str(record.get("fit_code_version") or "-"), str(record.get("variant") or meta.get("variant") or "-")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--index", type=Path, required=True)
-    parser.add_argument("--universe", type=Path, nargs="+", required=True)
+    parser.add_argument("--prepare", type=Path, help="published current record to ready for a history run")
+    parser.add_argument("--index", type=Path)
+    parser.add_argument("--universe", type=Path, nargs="+")
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--shards", type=int, default=10)
     args = parser.parse_args()
+    if args.prepare:
+        print(*prepare(args.prepare))
+        return
+    if not args.index or not args.universe:
+        parser.error("--index and --universe are required")
     universe: list[str] = []
     for path in args.universe:
         universe.extend(json.loads(path.read_text(encoding="utf-8"))["codes"])

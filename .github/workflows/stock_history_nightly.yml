@@ -122,11 +122,12 @@ jobs:
               failed="$failed $code"; continue
             fi
             # 拟合代码版本和已发布的当前结果不一样时，算出来也发布不了，留到下一晚。
-            if [[ "$(python -c 'import json,sys; print(json.load(open(sys.argv[1])).get("fit_code_version", ""))' "out/current/$code.json")" != "$code_version" ]]; then
+            read -r current_version variant < <(python research/pipeline/stock_history_plan.py --prepare "out/current/$code.json")
+            if [[ "$current_version" != "$code_version" || ! "$variant" =~ ^(stk_lite|stk_full)$ ]]; then
               mismatch="$mismatch $code"; continue
             fi
             if timeout 60m python -m research.pipeline.stock "$code" \
-                --variant stk_lite --phase history --history-weeks 104 \
+                --variant "$variant" --phase history --history-weeks 104 \
                 --job-id "$(python -c 'import uuid; print(uuid.uuid4())')" \
                 --requested-at "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" --source-sha "$SOURCE_SHA" \
                 --procs 4 --cache-dir data/stock --out out/current \

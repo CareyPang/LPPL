@@ -1,6 +1,8 @@
+import json
+
 import pytest
 
-from research.pipeline.stock_history_plan import plan, shards
+from research.pipeline.stock_history_plan import plan, prepare, shards
 
 
 def entry(asof="2026-12-04", history_asof=None, compatible=False, status="eligible"):
@@ -39,3 +41,15 @@ def test_shards_split_evenly_and_never_exceed_the_code_count():
     assert shards(["a", "b", "c", "d", "e"], 2) == [["a", "c", "e"], ["b", "d"]]
     assert shards(["a"], 10) == [["a"]]
     assert shards([], 10) == []
+
+
+def test_prepare_reports_version_and_variant_and_drops_a_foreign_snapshot_pointer(tmp_path):
+    path = tmp_path / "600519.json"
+    path.write_text(json.dumps({
+        "fit_code_version": "abc",
+        "stock_meta": {"variant": "stk_full", "price_snapshot": {"path": "x"}, "name": "n"},
+    }), encoding="utf-8")
+    assert prepare(path) == ("abc", "stk_full")
+    assert json.loads(path.read_text(encoding="utf-8"))["stock_meta"] == {"variant": "stk_full", "name": "n"}
+    path.write_text(json.dumps({"variant": "stk_lite"}), encoding="utf-8")
+    assert prepare(path) == ("-", "stk_lite")
