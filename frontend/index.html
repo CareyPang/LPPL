@@ -84,6 +84,13 @@ a { color: var(--ink-2); text-decoration: none; }
 .tk-n { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .tk-v { font: 600 14px/1.2 var(--f-m); white-space: nowrap; }
 .tk-v span { font-weight: 400; font-size: 12px; margin-left: var(--s2); }
+.strip-replay { color: #8C5400; letter-spacing: 0; font-size: 12px; }
+#price-position .pp-levels { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+#price-position .pp-levels th, #price-position .pp-levels td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#price-position .pp-levels th:first-child, #price-position .pp-levels td:first-child { text-align: left; }
+#price-position .pp-levels th:nth-child(4), #price-position .pp-levels td:nth-child(4) { display: none; }
+#price-position .pp-now td { font-weight: 600; background: #F6F8FB; }
+#price-position .pp-scroll { overflow-x: auto; max-width: 100%; }
 .strip-k { padding: 0 var(--s3) 0 var(--s4); font-size: 11px; color: var(--ink-3); letter-spacing: 0.08em; white-space: nowrap; }
 .chip { border: 1px solid var(--line); background: transparent; padding: var(--s1) var(--s3); min-height: 32px; font-size: 12px; color: var(--ink-2); cursor: pointer; white-space: nowrap; margin-right: var(--s2); transition: border-color var(--t-fast) ease-out, color var(--t-fast) ease-out; }
 .chip:hover { border-color: var(--warn); color: var(--ink); }
@@ -386,6 +393,7 @@ footer p { margin: 0; max-width: 110ch; }
     </div>
 </div>
 <div data-od-sub>
+  <span class="strip-k strip-replay" id="tk-replay-k" hidden></span>
   <span class="strip-k" id="tk-wl-k" hidden>自选</span>
   <div class="od-row od-fixed" id="ticker-w" style="--od-gap:0" aria-label="自选指数" hidden></div>
   <span class="strip-k" id="tk-all-k">指数</span>
@@ -504,6 +512,10 @@ footer p { margin: 0; max-width: 110ch; }
       <summary class="blk-k">ETF 期权持仓 <span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="对应 ETF 期权的当日持仓与隐含波动率，未做历史检验，不进入结论与评分。"></span><span class="hist-summary" id="opt-summary"></span></summary>
       <div id="opt-body"></div>
     </details>
+    <details class="blk hist-blk" id="price-position" hidden data-ai-context="行情位置">
+      <summary class="blk-k">行情位置 <span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="前高、前低和均线点位，按固定算法用截止日及以前的日线算出，未做历史检验，不进入顶部区间、底分和结论。"></span></summary>
+      <div data-pp-body></div>
+    </details>
     <section class="blk">
       <p class="blk-k">光标所在日</p>
       <div class="cur-d" id="cur-d">—</div>
@@ -551,6 +563,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
 <script src="app/decision-panel.js"></script>
 <script src="app/stock-conclusion.js"></script>
 <script src="app/condition-checklist.js"></script>
+<script src="app/price-position.js"></script>
 <script src="app/bottom-action.js"></script>
 <script src="app/alert-ledger.js"></script>
 <script src="app/index-history.js"></script>
@@ -1537,6 +1550,9 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     appendEvidenceHelp($('vs'));
     window.LPPLStockConclusion?.render(document, { lines: null, stance: R.decision.stance }, {});
     renderConditionChecklist(R);
+    window.PricePosition?.render($('price-position'), R.bars.slice(0, R.T + 1), null, { levelsOnly: true });
+    $('tk-replay-k').hidden = R.latest;
+    $('tk-replay-k').textContent = R.latest ? '' : '下面是最新行情，不是 ' + R.asof + ' 的';
     if (!decisionPanel && window.LPPLDecisionPanel) {
       decisionPanel = window.LPPLDecisionPanel.mount($('legacy-decision-panel'), { document, badge: window.CPEvidenceBadge, showSummary: false });
     }
