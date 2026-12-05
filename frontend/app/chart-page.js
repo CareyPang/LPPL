@@ -852,46 +852,13 @@
       status.textContent = '30 分钟线读取失败，只显示日线两项：' + error.message;
     }
   }
-  function renderStockConclusion(lines, summary) {
-    var host = el('stock-conclusion'), list = el('stock-conclusion-lines');
-    if (!host || !list) return;
-    var show = Array.isArray(lines) && lines.length > 0;
-    host.hidden = !show;
-    if (summary) summary.hidden = show;
-    list.replaceChildren();
-    if (!show) return;
-    lines.forEach(function (line) {
-      var row = document.createElement('div');
-      row.className = 'stock-conclusion-row'; row.dataset.line = line.id; row.dataset.tone = line.tone || 'gray';
-      var label = document.createElement('dt'); label.textContent = line.label;
-      var text = document.createElement('dd'); text.textContent = line.text;
-      row.append(label, text); list.appendChild(row);
+  function renderStockConclusion(view, summary) {
+    // 行情位置板块只有 A 股个股页有，且只按最新行情算；回放和境外个股不给这一行。
+    var shown = root.LPPLStockConclusion.render(document, view, {
+      positionHref: context.market === 'cn' && !context.asof
+        ? 'stock.html?code=' + encodeURIComponent(context.stockCode) + '#price-position' : ''
     });
-  }
-
-  function renderStockStance(stance) {
-    var host = el('stock-stance');
-    if (!host) return;
-    host.hidden = !stance;
-    [['stance-flat', 'flat'], ['stance-holding', 'holding']].forEach(function (pair) {
-      var list = el(pair[0]);
-      list.replaceChildren();
-      (stance && stance[pair[1]] || []).forEach(function (item) {
-        // 行情位置板块只有 A 股个股页有，且只按最新行情算；回放和境外个股不给这一行。
-        if (item.link === 'price-position' && (context.market !== 'cn' || context.asof)) return;
-        var row = document.createElement('li'); row.dataset.tone = item.tone || 'gray';
-        var label = document.createElement('b'); label.textContent = item.label;
-        var text = document.createElement('span'); text.textContent = item.text;
-        row.append(label, text);
-        if (item.link === 'price-position') {
-          var link = document.createElement('a');
-          link.href = 'stock.html?code=' + encodeURIComponent(context.stockCode) + '#price-position';
-          link.textContent = '见行情位置';
-          row.appendChild(link);
-        }
-        list.appendChild(row);
-      });
-    });
+    if (summary) summary.hidden = shown;
   }
 
   function presentAnalysisResult(raw, requested, job) {
@@ -969,8 +936,7 @@
           el('terminal-alert-detail').textContent = view.conclusion.detail + ' ' + view.conclusion.next;
           var summary = el('terminal-alert-status').closest('.terminal-summary');
           if (summary) summary.dataset.tone = view.conclusion.tone;
-          renderStockConclusion(view.lines, summary);
-          renderStockStance(view.stance);
+          renderStockConclusion(view, summary);
           el('micro-analysis').hidden = !microAvailable();
           if (microAvailable() && !el('micro-panel').hidden) void loadMicroAnalysis();
         }

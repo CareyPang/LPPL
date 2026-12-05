@@ -486,6 +486,7 @@
         confidence.scale_evidence, confidence, windows, top,
         (source, scale) => root.CPTopClusters?.forScale(source, scale), root.RuleLabels,
       );
+      const scaleBefore = selectedScale;
       if (!scaleInitialized) {
         const requested = new URLSearchParams(root.location.search).get('scale');
         selectedScale = root.ScaleBar.parseHash(
@@ -495,6 +496,7 @@
       } else if (!states.some(state => state.scale === selectedScale && state.selectable)) {
         selectedScale = root.ScaleBar.DEFAULT_SCALE;
       }
+      if (selectedScale !== scaleBefore) options.onScaleSelected?.(selectedScale);
       const calendar = current.future_calendar;
       const closures = new Set(Array.isArray(calendar?.closures) ? calendar.closures : []);
       const bands = root.StockChartWindow.mapScenarioBands(

@@ -213,6 +213,14 @@ def test_flow_3_stock_market_chart_and_scale_controls(page: Page) -> None:
     expect(
         page.locator('#stock-scales [data-scale="12-24m"]')
     ).to_have_attribute("aria-checked", "true")
+    top_line = page.locator('#stock-conclusion [data-line="top"] dd')
+    expect(top_line).to_contain_text("12–24个月")
+    expect(page.locator("#stance-flat li")).not_to_have_count(0)
+    expect(page.locator("#stance-holding li")).not_to_have_count(0)
+
+    # 链接里带的尺度：图表恢复到该尺度时，第一屏结论也要跟着换。
+    page.goto(f"{BASE_URL}/stock.html?code=600519&scale=12-24m")
+    expect(top_line).to_contain_text("12–24个月")
 
 
 @pytest.mark.e2e
