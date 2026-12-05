@@ -2510,6 +2510,7 @@ def test_index_condition_checklist_replay_hides_later_statistics(page: Page) -> 
         assert word not in text
 
 
+@pytest.mark.e2e
 def test_index_replay_price_position_and_ticker_note(page: Page) -> None:
     page.goto(f"{BASE_URL}/index.html?code=sh000001&asof=2015-06-12")
     block = page.locator("#price-position")
