@@ -313,7 +313,7 @@
     var future = withWindow.map(function (s) {
       return s.label + ' ' + s.windows.map(function (b) { return b.q20_date + ' 至 ' + b.q80_date; }).join('、');
     }).join('；');
-    var topText = (future ? '有顶部区间：' + future + '。' : '各档目前都没有顶部区间。') +
+    var topText = (future ? '有顶部区间：' + future + '。' : skipped.length ? '算过的各档都没有顶部区间。' : '各档目前都没有顶部区间。') +
       (none.length ? '算过没有的：' + names(none) + '。' : '') + (skipped.length ? '没有计算的：' + names(skipped) + '。' : '');
     var topTone = future ? 'red' : 'gray';
     var checks = cooling.checks.map(function (c) {
