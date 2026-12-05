@@ -2462,3 +2462,49 @@ def test_research_workspace_shared_navigation_and_mobile_layout(page: Page) -> N
         "() => ({scrollWidth: document.documentElement.scrollWidth, innerWidth})"
     )
     assert dimensions["scrollWidth"] <= dimensions["innerWidth"] + 1, dimensions
+
+
+CHECKLIST_FORBIDDEN = ("买入", "卖出", "加仓", "减仓", "止损", "止盈", "建仓", "清仓", "准确率", "胜率")
+
+
+@pytest.mark.e2e
+def test_index_condition_checklist_counts_and_frequencies(page: Page) -> None:
+    page.goto(f"{BASE_URL}/index.html?code=sh000001")
+    box = page.locator("#condition-checklist")
+    expect(box).to_be_visible()
+    flat = box.locator('[data-side="flat"]')
+    holding = box.locator('[data-side="holding"]')
+    expect(flat.locator(".condition-item")).to_have_count(3)
+    expect(holding.locator(".condition-item")).to_have_count(2)
+    expect(box.locator('[data-id="bottom_signal"] .condition-freq')).to_contain_text("任意一天对照")
+    signal = box.locator('[data-id="bottom_signal"]')
+    asof = page.evaluate("fetch('lab/mock/data/sh000001_latest.json').then(r => r.json()).then(d => d.asof)")
+    reading = page.evaluate("fetch('lab/mock/data/market/bottom_signal_latest.json').then(r => r.json()).then(d => d.current.date)")
+    if asof != reading:
+        expect(signal).to_have_attribute("data-state", "unknown")
+        expect(signal).to_contain_text("不计数")
+    for side in (flat, holding):
+        met = side.locator('.condition-item[data-state="met"]').count()
+        assert side.get_attribute("data-met") == str(met)
+        expect(side.locator(".condition-count")).to_contain_text(f"现在满足 {met} 条")
+    expect(box.locator(".cp-evb").first).to_be_visible()
+    text = box.inner_text()
+    assert "不构成买卖依据" in text
+    for word in CHECKLIST_FORBIDDEN:
+        assert word not in text
+
+
+@pytest.mark.e2e
+def test_index_condition_checklist_replay_hides_later_statistics(page: Page) -> None:
+    page.goto(f"{BASE_URL}/index.html?code=sh000001&asof=2015-06-12")
+    box = page.locator("#condition-checklist")
+    expect(box).to_be_visible()
+    expect(box.locator('[data-id="bottom_signal"]')).to_have_attribute("data-state", "unknown")
+    expect(box.locator(".cp-evb")).to_have_count(0)
+    expect(box).to_contain_text("证据等级和历史频率都是事后评测的结果，回放时不显示。")
+    freqs = box.locator(".condition-freq").all_inner_texts()
+    assert freqs and all("回放时不显示事后汇总" in t or "没有历史统计" in t for t in freqs)
+    text = box.inner_text()
+    assert "2026" not in text
+    for word in CHECKLIST_FORBIDDEN:
+        assert word not in text
