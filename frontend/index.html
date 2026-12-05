@@ -1327,6 +1327,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     $('vh').textContent = '—'; $('vh').className = 'vh'; $('vs').textContent = '';
     window.LPPLStockConclusion?.render(document, { lines: null, stance: null }, {});
     window.LPPLConditionChecklist?.render(document, null);
+    $('price-position').hidden = true; $('tk-replay-k').hidden = true; $('tk-replay-k').textContent = '';
     $('phs').innerHTML = ''; $('ph-tip').textContent = ''; $('kv').innerHTML = '';
     $('hist-kv').innerHTML = ''; $('hist-summary').textContent = '';
     $('plan').innerHTML = ''; $('note').innerHTML = '';
@@ -1550,7 +1551,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     appendEvidenceHelp($('vs'));
     window.LPPLStockConclusion?.render(document, { lines: null, stance: R.decision.stance }, {});
     renderConditionChecklist(R);
-    window.PricePosition?.render($('price-position'), R.bars.slice(0, R.T + 1), null, { levelsOnly: true });
+    window.PricePosition?.render($('price-position'), R.bars.slice(0, R.T + 1), null, { levelsOnly: true, historical: !R.latest });
     $('tk-replay-k').hidden = R.latest;
     $('tk-replay-k').textContent = R.latest ? '' : '下面是最新行情，不是 ' + R.asof + ' 的';
     if (!decisionPanel && window.LPPLDecisionPanel) {

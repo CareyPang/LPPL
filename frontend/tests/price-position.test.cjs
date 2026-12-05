@@ -97,4 +97,6 @@ test('index view lists levels only and never applies the stock rules', () => {
   assert.match(html, new RegExp(bars[149].date));
   assert.doesNotMatch(html, /R1|R2|R3|触发条件|买入|卖出|止损|止盈/);
   assert.equal(html, PP.html(PP.view(bars, 149), { levelsOnly: true }));
+  assert.match(html, /没有通过/);
+  assert.doesNotMatch(PP.html(cut, { levelsOnly: true, historical: true }), /没有通过|检验/);
 });

@@ -150,7 +150,7 @@
     if (!placed) body += '<tr class="pp-now"><td>收盘</td><td>' + px(c) + '</td><td>—</td><td>' + esc(L.date) + '</td></tr>';
     if (levelsOnly) {
       return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>点位</th><th>距收盘</th><th>算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
-        '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。点位只用 ' + esc(L.date) + ' 及以前的日线算出。回踩、突破、反弹三条登记规则是在个股上检验的，没有通过，这里不套用到指数。</p>';
+        '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。点位只用 ' + esc(L.date) + ' 及以前的日线算出。' + (opts.historical ? '个股的回踩、突破、反弹规则不套用到指数。' : '回踩、突破、反弹三条登记规则是在个股上检验的，没有通过，这里不套用到指数。') + '</p>';
     }
     var h = v.history, r3 = v.r3;
     var r3Cond = r3.median == null ? '已结束的反弹段 ' + r3.segments + ' 段，不足 5 段，不计算'
