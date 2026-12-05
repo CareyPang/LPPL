@@ -284,3 +284,23 @@ def test_cli_passes_a500_history_and_skip_flags(monkeypatch, tmp_path):
         "a500_out": output / "a500_pe_hist.csv",
         "no_a500": True,
     }
+
+
+def test_ebs_falls_back_to_raw_fields_when_akshare_expects_removed_column(monkeypatch):
+    def broken():
+        raise KeyError("['股债利差均线'] not in index")
+
+    raw = bottom_signal._ebs_frame(
+        [{"date": "2026-12-04", "close": 4005.79, "peSpread": 0.063098, "dvSpread": -1.8}]
+    )
+    monkeypatch.setattr(bottom_signal, "_fetch_ebs_raw", lambda: raw)
+
+    frame = bottom_signal._fetch_ebs(SimpleNamespace(stock_ebs_lg=broken))
+
+    assert list(frame.columns) == ["日期", "沪深300指数", "股债利差"]
+    assert frame.iloc[0].tolist() == ["2026-12-04", 4005.79, 0.063098]
+
+
+def test_ebs_frame_rejects_missing_spread_field():
+    with pytest.raises(ValueError, match="peSpread"):
+        bottom_signal._ebs_frame([{"date": "2026-12-04", "close": 4005.79}])
