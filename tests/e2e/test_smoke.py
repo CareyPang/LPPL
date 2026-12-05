@@ -2451,3 +2451,39 @@ def test_research_workspace_shared_navigation_and_mobile_layout(page: Page) -> N
         "() => ({scrollWidth: document.documentElement.scrollWidth, innerWidth})"
     )
     assert dimensions["scrollWidth"] <= dimensions["innerWidth"] + 1, dimensions
+
+
+@pytest.mark.e2e
+def test_chart_stock_replay_shows_later_outcomes_separately_from_the_cutoff_view(page: Page) -> None:
+    bars = json.loads(
+        (Path(__file__).resolve().parents[2] / "frontend/tests/fixtures/stock_601838_market.json").read_text(encoding="utf-8")
+    )["price"]
+    cutoff, later = bars[-200], bars[-140]
+    frames = [
+        {"asof": cutoff["date"], "close": cutoff["close"], "conf": {"6-12m": 0.4, "12-24m": 0.1},
+         "w": {"6-12m": ["2026-03-02", "2026-04-10"]}},
+        {"asof": later["date"], "close": later["close"], "conf": {"6-12m": 0.0, "12-24m": 0.0},
+         "w": {}, "clusters": {"6-12m": [], "12-24m": []}},
+    ]
+    page.route(
+        "**/lab/mock/data/stock/601838_history.json",
+        lambda route: route.fulfill(json={"symbol": "sh601838", "frames": frames}),
+    )
+    page.goto(f"{BASE_URL}/chart.html?code=sh601838&scale=6-12m&asof={cutoff['date']}")
+    summary = page.locator("#terminal-replay-summary")
+    after = summary.locator(".terminal-replay-after")
+    expect(after).to_have_attribute("data-asof", cutoff["date"])
+    cells = after.locator("tbody td")
+    expect(cells).to_have_count(3)
+    for index, horizon in enumerate((20, 60, 120)):
+        target = bars[-200 + horizon]
+        change = target["close"] / cutoff["close"] - 1
+        sign = "+" if change > 0 else "−" if change < 0 else ""
+        expect(cells.nth(index)).to_have_text(f"{sign}{abs(change) * 100:.1f}%（{target['date']}）")
+    expect(summary.locator(".terminal-replay-table").first.locator("tbody tr")).to_have_count(1)
+    expect(summary).to_contain_text("当时不知道")
+    # 截止日视图里的分组统计只用到截止日为止的行情：这一天之后没有走满的周。
+    expect(summary.locator(".terminal-replay-compare")).to_have_count(0)
+    text = summary.inner_text()
+    assert not re.search("买入|卖出|加仓|减仓|止损|止盈|胜率|命中", text)
+    assert "准确率" not in text.replace("不是准确率", "")

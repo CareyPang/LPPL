@@ -1,0 +1,192 @@
+name: stock_history_nightly
+run-name: stock_history_nightly · ${{ github.event_name }}
+
+# 个股历史回放的夜间预先计算：每晚挑一批还没有历史回放（或回放已旧）的个股，
+# 逐只跑 104 周历史，发布到 stock-results。只读已发布的当前结果，不改它。
+on:
+  schedule:
+    # 20:10 UTC = 北京时间次日 04:10，周一至周五的当晚批次都已发布之后
+    - cron: "10 20 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 本次最多计算多少只
+        type: string
+        default: "100"
+      shards:
+        description: 并行分片数（1-10）
+        type: string
+        default: "10"
+  pull_request:
+    paths:
+      - .github/workflows/stock_history_nightly.yml
+      - research/pipeline/stock_history_plan.py
+      - tests/test_stock_history_plan.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('stock-history-{0}', github.ref) || 'stock-history-nightly' }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest tests/test_stock_history_plan.py tests/test_publish_stock_result.py -m 'not network'
+
+  plan:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+    env:
+      INPUT_LIMIT: ${{ inputs.limit }}
+      INPUT_SHARDS: ${{ inputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          limit="${INPUT_LIMIT:-100}"; shards="${INPUT_SHARDS:-10}"
+          [[ "$limit" =~ ^[0-9]{1,3}$ ]] && (( 10#$limit >= 1 && 10#$limit <= 300 )) || { echo "limit must be 1-300" >&2; exit 1; }
+          [[ "$shards" =~ ^[0-9]{1,2}$ ]] && (( 10#$shards >= 1 && 10#$shards <= 10 )) || { echo "shards must be 1-10" >&2; exit 1; }
+          git fetch --no-tags --depth=1 origin stock-results:refs/remotes/origin/stock-results
+          git show origin/stock-results:stock/index.json > index.json
+          matrix="$(python research/pipeline/stock_history_plan.py --index index.json \
+            --universe web/mock/data/universe_csi300.json web/mock/data/universe_csi500.json \
+            --limit "$((10#$limit))" --shards "$((10#$shards))")"
+          count="$(python -c 'import json,sys; print(sum(len(s["codes"].split()) for s in json.loads(sys.argv[1])))' "$matrix")"
+          {
+            printf 'matrix=%s\n' "$matrix"
+            printf 'count=%s\n' "$count"
+            printf 'source_sha=%s\n' "$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          printf '本次计划 %s 只\n' "$count" >> "$GITHUB_STEP_SUMMARY"
+
+  fit:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e .
+      - name: Compute histories against the published current results
+        shell: bash
+        env:
+          CODES: ${{ matrix.codes }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+        run: |
+          set +e -uo pipefail
+          git fetch --no-tags --depth=1 origin stock-results:refs/remotes/origin/stock-results
+          mkdir -p out/stock out/current
+          deadline=$(( $(date +%s) + 270 * 60 ))
+          done_n=0; failed=""; skipped=""; mismatch=""
+          code_version="$(python -c 'from research.pipeline.stock import _version; print(_version())')"
+          for code in $CODES; do
+            if (( $(date +%s) > deadline )); then skipped="$skipped $code"; continue; fi
+            # 历史回放必须对齐已发布的当前结果：同一截止日、同一数据版本。
+            if ! git show "origin/stock-results:stock/$code.json" > "out/current/$code.json" 2>/dev/null; then
+              failed="$failed $code"; continue
+            fi
+            # 拟合代码版本和已发布的当前结果不一样时，算出来也发布不了，留到下一晚。
+            if [[ "$(python -c 'import json,sys; print(json.load(open(sys.argv[1])).get("fit_code_version", ""))' "out/current/$code.json")" != "$code_version" ]]; then
+              mismatch="$mismatch $code"; continue
+            fi
+            if timeout 60m python -m research.pipeline.stock "$code" \
+                --variant stk_lite --phase history --history-weeks 104 \
+                --job-id "$(python -c 'import uuid; print(uuid.uuid4())')" \
+                --requested-at "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" --source-sha "$SOURCE_SHA" \
+                --procs 4 --cache-dir data/stock --out out/current \
+                && [[ -f "out/current/${code}_history.json" ]]; then
+              mv "out/current/${code}_history.json" out/stock/
+              done_n=$((done_n + 1))
+            else
+              failed="$failed $code"
+            fi
+            rm -rf "data/stock/$code"
+          done
+          {
+            printf '完成 %s 只\n' "$done_n"
+            [[ -n "$failed" ]] && printf '失败：%s\n' "$failed"
+            [[ -n "$skipped" ]] && printf '超时未算，留到下一晚：%s\n' "$skipped"
+            [[ -n "$mismatch" ]] && printf '当前结果的拟合代码版本与本次不同，未算：%s\n' "$mismatch"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [[ -n "$failed" ]] && echo "::warning title=个股历史回放部分失败::$failed"
+          [[ -n "$mismatch" ]] && echo "::warning title=个股历史回放版本不符::$mismatch"
+          (( done_n > 0 )) || [[ -z "$failed" ]] || { echo "::error title=个股历史回放::本分片没有算出任何结果"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stock-history-${{ matrix.shard }}
+          path: out/stock/
+          if-no-files-found: ignore
+
+  publish:
+    needs: [plan, fit]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source_sha }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stock-history-*
+          merge-multiple: true
+          path: out/stock
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - name: Publish histories to stock-results
+        env:
+          HISTORY_WEEKS: "104"
+          STOCK_RESULT_DIR: out/stock
+          STOCK_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if ! ls out/stock/*_history.json >/dev/null 2>&1; then
+            echo "::warning title=个股历史回放::本次没有可发布的结果"; exit 0
+          fi
+          bash scripts/publish_stock_result.sh
+      - name: Dispatch Pages build
+        if: hashFiles('out/stock/*_history.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
