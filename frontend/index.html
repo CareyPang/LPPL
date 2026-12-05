@@ -1312,6 +1312,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     $('mode').hidden = true; $('mode').className = 'mode od-fixed';
     $('px').textContent = '—'; $('pxc').textContent = ''; $('pxs').textContent = '';
     $('vh').textContent = '—'; $('vh').className = 'vh'; $('vs').textContent = '';
+    window.LPPLStockConclusion?.render(document, { lines: null, stance: null }, {});
+    window.LPPLConditionChecklist?.render(document, null);
     $('phs').innerHTML = ''; $('ph-tip').textContent = ''; $('kv').innerHTML = '';
     $('hist-kv').innerHTML = ''; $('hist-summary').textContent = '';
     $('plan').innerHTML = ''; $('note').innerHTML = '';
@@ -1519,7 +1521,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     const Checklist = window.LPPLConditionChecklist;
     if (!Checklist) return;
     Checklist.render(document, Checklist.build({ decision: R.decision, history: R.historyData,
-      historical: !R.latest, bottomSignal: checklistSignal }), { badge: window.CPEvidenceBadge });
+      historical: !R.latest, asof: R.asof, bottomSignal: checklistSignal }), { badge: window.CPEvidenceBadge });
     if (checklistSignalAsked || !R.latest || !LPPL.bottomSignal) return;
     checklistSignalAsked = true;
     LPPL.bottomSignal().then((data) => { checklistSignal = data; if (cur && cur.decision) renderConditionChecklist(cur); }).catch(() => {});

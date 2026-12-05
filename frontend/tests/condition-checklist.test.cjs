@@ -18,7 +18,7 @@ const FORBIDDEN = /买入|卖出|加仓|减仓|止损|止盈|建仓|清仓|抄�
 const text = (view) => JSON.stringify(view);
 
 test('counts met conditions per side and keeps frequency with its control', () => {
-  const view = C.build({ decision: decision(), history, bottomSignal: signal });
+  const view = C.build({ decision: decision(), history, bottomSignal: signal, asof: '2026-12-04' });
   assert.deepEqual([view.flat.total, view.flat.met, view.flat.unknown], [3, 0, 0]);
   assert.deepEqual([view.holding.total, view.holding.met], [2, 1]);
   const score = view.flat.items[0];
@@ -56,4 +56,16 @@ test('replay shows no after-the-fact summaries and no latest-only signal', () =>
 
 test('no stance means no checklist', () => {
   assert.equal(C.build({ decision: { stance: null } }), null);
+});
+
+test('a market reading from another day is listed but not counted', () => {
+  const view = C.build({ decision: decision(), history, bottomSignal: signal, asof: '2026-11-30' });
+  const item = view.flat.items[1];
+  assert.equal(item.state, 'unknown');
+  assert.match(item.now, /2026-12-04，和本页数据日期 2026-11-30 不是同一天，不计数/);
+});
+
+test('replay view is flagged so the after-the-fact evidence badge is not drawn', () => {
+  assert.equal(C.build({ decision: decision(), history, historical: true }).historical, true);
+  assert.equal(C.build({ decision: decision(), history }).historical, false);
 });

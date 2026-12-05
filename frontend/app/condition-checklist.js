@@ -40,14 +40,16 @@
         (s.baselineWinRate50w != null ? '，任意一天对照 ' + pct(s.baselineWinRate50w) : '') + '。' : '没有历史统计',
       evidence: 'descriptive' };
   }
-  function signalItem(signal, historical) {
+  function signalItem(signal, historical, asof) {
     var label = '股债利差和破净股占比同时在高分位（全市场，沪深300 口径）';
     var c = signal && signal.current;
     if (historical || !c) return { id: 'bottom_signal', label: label, state: 'unknown',
       now: historical ? '只有最新一天的记录，回放时不显示' : '没有读到', freq: historical ? '回放时不显示事后汇总' : '没有历史统计', evidence: 'descriptive' };
+    // 只在记录日期和本页数据日期是同一天时计数，别的日期的读数只列出、不算满足或不满足。
+    var sameDay = !asof || c.date === asof;
     var s = signal.summary || {}, base = signal.baseline || {};
-    return { id: 'bottom_signal', label: label, state: c.signal === true ? 'met' : 'unmet',
-      now: '股债利差分位 ' + pct(c.erp_pct) + '，破净占比分位 ' + pct(c.pbn_pct) + '（' + c.date + '）',
+    return { id: 'bottom_signal', label: label, state: !sameDay ? 'unknown' : c.signal === true ? 'met' : 'unmet',
+      now: '股债利差分位 ' + pct(c.erp_pct) + '，破净占比分位 ' + pct(c.pbn_pct) + '（' + c.date + (sameDay ? '' : '，和本页数据日期 ' + asof + ' 不是同一天，不计数') + '）',
       freq: s.n_with_250d > 0 ? '历史上 ' + s.n_with_250d + ' 次，250 个交易日后上涨的占 ' + pct(s.share_up_250) +
         (base.share_up_250 != null ? '，任意一天对照 ' + pct(base.share_up_250) : '') + '。' : '没有历史统计',
       evidence: 'descriptive' };
@@ -70,7 +72,8 @@
     if (!decision || !decision.stance) return null;
     var historical = !!input.historical, top = topItem(decision, input.history, historical);
     return {
-      flat: side([scoreItem(decision, historical), signalItem(input.bottomSignal, historical), coolingItem(decision, 'clear')]),
+      historical: historical,
+      flat: side([scoreItem(decision, historical), signalItem(input.bottomSignal, historical, input.asof), coolingItem(decision, 'clear')]),
       holding: side([top, coolingItem(decision, 'blocked')])
     };
   }
@@ -96,13 +99,14 @@
         row.dataset.id = item.id; row.dataset.state = item.state;
         var head = node('div', 'condition-head');
         head.append(node('span', 'condition-state', STATE[item.state]), node('b', '', item.label));
-        if (badge && typeof badge.html === 'function') { var holder = node('span', 'condition-badge'); holder.innerHTML = badge.html(item.evidence); head.appendChild(holder); }
+        if (!view.historical && badge && typeof badge.html === 'function') { var holder = node('span', 'condition-badge'); holder.innerHTML = badge.html(item.evidence); head.appendChild(holder); }
         row.append(head, node('p', 'condition-now', '现在：' + item.now + '。'), node('p', 'condition-freq', '历史频率：' + item.freq));
         list.appendChild(row);
       });
       block.appendChild(list);
       host.appendChild(block);
     });
+    if (view.historical) host.appendChild(node('p', 'condition-note', '证据等级和历史频率都是事后评测的结果，回放时不显示。'));
     host.appendChild(node('p', 'condition-note', '满足几条只是计数，各条没有加权，也没有检验过“满足得越多结果越好”。' +
       '历史频率用的是全部历史，包含开发段，不是样本外结果。不构成买卖依据。'));
     return true;
