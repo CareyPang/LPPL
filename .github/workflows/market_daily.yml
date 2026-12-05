@@ -132,6 +132,8 @@ jobs:
           fi
           if python -m research.data.bottom_signal --out out/bottom --a500-hist out/a500_pe_hist.csv; then
             bottom_ok=true
+          else
+            echo "::error title=底部信号取数失败::bottom_signal 未生成，线上仍是上一次的结果"
           fi
           echo "bottom_ok=$bottom_ok" >> "$GITHUB_OUTPUT"
           python - <<'PY'
