@@ -1423,6 +1423,7 @@
       const data = window.LPPLChartPageCore.withRule({raw, top: raw?.top || {}, symbol: code,
         assetType: 'stock', modelStatus: raw ? 'ok' : 'missing', modelAsOf: raw?.asof || '',
         marketAsOf: frame?.asof || stockDecisionMarket?.asof || d?.asof || '',
+        bars: frame ? undefined : stockDecisionMarket?.price,
         stale: !frame && stockDecisionMarket?.stale === true}, context.rule);
       const decision = window.LPPLDecisionState.build({data, history, context});
       window.LPPLStockConclusion?.render(document, decision,
