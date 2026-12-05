@@ -1,0 +1,28 @@
+.stock-conclusion { border: 1px solid var(--terminal-line, #dce5f0); border-radius: 12px; background: #fff; margin-bottom: 12px; }
+.stock-conclusion[hidden] { display: none; }
+.stock-conclusion dl { margin: 0; }
+.stock-conclusion-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; padding: 11px 16px; align-items: baseline; }
+.stock-conclusion-row + .stock-conclusion-row { border-top: 1px solid var(--terminal-line, #dce5f0); }
+.stock-conclusion-row dt { color: #5c6f8a; font-size: 13px; font-weight: 600; }
+.stock-conclusion-row dd { margin: 0; font-size: 15px; line-height: 1.55; font-weight: 600; color: #1d2b44; overflow-wrap: anywhere; }
+.stock-conclusion-row[data-tone="red"] dd { color: #b62c48; }
+.stock-conclusion-row[data-tone="amber"] dd { color: #94600b; }
+.stock-conclusion-row[data-tone="green"] dd { color: #087b64; }
+.stock-stance { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--terminal-line, #dce5f0); }
+.stock-stance[hidden] { display: none; }
+.stock-stance section { min-width: 0; padding: 12px 16px; }
+.stock-stance section + section { border-left: 1px solid var(--terminal-line, #dce5f0); }
+.stock-stance h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #5c6f8a; }
+.stock-stance ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.stock-stance li { font-size: 13px; line-height: 1.6; color: #1d2b44; overflow-wrap: anywhere; }
+.stock-stance li span { white-space: pre-line; }
+.stock-stance li b { display: block; font-size: 12px; font-weight: 600; color: #5c6f8a; }
+.stock-stance li[data-tone="red"] span { color: #b62c48; }
+.stock-stance li[data-tone="amber"] span { color: #94600b; }
+.stock-stance li[data-tone="green"] span { color: #087b64; }
+.stock-stance li a { margin-left: 6px; color: var(--terminal-blue, #2456c8); }
+.stock-stance-note { grid-column: 1 / -1; margin: 0; padding: 8px 16px 10px; border-top: 1px solid var(--terminal-line, #dce5f0); font-size: 12px; color: #5c6f8a; }
+@media (max-width: 640px) {
+  .stock-stance { grid-template-columns: 1fr; }
+  .stock-stance section + section { border-left: 0; border-top: 1px solid var(--terminal-line, #dce5f0); }
+}

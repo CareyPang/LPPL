@@ -353,6 +353,7 @@
   <script src="app/chart-readonly-data.js"></script>
   <script src="app/decision-state.js"></script>
   <link rel="stylesheet" href="app/decision-panel.css">
+  <link rel="stylesheet" href="app/stock-conclusion.css">
   <script src="app/decision-panel.js"></script>
   <script src="app/alert-ledger.js"></script>
   <script src="app/stock-search.js"></script>
@@ -509,6 +510,7 @@
         <div class="stock-meta" id="stock-meta"></div>
         <p class="visibility-note" id="first-visible-note"></p>
       </div>
+      <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
       <div class="summary" id="summary"></div>
       <section class="stock-action-card" id="stock-action-card" hidden aria-label="个股顶底置信度与防死猫跳决策卡"></section>
       <section class="stock-action-card" id="stock-asof-convergence-card" hidden aria-label="连续 as-of 顶部聚类检验">
@@ -1423,6 +1425,8 @@
         marketAsOf: frame?.asof || stockDecisionMarket?.asof || d?.asof || '',
         stale: !frame && stockDecisionMarket?.stale === true}, context.rule);
       const decision = window.LPPLDecisionState.build({data, history, context});
+      window.LPPLStockConclusion?.render(document, decision,
+        {positionHref: market === 'cn' && !frame ? '#price-position' : ''});
       const summary = $('summary');
       if (summary) {
         const card = document.createElement('section'); card.className = 'sum-card top';
@@ -1997,6 +2001,7 @@
       renderAbnormalForCode();
     })();
   </script>
+  <script src="app/stock-conclusion.js"></script>
   <script src="app/stock-page.js"></script>
   <script src="app/ai-assistant.js" data-page="stock"></script>
   <script src="app/workspace-return.js"></script>
