@@ -326,8 +326,9 @@
     // 指数：底分是已发布的条件分，写分数、日期和不计分的原因；指数页没有行情位置板块，不列价位。
     if (data.assetType === 'index') {
       var score = bottom && bottom.score != null
-        ? '底部条件分 ' + bottom.score + ' 分（' + bottom.asof + '）' +
-          (bottom.gate ? '，' + bottom.gate.label : bottom.status === 'candidate' ? '，达到 60 分' : '，不到 60 分') + '。'
+        ? (bottom.gate ? '底分（' + bottom.asof + '）：' + bottom.gate.label
+          : '底部条件分 ' + bottom.score + ' 分（' + bottom.asof + '），' + (bottom.status === 'candidate' ? '达到 60 分' : '不到 60 分')) +
+          '。' + (bottom.stale ? '这是最近一次已发布的评分，早于当前数据日期。' : '')
         : '这一天没有已发布的底部条件分。';
       return {
         flat: [
