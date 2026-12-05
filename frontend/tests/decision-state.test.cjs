@@ -581,8 +581,17 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   assert.equal(state.stance.flat[2].link, 'price-position');
 });
 
-test('index pages and unavailable stock models have no stance block', () => {
-  assert.equal(Decision.build(setup()).stance, null);
+test('index: stance lists top windows, the published bottom score and cooling checks, with no price row or trade wording', () => {
+  const state = Decision.build(setup());
+  assert.deepEqual(state.stance.flat.map((i) => i.label), ['顶部区间', '底分', '止跌检查']);
+  assert.deepEqual(state.stance.holding.map((i) => i.label), ['顶部区间', '位置']);
+  const text = state.stance.flat.concat(state.stance.holding).map((i) => i.text).join(' ');
+  assert.doesNotMatch(text, /买入|卖出|止损|止盈|加仓|减仓/);
+  assert.equal(state.stance.flat.concat(state.stance.holding).some((i) => i.link), false);
+  assert.equal(state.lines, null);
+});
+
+test('unavailable stock models have no stance block', () => {
   const { input } = stockInput([]);
   input.data.modelStatus = 'pending';
   assert.equal(Decision.build(input).stance, null);

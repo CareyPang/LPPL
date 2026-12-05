@@ -52,3 +52,12 @@ test('hides the whole block when no conclusion was published', () => {
   assert.equal(nodes['stock-conclusion'].hidden, true);
   assert.equal(nodes['stance-flat'].children.length, 0);
 });
+
+test('index pages show the two columns without conclusion lines and without the price wording', () => {
+  const { doc, nodes } = page();
+  assert.equal(Conclusion.render(doc, { lines: null, stance: { flat: [view.stance.flat[0]], holding: view.stance.holding } }, {}), false);
+  assert.equal(nodes['stock-conclusion'].hidden, false);
+  assert.equal(nodes['stock-conclusion-lines'].hidden, true);
+  assert.equal(nodes['stance-flat'].children.length, 1);
+  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /价位/);
+});

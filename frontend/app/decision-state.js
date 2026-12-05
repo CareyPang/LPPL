@@ -304,7 +304,7 @@
     ];
   }
   // 空仓 / 持有各看哪几项：只列已发布的状态，不写买卖字样；价位在个股页“行情位置”板块。
-  function stockStance(top, cooling, data, invalid) {
+  function stockStance(top, cooling, data, invalid, bottom) {
     if (invalid || data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') return null;
     var withWindow = top.scales.filter(function (s) { return s.status === 'window'; });
     var none = top.scales.filter(function (s) { return s.status === 'none'; });
@@ -323,6 +323,24 @@
     var drawdown = cooling.drawdown != null ? '离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
       (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日。' : '。') : '';
     var levels = { label: '价位', tone: 'gray', link: 'price-position' };
+    // 指数：底分是已发布的条件分，写分数、日期和不计分的原因；指数页没有行情位置板块，不列价位。
+    if (data.assetType === 'index') {
+      var score = bottom && bottom.score != null
+        ? '底部条件分 ' + bottom.score + ' 分（' + bottom.asof + '）' +
+          (bottom.gate ? '，' + bottom.gate.label : bottom.status === 'candidate' ? '，达到 60 分' : '，不到 60 分') + '。'
+        : '这一天没有已发布的底部条件分。';
+      return {
+        flat: [
+          { label: '顶部区间', tone: topTone, text: topText },
+          { label: '底分', tone: bottom && bottom.status === 'candidate' ? 'blue' : 'gray', text: score },
+          { label: '止跌检查', tone: checkTone, text: checks || '这一天的结果没有附带止跌检查。' }
+        ],
+        holding: [
+          { label: '顶部区间', tone: topTone, text: topText },
+          { label: '位置', tone: 'gray', text: drawdown || '这一天的结果没有附带离前高的数据。' }
+        ]
+      };
+    }
     return {
       flat: [
         { label: '顶部区间', tone: topTone, text: topText },
@@ -417,7 +435,7 @@
     var cooling = coolingState(raw, cutoff, invalid);
     var conclusion = conclusionFor(top, bottom, cooling, data, invalid, modelStale, historical);
     var lines = data.assetType === 'stock' ? stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) : null;
-    var stance = data.assetType === 'stock' ? stockStance(top, cooling, data, invalid) : null;
+    var stance = stockStance(top, cooling, data, invalid, bottom);
     if (historyMismatch && bottom.score == null) bottom.label = '底分来源身份不匹配';
     var evidenceCode = bottom.score != null ? 'descriptive' : top.evidence || 'none';
     return { symbol: symbol, asof: cutoff, rule: rule, historical: historical, top: top, bottom: bottom, cooling: cooling, conclusion: conclusion, lines: lines, stance: stance,
