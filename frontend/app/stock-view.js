@@ -643,7 +643,7 @@
       $('quote-selected-date').textContent = bar.date + (selected === visibleLength() - 1
         ? historyMode ? '（补算截止）' : '（最新）' : '');
       $('quote-readout').textContent = bar.date + '  开 ' + number(bar.open) +
-        '  高 ' + number(bar.high) + '  低 ' + number(bar.low) + '  收 ' + number(bar.close) + '  量 ' + number(bar.volume) + '（供应商原始单位）';
+        '  高 ' + number(bar.high) + '  低 ' + number(bar.low) + '  收 ' + number(bar.close) + '  量 ' + number(bar.volume);
       $('quote-date').setAttribute('aria-valuetext', bar.date + '，收盘 ' + number(bar.close));
     }
     function setRangePreset(button) {

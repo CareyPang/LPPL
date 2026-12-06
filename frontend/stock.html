@@ -491,7 +491,7 @@
         <label for="quote-date">查看日期</label><input type="range" id="quote-date" min="0" max="0" value="0" step="1">
       </div>
       <p id="quote-readout" class="quote-readout" aria-live="polite"></p>
-      <p class="note">红涨绿跌；行情为已收盘、未复权日线。成交量保留供应商原始单位；模型历史使用后复权数据，价格刻度分别显示。</p>
+      <p class="note">红涨绿跌；行情为已收盘、未复权日线。成交量单位以行情源为准，只用来比较大小；模型历史使用后复权数据，价格刻度分别显示。</p>
     </section>
     <section id="stock-events" class="card" hidden aria-labelledby="stock-events-title" data-ai-context="近期事件">
       <h2 id="stock-events-title">近期事件</h2><div id="stock-events-body"></div>
@@ -585,7 +585,7 @@
     const dataReasonText = {
       unpublished: '未发布',
       unavailable: '暂时无法读取',
-      empty: '数据源返回空结果',
+      empty: '暂时没有内容',
       not_applicable: '不适用',
     };
     const dataStatusMarkup = (reason, subject, retryAttr) =>
@@ -1436,6 +1436,8 @@
         asof: frame?.asof || '', scale: stockDecisionScale, rule: market === 'cn' ? 'box' : 'cycles_1_5' };
       const raw = frame && window.LPPLChartReadOnly
         ? window.LPPLChartReadOnly.packedFrame(history || {}, frame, context, [], stockName(d)).raw : d;
+      // 美股观察清单的预计算结果只有 box 口径；没有完整周期口径时按已发布的 box 结果写结论
+      if (context.rule === 'cycles_1_5' && !raw?.research?.cycles_1_5 && raw?.top) context.rule = 'box';
       const data = window.LPPLChartPageCore.withRule({raw, top: raw?.top || {}, symbol: code,
         assetType: 'stock', modelStatus: raw ? 'ok' : 'missing', modelAsOf: raw?.asof || '',
         marketAsOf: frame?.asof || stockDecisionMarket?.asof || d?.asof || '',
@@ -1510,7 +1512,7 @@
       const adjustedDate = Array.isArray(priceHistory.dates) && priceHistory.dates.length
         ? priceHistory.dates[priceHistory.dates.length - 1] : d.asof;
       $('stock-meta').innerHTML =
-        `${esc(d.symbol || '')} · 数据截至 ${esc(d.asof || '—')} · ${us ? '后复权(美元)' : '后复权'} · 后端 ${esc(d.data_version || '—')}`
+        `${esc(String(d.symbol || '').replace(/^(sh|sz|bj|US_)/i, ''))} · <span title="数据版本 ${esc(d.data_version || '—')}">数据截至 ${esc(d.asof || '—')}</span> · ${us ? '后复权(美元)' : '后复权'}`
         + (d.license_note ? ` <span class="badge">${esc(d.license_note)}</span>` : '')
         + `<br>后复权收盘 ${adjustedClose != null ? adjustedClose.toFixed(2) : '—'}（${esc(adjustedDate || '—')}） · 后复权，仅用于模型历史序列`;
       $('price-note').textContent = us

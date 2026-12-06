@@ -268,6 +268,11 @@
     return '模型截至 ' + lag.modelAsOf + '，行情截至 ' + lag.marketAsOf +
       (lag.days ? '，差 ' + lag.days + ' 个交易日' : '') + '。';
   }
+  // “前高”是已发布的近一年（252 个交易日）最高收盘；和“行情位置”里的 60 日前高不是同一个数。
+  function peakText(cooling) {
+    return '离近一年最高收盘 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
+      (cooling.elapsedDays != null ? '，高点在 ' + Math.round(cooling.elapsedDays) + ' 个交易日前' : '');
+  }
   // 个股第一屏三行：顶部有没有区间、离前高与止跌检查、底部不评分。只转述已发布结果，不重算。
   function stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) {
     var scale = LABELS[top.scale] || top.scale || '';
@@ -290,8 +295,7 @@
       topText += modelStale ? '模型截至 ' + modelAsOf + '，结果待更新。' : lag ? lagText(lag) : '模型截至 ' + modelAsOf + '。';
     }
     var parts = [];
-    if (cooling.drawdown != null) parts.push('离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
-      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日' : ''));
+    if (cooling.drawdown != null) parts.push(peakText(cooling));
     var check = ({ blocked: '止跌检查未通过', clear: '止跌检查通过', watch: '止跌检查部分通过' })[cooling.status];
     if (check) parts.push(check + (cooling.figures ? '（' + cooling.figures + '）' : ''));
     return [
@@ -316,12 +320,13 @@
     var topText = (future ? '有顶部区间：' + future + '。' : skipped.length ? '算过的各档都没有顶部区间。' : '各档目前都没有顶部区间。') +
       (none.length ? '算过没有的：' + names(none) + '。' : '') + (skipped.length ? '没有计算的：' + names(skipped) + '。' : '');
     var topTone = future ? 'red' : 'gray';
-    var checks = cooling.checks.map(function (c) {
-      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '无数据' })[c.state] + (c.text && c.state !== 'no_data' ? '（' + c.text + '）' : '');
-    }).join('\n');
+    // 没有数据的项不逐行列，合成一行
+    var missing = cooling.checks.filter(function (c) { return c.state === 'no_data'; });
+    var checks = cooling.checks.filter(function (c) { return c.state !== 'no_data'; }).map(function (c) {
+      return c.name + '：' + ({ pass: '通过', fail: '未通过' })[c.state] + (c.text ? '（' + c.text + '）' : '');
+    }).concat(missing.length ? ['没有数据的项：' + missing.map(function (c) { return c.name; }).join('、')] : []).join('\n');
     var checkTone = cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray';
-    var drawdown = cooling.drawdown != null ? '离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
-      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日。' : '。') : '';
+    var drawdown = cooling.drawdown != null ? peakText(cooling) + '。' : '';
     var levels = { label: '价位', tone: 'gray', link: 'price-position' };
     // 指数：底分是已发布的条件分，写分数、日期和不计分的原因；指数页没有行情位置板块，不列价位。
     if (data.assetType === 'index') {
