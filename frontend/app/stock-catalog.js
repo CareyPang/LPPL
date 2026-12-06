@@ -52,11 +52,13 @@
   function normalize(catalog, published) {
     var rows = catalog && Array.isArray(catalog.rows) ? catalog.rows : Array.isArray(catalog) ? catalog : [];
     var names = (catalog && catalog.index_names) || {};
-    var pub = published instanceof Set ? published : new Set(Array.isArray(published) ? published : Object.keys(published || {}));
+    // 个股库里记着“计算失败”的条目没有可读的结果，不算已发布，也不并入目录
+    var failed = function (code) { var e = published && published[code]; return !!e && typeof e === 'object' && e.status === 'error'; };
+    var pub = published instanceof Set ? published : new Set(Array.isArray(published) ? published : Object.keys(published || {}).filter(function (code) { return !failed(code); }));
     // 个股库里有、标准目录里没有的股票也列出来，两处用同一份名单
     var seen = new Set(rows.filter(function (r) { return r.type === 'stock'; }).map(function (r) { return r.code; }));
     var extra = published && typeof published === 'object' && !Array.isArray(published) && !(published instanceof Set)
-      ? Object.keys(published).filter(function (code) { return /^\d{6}$/.test(code) && !seen.has(code); }).sort().map(function (code) {
+      ? Object.keys(published).filter(function (code) { return /^\d{6}$/.test(code) && !seen.has(code) && !failed(code); }).sort().map(function (code) {
         var name = published[code] && published[code].name;
         return { type: 'stock', code: code, symbol: (/^6/.test(code) ? 'sh' : /^[03]/.test(code) ? 'sz' : 'bj') + code,
           name: name && !/^\d{6}$/.test(name) ? name : code,

@@ -178,3 +178,11 @@ test('个股库里有、标准目录里没有的股票并进目录', () => {
   assert.equal(rows[1].name, '300750');
   assert.equal(StockCatalog.counts(rows).stock, 3);
 });
+
+test('failed stock entries are neither listed nor counted as published', () => {
+  const rows = StockCatalog.normalize(
+    { rows: [{ type: 'stock', code: '600519', symbol: 'sh600519', name: '贵州茅台' }, { type: 'stock', code: '600000', symbol: 'sh600000', name: '浦发银行' }] },
+    { '600519': { name: '贵州茅台', status: 'eligible' }, '600000': { name: null, status: 'error' }, '689009': { name: null, status: 'error' }, '300750': { name: '宁德时代', status: 'eligible' } }
+  );
+  assert.deepEqual(rows.map((r) => [r.code, r.published]), [['600519', true], ['600000', false], ['300750', true]]);
+});
