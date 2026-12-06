@@ -565,6 +565,7 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   const { input } = stockInput([]);
   input.data.raw.cooling_state.dashboard.dimensions.push(
     { id: 'turnover', name: '成交地量', light: 'green', value_text: '5/20日量比 1.06×' },
+    { id: 'nt_etf', name: '宽基ETF', light: 'gray', value_text: '5/20日量比 0.94× · 年内分位 56%' },
     { id: 'erp', name: '股债性价比', light: 'gray', value_text: '当日快照未同步' });
   input.data.raw.cooling_state.dashboard.dimensions[0].name = '冲击与止跌检查';
   input.data.raw.top.indicators = Object.assign({}, input.data.raw.top.indicators,
@@ -576,7 +577,7 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   const flat = state.stance.flat.map((i) => i.text).join(' '), holding = state.stance.holding.map((i) => i.text).join(' ');
   assert.match(flat, /没有计算的：[^。]*1–3个月/);
   assert.match(flat, /算过没有的：[^。]*12–24个月/);
-  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n没有数据的项：股债性价比 /);
+  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n宽基ETF：未触发（5\/20日量比 0\.94× · 年内分位 56%）\n没有数据的项：股债性价比 /);
   assert.match(holding, /离近一年最高收盘 −31\.3%，高点在 101 个交易日前/);
   assert.doesNotMatch(flat + holding, /买入|卖出|止损|止盈|加仓|减仓/);
   assert.equal(state.stance.flat[2].link, 'price-position');
