@@ -110,7 +110,7 @@ def published(history: dict, latest: dict, close: pd.Series) -> dict:
         "window": WINDOW,
         "tail": TAIL,
         "rows": [
-            [day, round(row.F, 6), round(row.R, 6), round(row.D, 4), None if np.isnan(row.pD) else round(row.pD, 4)]
+            [day, round(row.F, 6), round(row.R, 6), round(row.D, 4), None if np.isnan(row.pD) else round(row.pD, 6)]
             for day, row in zip(keep.index, keep.itertuples(), strict=True)
         ],
     }
