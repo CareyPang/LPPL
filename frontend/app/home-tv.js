@@ -210,6 +210,36 @@
       }).join('') + '</tr>';
     }).join('');
   }
+  /* 没有任何顶部聚类时，表里换成各指数的收盘、涨跌、52 周回撤和底分状态；数字都是已发布字段 */
+  function calmRows(rows, items) {
+    var dd = {};
+    drawdowns(items).forEach(function (x) { dd[x.sym] = x; });
+    return (rows || []).filter(function (r) { return r && !r.error && r.last && Number.isFinite(r.last.close); }).map(function (r) {
+      var act = r.action, d = dd[r.sym];
+      return { sym: r.sym, name: r.name, close: r.last.close, date: r.last.date,
+        day: r.prev && r.prev.close > 0 ? r.last.close / r.prev.close - 1 : null,
+        dd: d ? d.dd : null, ddAsof: d ? d.asof : '',
+        bottom: !act ? '读取中' : act.score == null ? '没有评分' : act.scoreGate ? act.scoreGate.label : act.score + ' / 100',
+        bottomAsof: act && act.score != null ? act.scoreAsOf || '' : '' };
+    });
+  }
+  function renderCalm(list) {
+    var f = list[0] || {};
+    function when(v, base, lead) { return v && v !== base ? '<small>' + lead + esc(v) + '</small>' : ''; }
+    return list.map(function (x) {
+      return '<tr><th scope="row"><a href="' + esc(chartHref(x.sym)) + '">' + esc(x.name) + '</a></th>' +
+        '<td class="num"><b>' + fmt(x.close) + '</b>' + when(x.date, f.date, '') + '</td>' +
+        '<td class="num ' + (x.day == null ? '' : x.day >= 0 ? 'up' : 'dn') + '"><b>' + (x.day == null ? '—' : pct(x.day)) + '</b></td>' +
+        '<td class="num"><b>' + (x.dd == null ? '—' : (x.dd * 100).toFixed(1) + '%') + '</b>' + when(x.ddAsof, f.ddAsof, '截至 ') + '</td>' +
+        '<td><b>' + esc(x.bottom) + '</b>' + when(x.bottomAsof, f.bottomAsof, '') + '</td></tr>';
+    }).join('');
+  }
+  function calmNote(list) {
+    var f = list[0];
+    if (!f) return '';
+    return [f.date && '收盘为 ' + f.date, f.ddAsof && '52 周回撤截至 ' + f.ddAsof, f.bottomAsof && '底分截至 ' + f.bottomAsof]
+      .filter(Boolean).join('；') + '。日期不同的行单独标出。';
+  }
   function asofLead(v) {
     var t = dayValue(v);
     if (t == null) return '最新：';
@@ -357,6 +387,7 @@
     Promise.all(loads).then(function (items) {
       state.items = items;
       if (state.rows) paintNow(state.rows);
+      if (state.rows) paintNow(state.rows);
       return overviewP.then(function (ov) {
         var asof = ov && isDate(ov.asof) ? ov.asof : items.reduce(function (m, it) {
           var s = it.series, d = s.length ? s[s.length - 1].d : '';
@@ -384,10 +415,19 @@
       box.hidden = !fresh.length;
       box.innerHTML = renderNew(fresh);
     }
+    function paintCalm(now, rows) {
+      var calm = $('hm-now-calm'), body = $('hm-now-calm-rows'), detail = $('hm-now-detail');
+      if (!calm || !body || !detail) return;
+      var list = now.hot.length ? [] : calmRows(rows, state.items);
+      calm.hidden = !list.length;
+      body.innerHTML = renderCalm(list);
+      if ($('hm-now-calm-note')) $('hm-now-calm-note').textContent = calmNote(list);
+      detail.open = !list.length;
+    }
     function paintNow(rows) {
       var now = nowModel(rows), nowRows = $('hm-now-rows'), nowSum = $('hm-now-sum');
       if (!nowRows || !nowSum) return;
-      if (now) { state.rows = rows; var fresh = newClusters(rows, state.items); nowRows.innerHTML = renderNow(now, fresh); nowSum.textContent = now.summary; state.nowDone = true; paintNew(fresh); paintHot(now, rows); }
+      if (now) { state.rows = rows; var fresh = newClusters(rows, state.items); nowRows.innerHTML = renderNow(now, fresh); nowSum.textContent = now.summary; paintCalm(now, rows); state.nowDone = true; paintNew(fresh); paintHot(now, rows); }
       else if (!state.nowDone) { nowRows.innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>'; nowSum.textContent = '当前结果未就绪。'; }
     }
     /* 首页停在国际市场时内联脚本不取 A 股行，这张表自己取一次 */
@@ -572,7 +612,7 @@
   return {
     badgeFor: badgeFor, badgeInner: badgeInner, weeklySeries: weeklySeries, sliceRange: sliceRange, normRange: normRange, change: change,
     rangeLabel: rangeLabel, niceTicks: niceTicks, lastAlert: lastAlert, alertCount: alertCount, weeksBetween: weeksBetween,
-    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, newClusters: newClusters, renderNew: renderNew, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
+    recentAlerts: recentAlerts, drawdowns: drawdowns, answer: answer, nowModel: nowModel, renderNow: renderNow, calmRows: calmRows, renderCalm: renderCalm, calmNote: calmNote, newClusters: newClusters, renderNew: renderNew, longDate: longDate, pct: pct, chartHref: chartHref, historyHref: historyHref,
     xLabels: xLabels, renderChart: renderChart, mount: mount,
   };
 });

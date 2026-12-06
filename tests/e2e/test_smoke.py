@@ -618,6 +618,22 @@ def test_overflow_1_home_page(page: Page) -> None:
 
 
 @pytest.mark.e2e
+def test_home_without_top_interval_folds_fit_counts(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE_URL}/home.html")
+    expect(page.locator("#hm-now-sum")).to_contain_text("都没有顶部聚类")
+    calm = page.locator("#hm-now-calm-rows tr")
+    expect(calm).to_have_count(7)
+    expect(page.locator("#hm-now-calm-note")).to_contain_text(re.compile(r"收盘为 \d{4}-\d{2}-\d{2}"))
+    expect(page.locator("#hm-now-rows")).to_be_hidden()
+    page.locator("#hm-now-detail summary").click()
+    expect(page.locator("#hm-now-rows tr")).to_have_count(7)
+    expect(page.locator("#hm-now-rows")).to_contain_text("合格")
+    expect(page.locator("#now")).not_to_contain_text(re.compile("买入|卖出|加仓|减仓"))
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.e2e
 def test_home_sparklines_share_domain_and_persist_selected_period(page: Page) -> None:
     page.set_viewport_size({"width": 1440, "height": 900})
     page.goto(f"{BASE_URL}/home.html")
