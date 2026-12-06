@@ -7,9 +7,9 @@
   'use strict';
 
   var MEANING = {
-    panic_low: '绝大多数股票下跌、跌停超过 100 家且成交放大，同时上证收在 60 日新低、站上 20 日线的股票不到 13%：卖盘在已经下跌一段之后集中释放。',
-    panic_first: '绝大多数股票下跌、跌停超过 100 家且成交放大，但上证没有收在 60 日新低：卖盘集中释放发生在下跌的前段或反弹途中。',
-    panic: '绝大多数股票下跌、跌停超过 100 家且成交放大：卖盘集中释放。',
+    panic_low: '绝大多数股票下跌、跌停超过 100 家且成交放大，同时上证收在 60 日新低、站上 20 日线的股票不到 13%：当天的卖出发生在指数已经下跌一段之后。',
+    panic_first: '绝大多数股票下跌、跌停超过 100 家且成交放大，但上证没有收在 60 日新低：个股比指数跌得重。',
+    panic: '绝大多数股票下跌、跌停超过 100 家且成交放大，上证收在 60 日新低，但站上 20 日线的股票还没有少到 13% 以下。',
     down_heavy: '多数股票下跌且成交放大：卖出意愿强。',
     down_light: '多数股票下跌但成交萎缩：卖盘没有集中释放，买盘也没有进场。',
     down: '多数股票下跌，成交量在常见范围内。',
@@ -24,6 +24,22 @@
     oversold: '站上 20 日线的股票不到 13%，处于有记录以来最低的 5%。',
     overheat: '站上 20 日线的股票超过 86%，处于有记录以来最高的 5%。',
   };
+  /* 页面用名：只写当日发生了什么，不用“出清”“未破位”这类暗示后续走势的词。判定条件不变。 */
+  var PANIC = '普跌且大量跌停';
+  var NAME = {
+    panic_low: PANIC + ' · 上证创 60 日新低且极端超卖',
+    panic_first: PANIC + ' · 上证未创 60 日新低',
+    panic: PANIC + ' · 上证创 60 日新低',
+  };
+  /* 之后涨跌的检验结论，出自 docs/preregistration_breadth_signal.md（2014–2021，事先登记条件）；没有列出的状态和标记没有检验过。 */
+  var TESTED = {
+    panic_low: '只出现 2 次，样本不足，不下结论；这 2 次之后 60 日都继续下跌。',
+    panic_first: '共 17 次，之后 60 个交易日涨跌中位数 −4.8%，上涨的占 47%，未通过。',
+    panic: '没有单独检验；三种“' + PANIC + '”合并共 18 次，之后 60 个交易日涨跌中位数 −5.1%，没有达到登记的标准。',
+    top_div: '共 14 次，之后 60 个交易日涨跌中位数 +3.4%，未通过。',
+    overheat: '按连续段第一天算共 24 次，之后 60 个交易日涨跌中位数 −3.2%，未通过。',
+  };
+  function tested(key) { return TESTED[key] ? '之后涨跌的检验（2014–2021）：' + TESTED[key] : '之后的涨跌没有检验过。'; }
   var TONE = {
     panic_low: 'dn2', panic_first: 'dn2', panic: 'dn2', down_heavy: 'dn2', down_light: 'dn1', down: 'dn1',
     up_heavy: 'up2', up_light: 'up1', up: 'up1', mixed: 'mid',
@@ -54,7 +70,7 @@
   }
 
   function label(state, key) {
-    return (state.labels && state.labels[key]) || (state.flag_labels && state.flag_labels[key]) || key;
+    return NAME[key] || (state.labels && state.labels[key]) || (state.flag_labels && state.flag_labels[key]) || key;
   }
 
   /* 一天的读数说明：只复述当日数值。 */
@@ -68,7 +84,7 @@
 
   function isPanic(key) { return typeof key === 'string' && key.indexOf('panic') === 0; }
 
-  /* 连续出现同一标记的交易日合并成一段；恐慌出清的两种类型分开成段。 */
+  /* 连续出现同一标记的交易日合并成一段；“普跌且大量跌停”的三种类型分开成段。 */
   function episodes(list, mark) {
     var out = [], open = null;
     list.forEach(function (row, i) {
@@ -98,7 +114,8 @@
         return '<span class="bs-flag">' + esc(label(state, key)) + (flags[key] > 1 ? ' · 连续 ' + flags[key] + ' 日' : '') + '</span>';
       }).join('') + '</div>';
     var meaning = '<p class="bs-mean">' + esc(MEANING[latest.state] || '') + '</p>' +
-      flagKeys.map(function (key) { return '<p class="bs-mean"><b>' + esc(label(state, key)) + '</b>：' + esc(FLAG_MEANING[key] || '') + '</p>'; }).join('') +
+      '<p class="bs-mean bs-tested">' + esc(tested(latest.state)) + '只描述当日，不是买卖信号。</p>' +
+      flagKeys.map(function (key) { return '<p class="bs-mean"><b>' + esc(label(state, key)) + '</b>：' + esc(FLAG_MEANING[key] || '') + esc(tested(key)) + '</p>'; }).join('') +
       '<p class="note">' + esc(latest.date) + ' 读数：' + esc(describe(last)) + '</p>';
 
     var recent = list.slice(-20).reverse().map(function (row) {
@@ -113,22 +130,23 @@
         ? Object.keys(state.counts || {}).filter(isPanic).reduce(function (sum, k) { return sum + (num(state.counts[k]) || 0); }, 0)
         : (state.flag_counts || {})[key];
       return '<button class="bs-chip" type="button" data-bs-mark="' + key + '" aria-pressed="' + (key === mark) + '">' +
-        esc(label(state, key)) + ' <span class="m">' + (num(count) == null ? '—' : count) + ' 天</span></button>';
+        esc(key === 'panic' ? PANIC : label(state, key)) + ' <span class="m">' + (num(count) == null ? '—' : count) + ' 天</span></button>';
     }).join('');
     var eps = episodes(list, mark).reverse().slice(0, 40).map(function (ep) {
       return '<tr><td>' + esc(ep.start) + (ep.end !== ep.start ? ' 至 ' + esc(ep.end) : '') + '</td>' +
-        (mark === 'panic' ? '<td>' + esc(ep.state === 'panic' ? '其他' : label(state, ep.state).replace('恐慌出清 · ', '')) + '</td>' : '') + '<td class="r">' + ep.days +
+        (mark === 'panic' ? '<td>' + esc(label(state, ep.state).replace(PANIC + ' · ', '')) + '</td>' : '') + '<td class="r">' + ep.days +
         '</td><td class="r">' + (ep.startSh == null ? '—' : ep.startSh.toFixed(2)) + '</td><td class="r">' + (ep.endSh == null ? '—' : ep.endSh.toFixed(2)) + '</td></tr>';
     }).join('');
     var markMeaning = mark === 'panic'
-      ? MEANING.panic + '按上证当日位置分两种：“超卖新低”指同时收在 60 日新低且站上 20 日线的股票不到 13%；“指数未破位”指没有收在 60 日新低；“其他”指收在 60 日新低但不到极端超卖。'
-      : FLAG_MEANING[mark];
+      ? '绝大多数股票下跌、跌停超过 100 家且成交放大。按上证当日位置分三种：没有收在 60 日新低；收在 60 日新低；收在 60 日新低且站上 20 日线的股票不到 13%（极端超卖）。' +
+        '之后涨跌的检验（2014–2021）：三种合并共 18 次，之后 60 个交易日涨跌中位数 −5.1%，没有达到登记的标准。'
+      : FLAG_MEANING[mark] + tested(mark);
 
     var total = num(state.n_days) || list.length;
     var freq = Object.keys(state.labels || {}).map(function (key) {
       var count = num((state.counts || {})[key]) || 0;
       return '<tr><td><span class="bs-tag bs-' + TONE[key] + '">' + esc(label(state, key)) + '</span></td><td>' + esc(MEANING[key] || '') +
-        '</td><td class="r">' + count + '</td><td class="r">' + pct(total ? count / total : null) + '</td></tr>';
+        '</td><td>' + esc(TESTED[key] || '没有检验过') + '</td><td class="r">' + count + '</td><td class="r">' + pct(total ? count / total : null) + '</td></tr>';
     }).join('');
 
     return '<section class="bs" aria-label="宽度状态">' +
@@ -142,11 +160,11 @@
         eps + '</tbody></table></div>' : '<p class="note">有记录以来没有出现。</p>') + '</div>' +
       '<details class="breadth-method"><summary>状态怎么分的</summary>' +
       '<p class="note">每个交易日按当日及之前的数据归入一类；阈值取自 ' + esc(state.since) + ' 以来 ' + total +
-      ' 个交易日各指标自身的分位，没有参考之后的涨跌。状态和标记只描述当日市场，不是买卖信号；它们之后的涨跌尚未检验。</p>' +
-      '<div class="table-scroll"><table class="bs-freq"><thead><tr><th>状态</th><th>含义</th><th class="r">天数</th><th class="r">占比</th></tr></thead><tbody>' + freq + '</tbody></table></div>' +
-      '<p class="note">A 股普跌日的 TRIN 通常低于 1（上涨占比越低 TRIN 越低），所以恐慌出清不按 TRIN 判定，按跌停家数和成交量判定。</p>' +
+      ' 个交易日各指标自身的分位，没有参考之后的涨跌。状态和标记只描述当日市场，不是买卖信号。检验过之后涨跌的几种都没有通过，结论写在下表；其余没有检验过。</p>' +
+      '<div class="table-scroll"><table class="bs-freq"><thead><tr><th>状态</th><th>含义</th><th>之后涨跌的检验（2014–2021）</th><th class="r">天数</th><th class="r">占比</th></tr></thead><tbody>' + freq + '</tbody></table></div>' +
+      '<p class="note">A 股普跌日的 TRIN 通常低于 1（上涨占比越低 TRIN 越低），所以“普跌且大量跌停”不按 TRIN 判定，按跌停家数和成交量判定。</p>' +
       '</details></section>';
   }
 
-  return { render: render, rows: rows, episodes: episodes, describe: describe, MEANING: MEANING, FLAG_MEANING: FLAG_MEANING, MARKS: MARKS };
+  return { render: render, rows: rows, episodes: episodes, describe: describe, MEANING: MEANING, FLAG_MEANING: FLAG_MEANING, MARKS: MARKS, NAME: NAME, TESTED: TESTED };
 });
