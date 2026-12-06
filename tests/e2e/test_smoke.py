@@ -776,7 +776,6 @@ def test_home_spark_range_change_preserves_live_quote(page: Page) -> None:
 
 
 @pytest.mark.e2e
-@pytest.mark.e2e
 def test_stock_first_screen_puts_conclusion_before_chart_and_tools(page: Page) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{BASE_URL}/stock.html")
@@ -800,6 +799,7 @@ def test_stock_first_screen_puts_conclusion_before_chart_and_tools(page: Page) -
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+@pytest.mark.e2e
 def test_overflow_2_stock_catalog(page: Page) -> None:
     assert_page_has_no_overflow(page, "stock.html")
 
