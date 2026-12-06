@@ -130,4 +130,6 @@ test('nt.html overlays the Shanghai index on the shares chart through lppl-data 
   assert.match(html, /LPPL\.fetchResult\('sh000001_bars\.json'\)/);
   assert.match(html, /LPPL\.load\('sh000001'\)/);
   assert.match(html, /两个纵轴刻度不同，不表示谁带动谁/);
+  assert.match(html, /href="https:\/\/etf\.jtxaionline\.com\/etf\/" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /本站没有核对，也没有检验其中的信号/);
 });
