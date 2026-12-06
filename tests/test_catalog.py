@@ -7,13 +7,16 @@ from research.pipeline import catalog
 
 def test_catalog_lists_csi300_and_csi500_members_with_membership():
     cur = json.loads((catalog.DATA / "universe_current.json").read_text())["indices"]
-    doc = catalog.build({"000009": "中国宝安", "600519": "不应覆盖"})
+    known = json.loads((catalog.DATA / "stock_names.json").read_text())
+    kept = next(c for c in sorted(cur["sh000300"]) if c in known)
+    added = next(c for c in sorted(cur["sh000905"]) if c not in known)
+    doc = catalog.build({added: "补充名称", kept: "不应覆盖"})
     stocks = {r["code"]: r for r in doc["rows"] if r["type"] == "stock"}
     assert set(stocks) == set(cur["sh000300"]) | set(cur["sh000905"])
     for key in catalog.MEMBER_KEYS:
         assert {c for c, r in stocks.items() if key in r["member_of"]} == set(cur[key])
-    assert stocks["000009"]["name"] == "中国宝安"
-    assert stocks["600519"]["name"] == "贵州茅台"  # stock_names.json 优先
+    assert stocks[added]["name"] == "补充名称"
+    assert stocks[kept]["name"] == known[kept]  # stock_names.json 优先
     assert doc["n"] == len(doc["rows"])
 
 
