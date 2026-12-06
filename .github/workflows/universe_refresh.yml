@@ -1,0 +1,68 @@
+name: universe_refresh
+
+on:
+  schedule:
+    - cron: "30 0 * * 2" # UTC 周二 00:30 / 北京时间周二 08:30；指数调样在 6 月、12 月第二个周五的下一交易日生效
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "research/pipeline/universe_refresh.py"
+      - "research/pipeline/catalog.py"
+      - "scripts/make_universe.py"
+      - "tests/test_universe_refresh.py"
+      - ".github/workflows/universe_refresh.yml"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: universe-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || 'main' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - name: Fetch constituents (PR smoke does not publish)
+        id: refresh
+        run: python -m research.pipeline.universe_refresh --summary "$RUNNER_TEMP/changes.md"
+      - name: Test refreshed files
+        if: steps.refresh.outputs.changed == 'true'
+        run: python -m pytest -q tests/test_catalog.py tests/test_universe_refresh.py
+      - name: Open pull request
+        if: steps.refresh.outputs.changed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=auto/universe-refresh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add web/mock/data/universe_current.json web/mock/data/universe_csi500.json \
+                  web/mock/data/stock_names.json web/mock/data/catalog.json
+          git commit -m "成分名单刷新：上证50 / 沪深300 / 中证500 最近公布成分"
+          git push --force origin "$branch"
+          {
+            echo "中证指数公司公布的成分名单有增减，本 PR 由 universe_refresh 工作流自动生成。"
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+            echo
+            echo "- 名单是最近公布成分，不是 Point-in-Time 历史成分，只用于目录的所属指数和中证500 每晚计算名单。"
+            echo "- 沪深300 每晚计算名单（universe_csi300.json，2021-12-31 快照）不在这次改动里。"
+            echo "- 工作流里已跑目录和名单的测试；自动生成的 PR 不会触发 CI，合并前请手动核对。"
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$branch" \
+              --title "成分名单刷新：上证50 / 沪深300 / 中证500" --body-file "$RUNNER_TEMP/body.md"
+          fi
