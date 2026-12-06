@@ -120,7 +120,7 @@
     // 所以“显示为 0.30 且记 0”也是没过门槛，这时不写具体数字。
     if (valuation != null && Number(valuation.toFixed(2)) <= VALUATION_MIN) {
       var shown = valuation.toFixed(2);
-      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛',
+      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛', plain: '估值还不够便宜，底分记 0',
         detail: (Number(shown) < VALUATION_MIN ? '估值项 ' + shown + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）'
           : '估值项略低于门槛 ' + VALUATION_MIN.toFixed(2)) +
           (clearing == null ? '' : ' · 回撤项 ' + clearing.toFixed(2)) + '。估值项低于门槛时底分不计。' };
@@ -130,11 +130,11 @@
       // 否则 phase=top 只可能来自回撤不到 12%。不用四舍五入后的 dd_52w 判断。
       var w6 = record.w && record.w['6-12m'];
       if (Array.isArray(w6) && w6.length === 2 && w6[0]) {
-        return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分',
+        return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分', plain: '当周有顶部区间，不评分',
           detail: '当周有 6–12 月顶部区间，不进入底分评分。' };
       }
       var dd = number(record.dd_52w);
-      return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落',
+      return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落', plain: '离高点还不远，没有进入回落，不评分',
         detail: (dd == null ? '' : '距 52 周高点 ' + (dd * 100).toFixed(1) + '%，') + '回撤未达 12%，不进入底分评分。' };
     }
     return null;
@@ -268,6 +268,11 @@
     return '模型截至 ' + lag.modelAsOf + '，行情截至 ' + lag.marketAsOf +
       (lag.days ? '，差 ' + lag.days + ' 个交易日' : '') + '。';
   }
+  // “前高”是已发布的近一年（252 个交易日）最高收盘；和“行情位置”里的 60 日前高不是同一个数。
+  function peakText(cooling) {
+    return '离近一年最高收盘 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
+      (cooling.elapsedDays != null ? '，高点在 ' + Math.round(cooling.elapsedDays) + ' 个交易日前' : '');
+  }
   // 个股第一屏三行：顶部有没有区间、离前高与止跌检查、底部不评分。只转述已发布结果，不重算。
   function stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) {
     var scale = LABELS[top.scale] || top.scale || '';
@@ -290,8 +295,7 @@
       topText += modelStale ? '模型截至 ' + modelAsOf + '，结果待更新。' : lag ? lagText(lag) : '模型截至 ' + modelAsOf + '。';
     }
     var parts = [];
-    if (cooling.drawdown != null) parts.push('离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
-      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日' : ''));
+    if (cooling.drawdown != null) parts.push(peakText(cooling));
     var check = ({ blocked: '止跌检查未通过', clear: '止跌检查通过', watch: '止跌检查部分通过' })[cooling.status];
     if (check) parts.push(check + (cooling.figures ? '（' + cooling.figures + '）' : ''));
     return [
@@ -316,12 +320,14 @@
     var topText = (future ? '有顶部区间：' + future + '。' : skipped.length ? '算过的各档都没有顶部区间。' : '各档目前都没有顶部区间。') +
       (none.length ? '算过没有的：' + names(none) + '。' : '') + (skipped.length ? '没有计算的：' + names(skipped) + '。' : '');
     var topTone = future ? 'red' : 'gray';
-    var checks = cooling.checks.map(function (c) {
-      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '无数据' })[c.state] + (c.text && c.state !== 'no_data' ? '（' + c.text + '）' : '');
-    }).join('\n');
+    // 没有数据的项不逐行列，合成一行；灰灯但有读数（例如成交量在常态区间）不算没有数据
+    var noReading = function (c) { return c.state === 'no_data' && !/\d/.test(c.text); };
+    var missing = cooling.checks.filter(noReading);
+    var checks = cooling.checks.filter(function (c) { return !noReading(c); }).map(function (c) {
+      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '未触发' })[c.state] + (c.text ? '（' + c.text + '）' : '');
+    }).concat(missing.length ? ['没有数据的项：' + missing.map(function (c) { return c.name; }).join('、')] : []).join('\n');
     var checkTone = cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray';
-    var drawdown = cooling.drawdown != null ? '离前高 ' + (cooling.drawdown * 100).toFixed(1).replace('-', '−') + '%' +
-      (cooling.elapsedDays != null ? '，已过 ' + Math.round(cooling.elapsedDays) + ' 个交易日。' : '。') : '';
+    var drawdown = cooling.drawdown != null ? peakText(cooling) + '。' : '';
     var levels = { label: '价位', tone: 'gray', link: 'price-position' };
     // 指数：底分是已发布的条件分，写分数、日期和不计分的原因；指数页没有行情位置板块，不列价位。
     if (data.assetType === 'index') {
@@ -390,7 +396,7 @@
     }
     // 先讲顶部，再讲底部：没有顶部区间时标题写顶部状态，底分情况放在说明里。
     if (bottom.score < 60) return result('neutral', 'gray', top.label,
-      '顶部：' + top.detail + ' 底部：' + (bottom.gate ? bottom.gate.label + '。' + bottom.gate.detail : '底分低于 60 分，估值或回撤深度未达到门槛。'),
+      '顶部：' + top.detail + ' 底部：' + (bottom.gate ? bottom.gate.plain + '。' : '底分低于 60 分，估值或回撤深度未达到门槛。'),
       '跟踪下一期结果是否出现顶部聚类；底部看底分是否达到 60 分。');
     return result('bottom_probe', 'green', '底部条件满足',
       // 回放某个历史截止日时不引用之后才有的检验结果。

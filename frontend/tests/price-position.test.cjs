@@ -86,3 +86,17 @@ test('stock page loads the module before the view and has the panel', () => {
   assert.ok(page.indexOf('app/price-position.js') < page.indexOf('app/stock-view.js'));
   assert.ok(page.includes('id="price-position"'));
 });
+
+test('index view lists levels only and never applies the stock rules', () => {
+  const bars = Array.from({ length: 200 }, (_, i) => {
+    const close = 3000 + Math.sin(i / 7) * 80 + i;
+    return { date: new Date(Date.UTC(2015, 0, 1 + i)).toISOString().slice(0, 10), open: close - 3, high: close + 12, low: close - 12, close, volume: 1 };
+  });
+  const cut = PP.view(bars.slice(0, 150)), html = PP.html(cut, { levelsOnly: true });
+  assert.match(html, /60 日前高/);
+  assert.match(html, new RegExp(bars[149].date));
+  assert.doesNotMatch(html, /R1|R2|R3|触发条件|买入|卖出|止损|止盈/);
+  assert.equal(html, PP.html(PP.view(bars, 149), { levelsOnly: true }));
+  assert.match(html, /没有通过/);
+  assert.doesNotMatch(PP.html(cut, { levelsOnly: true, historical: true }), /没有通过|检验/);
+});

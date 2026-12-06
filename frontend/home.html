@@ -39,8 +39,11 @@
 <section class="hm-card hm-now" id="now" aria-labelledby="hm-now-t" data-ai-context="当前顶部区间">
  <header><h2 id="hm-now-t">当前顶部区间</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="顶部聚类在 2000–2018 开发段有信号，2019 年以后的校准段与测试段未通过，所以只显示聚类和时间区间，不给概率。"></span></header>
  <p class="hm-d" id="hm-now-sum" aria-live="polite">读取中…</p>
+ <div class="hm-now-wrap" id="hm-now-calm" hidden><table class="hm-now-t hm-now-calm"><thead><tr><th scope="col">指数</th><th scope="col">收盘</th><th scope="col">当日</th><th scope="col">52 周回撤</th><th scope="col">底分</th></tr></thead><tbody id="hm-now-calm-rows"></tbody></table><p class="hm-now-note" id="hm-now-calm-note"></p></div>
+ <details class="hm-now-detail" id="hm-now-detail" open><summary>各指数两档的拟合数量</summary>
  <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">6–12 月档</th><th scope="col">12–24 月档</th></tr></thead><tbody id="hm-now-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
  <p class="hm-now-note">有聚类时显示模型指向的未来时间区间（多个合格拟合的临界时间集中的时段），不是精确见顶日期。“0 / 25 合格”指 25 个拟合窗口里 0 个合格。没有聚类只表示目前没有这种加速结构，不代表不会下跌。<a href="backtest.html#view=bench">这套方法过去准不准 ›</a></p>
+ </details>
 </section>
 
 <section class="hm-card hm-mkt" id="mkt" aria-labelledby="hm-mkt-t" data-ai-context="市场状态">

@@ -48,6 +48,10 @@
   }
   function shown(el) {
     if (!el.isConnected || el.closest('[hidden]')) return false;
+    // display:contents 的容器自己没有盒子，看它的子元素
+    if (root.getComputedStyle && root.getComputedStyle(el).display === 'contents') {
+      return Array.prototype.some.call(el.children, shown);
+    }
     var r = el.getBoundingClientRect();
     return r.width > 0 || r.height > 0;
   }
@@ -312,6 +316,7 @@
     },
     close: function () { toggle(false, true); },
     isOpen: function () { return !panel.hidden; },
+    context: collectContext,
   };
   document.addEventListener('lppl:assistant-open', function () { root.LPPLAssistant.open(); });
   document.addEventListener('lppl:assistant-close', function () { root.LPPLAssistant.close(); });

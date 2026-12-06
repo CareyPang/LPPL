@@ -286,7 +286,7 @@
       market: marketCode,
       symbol: resolvedSymbol,
       code: resolvedSymbol,
-      displayCode: displayCodeFor(resolvedSymbol, raw.display_code),
+      displayCode: displayCodeFor(resolvedSymbol, raw.display_code).replace(/^(?:sh|sz|bj)(?=\d{6}$)/i, ''),
       name: hasLatest && (latest.name || raw.name) || market.name || market.stock_name || resolvedSymbol,
       exchange: raw.display_exchange || market.display_exchange || exchangeFor(resolvedSymbol),
       bars: market.price,

@@ -153,3 +153,28 @@ test('new cluster alert compares published state with the frame about two weeks 
   assert.deepEqual(H.newClusters(rows, []), []);
   assert.equal(H.renderNew([]), '');
 });
+
+test('with no top interval the table lists close, day change, published drawdown and bottom-score state', () => {
+  const rows = [
+    { sym: 'sh000001', name: '上证指数', last: { date: '2026-12-04', close: 3618.69 }, prev: { close: 3664.12 },
+      action: { score: 0, scoreGate: { label: '估值未达门槛' }, scoreAsOf: '2026-12-04' } },
+    { sym: 'sh000300', name: '沪深300', last: { date: '2026-12-03', close: 4000 }, prev: null, action: null },
+    { sym: 'bad', error: 'x' },
+  ];
+  const items = [{ sym: 'sh000001', name: '上证指数', series: [{ d: '2026-12-04', dd: -0.134 }] }];
+  const list = H.calmRows(rows, items);
+  assert.equal(list.length, 2);
+  assert.ok(Math.abs(list[0].day - (3618.69 / 3664.12 - 1)) < 1e-12);
+  assert.equal(list[0].dd, -0.134);
+  assert.equal(list[0].bottom, '估值未达门槛');
+  assert.equal(list[1].day, null);
+  assert.equal(list[1].dd, null);
+  assert.equal(list[1].bottom, '读取中');
+  const html = H.renderCalm(list);
+  assert.match(html, /3,618\.69/);
+  assert.match(html, /-1\.24%/);
+  assert.match(html, /-13\.4%/);
+  assert.match(html, /<small>2026-12-03<\/small>/);
+  assert.doesNotMatch(html, /买入|卖出|加仓|减仓|抄底|逃顶/);
+  assert.match(H.calmNote(list), /收盘为 2026-12-04；52 周回撤截至 2026-12-04；底分截至 2026-12-04/);
+});

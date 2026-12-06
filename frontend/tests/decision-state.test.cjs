@@ -456,7 +456,8 @@ test('a zero score says why: valuation below the registered gate', () => {
   assert.equal(state.bottom.gate.id, 'valuation_gate');
   assert.equal(state.bottom.label, '估值未达门槛');
   assert.match(state.bottom.gate.detail, /估值项 0\.22（门槛 0\.30） · 回撤项 1\.00/);
-  assert.match(state.conclusion.detail, /底部：估值未达门槛。估值项 0\.22/);
+  assert.match(state.conclusion.detail, /底部：估值还不够便宜，底分记 0。$/);
+  assert.doesNotMatch(state.conclusion.detail, /估值项|门槛|回撤项/);
 });
 
 test('a zero score says why: index is not in a pullback, so it is not scored', () => {
@@ -523,7 +524,7 @@ test('stock: quotes one trading day ahead of the model keep the conclusion and s
   assert.deepEqual(state.provenance.lag, { modelAsOf: asof, marketAsOf: days[0], days: 1, tolerated: true });
   assert.deepEqual(state.lines.map((l) => l.id), ['top', 'position', 'bottom']);
   assert.match(state.lines[0].text, new RegExp('模型截至 ' + asof + '，行情截至 ' + days[0] + '，差 1 个交易日'));
-  assert.match(state.lines[1].text, /离前高 −31\.3%，已过 101 个交易日；止跌检查未通过（大阴线 3 次 · 波动比 1\.60×）/);
+  assert.match(state.lines[1].text, /离近一年最高收盘 −31\.3%，高点在 101 个交易日前；止跌检查未通过（大阴线 3 次 · 波动比 1\.60×）/);
   assert.match(state.lines[2].text, /个股不评分/);
   assert.match(state.cooling.detail, /大阴线 3 次/);
 });
@@ -564,6 +565,7 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   const { input } = stockInput([]);
   input.data.raw.cooling_state.dashboard.dimensions.push(
     { id: 'turnover', name: '成交地量', light: 'green', value_text: '5/20日量比 1.06×' },
+    { id: 'nt_etf', name: '宽基ETF', light: 'gray', value_text: '5/20日量比 0.94× · 年内分位 56%' },
     { id: 'erp', name: '股债性价比', light: 'gray', value_text: '当日快照未同步' });
   input.data.raw.cooling_state.dashboard.dimensions[0].name = '冲击与止跌检查';
   input.data.raw.top.indicators = Object.assign({}, input.data.raw.top.indicators,
@@ -575,8 +577,8 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   const flat = state.stance.flat.map((i) => i.text).join(' '), holding = state.stance.holding.map((i) => i.text).join(' ');
   assert.match(flat, /没有计算的：[^。]*1–3个月/);
   assert.match(flat, /算过没有的：[^。]*12–24个月/);
-  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n股债性价比：无数据/);
-  assert.match(holding, /离前高 −31\.3%，已过 101 个交易日/);
+  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n宽基ETF：未触发（5\/20日量比 0\.94× · 年内分位 56%）\n没有数据的项：股债性价比 /);
+  assert.match(holding, /离近一年最高收盘 −31\.3%，高点在 101 个交易日前/);
   assert.doesNotMatch(flat + holding, /买入|卖出|止损|止盈|加仓|减仓/);
   assert.equal(state.stance.flat[2].link, 'price-position');
 });
