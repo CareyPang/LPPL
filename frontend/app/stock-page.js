@@ -54,7 +54,7 @@
       return;
     }
     const params = new URLSearchParams(location.search);
-    catalogView = StockCatalog.mount({ el: cat, catalog, published: index && typeof index === 'object' ? Object.keys(index) : [], watch,
+    catalogView = StockCatalog.mount({ el: cat, catalog, published: index && typeof index === 'object' ? index : {}, watch,
       query: params.has('q') ? params.get('q') : undefined,
       onOpen: (row) => { location.href = 'stock.html?code=' + encodeURIComponent(row.code); } });
   }

@@ -166,3 +166,15 @@ test('catalog state parsing validates corrupt values and URL query overrides sto
   });
   assert.equal(StockCatalog.parseState('{bad json').scrollY, 0);
 });
+
+test('个股库里有、标准目录里没有的股票并进目录', () => {
+  const rows = StockCatalog.normalize(
+    { rows: [{ type: 'stock', code: '600519', symbol: 'sh600519', name: '贵州茅台', board: '沪市主板' }] },
+    { '600519': { name: '贵州茅台' }, '688981': { name: '中芯国际' }, '300750': { name: '300750' }, US_NVDA: { name: '英伟达' } });
+  assert.deepEqual(rows.map((r) => r.code), ['600519', '300750', '688981']);
+  assert.ok(rows.every((r) => r.published && r.type === 'stock'));
+  assert.equal(rows[2].board, '科创板');
+  assert.equal(rows[2].symbol, 'sh688981');
+  assert.equal(rows[1].name, '300750');
+  assert.equal(StockCatalog.counts(rows).stock, 3);
+});

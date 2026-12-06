@@ -1,5 +1,5 @@
 /* 临界点 · 标的目录（Open Design 维护）
-   数据来源只有 LPPL.catalog()（317 个标准标的）与 LPPL.stock.index()（已发布个股结果的代码表），
+   数据来源只有 LPPL.catalog()（标准标的）与 LPPL.stock.index()（已发布个股结果；目录里没有的也并进来），
    本文件不读其他 JSON，不计算任何模型值。纯逻辑部分（normalize/filter/sort）可在 node 下测试。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(globalThis);
@@ -53,7 +53,16 @@
     var rows = catalog && Array.isArray(catalog.rows) ? catalog.rows : Array.isArray(catalog) ? catalog : [];
     var names = (catalog && catalog.index_names) || {};
     var pub = published instanceof Set ? published : new Set(Array.isArray(published) ? published : Object.keys(published || {}));
-    return rows.map(function (r) {
+    // 个股库里有、标准目录里没有的股票也列出来，两处用同一份名单
+    var seen = new Set(rows.filter(function (r) { return r.type === 'stock'; }).map(function (r) { return r.code; }));
+    var extra = published && typeof published === 'object' && !Array.isArray(published) && !(published instanceof Set)
+      ? Object.keys(published).filter(function (code) { return /^\d{6}$/.test(code) && !seen.has(code); }).sort().map(function (code) {
+        var name = published[code] && published[code].name;
+        return { type: 'stock', code: code, symbol: (/^6/.test(code) ? 'sh' : /^[03]/.test(code) ? 'sz' : 'bj') + code,
+          name: name && !/^\d{6}$/.test(name) ? name : code,
+          board: /^68/.test(code) ? '科创板' : /^6/.test(code) ? '沪市主板' : /^3/.test(code) ? '创业板' : /^0/.test(code) ? '深市主板' : '' };
+      }) : [];
+    return rows.concat(extra).map(function (r) {
       var type = r.type === 'index' || r.type === 'industry' || r.type === 'stock' ? r.type : 'stock';
       var members = Array.isArray(r.member_of) ? r.member_of : [];
       var isPub = type === 'index' ? !!r.dashboard : type === 'stock' ? pub.has(r.code) : false;

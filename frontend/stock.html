@@ -1968,8 +1968,14 @@
     const stockIndex = LPPL.stock.index().then((index) => {
       watchIndex = index && typeof index === 'object' && !Array.isArray(index) ? index : {};
       nameIndex = { ...watchIndex, ...nameIndex };
-      $('chips').innerHTML = ['301196', '002490', '600519', '300750']
-        .filter((code) => nameIndex[code])
+      // 先放最近看过的股票，不够四只用常见的大市值股票补齐
+      let seenCodes = [];
+      try { // 全站搜索记下的“最近访问”（od-search.js 的 lppl.recent.v1）
+        seenCodes = JSON.parse(localStorage.getItem('lppl.recent.v1') || '[]')
+          .filter((x) => x && x.kind !== 'index' && /^\d{6}$/.test(x.code)).map((x) => x.code);
+      } catch (e) { /* 存储不可用 */ }
+      $('chips').innerHTML = [...new Set([...seenCodes, '600519', '300750', '601318', '000858'])]
+        .filter((code) => nameIndex[code]).slice(0, 4)
         .map((code) => `<button class="chip" type="button" data-code="${code}">${esc(realName(nameIndex[code].name) || code)}<span class="m">${code}</span></button>`)
         .join('');
       $('chips').querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => go(chip.dataset.code)));
