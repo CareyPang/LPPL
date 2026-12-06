@@ -456,7 +456,7 @@ test('a zero score says why: valuation below the registered gate', () => {
   assert.equal(state.bottom.gate.id, 'valuation_gate');
   assert.equal(state.bottom.label, '估值未达门槛');
   assert.match(state.bottom.gate.detail, /估值项 0\.22（门槛 0\.30） · 回撤项 1\.00/);
-  assert.match(state.conclusion.detail, /底部：估值还不够便宜，不评分。$/);
+  assert.match(state.conclusion.detail, /底部：估值还不够便宜，底分记 0。$/);
   assert.doesNotMatch(state.conclusion.detail, /估值项|门槛|回撤项/);
 });
 

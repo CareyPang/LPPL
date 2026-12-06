@@ -120,7 +120,7 @@
     // 所以“显示为 0.30 且记 0”也是没过门槛，这时不写具体数字。
     if (valuation != null && Number(valuation.toFixed(2)) <= VALUATION_MIN) {
       var shown = valuation.toFixed(2);
-      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛', plain: '估值还不够便宜，不评分',
+      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛', plain: '估值还不够便宜，底分记 0',
         detail: (Number(shown) < VALUATION_MIN ? '估值项 ' + shown + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）'
           : '估值项略低于门槛 ' + VALUATION_MIN.toFixed(2)) +
           (clearing == null ? '' : ' · 回撤项 ' + clearing.toFixed(2)) + '。估值项低于门槛时底分不计。' };
