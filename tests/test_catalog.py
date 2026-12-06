@@ -1,0 +1,31 @@
+"""标的目录：个股取沪深300 与中证500 成分并集，所属指数与成分名单一致。"""
+
+import json
+
+from research.pipeline import catalog
+
+
+def test_catalog_lists_csi300_and_csi500_members_with_membership():
+    cur = json.loads((catalog.DATA / "universe_current.json").read_text())["indices"]
+    doc = catalog.build({"000009": "中国宝安", "600519": "不应覆盖"})
+    stocks = {r["code"]: r for r in doc["rows"] if r["type"] == "stock"}
+    assert set(stocks) == set(cur["sh000300"]) | set(cur["sh000905"])
+    for key in catalog.MEMBER_KEYS:
+        assert {c for c, r in stocks.items() if key in r["member_of"]} == set(cur[key])
+    assert stocks["000009"]["name"] == "中国宝安"
+    assert stocks["600519"]["name"] == "贵州茅台"  # stock_names.json 优先
+    assert doc["n"] == len(doc["rows"])
+
+
+def test_committed_catalog_matches_membership_and_has_names():
+    cur = json.loads((catalog.DATA / "universe_current.json").read_text())["indices"]
+    rows = json.loads(catalog.OUT.read_text())["rows"]
+    csi500 = [r for r in rows if "sh000905" in r["member_of"]]
+    assert {r["code"] for r in csi500} == set(cur["sh000905"])
+    assert all(r["name"] and r["name"] != r["code"] for r in csi500)
+
+
+def test_list_names_strips_whitespace(tmp_path):
+    path = tmp_path / "stock_list.json"
+    path.write_text(json.dumps({"fields": ["code", "name", "py", "kind"], "rows": [["000002", "万  科Ａ", "wk", "a"]]}))
+    assert catalog._list_names(path) == {"000002": "万科Ａ"}
