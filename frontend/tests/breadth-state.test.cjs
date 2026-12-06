@@ -34,9 +34,9 @@ test('panic episodes keep the two published kinds apart', () => {
     [['panic_first', 'd0', 1], ['panic_low', 'd1', 2]]);
   const html = BS.render(fixture.state, { mark: 'panic' });
   assert.match(html, /<th>类型<\/th>/);
-  assert.match(html, /<td>指数未破位<\/td>/);
-  assert.match(html, /data-bs-mark="panic" aria-pressed="true">恐慌出清 <span class="m">1 天/);
-  assert.match(html, /超卖新低/);
+  assert.match(html, /<td>上证未创 60 日新低<\/td>/);
+  assert.match(html, /data-bs-mark="panic" aria-pressed="true">普跌且大量跌停 <span class="m">1 天/);
+  assert.match(html, /三种合并出现 24 天，计 18 个事件/);
 });
 
 test('missing state renders nothing and the page only reads the backend field', () => {
@@ -44,4 +44,18 @@ test('missing state renders nothing and the page only reads the backend field', 
   assert.equal(BS.render({ latest: {} }), '');
   assert.match(market, /CPBreadthState\.render\(breadthStateData/);
   assert.match(market, /<script src="app\/breadth-state\.js"><\/script>/);
+});
+
+test('panic states use descriptive names and every state says whether its aftermath was tested', () => {
+  const state = JSON.parse(JSON.stringify(fixture.state));
+  state.labels.panic_first = '恐慌出清 · 指数未破位';
+  state.latest.state = 'panic_first';
+  state.latest.flags = { bottom_div: 1 };
+  const html = BS.render(state);
+  assert.doesNotMatch(html, /恐慌出清|未破位|尚未检验/);
+  assert.match(html, /普跌且大量跌停 · 上证未创 60 日新低/);
+  assert.match(html, /出现 21 天，计 17 个事件，之后 60 个交易日涨跌中位数 −4\.8%，上涨的占 47%；登记时定为只报告、不单独判定，四项标准都不满足。只描述当日，不是买卖信号。/);
+  assert.match(html, /之后的涨跌没有检验过。/);
+  assert.match(html, /<th>之后涨跌的检验（2014–2021）<\/th>/);
+  assert.doesNotMatch(html, /抄底|买入/);
 });
