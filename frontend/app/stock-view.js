@@ -891,6 +891,23 @@
       }
       readout();
     }
+    // Once a stock is open, the conclusion comes first and the update controls move below the chart.
+    function firstScreen(open, title, market) {
+      const first = $('stock-first'), slot = $('stock-tasks-slot'), tasks = $('stock-tasks');
+      if (!first || !slot || !tasks) return;
+      first.hidden = !open; slot.hidden = !open;
+      $('stock-first-name').textContent = title.trim();
+      const bars = market?.price || [], last = bars[bars.length - 1], prev = bars[bars.length - 2];
+      const quote = $('stock-first-quote');
+      quote.hidden = !(open && last && Number.isFinite(last.close));
+      quote.textContent = quote.hidden ? '' : '收盘 ' + last.close.toFixed(2)
+        + (prev?.close > 0 ? '（' + ((last.close / prev.close - 1) * 100 >= 0 ? '+' : '') + ((last.close / prev.close - 1) * 100).toFixed(2) + '%）' : '')
+        + ' · ' + (market.asof || last.date) + ' · 未复权';
+      first.parentNode?.classList?.toggle('has-stock', open);
+      const home = open ? slot : $('job-progress').parentNode;
+      if (home?.appendChild && tasks.parentNode !== home) home.appendChild(tasks);
+    }
+
     function showMarket(market, code, preserve = false) {
       const previous = {
         bars: allPrices,
@@ -986,6 +1003,7 @@
         options.onCodeChange?.(next.code);
       }
       $('market-panel').hidden = false; $('task-stages').hidden = false;
+      firstScreen(true, (next.market?.name || next.current?.name || '') + ' ' + next.code, next.market);
       $('market-name').textContent = (next.market?.name || next.current?.name || '股票') + ' · ' + next.code;
       if (next.market && next.market !== lastMarket) {
         lastMarket = next.market;
@@ -1065,6 +1083,7 @@
         $('results').hidden = true;
         $('market-panel').hidden = true;
         showMarket(null, code, false);
+        firstScreen(false, '');
         $('task-stages').hidden = true;
         $('analysis-pending').hidden = true;
         $('refresh-current').disabled = true;

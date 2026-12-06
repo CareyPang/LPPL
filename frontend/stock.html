@@ -66,6 +66,12 @@
     .nav a:hover, .nav a[aria-current=page] { color: var(--ink); border-bottom-color: var(--cyan); }
     .asof { font: 500 12px var(--f-m); color: var(--ink-3); }
 
+    .stock-first-quote { margin: 0 0 var(--s3); }
+    .stock-first-name { margin: 0 0 var(--s2); font: 600 20px var(--serif); }
+    .stock-first .stock-conclusion { margin: 0; }
+    main.has-stock .hero .eyebrow, main.has-stock .hero h1, main.has-stock .hero .lead, main.has-stock #name-hint { display: none; }
+    main.has-stock .hero { padding-top: 0; }
+    .stock-tasks-slot .stock-tasks { display: grid; gap: var(--s3); }
     main { max-width: 1200px; margin: 0 auto; padding: var(--s6) var(--s5) var(--s7); display: grid; gap: var(--s6); }
     .hero { padding: var(--s5) 0 0; }
     .eyebrow { font: 500 12px var(--f-m); letter-spacing: .24em; color: var(--cyan); text-transform: uppercase; }
@@ -397,21 +403,26 @@
         <ul class="watch-list" id="watch-list"></ul>
       </section>
       <div class="name-hint" id="name-hint" aria-live="polite"></div>
-      <div class="chips" id="chips"></div>
       <p id="query-status" class="status" role="status"></p>
-      <div id="recent-stocks" class="recent" aria-label="最近查看和进行中的任务"></div>
-      <div id="task-stages" class="stages" hidden aria-live="polite">
-        <span id="market-stage"></span><span id="current-stage"></span><span id="history-stage"></span>
-      </div>
       <div id="job-progress" class="job-progress" hidden></div>
-      <div class="task-tools">
-        <button id="refresh-current" type="button" disabled>更新当前分析</button>
-        <button id="compute-history" type="button" disabled>生成历史回放</button>
-        <button id="resume-jobs" type="button" hidden>继续查看任务</button>
+      <div id="stock-tasks" class="stock-tasks">
+        <div class="chips" id="chips"></div>
+        <div id="recent-stocks" class="recent" aria-label="最近查看和进行中的任务"></div>
+        <div id="task-stages" class="stages" hidden aria-live="polite">
+          <span id="market-stage"></span><span id="current-stage"></span><span id="history-stage"></span>
+        </div>
+        <div class="task-tools">
+          <button id="refresh-current" type="button" disabled>更新当前分析</button>
+          <button id="compute-history" type="button" disabled>生成历史回放</button>
+          <button id="resume-jobs" type="button" hidden>继续查看任务</button>
+        </div>
       </div>
-      <section id="stock-events" class="card" hidden aria-labelledby="stock-events-title" data-ai-context="近期事件">
-        <h2 id="stock-events-title">近期事件</h2><div id="stock-events-body"></div>
-      </section>
+    </section>
+
+    <section id="stock-first" class="card stock-first" hidden aria-label="当前结论">
+      <h2 class="stock-first-name" id="stock-first-name"></h2>
+      <p class="note stock-first-quote" id="stock-first-quote" hidden></p>
+      <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
     </section>
 
     <section class="card" id="market-panel" hidden aria-label="独立日线行情" data-ai-anchor data-ai-context="行情">
@@ -482,6 +493,12 @@
       <p id="quote-readout" class="quote-readout" aria-live="polite"></p>
       <p class="note">红涨绿跌；行情为已收盘、未复权日线。成交量保留供应商原始单位；模型历史使用后复权数据，价格刻度分别显示。</p>
     </section>
+    <section id="stock-events" class="card" hidden aria-labelledby="stock-events-title" data-ai-context="近期事件">
+      <h2 id="stock-events-title">近期事件</h2><div id="stock-events-body"></div>
+    </section>
+
+    <section id="stock-tasks-slot" class="card stock-tasks-slot" hidden aria-label="更新与任务"></section>
+
     <section class="card" id="price-position" hidden aria-labelledby="price-position-title" data-ai-context="行情位置">
       <h2 id="price-position-title">行情位置</h2>
       <div data-pp-body></div>
@@ -510,7 +527,6 @@
         <div class="stock-meta" id="stock-meta"></div>
         <p class="visibility-note" id="first-visible-note"></p>
       </div>
-      <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
       <div class="summary" id="summary"></div>
       <section class="stock-action-card" id="stock-action-card" hidden aria-label="个股顶底置信度与防死猫跳决策卡"></section>
       <section class="stock-action-card" id="stock-asof-convergence-card" hidden aria-label="连续 as-of 顶部聚类检验">

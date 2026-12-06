@@ -760,6 +760,30 @@ def test_home_spark_range_change_preserves_live_quote(page: Page) -> None:
 
 
 @pytest.mark.e2e
+@pytest.mark.e2e
+def test_stock_first_screen_puts_conclusion_before_chart_and_tools(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE_URL}/stock.html")
+    expect(page.locator(".hero h1")).to_be_visible()
+    expect(page.locator("#stock-first")).to_be_hidden()
+    expect(page.locator(".hero #refresh-current")).to_have_count(1)
+
+    page.goto(f"{BASE_URL}/stock.html?code=600519")
+    expect(page.locator("#stock-conclusion")).to_be_visible()
+    expect(page.locator("#stock-first-name")).to_have_text("贵州茅台 600519")
+    expect(page.locator("#stock-first-quote")).to_contain_text(re.compile(r"收盘 \d+\.\d{2}.*\d{4}-\d{2}-\d{2}"))
+    expect(page.locator(".hero h1")).to_be_hidden()
+    expect(page.locator(".hero .lead")).to_be_hidden()
+    tops = page.evaluate(
+        """() => Object.fromEntries(['stock-first', 'market-panel', 'refresh-current', 'stock-events']
+          .map((id) => [id, document.getElementById(id).getBoundingClientRect().top + scrollY]))"""
+    )
+    assert tops["stock-first"] < 844
+    assert tops["stock-first"] < tops["market-panel"] < tops["refresh-current"]
+    expect(page.locator("#stock-tasks-slot #refresh-current")).to_have_count(1)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
 def test_overflow_2_stock_catalog(page: Page) -> None:
     assert_page_has_no_overflow(page, "stock.html")
 
