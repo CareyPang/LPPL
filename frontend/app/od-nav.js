@@ -233,7 +233,7 @@
   '.odn-sidebar{display:none;box-sizing:border-box;position:fixed;inset:0 auto 0 0;width:208px;z-index:70;overflow-y:auto;flex-direction:column;padding:14px 10px;background:#0f0f0f;color:#dbdbdb;border-right:1px solid #2a2a2a;font:14px/1.45 "Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}' +
   '.odn-side-brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;color:inherit;text-decoration:none;font-weight:700;font-size:17px;white-space:nowrap}' +
   '.odn-side-brand i{width:24px;height:24px;display:grid;place-items:center;border-radius:7px;background:#2962ff;color:#fff;font:700 13px Consolas,monospace;font-style:normal}' +
-  '.odn-side-nav{display:block;min-height:0}' +
+  '.odn-side-nav{display:block;flex:0 0 auto}' +
   '.odn-side-group{margin:4px 0 2px}' +
   '.odn-side-main{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:inherit;text-decoration:none;font-weight:650;white-space:nowrap}' +
   '.odn-side-main i{width:14px;height:14px;flex:none;border:1.5px solid currentColor;border-radius:4px;font-style:normal}' +
@@ -243,7 +243,7 @@
   '.odn-side-link:hover,.odn-side-link[aria-current=location]{color:#fff;font-weight:600}' +
   '.odn-side-link[aria-current=location]{background:#1f1f1f}' +
   '.odn-side-link.odn-side-nested{padding-left:16px}' +
-  '.odn-side-footer{margin-top:auto;padding-top:10px;border-top:1px solid #2a2a2a}' +
+  '.odn-side-footer{flex:0 0 auto;margin-top:auto;padding-top:10px;border-top:1px solid #2a2a2a}' +
   '.odn-side-watch-title{padding:0 8px 4px;color:#8c8c8c;font-size:12px}' +
   '.odn-side-watch-list{display:grid;gap:1px}' +
   '.odn-side-watch-empty{padding:4px 8px;color:#8c8c8c;font-size:12px}' +

@@ -833,6 +833,23 @@ def test_index_phone_shows_conclusion_above_chart_in_plain_words(page: Page) -> 
 
 
 @pytest.mark.e2e
+def test_sidebar_groups_do_not_overlap_on_a_short_screen(page: Page) -> None:
+    page.set_viewport_size({"width": 1280, "height": 700})
+    page.goto(f"{BASE_URL}/alert.html")
+    expect(page.locator(".odn-side-footer")).to_be_visible()
+    box = page.evaluate(
+        """() => {
+          const nav = document.querySelector('.odn-side-nav').getBoundingClientRect();
+          const foot = document.querySelector('.odn-side-footer').getBoundingClientRect();
+          const side = document.querySelector('.odn-sidebar');
+          return {gap: foot.top - nav.bottom, scrolls: side.scrollHeight > side.clientHeight};
+        }"""
+    )
+    assert box["gap"] >= 0
+    assert box["scrolls"]
+
+
+@pytest.mark.e2e
 def test_overflow_2_stock_catalog(page: Page) -> None:
     assert_page_has_no_overflow(page, "stock.html")
 
