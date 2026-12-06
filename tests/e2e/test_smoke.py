@@ -554,7 +554,13 @@ def test_flow_6_market_summary_and_news_leave_loading_state(page: Page) -> None:
     expect(page.locator("#breadth-state .bs-now .bs-tag")).to_be_visible()
     assert page.locator("#breadth-state .bs-recent tbody tr").count() == 20
     expect(page.locator("#breadth-state .breadth-grid")).to_be_visible()
-    page.locator("#breadth-state .bs-more > summary").click()
+    # 最近 20 日状态和标记记录不折叠，排在数字格子前面
+    expect(page.locator("#breadth-state .bs-recent tbody tr").first).to_be_visible()
+    assert page.locator("#breadth-state details.bs-more").count() == 0
+    assert page.evaluate(
+        "() => document.querySelector('#breadth-state .bs-recent').getBoundingClientRect().top"
+        " < document.querySelector('#breadth-state .breadth-grid').getBoundingClientRect().top"
+    )
     page.locator('#breadth-state [data-bs-mark="oversold"]').click()
     expect(page.locator('#breadth-state [data-bs-mark="oversold"]')).to_have_attribute(
         "aria-pressed", "true"
