@@ -1097,6 +1097,7 @@
           if (closed || generation !== staticGeneration || staticCode !== code) return;
           if (!result?.current) throw Error('该美股的预计算结果暂不可用。');
           options.renderResult(result.current, result.history || null);
+          firstScreen(true, (result.current.name || '') + ' ' + code);
           $('query-status').textContent = result.refreshFailed
             ? `已加载 ${result.current.asof || '—'} 的预计算结果；最近一次夜间刷新失败，结果未更新。`
             : result.history

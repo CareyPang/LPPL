@@ -800,6 +800,14 @@ def test_stock_first_screen_puts_conclusion_before_chart_and_tools(page: Page) -
 
 
 @pytest.mark.e2e
+def test_us_stock_first_screen_shows_conclusion_after_static_load(page: Page) -> None:
+    page.goto(f"{BASE_URL}/stock.html?code=US_NVDA")
+    expect(page.locator("#query-status")).to_contain_text("已加载预计算的当前结果")
+    expect(page.locator("#stock-first-name")).to_contain_text("US_NVDA")
+    expect(page.locator("#stock-first #stock-conclusion")).to_be_visible()
+
+
+@pytest.mark.e2e
 def test_overflow_2_stock_catalog(page: Page) -> None:
     assert_page_has_no_overflow(page, "stock.html")
 
