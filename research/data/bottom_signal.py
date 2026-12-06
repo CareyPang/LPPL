@@ -346,6 +346,45 @@ def _add_a500(
     return payload
 
 
+EBS_URL = "https://legulegu.com/api/stockdata/equity-bond-spread"
+EBS_PAGE = "https://legulegu.com/stockdata/equity-bond-spread"
+
+
+def _fetch_ebs_raw() -> pd.DataFrame:
+    import requests
+    from akshare.stock.valuation.stock_a_indicator import (
+        get_cookie_csrf,
+        get_token_lg,
+    )
+
+    response = requests.get(
+        EBS_URL,
+        params={"token": get_token_lg(), "code": "000300.SH"},
+        timeout=30,
+        **get_cookie_csrf(url=EBS_PAGE),
+    )
+    response.raise_for_status()
+    return _ebs_frame(response.json()["data"])
+
+
+def _ebs_frame(rows: list[dict]) -> pd.DataFrame:
+    frame = pd.DataFrame(rows)
+    missing = [column for column in ("date", "close", "peSpread") if column not in frame]
+    if missing:
+        raise ValueError(f"股债利差接口缺少字段: {', '.join(missing)}")
+    return frame.rename(
+        columns={"date": "日期", "close": "沪深300指数", "peSpread": "股债利差"}
+    )[["日期", "沪深300指数", "股债利差"]]
+
+
+def _fetch_ebs(ak) -> pd.DataFrame:
+    # akshare 仍要求上游已取消的 peSpreadAverage 字段；本模块只用日期、收盘和利差三列。
+    try:
+        return ak.stock_ebs_lg()
+    except KeyError:
+        return _fetch_ebs_raw()
+
+
 def fetch_live(
     a500_hist: Path | None = None,
     a500_out: Path | None = None,
@@ -353,7 +392,7 @@ def fetch_live(
 ) -> dict:
     import akshare as ak
 
-    ebs = ak.stock_ebs_lg()
+    ebs = _fetch_ebs(ak)
     pbn = ak.stock_a_below_net_asset_statistics(symbol="全部A股")
     payload = compute_bottom_signal(ebs, pbn)
     if not no_a500:
