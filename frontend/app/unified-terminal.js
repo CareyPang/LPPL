@@ -82,7 +82,7 @@
       el('terminal-show-future').disabled = !context.asof || !current;
       el('terminal-replay-status').textContent = el('terminal-show-future').checked ? '后来行情已展开；模型与证据仍固定在 ' + context.asof + '。' : historyFailed ? '历史目录当前不可用，可重试页面；不会用最新模型替代历史。' :
         dates.length ? dates.length + ' 个已封存截止日 · 前后按钮只切换已有记录。历史重放不等于当时已公开发布。' :
-        stockReplay ? '这只股票还没有生成历史回放，所以这里没有结论。本页只读取已有结果，不会自动开始计算。' :
+        stockReplay ? '这只股票还没有生成历史回放，所以这里没有结论。沪深300 和中证500 成分股每晚分批预先计算，本页只读取已有结果。' :
         '暂无已封存的历史截止日；不会自动启动回测。';
       renderHistory();
     }
@@ -136,7 +136,7 @@
           return;
         }
         add('p', 'terminal-replay-headline', '还没有这只股票的历史回放。');
-        var hint = add('p', 'terminal-replay-note', '历史回放要另外计算（约 104 周，每周一次）。');
+        var hint = add('p', 'terminal-replay-note', '历史回放要另外计算（约 104 周，每周一次）。沪深300 和中证500 成分股每晚分批预先计算，排到之前这里是空的。');
         var link = doc.createElement('a');
         link.href = 'stock.html?code=' + encodeURIComponent(context.stockCode);
         link.textContent = '去个股页生成 104 周回放';
@@ -166,6 +166,42 @@
       }
       add('p', 'terminal-replay-note', (rows.length ? '涨跌按首次出现当日收盘算，价格与图表同口径。' : '') +
         '只统计出现过几次和之后的涨跌，不是准确率；样本只有这一只股票。历史回放是事后重算，不等于当时已发布。');
+      function grid(heads, lines, cls) {
+        var t = add('table', 'terminal-replay-table' + (cls ? ' ' + cls : ''));
+        var hr = t.createTHead().insertRow();
+        heads.forEach(function (text) { var th = doc.createElement('th'); th.scope = 'col'; th.textContent = text; hr.appendChild(th); });
+        var tb = t.createTBody();
+        lines.forEach(function (line) {
+          var tr = tb.insertRow();
+          line.forEach(function (text, i) { var td = tr.insertCell(); td.textContent = text; td.dataset.label = heads[i]; });
+        });
+        return t;
+      }
+      if (!replayBars || !replayBars.length) return;
+      var horizons = Replay.HORIZONS, barsTo = !cutoff ? replayBars : replayBars.filter(function (bar) {
+        return String(bar.date || bar.time || '').slice(0, 10) <= cutoff;
+      });
+      var lastBar = String(replayBars[replayBars.length - 1].date || replayBars[replayBars.length - 1].time || '').slice(0, 10);
+      // 截止日之后的行情当时不知道，单独放一块并写明，不进上面的结论。
+      var after = cutoff ? Replay.outcomes(replayBars, cutoff, horizons) : null;
+      if (after) {
+        add('h3', 'terminal-replay-subhead', cutoff + ' 之后实际的涨跌');
+        grid(horizons.map(function (h) { return '之后 ' + h + ' 个交易日'; }), [after.map(function (o) {
+          return o.complete ? Replay.pct(o.pct) + '（' + o.date + '）' : '还没走满（已过 ' + o.days + ' 个交易日）';
+        })], 'terminal-replay-after').dataset.asof = cutoff;
+        add('p', 'terminal-replay-note', '这是截止日之后才发生的行情，当时不知道；上面的结论没有用到它。按收盘价对收盘价算，行情截至 ' + lastBar + '。');
+      }
+      var groups = Replay.compare({ frames: all }, barsTo, { horizons: horizons });
+      if (groups.some(function (g) { return g.cells.some(function (c) { return c.n > 0; }); })) {
+        add('h3', 'terminal-replay-subhead', '有区间的周和没有区间的周，之后各怎么走');
+        grid(['分组', '周数'].concat(horizons.map(function (h) { return '之后 ' + h + ' 日中位数'; })), groups.map(function (g) {
+          return [g.label, String(g.weeks)].concat(g.cells.map(function (c) {
+            return c.n ? Replay.pct(c.median) + '（' + c.n + ' 周）' : '没有走满的周';
+          }));
+        }), 'terminal-replay-compare');
+        add('p', 'terminal-replay-note', '括号里是走满这个天数的周数。相邻两周的统计区间大部分重叠，实际独立的样本远少于周数；' +
+          '只有这一只股票' + (cutoff ? '、只用到 ' + cutoff + ' 为止的行情' : '') + '，没有做检验，两组的差别不能当成规律。');
+      }
     }
     function option(code, name, kind, group, displayCode) {
       var label = optionLabel(options.core, code, name, displayCode);
