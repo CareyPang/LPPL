@@ -109,3 +109,27 @@ test('nt.html loads the archive through LPPL.fetchResult and offers 1y / 3y rang
   assert.match(html, /data-range="3y"/);
   assert.doesNotMatch(html, /fetch\(/);
 });
+
+test('indexCloses merges frozen bars with current bars and withIndex leaves gaps empty', () => {
+  const closes = E.indexCloses(
+    { dates: ['2020-01-02', '2020-01-03'], close: [3085.2, null] },
+    [{ date: '2020-01-02', close: 3085.5 }, { date: '2020-01-06', close: 3083.4 }]
+  );
+  assert.deepEqual(closes, { '2020-01-02': 3085.5, '2020-01-06': 3083.4 });
+  const rows = E.withIndex([
+    { d: '2020-01-02', shares: 10, value: 40 }, { d: '2020-01-03', shares: 11, value: 44 },
+  ], closes);
+  assert.deepEqual(rows.map((r) => [r.shares, r.value]), [[10, 3085.5], [11, null]]);
+  assert.deepEqual(E.withIndex([{ d: '2020-01-02', shares: 10, value: 40 }], null)[0].value, null);
+});
+
+test('nt.html overlays the Shanghai index on the shares chart through lppl-data only', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../nt.html'), 'utf8');
+  assert.match(html, /<option value="all">全部宽基 ETF 合计<\/option>/);
+  assert.match(html, /data-line="index" aria-pressed="true">叠加上证指数/);
+  assert.match(html, /LPPL\.fetchResult\('sh000001_bars\.json'\)/);
+  assert.match(html, /LPPL\.load\('sh000001'\)/);
+  assert.match(html, /两个纵轴刻度不同，不表示谁带动谁/);
+  assert.match(html, /href="https:\/\/etf\.jtxaionline\.com\/etf\/" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /本站没有核对，也没有检验其中的信号/);
+});
