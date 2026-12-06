@@ -14,6 +14,7 @@
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="app/decision-panel.css">
 <link rel="stylesheet" href="app/stock-conclusion.css">
+<link rel="stylesheet" href="app/condition-checklist.css">
 <style>
 /* OD-LAYOUT-PRIMITIVES v1 — structure only */
 @layer od-layout {
@@ -83,6 +84,13 @@ a { color: var(--ink-2); text-decoration: none; }
 .tk-n { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .tk-v { font: 600 14px/1.2 var(--f-m); white-space: nowrap; }
 .tk-v span { font-weight: 400; font-size: 12px; margin-left: var(--s2); }
+.strip-replay { color: #8C5400; letter-spacing: 0; font-size: 12px; }
+#price-position .pp-levels { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+#price-position .pp-levels th, #price-position .pp-levels td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#price-position .pp-levels th:first-child, #price-position .pp-levels td:first-child { text-align: left; }
+#price-position .pp-levels th:nth-child(4), #price-position .pp-levels td:nth-child(4) { display: none; }
+#price-position .pp-now td { font-weight: 600; background: #F6F8FB; }
+#price-position .pp-scroll { overflow-x: auto; max-width: 100%; }
 .strip-k { padding: 0 var(--s3) 0 var(--s4); font-size: 11px; color: var(--ink-3); letter-spacing: 0.08em; white-space: nowrap; }
 .chip { border: 1px solid var(--line); background: transparent; padding: var(--s1) var(--s3); min-height: 32px; font-size: 12px; color: var(--ink-2); cursor: pointer; white-space: nowrap; margin-right: var(--s2); transition: border-color var(--t-fast) ease-out, color var(--t-fast) ease-out; }
 .chip:hover { border-color: var(--warn); color: var(--ink); }
@@ -165,6 +173,8 @@ a { color: var(--ink-2); text-decoration: none; }
 .tl .ib { width: 36px; height: 36px; }
 
 /* ---------- 右侧结论栏 ---------- */
+.side-lead, .side-rest { display: contents; }
+.blk-stance:not(:has(> :not([hidden]))) { display: none; }
 .side { grid-area: side; border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-width: 0; }
 .blk { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); min-width: 0; }
 .blk-k { margin: 0 0 var(--s2); font: 500 11px/1 var(--f-u); letter-spacing: 0.1em; color: var(--ink-3); }
@@ -349,8 +359,13 @@ footer p { margin: 0; max-width: 110ch; }
   .ib { width: 44px; height: 44px; }
   .chart { height: 420px; }
   .chead { flex-wrap: wrap; }
-  .side { display: flex; }
+  /* 手机上先看结论：收盘和结论排在图表上面，其余板块留在图表下面 */
+  .app { grid-template-areas: "head" "lead" "tool" "chart" "tl" "side" "bottom"; }
+  .side { display: contents; }
   .side .blk { border-right: 0; }
+  .side-lead, .side-rest { display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
+  .side-lead { grid-area: lead; border-bottom: 1px solid var(--line); }
+  .side-rest { grid-area: side; border-top: 1px solid var(--line); }
   .kv li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-items: start; }
   .kv .k { white-space: normal; }
   .kv .v { width: 100%; text-align: left; }
@@ -385,6 +400,7 @@ footer p { margin: 0; max-width: 110ch; }
     </div>
 </div>
 <div data-od-sub>
+  <span class="strip-k strip-replay" id="tk-replay-k" hidden></span>
   <span class="strip-k" id="tk-wl-k" hidden>自选</span>
   <div class="od-row od-fixed" id="ticker-w" style="--od-gap:0" aria-label="自选指数" hidden></div>
   <span class="strip-k" id="tk-all-k">指数</span>
@@ -461,6 +477,7 @@ footer p { margin: 0; max-width: 110ch; }
   </div>
 
   <aside class="side" aria-label="结论与操作计划" data-ai-context="结论与顶部聚类">
+    <div class="side-lead">
     <section class="blk">
       <p class="blk-k">收盘</p>
       <div class="od-row" style="--od-gap:12px;align-items:baseline">
@@ -473,7 +490,12 @@ footer p { margin: 0; max-width: 110ch; }
       <p class="blk-k">结论</p>
       <h2 class="vh" id="vh">—</h2>
       <p class="vs" id="vs"></p>
+    </section>
+    </div>
+    <div class="side-rest">
+    <section class="blk blk-stance">
       <section id="stock-conclusion" class="stock-conclusion index-stance" aria-label="空仓与持有各看什么" hidden></section>
+      <section id="condition-checklist" class="condition-checklist" aria-label="条件清单" hidden></section>
     </section>
     <section class="blk">
       <p class="blk-k">相态与冷却期检查</p>
@@ -502,6 +524,10 @@ footer p { margin: 0; max-width: 110ch; }
       <summary class="blk-k">ETF 期权持仓 <span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="对应 ETF 期权的当日持仓与隐含波动率，未做历史检验，不进入结论与评分。"></span><span class="hist-summary" id="opt-summary"></span></summary>
       <div id="opt-body"></div>
     </details>
+    <details class="blk hist-blk" id="price-position" hidden data-ai-context="行情位置">
+      <summary class="blk-k">行情位置 <span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="前高、前低和均线点位，按固定算法用截止日及以前的日线算出，未做历史检验，不进入顶部区间、底分和结论。"></span></summary>
+      <div data-pp-body></div>
+    </details>
     <section class="blk">
       <p class="blk-k">光标所在日</p>
       <div class="cur-d" id="cur-d">—</div>
@@ -511,6 +537,7 @@ footer p { margin: 0; max-width: 110ch; }
     <section class="blk">
       <p class="note" id="note"></p>
     </section>
+    </div>
   </aside>
 
   <section class="bottom" aria-label="回放与参数" data-ai-context="回放与参数">
@@ -548,6 +575,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
 <script src="app/decision-state.js"></script>
 <script src="app/decision-panel.js"></script>
 <script src="app/stock-conclusion.js"></script>
+<script src="app/condition-checklist.js"></script>
+<script src="app/price-position.js"></script>
 <script src="app/bottom-action.js"></script>
 <script src="app/alert-ledger.js"></script>
 <script src="app/index-history.js"></script>
@@ -1309,6 +1338,9 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     $('mode').hidden = true; $('mode').className = 'mode od-fixed';
     $('px').textContent = '—'; $('pxc').textContent = ''; $('pxs').textContent = '';
     $('vh').textContent = '—'; $('vh').className = 'vh'; $('vs').textContent = '';
+    window.LPPLStockConclusion?.render(document, { lines: null, stance: null }, {});
+    window.LPPLConditionChecklist?.render(document, null);
+    $('price-position').hidden = true; $('tk-replay-k').hidden = true; $('tk-replay-k').textContent = '';
     $('phs').innerHTML = ''; $('ph-tip').textContent = ''; $('kv').innerHTML = '';
     $('hist-kv').innerHTML = ''; $('hist-summary').textContent = '';
     $('plan').innerHTML = ''; $('note').innerHTML = '';
@@ -1511,6 +1543,16 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       context: { code: R.sym.code, assetType: 'index', market: 'cn',
         asof: R.latest ? '' : R.asof, scale: selectedScale, rule: 'box' } });
   }
+  let checklistSignal = null, checklistSignalAsked = false;
+  function renderConditionChecklist(R) {
+    const Checklist = window.LPPLConditionChecklist;
+    if (!Checklist) return;
+    Checklist.render(document, Checklist.build({ decision: R.decision, history: R.historyData,
+      historical: !R.latest, asof: R.asof, bottomSignal: checklistSignal }), { badge: window.CPEvidenceBadge });
+    if (checklistSignalAsked || !R.latest || !LPPL.bottomSignal) return;
+    checklistSignalAsked = true;
+    LPPL.bottomSignal().then((data) => { checklistSignal = data; if (cur && cur.decision) renderConditionChecklist(cur); }).catch(() => {});
+  }
   function renderUnifiedDecision(R) {
     R.decision = decisionFor(R);
     const c = R.decision.conclusion, ev = R.decision.evidence;
@@ -1521,6 +1563,10 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       (window.CPEvidenceBadge ? window.CPEvidenceBadge.html(ev.code, { label: ev.label, detail: ev.detail }) : '');
     appendEvidenceHelp($('vs'));
     window.LPPLStockConclusion?.render(document, { lines: null, stance: R.decision.stance }, {});
+    renderConditionChecklist(R);
+    window.PricePosition?.render($('price-position'), R.bars.slice(0, R.T + 1), null, { levelsOnly: true, historical: !R.latest });
+    $('tk-replay-k').hidden = R.latest;
+    $('tk-replay-k').textContent = R.latest ? '' : '下面是最新行情，不是 ' + R.asof + ' 的';
     if (!decisionPanel && window.LPPLDecisionPanel) {
       decisionPanel = window.LPPLDecisionPanel.mount($('legacy-decision-panel'), { document, badge: window.CPEvidenceBadge, showSummary: false });
     }
@@ -1642,6 +1688,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
           (lightGlyph[d.light] || '⚪') + ' ' + (d.id === 'omori' ? '冲击与止跌检查' : d.name),
           (d.value_text ? d.value_text + ' — ' : '') + (d.plain_text || ''),
         ]) : [['当前状态', view.cooling.detail], ['下一步', view.conclusion.next]];
+    // 已发布的规则原文里的术语换成白话，数字不动
+    const plainRule = (text) => String(text || '').replace(/置信度均\s*<\s*/g, '占比都低于 ').replace(/连续\s*(\d+)\s*个\s*as-of/g, '连续 $1 个截止日');
     const currentWindows = (view.top.windows || []).concat(view.top.otherWindows || []);
     const P = [
       {
@@ -1649,8 +1697,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
         lead: view.top.label + '。' + view.top.detail,
         rows: [
           ['当前有效区间', currentWindows.length ? currentWindows.map((w) => (SCN[w.scale] || w.scale || '') + ' ' + w.q20_date + ' — ' + w.q80_date).join(' / ') : '尚未形成当前有效区间'],
-          ['失效条件', (t.invalidation || {}).rule || '有效跌破结构或置信度归零'],
-          ['历史回测对照', '可在 FCO 回测页查看历次首次预警与事后顶'],
+          ['什么情况下区间作废', plainRule((t.invalidation || {}).rule) || '有效跌破结构，或占比归零'],
+          ['历史对照', '历次首次预警和事后确认的顶部，见“回测”页'],
         ],
       },
       {

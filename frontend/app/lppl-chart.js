@@ -450,7 +450,7 @@
         : closeOnly ? label + ' 收 ' + bar.close + '（OHLC 未完整提供，仅收盘线）'
         : label + ' 开 ' + bar.open + ' 高 ' + bar.high + ' 低 ' + bar.low + ' 收 ' + bar.close +
           ' 量 ' + (bar.volume == null ? '—' : bar.volume) +
-          (bar.obv == null ? '（供应商原始单位）' : ' OBV ' + bar.obv);
+          (bar.obv == null ? '' : ' OBV ' + bar.obv);
       emit('crosshair', value);
     }
     chart.subscribeCrosshairMove(crosshair);
