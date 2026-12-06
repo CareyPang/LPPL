@@ -37,14 +37,19 @@ def parse(content: bytes, key: str) -> tuple[str, dict[str, str]]:
     if len(dates) != 1 or not re.fullmatch(r"\d{8}", next(iter(dates))):
         raise ValueError(f"{key} 成分文件日期不唯一或格式不对")
     day = next(iter(dates))
+    if frame.iloc[:, 4:6].isna().any().any():
+        raise ValueError(f"{key} 成分文件里有空的代码或名称")
     members = {
         str(code).strip().zfill(6): "".join(unicodedata.normalize("NFKC", str(name)).split())
         for code, name in zip(frame.iloc[:, 4], frame.iloc[:, 5], strict=True)
     }
     if len(members) != SIZES[key] or len(frame) != SIZES[key]:
         raise ValueError(f"{key} 应有 {SIZES[key]} 只成分，文件里是 {len(members)} 只（{len(frame)} 行）")
-    if any(not re.fullmatch(r"\d{6}", code) or not name for code, name in members.items()):
-        raise ValueError(f"{key} 成分文件里有无效代码或空名称")
+    if any(
+        not re.fullmatch(r"\d{6}", code) or not name or re.search(r"[<>&\"'`]", name)
+        for code, name in members.items()
+    ):
+        raise ValueError(f"{key} 成分文件里有无效代码、空名称或名称含 HTML 字符")
     return f"{day[:4]}-{day[4:6]}-{day[6:]}", members
 
 
