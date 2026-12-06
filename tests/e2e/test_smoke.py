@@ -819,6 +819,7 @@ def test_index_phone_shows_conclusion_above_chart_in_plain_words(page: Page) -> 
     assert tops["px"] < tops["vh"] < tops["chartwrap"] < tops["price-position"]
     assert tops["chartwrap"] < 844
     expect(page.locator(".side-rest #stock-conclusion")).to_be_visible()
+    assert "【结论与顶部聚类】" in page.evaluate("window.LPPLAssistant.context()")
     side = page.locator(".side-lead, .side-rest")
     expect(side.first).not_to_contain_text(re.compile("估值项|回撤项"))
     expect(page.locator(".side-rest")).not_to_contain_text(re.compile("as-of|FCO 回测页"))
