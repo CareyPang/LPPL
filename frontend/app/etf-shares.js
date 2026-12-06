@@ -128,11 +128,29 @@
     return { left: L, width: pw };
   }
 
+  /* 指数收盘按日期建表：冻结的早期日线在前，现有行情覆盖同一天。只读收盘，不做任何计算 */
+  function indexCloses(frozen, bars) {
+    var by = {};
+    if (frozen && Array.isArray(frozen.dates) && Array.isArray(frozen.close)) {
+      frozen.dates.forEach(function (d, i) { if (d && num(frozen.close[i])) by[d] = frozen.close[i]; });
+    }
+    (bars || []).forEach(function (b) { if (b && b.date && num(b.close)) by[b.date] = b.close; });
+    return by;
+  }
+
+  /* 把右轴那条线换成指数收盘；当天没有指数收盘的记为缺失，不补值 */
+  function withIndex(rows, closes) {
+    return rows.map(function (r) {
+      var c = closes ? closes[r.d] : null;
+      return { d: r.d, shares: r.shares, close: r.close, value: num(c) ? c : null, flow: r.flow, n: r.n, seen: r.seen };
+    });
+  }
+
   function indexAt(geom, n, px) {
     if (!geom || !n) return null;
     var t = (px - geom.left) / geom.width;
     return Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
   }
 
-  return { merge: merge, historyRows: historyRows, sum: sum, sliceRange: sliceRange, tableRows: tableRows, ticks: ticks, fmt: fmt, draw: draw, indexAt: indexAt };
+  return { merge: merge, historyRows: historyRows, sum: sum, sliceRange: sliceRange, tableRows: tableRows, ticks: ticks, fmt: fmt, draw: draw, indexAt: indexAt, indexCloses: indexCloses, withIndex: withIndex };
 });

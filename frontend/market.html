@@ -338,8 +338,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 #trin-pop p { margin: 0; color: var(--ink-3); }
 #s-breadth .breadth-method { margin-top: var(--s3); border: 1px solid var(--line); background: var(--surface); padding: var(--s3); }
 #s-breadth .breadth-method > summary { cursor: pointer; font-weight: 600; }
-#s-breadth .bs-more { margin-top: var(--s3); }
-#s-breadth .bs-more > summary { cursor: pointer; font-weight: 600; padding: var(--s2) 0; }
+#s-breadth .bs-recent-box, #s-breadth .bs-marks { margin-top: var(--s4); min-width: 0; }
 #s-breadth .bs .breadth-grid { margin-top: var(--s3); }
 #s-breadth .breadth-method p { line-height: 1.6; }
 @media (max-width: 760px) { #s-breadth .breadth-tables { grid-template-columns: minmax(0, 1fr); } }
@@ -356,13 +355,10 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 .bs-flag { display: inline-block; border: 1px solid var(--warn); color: var(--warn); padding: 1px var(--s2); font-size: 12px; margin-left: var(--s1); white-space: nowrap; }
 .bs-streak { color: var(--ink-2); font-size: 12px; }
 .bs-mean { margin: var(--s2) 0 0; font-size: 13px; line-height: 1.6; }
-.bs-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s3); margin-top: var(--s4); }
-.bs-cols > div { min-width: 0; }
 .bs-recent { min-width: 560px; } .bs-eps { min-width: 360px; } .bs-freq { min-width: 560px; }
 .bs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .bs-chip { border: 1px solid var(--line); background: transparent; padding: var(--s1) var(--s2); min-height: 32px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
 .bs-chip[aria-pressed="true"] { border-color: var(--warn); color: var(--ink); font-weight: 600; }
-@media (max-width: 900px) { .bs-cols { grid-template-columns: minmax(0, 1fr); } }
 #s-top-risk .top-risk-common { margin-bottom: var(--s4); }
 #s-top-risk .top-risk-common > h3 { margin: 0 0 var(--s2); font-size: 13px; }
 #s-top-risk .top-risk-common-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
@@ -2118,7 +2114,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     const markChip = event.target.closest('[data-bs-mark]');
     if (markChip) {
       breadthMark = markChip.dataset.bsMark;
-      $('breadth-state').innerHTML = CPBreadthState.render(breadthStateData, { mark: breadthMark, after: breadthCards, open: true });
+      $('breadth-state').innerHTML = CPBreadthState.render(breadthStateData, { mark: breadthMark, after: breadthCards });
       const current = $('breadth-state').querySelector('[data-bs-mark][aria-pressed="true"]');
       if (current) current.focus();
       return;
