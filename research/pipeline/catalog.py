@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import unicodedata
 from pathlib import Path
 
 from .universe import BROAD, INDUSTRY
@@ -86,11 +87,11 @@ def build(extra_names: dict | None = None) -> dict:
 
 
 def _list_names(path: Path) -> dict:
-    """market/stock_list.json（fields 含 code、name）→ {代码: 名称}；名称里的空白去掉。"""
+    """market/stock_list.json（fields 含 code、name）→ {代码: 名称}；全角字母转半角（深桑达Ａ → 深桑达A），去掉空白。"""
     doc = json.loads(path.read_text())
     fields = doc["fields"]
     ci, ni = fields.index("code"), fields.index("name")
-    return {row[ci]: "".join(str(row[ni]).split()) for row in doc["rows"] if row[ni]}
+    return {row[ci]: "".join(unicodedata.normalize("NFKC", str(row[ni])).split()) for row in doc["rows"] if row[ni]}
 
 
 if __name__ == "__main__":

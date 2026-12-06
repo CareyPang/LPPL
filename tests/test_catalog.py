@@ -23,9 +23,10 @@ def test_committed_catalog_matches_membership_and_has_names():
     csi500 = [r for r in rows if "sh000905" in r["member_of"]]
     assert {r["code"] for r in csi500} == set(cur["sh000905"])
     assert all(r["name"] and r["name"] != r["code"] for r in csi500)
+    assert not [r["name"] for r in rows if any("\uff01" <= ch <= "\uff5e" for ch in r["name"])]
 
 
-def test_list_names_strips_whitespace(tmp_path):
+def test_list_names_strips_whitespace_and_fullwidth_letters(tmp_path):
     path = tmp_path / "stock_list.json"
     path.write_text(json.dumps({"fields": ["code", "name", "py", "kind"], "rows": [["000002", "万  科Ａ", "wk", "a"]]}))
-    assert catalog._list_names(path) == {"000002": "万科Ａ"}
+    assert catalog._list_names(path) == {"000002": "万科A"}
