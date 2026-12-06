@@ -13,6 +13,7 @@
 <meta property="og:description" content="七大 A 股指数日线、LPPLS 情景区间与证据状态，可按截止日回放。只给区间，不给目标价。">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="app/decision-panel.css">
+<link rel="stylesheet" href="app/stock-conclusion.css">
 <style>
 /* OD-LAYOUT-PRIMITIVES v1 — structure only */
 @layer od-layout {
@@ -472,6 +473,7 @@ footer p { margin: 0; max-width: 110ch; }
       <p class="blk-k">结论</p>
       <h2 class="vh" id="vh">—</h2>
       <p class="vs" id="vs"></p>
+      <section id="stock-conclusion" class="stock-conclusion index-stance" aria-label="空仓与持有各看什么" hidden></section>
     </section>
     <section class="blk">
       <p class="blk-k">相态与冷却期检查</p>
@@ -545,6 +547,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
 <script src="app/chart-page-core.js"></script>
 <script src="app/decision-state.js"></script>
 <script src="app/decision-panel.js"></script>
+<script src="app/stock-conclusion.js"></script>
 <script src="app/bottom-action.js"></script>
 <script src="app/alert-ledger.js"></script>
 <script src="app/index-history.js"></script>
@@ -1517,6 +1520,7 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
     $('vs').innerHTML = `<span>${E(c.detail)}</span><div class="act-box" id="action-verdict" data-tone="${E(c.tone)}"><b>下一步</b><p>${E(c.next)}</p></div>` +
       (window.CPEvidenceBadge ? window.CPEvidenceBadge.html(ev.code, { label: ev.label, detail: ev.detail }) : '');
     appendEvidenceHelp($('vs'));
+    window.LPPLStockConclusion?.render(document, { lines: null, stance: R.decision.stance }, {});
     if (!decisionPanel && window.LPPLDecisionPanel) {
       decisionPanel = window.LPPLDecisionPanel.mount($('legacy-decision-panel'), { document, badge: window.CPEvidenceBadge, showSummary: false });
     }

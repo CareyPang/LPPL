@@ -9,7 +9,9 @@
     '<div id="stock-stance" class="stock-stance" hidden>' +
     '<section aria-labelledby="stance-flat-title"><h3 id="stance-flat-title">空仓看什么</h3><ul id="stance-flat"></ul></section>' +
     '<section aria-labelledby="stance-holding-title"><h3 id="stance-holding-title">持有看什么</h3><ul id="stance-holding"></ul></section>' +
-    '<p class="stock-stance-note">以上是已发布的状态和价位，没有通过样本外检验，不构成买卖依据。</p></div>';
+    '<p class="stock-stance-note" id="stock-stance-note"></p></div>';
+  var NOTE = '以上是已发布的状态和价位，没有通过样本外检验，不构成买卖依据。';
+  var INDEX_NOTE = '以上是截止日当天已发布的状态，没有通过样本外检验，不构成买卖依据。';
 
   // options.positionHref：行情位置板块的链接；不传就不显示“价位”一行（回放和境外个股没有这个板块）。
   function render(doc, view, options) {
@@ -17,7 +19,9 @@
     if (!host) return false;
     if (!doc.getElementById('stock-conclusion-lines')) host.innerHTML = MARKUP;
     var lines = view && view.lines, stance = view && view.stance;
-    var show = Array.isArray(lines) && lines.length > 0;
+    var hasLines = Array.isArray(lines) && lines.length > 0;
+    // 指数页的结论在页面原有位置，这里只有两栏。
+    var show = hasLines || !!stance;
     host.hidden = !show;
     var list = doc.getElementById('stock-conclusion-lines');
     list.replaceChildren();
@@ -25,14 +29,16 @@
     stanceHost.hidden = !show || !stance;
     ['flat', 'holding'].forEach(function (side) { doc.getElementById('stance-' + side).replaceChildren(); });
     if (!show) return false;
-    lines.forEach(function (line) {
+    (hasLines ? lines : []).forEach(function (line) {
       var row = doc.createElement('div');
       row.className = 'stock-conclusion-row'; row.dataset.line = line.id; row.dataset.tone = line.tone || 'gray';
       var label = doc.createElement('dt'); label.textContent = line.label;
       var text = doc.createElement('dd'); text.textContent = line.text;
       row.append(label, text); list.appendChild(row);
     });
-    if (!stance) return true;
+    list.hidden = !hasLines;
+    if (!stance) return hasLines;
+    doc.getElementById('stock-stance-note').textContent = hasLines ? NOTE : INDEX_NOTE;
     var href = options && options.positionHref;
     ['flat', 'holding'].forEach(function (side) {
       var target = doc.getElementById('stance-' + side);
@@ -49,7 +55,7 @@
         target.appendChild(row);
       });
     });
-    return true;
+    return hasLines;
   }
   return { render: render };
 });
