@@ -320,10 +320,11 @@
     var topText = (future ? '有顶部区间：' + future + '。' : skipped.length ? '算过的各档都没有顶部区间。' : '各档目前都没有顶部区间。') +
       (none.length ? '算过没有的：' + names(none) + '。' : '') + (skipped.length ? '没有计算的：' + names(skipped) + '。' : '');
     var topTone = future ? 'red' : 'gray';
-    // 没有数据的项不逐行列，合成一行
-    var missing = cooling.checks.filter(function (c) { return c.state === 'no_data'; });
-    var checks = cooling.checks.filter(function (c) { return c.state !== 'no_data'; }).map(function (c) {
-      return c.name + '：' + ({ pass: '通过', fail: '未通过' })[c.state] + (c.text ? '（' + c.text + '）' : '');
+    // 没有数据的项不逐行列，合成一行；灰灯但有读数（例如成交量在常态区间）不算没有数据
+    var noReading = function (c) { return c.state === 'no_data' && !/\d/.test(c.text); };
+    var missing = cooling.checks.filter(noReading);
+    var checks = cooling.checks.filter(function (c) { return !noReading(c); }).map(function (c) {
+      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '未触发' })[c.state] + (c.text ? '（' + c.text + '）' : '');
     }).concat(missing.length ? ['没有数据的项：' + missing.map(function (c) { return c.name; }).join('、')] : []).join('\n');
     var checkTone = cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray';
     var drawdown = cooling.drawdown != null ? peakText(cooling) + '。' : '';

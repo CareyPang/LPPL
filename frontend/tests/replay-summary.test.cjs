@@ -49,3 +49,49 @@ test('published per-scale clusters take precedence over the pooled fit range', (
   assert.equal(s.episodes.length, 1);
   assert.deepEqual(s.episodes[0].window, ['2026-03-01', '2026-03-20']);
 });
+
+function dailyBars(count, close) {
+  const out = [];
+  const day = new Date(Date.UTC(2024, 0, 1));
+  while (out.length < count) {
+    if (day.getUTCDay() % 6) out.push({ date: day.toISOString().slice(0, 10), close: close(out.length) });
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return out;
+}
+
+test('outcomes: close-to-close change at 20 / 60 / 120 sessions, and unfinished horizons carry no number', () => {
+  const bars = dailyBars(90, (i) => 100 + i);
+  const got = Replay.outcomes(bars, bars[10].date);
+  assert.deepEqual(got.map((o) => o.horizon), [20, 60, 120]);
+  assert.equal(got[0].date, bars[30].date);
+  assert.ok(Math.abs(got[0].pct - (130 / 110 - 1)) < 1e-12);
+  assert.ok(Math.abs(got[1].pct - (170 / 110 - 1)) < 1e-12);
+  assert.deepEqual([got[2].complete, got[2].pct, got[2].days], [false, null, 79]);
+  assert.equal(Replay.outcomes(bars, '2023-01-01'), null);
+});
+
+test('compare: weeks with and without a window are counted separately and only finished horizons enter the median', () => {
+  const bars = dailyBars(100, (i) => 100 + i);
+  const frames = [
+    { asof: bars[0].date, w: { '6-12m': ['2024-06-01', '2024-07-01'] } },
+    { asof: bars[5].date, w: {} },
+    { asof: bars[10].date, w: {} },
+    { asof: bars[90].date, w: { '12-24m': ['2025-01-01', '2025-02-01'] } },
+  ];
+  const [withWindow, without] = Replay.compare({ frames }, bars);
+  assert.equal(withWindow.weeks, 2);
+  assert.deepEqual(withWindow.cells.map((c) => c.n), [1, 1, 0]);
+  assert.ok(Math.abs(withWindow.cells[0].median - 0.2) < 1e-12);
+  assert.equal(withWindow.cells[2].median, null);
+  assert.equal(without.weeks, 2);
+  assert.deepEqual(without.cells.map((c) => c.n), [2, 2, 0]);
+  assert.ok(Math.abs(without.cells[0].median - (20 / 105 + 20 / 110) / 2) < 1e-12);
+});
+
+test('compare: bars cut at a replay date never produce outcomes that need later sessions', () => {
+  const bars = dailyBars(100, (i) => 100 + i);
+  const cut = bars.slice(0, 31);
+  const [group] = Replay.compare({ frames: [{ asof: bars[10].date, w: { '6-12m': ['a', 'b'] } }, { asof: bars[20].date, w: { '6-12m': ['a', 'b'] } }] }, cut);
+  assert.deepEqual(group.cells.map((c) => c.n), [1, 0, 0]);
+});
