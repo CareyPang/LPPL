@@ -7,7 +7,7 @@
   var REASONS = {
     unpublished: '未发布',
     unavailable: '暂时无法读取',
-    empty: '数据源返回空结果',
+    empty: '暂时没有内容',
     not_applicable: '不适用',
     hidden_evidence: '证据不足，不显示',
   };

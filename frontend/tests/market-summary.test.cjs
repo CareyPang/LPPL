@@ -48,7 +48,7 @@ test('uses reason codes for missing sources and empty watchlists', () => {
   });
   assert.equal(result.lines[0].reason, 'unavailable');
   assert.equal(result.lines[0].text, '暂时无法读取');
-  assert.equal(result.lines[1].text, '数据源返回空结果');
+  assert.equal(result.lines[1].text, '暂时没有内容');
   assert.equal(result.lines[2].reason, 'not_applicable');
   assert.equal(result.lines[3].text, '不适用');
 });

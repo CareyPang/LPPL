@@ -805,6 +805,9 @@ def test_us_stock_first_screen_shows_conclusion_after_static_load(page: Page) ->
     expect(page.locator("#query-status")).to_contain_text("已加载预计算的当前结果")
     expect(page.locator("#stock-first-name")).to_contain_text("US_NVDA")
     expect(page.locator("#stock-first #stock-conclusion")).to_be_visible()
+    expect(page.locator("#stock-conclusion")).not_to_contain_text("还没有读到")
+    expect(page.locator("#stock-conclusion")).to_contain_text("离近一年最高收盘")
+    expect(page.locator("#stock-meta")).not_to_contain_text(re.compile("后端|vintage"))
 
 
 @pytest.mark.e2e
