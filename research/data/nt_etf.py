@@ -690,6 +690,16 @@ def main(argv=None):
     parser.add_argument("--backfill-start")
     args = parser.parse_args(argv)
     data = fetch(args.date, args.previous, args.backfill_start)
+    try:
+        from research.eval import etf_divergence
+        frame = tencent_raw("sh000300", start="2019-12-01", end=data["asof"])
+        close = pd.Series(frame["close"].to_numpy(float), index=[str(pd.Timestamp(d).date()) for d in frame["date"]])
+        history = json.loads(etf_divergence.HISTORY.read_text(encoding="utf-8"))
+        data["divergence"] = etf_divergence.published(history, data, close)
+        data["sources"]["divergence"] = {"ok": True, "error": None}
+    except Exception as exc:
+        data["divergence"] = (_load_previous(args.previous) or {}).get("divergence")
+        data["sources"]["divergence"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
     write_snapshot(data, args.out)
     print(json.dumps({"asof":data["asof"],"sources":data["sources"],"totals":data["totals"]},ensure_ascii=False,indent=2))
     return 0

@@ -41,3 +41,16 @@ def test_signal_takes_effect_on_the_next_trading_day():
     assert set(result["candidates"]) == {"DB", "DS", "FB", "PB", "FS", "PS"}
     assert result["candidates"]["FB"]["verdict"] == "只报告"
     assert result["candidates"]["DB"]["verdict"] in {"样本不足", "未通过", "通过"}
+
+
+def test_published_rows_only_cover_days_with_a_divergence_value():
+    rng = np.random.default_rng(2)
+    days = list(pd.bdate_range("2020-01-01", periods=400).strftime("%Y-%m-%d"))
+    shares = list(100 + np.cumsum(rng.normal(0, 1, 400)))
+    flow = [None] + [float(shares[i] - shares[i - 1]) * 2.0 for i in range(1, 400)]
+    history = {"dates": days, "etfs": {"510300": {"from": 0, "shares": shares, "close": [2.0] * 400, "flow": flow}}}
+    close = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.01, 400))), index=days)
+    doc = E.published(history, {"etfs": []}, close)
+    assert doc["rows"][0][0] == days[E.WINDOW + E.MIN_OBS - 1]
+    assert doc["rows"][-1][0] == days[-1] and len(doc["rows"][-1]) == 5
+    assert doc["rows"][0][4] is None and doc["rows"][-1][4] is not None

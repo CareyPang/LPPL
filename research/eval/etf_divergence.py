@@ -100,6 +100,22 @@ def signals(ratio: pd.Series, close: pd.Series) -> pd.DataFrame:
     return frame
 
 
+def published(history: dict, latest: dict, close: pd.Series) -> dict:
+    """每日发布的投影：[日期, 5 日资金流比例, 沪深300 5 日涨跌, 背离度, 分位]，只含背离度可算的日子。"""
+    frame = signals(flow_ratio(load_rows(history, latest)), close)
+    keep = frame.loc[frame["D"].notna()]
+    return {
+        "schema": "etf_divergence_v1",
+        "index": "sh000300",
+        "window": WINDOW,
+        "tail": TAIL,
+        "rows": [
+            [day, round(row.F, 6), round(row.R, 6), round(row.D, 4), None if np.isnan(row.pD) else round(row.pD, 4)]
+            for day, row in zip(keep.index, keep.itertuples(), strict=True)
+        ],
+    }
+
+
 def evaluate(frame: pd.DataFrame) -> dict:
     close = frame["close"].to_numpy(float)
     valid = frame["pD"].shift(1).notna().to_numpy().copy()
