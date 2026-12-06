@@ -2511,6 +2511,23 @@ def test_index_condition_checklist_replay_hides_later_statistics(page: Page) -> 
 
 
 @pytest.mark.e2e
+def test_index_replay_price_position_and_ticker_note(page: Page) -> None:
+    page.goto(f"{BASE_URL}/index.html?code=sh000001&asof=2015-06-12")
+    block = page.locator("#price-position")
+    expect(block).to_be_visible()
+    block.locator("summary").click()
+    expect(block.locator(".pp-now")).to_contain_text("收盘")
+    text = block.inner_text()
+    assert "2015-06-12" in text and "2026" not in text
+    for word in ("R1", "没有通过", "买入", "卖出", "止损", "止盈", "支撑", "压力"):
+        assert word not in text
+    expect(page.locator("#tk-replay-k")).to_have_text("下面是最新行情，不是 2015-06-12 的")
+    page.goto(f"{BASE_URL}/index.html?code=sh000001")
+    expect(page.locator("#price-position")).to_be_visible()
+    expect(page.locator("#tk-replay-k")).to_be_hidden()
+
+
+@pytest.mark.e2e
 def test_chart_stock_replay_shows_later_outcomes_separately_from_the_cutoff_view(page: Page) -> None:
     bars = json.loads(
         (Path(__file__).resolve().parents[2] / "frontend/tests/fixtures/stock_601838_market.json").read_text(encoding="utf-8")
