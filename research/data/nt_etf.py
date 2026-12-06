@@ -12,7 +12,7 @@ from statistics import median
 import pandas as pd
 import requests
 
-from . import nt_futures, nt_margin, nt_options, nt_theme
+from . import etf_minute, nt_futures, nt_margin, nt_options, nt_theme
 from .sources import UA, rate_limit
 from .tencent_sina import tencent_raw
 
@@ -690,6 +690,10 @@ def main(argv=None):
     parser.add_argument("--backfill-start")
     args = parser.parse_args(argv)
     data = fetch(args.date, args.previous, args.backfill_start)
+    previous = _load_previous(args.previous) or {}
+    data["minute"] = etf_minute.update(data["universe"], data["asof"], previous.get("minute"))
+    data["sources"]["minute"] = {"ok": data["minute"]["asof"] == data["asof"] and not data["minute"]["error"],
+                                 "latest_day": data["minute"]["asof"], "error": data["minute"].pop("error")}
     try:
         from research.eval import etf_divergence
         frame = tencent_raw("sh000300", start="2019-12-01", end=data["asof"])
@@ -698,7 +702,7 @@ def main(argv=None):
         data["divergence"] = etf_divergence.published(history, data, close)
         data["sources"]["divergence"] = {"ok": True, "error": None}
     except Exception as exc:
-        data["divergence"] = (_load_previous(args.previous) or {}).get("divergence")
+        data["divergence"] = previous.get("divergence")
         data["sources"]["divergence"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
     write_snapshot(data, args.out)
     print(json.dumps({"asof":data["asof"],"sources":data["sources"],"totals":data["totals"]},ensure_ascii=False,indent=2))
