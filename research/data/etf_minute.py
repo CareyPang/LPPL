@@ -12,7 +12,7 @@ import requests
 from .sources import UA
 
 URL = "https://web.ifzq.gtimg.cn/appstock/app/day/query"
-KEEP = 60
+KEEP = 61  # 最新一天加上它之前的 60 天
 ROUNDING_YUAN = 1000.0  # 源头累计额偶尔倒退几元，按 0 计；更大的倒退视为坏数据
 MINUTES = [f"{h:02d}{m:02d}" for h, m in [(9, m) for m in range(30, 60)] + [(10, m) for m in range(60)]
            + [(11, m) for m in range(31)] + [(13, m) for m in range(60)] + [(14, m) for m in range(60)] + [(15, 0)]]

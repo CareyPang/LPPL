@@ -45,7 +45,7 @@ def test_update_keeps_previous_archive_when_any_etf_fails():
 def test_update_keeps_only_the_latest_days():
     previous = {"days": {f"2026-{m:02d}-{d:02d}": [1.0] * 242 for m in (1, 2, 3) for d in range(1, 29)}}
     doc = M.update([], "2026-12-04", previous)
-    assert len(doc["days"]) == M.KEEP and min(doc["days"]) == "2026-01-25"
+    assert len(doc["days"]) == M.KEEP and min(doc["days"]) == "2026-01-24"
 
 
 def test_parse_tolerates_rounding_but_drops_real_decreases():
