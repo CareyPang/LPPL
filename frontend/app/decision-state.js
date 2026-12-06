@@ -120,7 +120,7 @@
     // 所以“显示为 0.30 且记 0”也是没过门槛，这时不写具体数字。
     if (valuation != null && Number(valuation.toFixed(2)) <= VALUATION_MIN) {
       var shown = valuation.toFixed(2);
-      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛',
+      return { id: 'valuation_gate', label: '估值未达门槛', short: '估值未达门槛', plain: '估值还不够便宜，不评分',
         detail: (Number(shown) < VALUATION_MIN ? '估值项 ' + shown + '（门槛 ' + VALUATION_MIN.toFixed(2) + '）'
           : '估值项略低于门槛 ' + VALUATION_MIN.toFixed(2)) +
           (clearing == null ? '' : ' · 回撤项 ' + clearing.toFixed(2)) + '。估值项低于门槛时底分不计。' };
@@ -130,11 +130,11 @@
       // 否则 phase=top 只可能来自回撤不到 12%。不用四舍五入后的 dd_52w 判断。
       var w6 = record.w && record.w['6-12m'];
       if (Array.isArray(w6) && w6.length === 2 && w6[0]) {
-        return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分',
+        return { id: 'top_interval', label: '有顶部区间，不评分', short: '不评分', plain: '当周有顶部区间，不评分',
           detail: '当周有 6–12 月顶部区间，不进入底分评分。' };
       }
       var dd = number(record.dd_52w);
-      return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落',
+      return { id: 'not_in_pullback', label: '未回落，不评分', short: '未回落', plain: '离高点还不远，没有进入回落，不评分',
         detail: (dd == null ? '' : '距 52 周高点 ' + (dd * 100).toFixed(1) + '%，') + '回撤未达 12%，不进入底分评分。' };
     }
     return null;
@@ -390,7 +390,7 @@
     }
     // 先讲顶部，再讲底部：没有顶部区间时标题写顶部状态，底分情况放在说明里。
     if (bottom.score < 60) return result('neutral', 'gray', top.label,
-      '顶部：' + top.detail + ' 底部：' + (bottom.gate ? bottom.gate.label + '。' + bottom.gate.detail : '底分低于 60 分，估值或回撤深度未达到门槛。'),
+      '顶部：' + top.detail + ' 底部：' + (bottom.gate ? bottom.gate.plain + '。' : '底分低于 60 分，估值或回撤深度未达到门槛。'),
       '跟踪下一期结果是否出现顶部聚类；底部看底分是否达到 60 分。');
     return result('bottom_probe', 'green', '底部条件满足',
       // 回放某个历史截止日时不引用之后才有的检验结果。

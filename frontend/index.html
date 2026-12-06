@@ -173,6 +173,8 @@ a { color: var(--ink-2); text-decoration: none; }
 .tl .ib { width: 36px; height: 36px; }
 
 /* ---------- 右侧结论栏 ---------- */
+.side-lead, .side-rest { display: contents; }
+.blk-stance:not(:has(> :not([hidden]))) { display: none; }
 .side { grid-area: side; border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-width: 0; }
 .blk { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); min-width: 0; }
 .blk-k { margin: 0 0 var(--s2); font: 500 11px/1 var(--f-u); letter-spacing: 0.1em; color: var(--ink-3); }
@@ -357,8 +359,13 @@ footer p { margin: 0; max-width: 110ch; }
   .ib { width: 44px; height: 44px; }
   .chart { height: 420px; }
   .chead { flex-wrap: wrap; }
-  .side { display: flex; }
+  /* 手机上先看结论：收盘和结论排在图表上面，其余板块留在图表下面 */
+  .app { grid-template-areas: "head" "lead" "tool" "chart" "tl" "side" "bottom"; }
+  .side { display: contents; }
   .side .blk { border-right: 0; }
+  .side-lead, .side-rest { display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
+  .side-lead { grid-area: lead; border-bottom: 1px solid var(--line); }
+  .side-rest { grid-area: side; border-top: 1px solid var(--line); }
   .kv li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-items: start; }
   .kv .k { white-space: normal; }
   .kv .v { width: 100%; text-align: left; }
@@ -470,6 +477,7 @@ footer p { margin: 0; max-width: 110ch; }
   </div>
 
   <aside class="side" aria-label="结论与操作计划" data-ai-context="结论与顶部聚类">
+    <div class="side-lead">
     <section class="blk">
       <p class="blk-k">收盘</p>
       <div class="od-row" style="--od-gap:12px;align-items:baseline">
@@ -482,6 +490,10 @@ footer p { margin: 0; max-width: 110ch; }
       <p class="blk-k">结论</p>
       <h2 class="vh" id="vh">—</h2>
       <p class="vs" id="vs"></p>
+    </section>
+    </div>
+    <div class="side-rest">
+    <section class="blk blk-stance">
       <section id="stock-conclusion" class="stock-conclusion index-stance" aria-label="空仓与持有各看什么" hidden></section>
       <section id="condition-checklist" class="condition-checklist" aria-label="条件清单" hidden></section>
     </section>
@@ -525,6 +537,7 @@ footer p { margin: 0; max-width: 110ch; }
     <section class="blk">
       <p class="note" id="note"></p>
     </section>
+    </div>
   </aside>
 
   <section class="bottom" aria-label="回放与参数" data-ai-context="回放与参数">
@@ -1675,6 +1688,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
           (lightGlyph[d.light] || '⚪') + ' ' + (d.id === 'omori' ? '冲击与止跌检查' : d.name),
           (d.value_text ? d.value_text + ' — ' : '') + (d.plain_text || ''),
         ]) : [['当前状态', view.cooling.detail], ['下一步', view.conclusion.next]];
+    // 已发布的规则原文里的术语换成白话，数字不动
+    const plainRule = (text) => String(text || '').replace(/置信度均\s*<\s*/g, '占比都低于 ').replace(/连续\s*(\d+)\s*个\s*as-of/g, '连续 $1 个截止日');
     const currentWindows = (view.top.windows || []).concat(view.top.otherWindows || []);
     const P = [
       {
@@ -1682,8 +1697,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
         lead: view.top.label + '。' + view.top.detail,
         rows: [
           ['当前有效区间', currentWindows.length ? currentWindows.map((w) => (SCN[w.scale] || w.scale || '') + ' ' + w.q20_date + ' — ' + w.q80_date).join(' / ') : '尚未形成当前有效区间'],
-          ['失效条件', (t.invalidation || {}).rule || '有效跌破结构或置信度归零'],
-          ['历史回测对照', '可在 FCO 回测页查看历次首次预警与事后顶'],
+          ['什么情况下区间作废', plainRule((t.invalidation || {}).rule) || '有效跌破结构，或占比归零'],
+          ['历史对照', '历次首次预警和事后确认的顶部，见“回测”页'],
         ],
       },
       {

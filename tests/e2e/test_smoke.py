@@ -808,6 +808,30 @@ def test_us_stock_first_screen_shows_conclusion_after_static_load(page: Page) ->
 
 
 @pytest.mark.e2e
+def test_index_phone_shows_conclusion_above_chart_in_plain_words(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE_URL}/index.html?code=sh000001")
+    expect(page.locator("#vh")).not_to_have_text("—")
+    tops = page.evaluate(
+        """() => Object.fromEntries(['vh', 'px', 'chartwrap', 'price-position']
+          .map((id) => [id, document.getElementById(id).getBoundingClientRect().top + scrollY]))"""
+    )
+    assert tops["px"] < tops["vh"] < tops["chartwrap"] < tops["price-position"]
+    assert tops["chartwrap"] < 844
+    expect(page.locator(".side-rest #stock-conclusion")).to_be_visible()
+    side = page.locator(".side-lead, .side-rest")
+    expect(side.first).not_to_contain_text(re.compile("估值项|回撤项"))
+    expect(page.locator(".side-rest")).not_to_contain_text(re.compile("as-of|FCO 回测页"))
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    page.set_viewport_size({"width": 1280, "height": 850})
+    wide = page.evaluate(
+        """() => ['vh', 'chartwrap'].map((id) => document.getElementById(id).getBoundingClientRect().left)"""
+    )
+    assert wide[0] > wide[1]
+
+
+@pytest.mark.e2e
 def test_overflow_2_stock_catalog(page: Page) -> None:
     assert_page_has_no_overflow(page, "stock.html")
 
