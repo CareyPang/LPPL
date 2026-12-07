@@ -239,7 +239,7 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
         return sorted(rows, key=lambda r: (-r["count"], -r["share_pct"], r["concept"]))[:CONCEPT_RANK]
 
     n_stocks = int(bars.loc[bars["date"] == asof, "code"].nunique())
-    n_scanned = int(bars["code"].nunique())  # 名单含当天停牌的股票，对照占比的分母也要含
+    traded = set(bars.loc[bars["date"] == asof, "code"])
     history: list[dict[str, Any]] = []
     concept_rows: list[dict[str, Any]] = []
     if flags:
@@ -290,8 +290,11 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
             "bottom": by_concept(bottoms),
             # 全市场同一口径的占比，用来对照某个概念是不是比平常多
             "market_pct": {
-                side: round(len({e["code"] for e in items if e["status"] != "void"}) / max(n_scanned, 1) * 100, 1)
-                for side, items in (("top", tops), ("bottom", bottoms))
+                side: round(len(live) / max(len(traded | live), 1) * 100, 1)
+                for side, live in (
+                    # 名单里含当天停牌的股票，分母把它们补上；已退市的不算
+                    (side, {e["code"] for e in items if e["status"] != "void"}) for side, items in (("top", tops), ("bottom", bottoms))
+                )
             },
             "today": [r for r in concept_rows if r["date"] == asof and r["new_high"] >= IND_WATCH * r["n"]][:CONCEPT_RANK],
             "history": [r for r in concept_rows if r["date"] != asof and r["new_high"] >= IND_ALERT * r["n"]][:60],
