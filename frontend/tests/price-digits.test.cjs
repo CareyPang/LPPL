@@ -39,15 +39,31 @@ test('alert rows open the list of stocks at new highs; concept boards are a date
   assert.equal(V.namesHtml({ new_high: 2 }), '');
   assert.match(V.historyHtml({ alert_history: [row] }), /<th>名单<\/th>[\s\S]*创新高的 3 只/);
   const html = V.conceptHtml({ concepts: { snapshot: '2026-12-07',
-    today: [{ concept: '光模块', n: 139, new_high: 0, share_pct: 0 }],
+    today: [{ concept: '光模块', n: 139, new_high: 50, share_pct: 36 }],
     history: [{ date: '2026-07-01', concept: '存储芯片', n: 204, new_high: 88, share_pct: 43.1, pattern_tops: 22, high_names: ['丙'] }] } });
   assert.match(html, /2026-12-07 的成分名单/);
-  assert.match(html, /光模块 139 只里 0 只（0\.0%）/);
+  assert.match(html, /光模块 139 只里 50 只（36\.0%）/);
   assert.match(html, /不是当时的名单，也没有做过回测，只作记录，不报警/);
   assert.match(html, /存储芯片<\/td><td class="r">204/);
   assert.doesNotMatch(html, /digits-alert/);
   assert.doesNotMatch(html, BANNED);
   assert.equal(V.conceptHtml({}), '');
+});
+
+test('concept boards are ranked by how many members are on the list, with the market share as reference', () => {
+  const concepts = { snapshot: '2026-12-07', boards: 408, market_pct: { top: 1.1, bottom: 8.0 },
+    top: [{ concept: '人工智能', count: 7, today: 2, n: 733, share_pct: 1.0, names: ['甲', '乙', '丙', '丁', '戊', '己', '庚'] }],
+    bottom: [{ concept: '锂电池概念', count: 42, today: 0, n: 419, share_pct: 10.0, names: ['辛'] }] };
+  const top = V.conceptRankHtml({ concepts }, 'top');
+  assert.match(top, /对子顶最多的概念板块<\/strong>（408 个概念按名单上的只数排名，不含已被突破的；成分是 2026-12-07 的名单）/);
+  assert.match(top, /全部股票里这个占比是 1\.1%/);
+  assert.match(top, /<td>人工智能<\/td><td class="r m">7<\/td><td class="r m">2<\/td><td class="r m">733<\/td><td class="r m">1\.0%<\/td><td>甲、乙、丙、丁、戊、己 等<\/td>/);
+  assert.match(top, /不是当时的名单，没有做过回测，只作记录，不报警/);
+  assert.match(V.conceptRankHtml({ concepts }, 'bottom'), /对子底最多的概念板块[\s\S]*不含已跌破的[\s\S]*锂电池概念/);
+  assert.match(V.panelHtml({ asof: '2026-12-07', params: { top: {}, bottom: {} }, evidence: {}, concepts }, 'top', 'watch'), /对子顶最多的概念板块/);
+  assert.equal(V.conceptRankHtml({}, 'top'), '');
+  assert.doesNotMatch(top, /digits-alert/);
+  assert.doesNotMatch(top, BANNED);
 });
 
 test('no alert day says so instead of showing an empty box', () => {

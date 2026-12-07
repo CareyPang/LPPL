@@ -34,6 +34,7 @@ IND_HISTORY = ROOT / "data" / "market" / "sw_industry_history.csv"
 IND_CODES = ROOT / "data" / "market" / "sw_industry_codes.csv"
 CONCEPTS = ROOT / "data" / "market" / "concept_members.csv"
 NAMES_MAX = 80
+CONCEPT_RANK = 20
 BAR_COLS = ["date", "market", "code", "name", "prev_close", "high", "low", "close", "volume"]
 EVIDENCE = {
     "sample": "2015-01 至 2025-09 全部沪深 A 股；超额 = 之后 20 个交易日涨跌减同期全市场等权平均；"
@@ -219,6 +220,25 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
         ]
         return sorted(rows, key=lambda r: -r["count"])[:20]
 
+    def by_concept(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """各概念里有几只股票在名单上，按只数排名；成分是快照日的名单。"""
+        live = [e for e in items if e["status"] != "void"]
+        if not live or concepts is None or concepts.empty:
+            return []
+        size = concepts.groupby("concept")["code"].nunique()
+        frame = pd.DataFrame(live)[["code", "name", "date"]].merge(concepts[["concept", "code"]], on="code")
+        rows = []
+        for concept, sub in frame.groupby("concept"):
+            stocks = sub.drop_duplicates("code")
+            rows.append({
+                "concept": concept, "count": int(len(stocks)), "n": int(size[concept]),
+                "share_pct": round(float(len(stocks) / size[concept] * 100), 1),
+                "today": int(stocks.loc[stocks["date"] == asof, "code"].nunique()),
+                "names": stocks["name"].tolist()[:12],
+            })
+        return sorted(rows, key=lambda r: (-r["count"], -r["share_pct"], r["concept"]))[:CONCEPT_RANK]
+
+    n_stocks = int(bars.loc[bars["date"] == asof, "code"].nunique())
     history: list[dict[str, Any]] = []
     concept_rows: list[dict[str, Any]] = []
     if flags:
@@ -252,7 +272,7 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
         "schema": SCHEMA,
         "asof": asof,
         "source": {"provider": "通达信盘后数据 · 申万行业分类", "days": len(days), "first_day": days[0],
-                   "stocks": int(bars.loc[bars["date"] == asof, "code"].nunique())},
+                   "stocks": n_stocks},
         "params": {"window": WINDOW, "cci": CCI_N, "top": TOP, "bottom": BOTTOM,
                    "industry": {"window": IND_WINDOW, "min_members": IND_MIN, "alert": IND_ALERT, "watch": IND_WATCH},
                    "list_days": LIST_DAYS},
@@ -264,8 +284,16 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
         "alert_history": [r for r in history if r["date"] != asof][:120],
         "concepts": {
             "snapshot": None if concepts is None or concepts.empty else str(concepts["snapshot"].max()),
-            "today": [r for r in concept_rows if r["date"] == asof],
-            "history": [r for r in concept_rows if r["date"] != asof and r["share_pct"] >= IND_WATCH * 100][:60],
+            "boards": 0 if concepts is None or concepts.empty else int(concepts["concept"].nunique()),
+            "top": by_concept(tops),
+            "bottom": by_concept(bottoms),
+            # 全市场同一口径的占比，用来对照某个概念是不是比平常多
+            "market_pct": {
+                side: round(len({e["code"] for e in items if e["status"] != "void"}) / max(n_stocks, 1) * 100, 1)
+                for side, items in (("top", tops), ("bottom", bottoms))
+            },
+            "today": [r for r in concept_rows if r["date"] == asof and r["share_pct"] >= IND_WATCH * 100][:CONCEPT_RANK],
+            "history": [r for r in concept_rows if r["date"] != asof and r["share_pct"] >= IND_ALERT * 100][:60],
         },
     }
 
@@ -344,8 +372,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asof", required=True)
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--out", type=Path, default=Path("out/digits/digits_latest.json"))
+    parser.add_argument("--concepts", type=Path, default=CONCEPTS, help="概念成分名单；文件不存在时用仓库里的名单")
     args = parser.parse_args(argv)
-    result = scan(collect(args.asof, args.cache_dir), load_industry(), load_concepts())
+    result = scan(collect(args.asof, args.cache_dir), load_industry(), load_concepts(args.concepts if args.concepts.is_file() else CONCEPTS))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{args.out}: {result['asof']} tops={len(result['tops'])} bottoms={len(result['bottoms'])} "

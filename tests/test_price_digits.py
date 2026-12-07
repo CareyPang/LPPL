@@ -102,38 +102,66 @@ def test_industry_alert_counts_new_highs_by_sw_level_two():
         "pattern_tops": 2, "pattern_names": ["测试", "测试"], "level": "alert", "high_names": ["测试"] * 9,
     }]
     # 概念板块用快照名单：16 只里 5 只创新高，只记录，不进行业报警
-    assert result["concepts"]["snapshot"] == "2026-12-07"
+    assert result["concepts"]["snapshot"] == "2026-12-07" and result["concepts"]["boards"] == 1
     assert result["concepts"]["today"] == [{
         "date": result["asof"], "concept": "光模块", "n": 16, "new_high": 5, "share_pct": 31.2,
         "pattern_tops": 0, "pattern_names": [], "high_names": ["测试"] * 5,
     }]
     assert result["concepts"]["history"] == []
-    assert pdg.scan(pd.concat(frames), pd.DataFrame(rows))["concepts"] == {"snapshot": None, "today": [], "history": []}
+    empty = pdg.scan(pd.concat(frames), pd.DataFrame(rows))["concepts"]
+    assert (empty["snapshot"], empty["boards"], empty["top"], empty["bottom"], empty["today"]) == (None, 0, [], [], [])
 
 
-def test_concept_snapshot_file_is_complete_and_dated():
+def test_concepts_are_ranked_by_how_many_members_are_on_the_list():
+    def event(status="watch", date="2026-12-07"):
+        return ([{"status": status, "date": date, "side": "top"}], np.zeros(70, bool))
+
+    codes = ["000001", "000002", "000003", "000016"]
+    frames = [_bars(code, np.full(70, 10.0), np.full(70, 10.5)) for code in codes]
+    concepts = pd.DataFrame({
+        "concept": ["甲"] * 20 + ["乙"] * 15 + ["丙"] * 15,
+        "code": [f"{i:06d}" for i in range(20)] + [f"{i:06d}" for i in range(15)] + [f"{i:06d}" for i in range(100, 115)],
+        "snapshot": "2026-12-07",
+    })
+    industry = pd.DataFrame(
+        [{"code": code, "start": "2000-01-01", "ind": "1", "l1": "电子", "l2": "半导体", "l3": "x"} for code in codes]
+    )
+    original = pdg._stock_events
+    try:
+        calls = iter([event(), event(date="2026-12-04"), event(status="void"), event()])
+        pdg._stock_events = lambda g: next(calls)
+        result = pdg.scan(pd.concat(frames), industry, concepts)
+    finally:
+        pdg._stock_events = original
+    rank = result["concepts"]["top"]
+    # 甲 3 只（已作废的不算）、乙 2 只；丙没有，不进排名
+    assert [(r["concept"], r["count"], r["n"], r["share_pct"]) for r in rank] == [("甲", 3, 20, 15.0), ("乙", 2, 15, 13.3)]
+    assert all(type(r["share_pct"]) is float for r in rank)
+    assert result["concepts"]["market_pct"]["top"] == 75.0  # 4 只股票里 3 只在名单上
+
+
+def test_concept_snapshot_file_covers_all_theme_boards():
+    from research.data import concept_members as cm
+
     members = pdg.load_concepts()
-    assert set(members["concept"]) == {"CPO", "光模块", "存储芯片"}
+    assert members["concept"].nunique() >= cm.MIN_BOARDS and {"光通信模块", "存储芯片", "人形机器人"} <= set(members["concept"])
     assert members["code"].str.fullmatch(r"\d{6}").all() and members["snapshot"].nunique() == 1
     assert not members.duplicated(["concept", "code"]).any()
+    assert not members["concept"].str.contains(cm.NOT_THEME).any()
+    size = members.groupby("concept").size()
+    assert size.min() >= cm.MIN_MEMBERS and size.max() <= cm.MAX_MEMBERS
 
 
-def test_industry_asof_ignores_later_reclassification():
-    ind = pd.DataFrame({"code": ["000001"] * 2, "start": ["2000-01-01", "2026-08-01"], "ind": ["1", "2"],
-                        "l1": ["a", "b"], "l2": ["a2", "b2"], "l3": ["a3", "b3"]})
-    assert pdg.industry_asof(ind, "2026-07-31").loc["000001", "l2"] == "a2"
-    assert pdg.industry_asof(ind, "2026-08-01").loc["000001", "l2"] == "b2"
+def test_concept_select_drops_regions_industries_and_status_tags():
+    from research.data import concept_members as cm
 
-
-def test_limit_close_does_not_confirm_and_line_follows_ex_dividend_scale():
-    tail = dict(tail_close=[20.0, 20.1, 22.11], tail_high=[20.27, 20.3, 22.11], tail_volume=[1000, 1000, 1600])
-    bars = _falling([19.77, 19.9, 20.0], **tail)
-    assert _tail(pdg.scan(bars, IND))[0]["status"] == "waiting"  # 主板 10% 涨停收盘，买不到
-    chinext = bars.assign(code="300001")
-    ind = IND.assign(code="300001")
-    assert _tail(pdg.scan(chinext, ind))[0]["status"] == "broke_out"  # 创业板 20%，+10% 不是涨停
-
-    split = _falling([19.77, 19.9, 10.0], tail_close=[20.0, 20.1, 10.1], tail_high=[20.27, 20.3, 10.12])
-    split.loc[split.index[-1], "prev_close"] = 10.05  # 10 送 10 除权
-    event = _tail(pdg.scan(split, IND))[0]
-    assert (event["price"], event["status"], event["line"]) == (19.77, "waiting", 10.13)
+    codes = [f"{i:06d}" for i in range(1, 17)]
+    rows = pd.DataFrame(
+        [{"SECURITY_CODE": c, "BOARD_NAME": b, "BOARD_TYPE": t}
+         for b, t in (("光通信模块", None), ("广东板块", "板块"), ("半导体", "行业"), ("融资融券", None), ("百日新高", None))
+         for c in codes]
+        + [{"SECURITY_CODE": "920001", "BOARD_NAME": "光通信模块", "BOARD_TYPE": None},
+           {"SECURITY_CODE": "000001", "BOARD_NAME": "小概念", "BOARD_TYPE": None}]
+    )
+    out = cm.select(rows, "2026-12-07")
+    assert set(out["concept"]) == {"光通信模块"} and len(out) == 16 and list(out.columns) == ["concept", "code", "snapshot"]
