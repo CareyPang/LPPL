@@ -43,7 +43,8 @@ def test_top_event_confirms_on_heavy_close_below_bar_low_and_measures_excess():
     summary = bt.summarize(ev)
     assert summary["top_warn"]["pattern"]["2015-2018"]["n"] == 1
     assert summary["top_warn"]["plain"]["2015-2018"]["n"] == 0
-    assert len(summary["bottom_grid"]) == 3 * 2 * 4 * 3
+    assert len(summary["bottom_grid"]) == 3 * 2 * 4 * 3 * 2
+    assert {r["kind"] for r in summary["bottom_grid"]} == {"pattern", "plain"}
 
 
 def test_new_high_after_the_bar_cancels_the_confirmation():
@@ -68,4 +69,8 @@ def test_industry_days_use_membership_at_the_time():
     days = bt.industry_days(panel, industry)
     day = days[days["date"] == panel["date"].unique()[100]].iloc[0]
     assert (day["l2"], day["n"], day["k"], day["share"]) == ("旧", 16, 8, 0.5)
+    extra = _stock("999999", np.full(130, 10.5), np.full(130, 9.5), np.r_[np.full(110, 10.0), np.full(20, 27.0)], np.full(130, 1.0))
+    with_unclassified = bt.industry_days(pd.concat([panel, extra]), industry)
+    row = with_unclassified[with_unclassified["date"] == panel["date"].unique()[100]].iloc[0]
+    assert row["n"] == 16 and row["x"] == pytest.approx(-0.1)  # 没有行业归属的股票仍计入全市场平均
     assert set(days["l2"]) == {"旧"}  # 之后才生效的归属不往前用；最后 20 日没有后续涨跌，不进样本

@@ -137,9 +137,9 @@ def industry_days(panel: pd.DataFrame, industry: pd.DataFrame) -> pd.DataFrame:
     d["top"] = d["ah"] > by["ah"].transform(lambda s: s.shift(1).rolling(IND_WINDOW, min_periods=IND_WINDOW).max())
     d["f20"] = by["ac"].shift(-HOLD) / d["ac"] - 1
     d = d[d["date"] >= START].sort_values("date")
+    market = d.groupby("date")["f20"].mean().rename("market")  # 全市场，含没有行业归属的股票
     hist = industry.assign(_d=pd.to_datetime(industry["start"]))[["code", "_d", "l2"]].sort_values("_d")
     d = pd.merge_asof(d.assign(_d=pd.to_datetime(d["date"])), hist, on="_d", by="code").dropna(subset=["l2"])
-    market = d.groupby("date")["f20"].mean().rename("market")
     g = d.groupby(["date", "l2"]).agg(n=("code", "size"), k=("top", "sum"), f=("f20", "mean")).reset_index().join(market, on="date")
     g = g[g["n"] >= IND_MIN].dropna(subset=["f"])
     g["share"], g["x"], g["period"] = g["k"] / g["n"], g["f"] - g["market"], period(g["date"])
@@ -169,9 +169,10 @@ def summarize(ev: pd.DataFrame, ind: pd.DataFrame | None = None) -> dict:
             part = bottom[(bottom["window"] >= w) & (bottom["nine"] | (not nine))]
             for vk in VOLS:
                 for wait in WAITS:
-                    row = {"window": w, "nine": nine, "vol": vk, "wait": wait}
-                    row.update({p: _cell(part.loc[part["period"] == p, f"x_{vk}_{wait}"])["excess_pct"] for p in names})
-                    grid.append(row)
+                    for kind, rows in (("pattern", part[part["pattern"]]), ("plain", part[~part["pattern"]])):
+                        row = {"kind": kind, "window": w, "nine": nine, "vol": vk, "wait": wait}
+                        row.update({p: _cell(rows.loc[rows["period"] == p, f"x_{vk}_{wait}"])["excess_pct"] for p in names})
+                        grid.append(row)
     result["bottom_grid"] = grid
     if ind is not None:
         result["industry"] = {
