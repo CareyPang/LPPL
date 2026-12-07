@@ -1,0 +1,320 @@
+"""盘口数字：对子顶 / 对子底每日扫描与行业集体新高提示。
+
+口径和回测结果见 docs/price_digits_v1.md。数字形态本身在回测里没有带来差别，
+这里输出的是盘面记录；有回测支持的只有“高位放量跌破”和“行业集体新高”两项。
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from research.data import breadth
+
+SCHEMA = "price_digits_v1"
+TYPES = ("", "豹子", "AABB", "ABAB", "拖拉机", "对子")
+WINDOW = 120  # 极值窗口：此前 120 个交易日
+CCI_N = 14
+TOP = {"wait": 5, "vol": 2.0}  # 顶：5 日内放量收盘跌破该 K 线最低价
+BOTTOM = {"wait": 10, "vol": 1.5}  # 底：10 日内放量收盘突破该 K 线最高价
+IND_WINDOW, IND_MIN, IND_ALERT, IND_WATCH = 60, 15, 0.40, 0.30
+LIST_DAYS = {"top": 10, "bottom": 20}
+VOID_DAYS = 10
+KEEP_DAYS, BACKFILL = 260, 200
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CACHE = ROOT / "data" / "cache" / "digits"
+IND_HISTORY = ROOT / "data" / "market" / "sw_industry_history.csv"
+IND_CODES = ROOT / "data" / "market" / "sw_industry_codes.csv"
+BAR_COLS = ["date", "market", "code", "name", "prev_close", "high", "low", "close", "volume"]
+EVIDENCE = {
+    "sample": "2015-01 至 2025-09 全部沪深 A 股；超额 = 之后 20 个交易日涨跌减同期全市场等权平均；"
+    "标准在 2015–2018 年选定，2019–2021、2022–2025 两段只验证",
+    "digits": "五种数字形态与普通数字的结果没有稳定差别，顶、底两侧都是如此",
+    "bottom": "区间新低 + CCI 超卖 + 放量突破：36 套标准的超额在 −1.5% 到 +0.5% 之间，三段方向不一致，未跑赢市场",
+    "top_warn": "120 日新高 + CCI 超买 + 5 日内 2 倍量收盘跌破该 K 线最低价：之后 20 日超额 "
+    "−5.6% / −2.5% / −3.5%（三段），约三分之二跑输市场",
+    "industry": "申万二级行业当天创 60 日新高的股票占比 ≥ 40%：之后 20 日行业超额 −1.4% / −1.7% / −1.1%（三段）",
+}
+
+
+def classify(cents: int) -> str:
+    """按最高价或最低价（分）判断形态；小数为 00 不算。"""
+    whole, dec = divmod(int(cents), 100)
+    if dec == 0 or whole < 1:
+        return ""
+    a, b, unit = dec // 10, dec % 10, whole % 10
+    if a == b == unit:
+        return "豹子"
+    if whole >= 10 and a == b and (whole // 10) % 10 == unit:
+        return "AABB"
+    if whole >= 10 and whole % 100 == dec:
+        return "ABAB"
+    if a == unit + 1 and b == a + 1:
+        return "拖拉机"
+    return "对子" if a == b else ""
+
+
+def _cents(prices: np.ndarray) -> np.ndarray:
+    return np.rint(np.asarray(prices, dtype=float) * 100).astype(np.int64)
+
+
+def _td_count(close: np.ndarray, down: bool) -> np.ndarray:
+    out = np.zeros(len(close), dtype=int)
+    for i in range(4, len(close)):
+        hit = close[i] < close[i - 4] if down else close[i] > close[i - 4]
+        out[i] = out[i - 1] + 1 if hit else 0
+    return out
+
+
+def _cci(high: np.ndarray, low: np.ndarray, close: np.ndarray) -> np.ndarray:
+    tp = pd.Series((high + low + close) / 3)
+    mean = tp.rolling(CCI_N).mean()
+    mad = tp.rolling(CCI_N).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True)
+    return ((tp - mean) / (0.015 * mad)).to_numpy()
+
+
+def load_industry(history: Path = IND_HISTORY, codes: Path = IND_CODES) -> pd.DataFrame:
+    hist = pd.read_csv(history, dtype={"code": str, "start": str, "ind": str})
+    names = pd.read_csv(codes, dtype={"ind": str})
+    return hist.merge(names, on="ind", how="left").sort_values(["code", "start"])
+
+
+def industry_asof(industry: pd.DataFrame, day: str) -> pd.DataFrame:
+    """每只股票在 day 当天的申万归属（只用计入日期不晚于 day 的记录）。"""
+    valid = industry.loc[industry["start"] <= day]
+    return valid.groupby("code").tail(1).set_index("code")[["l1", "l2", "l3"]]
+
+
+def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
+    n = len(g)
+    high, low, close, prev, vol = (
+        g[c].to_numpy(dtype=float) for c in ("high", "low", "close", "prev_close", "volume")
+    )
+    dates = g["date"].to_numpy()
+    ratio = np.ones(n)
+    ratio[1:] = prev[1:] / close[:-1]
+    factor = np.cumprod(ratio)  # 除权日前后的价格按前收盘折算后再比较
+    ah, al, ac = high / factor, low / factor, close / factor
+    s_high, s_low = pd.Series(ah), pd.Series(al)
+    new_high60 = (ah > s_high.shift(1).rolling(IND_WINDOW).max().to_numpy())
+    if n <= WINDOW:
+        return [], new_high60
+    cci = _cci(ah, al, ac)
+    vr = vol / pd.Series(vol).shift(1).rolling(5).mean().to_numpy()
+    code, name = str(g["code"].iloc[-1]), str(g["name"].iloc[-1])
+    limit = 0.05 if "ST" in name.upper() else 0.20 if code.startswith(("30", "688", "689")) else 0.10
+    limit_up = (close >= np.round(prev * (1 + limit), 2) - 0.005) & (close == high)
+    limit_dn = (close <= np.round(prev * (1 - limit), 2) + 0.005) & (close == low)
+    out: list[dict[str, Any]] = []
+    for side, a, raw, rule in (("top", ah, high, TOP), ("bottom", al, low, BOTTOM)):
+        series = s_high if side == "top" else s_low
+        if side == "top":
+            extreme = (a > series.shift(1).rolling(WINDOW).max().to_numpy()) & (cci > 100)
+        else:
+            extreme = (a < series.shift(1).rolling(WINDOW).min().to_numpy()) & (cci < -100)
+        idx = np.flatnonzero(extreme)
+        idx = idx[idx >= n - LIST_DAYS[side]]
+        if not len(idx):
+            continue
+        nine = _td_count(ac, side == "bottom")
+        for t in idx:
+            kind = classify(_cents(raw[t]))
+            if not kind:
+                continue
+            later = slice(t + 1, n)
+            if side == "top":
+                broken = np.flatnonzero(ah[later] > ah[t])
+                cross = (ac[later] < al[t]) & ~limit_dn[later]
+                line = low[t]
+            else:
+                broken = np.flatnonzero(al[later] < al[t])
+                cross = (ac[later] > ah[t]) & ~limit_up[later]
+                line = high[t]
+            dead = int(broken[0]) if len(broken) else None
+            hits = np.flatnonzero(cross & (vr[later] >= rule["vol"]))
+            hit = int(hits[0]) if len(hits) and hits[0] < rule["wait"] else None
+            if hit is not None and dead is not None and dead < hit:
+                hit = None
+            elapsed = int(n - 1 - t)
+            event = {
+                "date": str(dates[t]),
+                "price": round(float(raw[t]), 2),
+                "type": kind,
+                "nine": bool(nine[t] >= 9),
+                "line": round(float(line / factor[t] * factor[-1]), 2),  # 折算到最新价格口径，和最新收盘可比
+                "close": round(float(close[-1]), 2),
+                "from_price_pct": round(float(ac[-1] / a[t] - 1) * 100, 2),
+                "confirm_date": None,
+                "void_date": None,
+            }
+            if hit is not None:
+                event["confirm_date"] = str(dates[t + 1 + hit])
+            if dead is not None:
+                event["void_date"] = str(dates[t + 1 + dead])
+            if side == "top":
+                event["status"] = (
+                    "void" if dead is not None else "warn" if hit is not None
+                    else "waiting" if elapsed < rule["wait"] else "record"
+                )
+            else:
+                if dead is not None:
+                    event["status"] = "void"  # 最低价被跌破，这个底不算
+                elif hit is not None:
+                    j = t + 1 + hit
+                    event["status"] = "fell_back" if (ac[j + 1 :] < ah[t]).any() else "broke_out"
+                else:
+                    event["status"] = "waiting" if elapsed < rule["wait"] else "expired"
+            event["days_left"] = max(rule["wait"] - elapsed, 0) if event["status"] == "waiting" else None
+            event["side"] = side
+            out.append(event)
+    return out, new_high60
+
+
+def scan(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
+    """bars：最近若干交易日的全市场日线（未复权盘面价）；返回发布用的结构。"""
+    bars = bars.sort_values(["market", "code", "date"]).reset_index(drop=True)
+    days = sorted(bars["date"].unique())
+    asof = days[-1]
+    owner = industry_asof(industry, asof)
+    events: list[dict[str, Any]] = []
+    flags: list[pd.DataFrame] = []
+    for (_, code), g in bars.groupby(["market", "code"], sort=False):
+        found, new_high = _stock_events(g)
+        name = str(g["name"].iloc[-1])
+        ind = owner.loc[code] if code in owner.index else None
+        for event in found:
+            event.update(
+                code=code, name=name,
+                l1=None if ind is None else ind["l1"],
+                l2=None if ind is None else ind["l2"],
+                l3=None if ind is None or pd.isna(ind["l3"]) else ind["l3"],
+            )
+            events.append(event)
+        flags.append(pd.DataFrame({
+            "date": g["date"].to_numpy(), "code": code, "name": name,
+            "new_high": new_high, "pattern": [bool(classify(c)) for c in _cents(g["high"].to_numpy())],
+        }))
+    events.sort(key=lambda e: (e["date"], e["code"]), reverse=True)
+    recent = days[-min(VOID_DAYS, len(days))]  # 已跌破的底只保留最近 10 个交易日出现的
+    tops = [e for e in events if e["side"] == "top"]
+    bottoms = [e for e in events if e["side"] == "bottom" and (e["status"] != "void" or e["date"] >= recent)]
+
+    def by_industry(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        live = [e for e in items if e["status"] != "void" and e["l2"]]
+        if not live:
+            return []
+        frame = pd.DataFrame(live)
+        rows = [
+            {"l1": l1, "l2": l2, "count": int(len(sub)), "names": sub["name"].drop_duplicates().tolist()[:12]}
+            for (l1, l2), sub in frame.groupby(["l1", "l2"])
+        ]
+        return sorted(rows, key=lambda r: -r["count"])[:20]
+
+    history: list[dict[str, Any]] = []
+    if flags:
+        flag = pd.concat(flags, ignore_index=True)
+        flag = flag.loc[flag["date"] >= days[min(IND_WINDOW, len(days) - 1)]]
+        # 行业按每个交易日当时的归属，不用今天的归属回填
+        flag = pd.merge_asof(
+            flag.assign(_d=pd.to_datetime(flag["date"])).sort_values("_d"),
+            industry.assign(_d=pd.to_datetime(industry["start"])).sort_values("_d")[["_d", "code", "l1", "l2"]],
+            on="_d", by="code",
+        ).drop(columns="_d")
+        flag = flag.loc[flag["l2"].notna()]
+        flag["pat_high"] = flag["new_high"] & flag["pattern"]
+        grouped = flag.groupby(["date", "l1", "l2"]).agg(
+            n=("code", "size"), k=("new_high", "sum"), p=("pat_high", "sum")
+        ).reset_index()
+        grouped = grouped.loc[grouped["n"] >= IND_MIN]
+        grouped["share"] = grouped["k"] / grouped["n"]
+        for row in grouped.loc[grouped["share"] >= IND_WATCH].itertuples(index=False):
+            members = flag.loc[(flag["date"] == row.date) & (flag["l2"] == row.l2) & flag["pat_high"], "name"]
+            history.append({
+                "date": row.date, "l1": row.l1, "l2": row.l2, "n": int(row.n), "new_high": int(row.k),
+                "share_pct": round(float(row.share) * 100, 1), "pattern_tops": int(row.p),
+                "pattern_names": members.tolist()[:12], "level": "alert" if row.share >= IND_ALERT else "watch",
+            })
+        history.sort(key=lambda r: (r["date"], r["share_pct"]), reverse=True)
+    return {
+        "schema": SCHEMA,
+        "asof": asof,
+        "source": {"provider": "通达信盘后数据 · 申万行业分类", "days": len(days), "first_day": days[0],
+                   "stocks": int(bars.loc[bars["date"] == asof, "code"].nunique())},
+        "params": {"window": WINDOW, "cci": CCI_N, "top": TOP, "bottom": BOTTOM,
+                   "industry": {"window": IND_WINDOW, "min_members": IND_MIN, "alert": IND_ALERT, "watch": IND_WATCH},
+                   "list_days": LIST_DAYS},
+        "evidence": EVIDENCE,
+        "tops": tops,
+        "bottoms": bottoms,
+        "industries": {"top": by_industry(tops), "bottom": by_industry(bottoms)},
+        "alerts": [r for r in history if r["date"] == asof],
+        "alert_history": [r for r in history if r["date"] != asof][:120],
+    }
+
+
+def _stocks(records: pd.DataFrame) -> pd.DataFrame:
+    frame = breadth.filter_a_shares(records)
+    frame = frame.loc[frame["market"].isin(["sh", "sz"]) & frame["high"].gt(0) & frame["low"].gt(0)]
+    return frame[BAR_COLS]
+
+
+def _fetch(day: str, retries: int) -> pd.DataFrame:
+    error: Exception | None = None
+    for _ in range(retries):
+        try:
+            return _stocks(breadth.tdx_daily_package(day))
+        except Exception as exc:  # 当天的包未发布或下载失败
+            error = exc
+    raise RuntimeError(f"failed to fetch TDX package for {day}: {error}") from error
+
+
+def collect(asof: str, cache_dir: Path = DEFAULT_CACHE, workers: int = 3, retries: int = 3) -> pd.DataFrame:
+    cache_dir = Path(cache_dir)
+    path = cache_dir / "bars.parquet"
+    cached = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=BAR_COLS)
+    cached = cached.loc[cached["date"] <= asof]
+    calendar = [d.date().isoformat() for d in breadth._trading_dates(asof)]
+    if not calendar or calendar[-1] != asof:
+        raise RuntimeError(f"{asof} is not the latest closed trading date in the calendar")
+    wanted = calendar[-BACKFILL:] if cached.empty else [d for d in calendar if d > cached["date"].max()]
+    have = set(cached["date"].unique())
+    missing = [d for d in wanted if d not in have]
+    parts = [cached]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        parts += list(pool.map(lambda d: _fetch(d, retries), missing))
+    bars = pd.concat(parts, ignore_index=True).drop_duplicates(["date", "market", "code"], keep="last")
+    keep = sorted(bars["date"].unique())[-KEEP_DAYS:]
+    bars = bars.loc[bars["date"] >= keep[0]].sort_values(["date", "market", "code"]).reset_index(drop=True)
+    if bars["date"].max() != asof or bars["date"].nunique() <= WINDOW + CCI_N:
+        raise RuntimeError("daily bar cache is incomplete")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".parquet", delete=False) as stream:
+        temporary = stream.name
+    bars.to_parquet(temporary)
+    os.replace(temporary, path)
+    return bars
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--asof", required=True)
+    parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
+    parser.add_argument("--out", type=Path, default=Path("out/digits/digits_latest.json"))
+    args = parser.parse_args(argv)
+    result = scan(collect(args.asof, args.cache_dir), load_industry())
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{args.out}: {result['asof']} tops={len(result['tops'])} bottoms={len(result['bottoms'])} "
+          f"alerts={len(result['alerts'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

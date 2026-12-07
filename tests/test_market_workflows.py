@@ -432,3 +432,16 @@ def test_index_replay_workflow_accepts_dispatch_and_publishes_under_index_replay
     assert publish["if"] == "github.event_name != 'pull_request'"
     assert 'target="index/replay/${SYM}_${ASOF}.json"' in publish["run"]
     assert "git push origin HEAD:stock-results" in publish["run"]
+
+
+def test_price_digits_scan_keeps_previous_output_on_failure_and_publishes():
+    steps = _workflow("market_daily.yml")["jobs"]["collect"]["steps"]
+    digits = next(step for step in steps if step.get("id") == "digits")
+    publish = next(step for step in steps if step.get("name") == "Publish to stock-results")
+
+    assert digits["continue-on-error"] is True
+    assert "research.data.price_digits" in digits["run"]
+    assert "--cache-dir data/cache/digits" in digits["run"]
+    assert "steps.digits.outcome == 'success'" in publish["if"]
+    assert "cp out/digits/digits_latest.json market/digits_latest.json" in publish["run"]
+    assert "git add market/digits_latest.json" in publish["run"]
