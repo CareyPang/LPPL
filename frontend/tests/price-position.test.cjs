@@ -100,3 +100,17 @@ test('index view lists levels only and never applies the stock rules', () => {
   assert.match(html, /没有通过/);
   assert.doesNotMatch(PP.html(cut, { levelsOnly: true, historical: true }), /没有通过|检验/);
 });
+
+test('stance text names the nearest levels above and below the close and the rule conditions, without trade wording', () => {
+  const bars = flat(130);
+  bars[129] = { ...bars[129], high: 12.5, low: 11.5, close: 12 };
+  bars[125].high = 13; bars[100].low = 9;
+  const s = PP.stance(PP.view(bars));
+  assert.match(s.flat, /收盘 12\.00。\n上方最近的价位：10 日前高、20 日前高、60 日前高 13\.00（\+8\.3%）。\n下方最近的价位：/);
+  assert.match(s.flat, /R1 回踩的条件：收盘在 9\.90 至 /);
+  assert.match(s.flat, /R2 突破的条件：收盘首次高于 13\.00，当日不满足/);
+  assert.match(s.holding, /R3 反弹幅度：/);
+  assert.match(s.flat + s.holding, /都没有通过/);
+  assert.doesNotMatch(s.flat + s.holding, /买入|卖出|止损|止盈|加仓|减仓|概率/);
+  assert.equal(PP.stance(null), null);
+});

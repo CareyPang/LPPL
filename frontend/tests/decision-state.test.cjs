@@ -577,7 +577,7 @@ test('stock: stance lists each scale as window / computed-none / not computed an
   const flat = state.stance.flat.map((i) => i.text).join(' '), holding = state.stance.holding.map((i) => i.text).join(' ');
   assert.match(flat, /没有计算的：[^。]*1–3个月/);
   assert.match(flat, /算过没有的：[^。]*12–24个月/);
-  assert.match(flat, /冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）\n成交地量：通过（5\/20日量比 1\.06×）\n宽基ETF：未触发（5\/20日量比 0\.94× · 年内分位 56%）\n没有数据的项：股债性价比 /);
+  assert.match(flat, /看下跌有没有停：[^\n]*\n冲击与止跌检查：未通过（大阴线 3 次 · 波动比 1\.60×）。要通过：近 15 日大阴线少于 2 次[^\n]*\n成交地量：通过（5\/20日量比 1\.06×）\n宽基ETF：未触发（5\/20日量比 0\.94× · 年内分位 56%）\n没有数据的项：股债性价比 /);
   assert.match(holding, /离近一年最高收盘 −31\.3%，高点在 101 个交易日前/);
   assert.doesNotMatch(flat + holding, /买入|卖出|止损|止盈|加仓|减仓/);
   assert.equal(state.stance.flat[2].link, 'price-position');

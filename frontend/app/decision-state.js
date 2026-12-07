@@ -307,6 +307,13 @@
           : '个股不评分，底分只对指数发布，可对照所属指数。' }
     ];
   }
+  // 止跌检查各项的通过条件，数值与 research/eval/bottom_dashboard.py 的判定一致；只是把已发布的规则写成白话，不在前端重算。
+  var CHECK_RULES = {
+    omori: '近 15 日大阴线少于 2 次（大阴线指单日跌幅达到它自己近一年最差 5% 的水平），近 10 日波动不超过近 60 日的 1.35 倍，近 10 日没有再创 60 日收盘新低，并且离高点满 20 个交易日。',
+    turnover: '近 20 日出现过一年里最小两成的成交量，之后 5 日均量回到 20 日均量的 1.05 倍以上，并且收盘在 20 日均线上方。',
+    right_side: '收盘站上 20 日均线，并且 20 日均线不再下行。'
+  };
+  var CHECK_INTRO = '看下跌有没有停：大阴线和波动是否减少、成交是否缩到很小后重新放大、收盘是否站回 20 日均线。';
   // 空仓 / 持有各看哪几项：只列已发布的状态，不写买卖字样；价位在个股页“行情位置”板块。
   function stockStance(top, cooling, data, invalid, bottom) {
     if (invalid || data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') return null;
@@ -324,7 +331,9 @@
     var noReading = function (c) { return c.state === 'no_data' && !/\d/.test(c.text); };
     var missing = cooling.checks.filter(noReading);
     var checks = cooling.checks.filter(function (c) { return !noReading(c); }).map(function (c) {
-      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '未触发' })[c.state] + (c.text ? '（' + c.text + '）' : '');
+      var need = c.state !== 'pass' && CHECK_RULES[c.id];
+      return c.name + '：' + ({ pass: '通过', fail: '未通过', no_data: '未触发' })[c.state] + (c.text ? '（' + c.text + '）' : '') +
+        (need ? '。要通过：' + need : '');
     }).concat(missing.length ? ['没有数据的项：' + missing.map(function (c) { return c.name; }).join('、')] : []).join('\n');
     var checkTone = cooling.status === 'blocked' ? 'amber' : cooling.status === 'clear' ? 'green' : 'gray';
     var drawdown = cooling.drawdown != null ? peakText(cooling) + '。' : '';
@@ -340,7 +349,7 @@
         flat: [
           { label: '顶部区间', tone: topTone, text: topText },
           { label: '底分', tone: bottom && bottom.status === 'candidate' ? 'blue' : 'gray', text: score },
-          { label: '止跌检查', tone: checkTone, text: checks || '这一天的结果没有附带止跌检查。' }
+          { label: '止跌检查', tone: checkTone, text: checks ? CHECK_INTRO + '\n' + checks : '这一天的结果没有附带止跌检查。' }
         ],
         holding: [
           { label: '顶部区间', tone: topTone, text: topText },
@@ -351,7 +360,7 @@
     return {
       flat: [
         { label: '顶部区间', tone: topTone, text: topText },
-        { label: '止跌检查', tone: checkTone, text: checks || '当前结果没有附带止跌检查。' },
+        { label: '止跌检查', tone: checkTone, text: checks ? CHECK_INTRO + '\n' + checks : '当前结果没有附带止跌检查。' },
         Object.assign({ text: '前低、均线和登记规则的触发价位' }, levels)
       ],
       holding: [

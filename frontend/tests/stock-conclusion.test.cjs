@@ -61,3 +61,11 @@ test('index pages show the two columns without conclusion lines and without the 
   assert.equal(nodes['stance-flat'].children.length, 1);
   assert.doesNotMatch(nodes['stock-stance-note'].textContent, /价位/);
 });
+
+test('writes the price levels into the row when the page supplies them, and keeps the link to the full table', () => {
+  const { doc, nodes } = page();
+  Conclusion.render(doc, view, { positionHref: '#price-position', position: { flat: '上方最近的价位：20 日均线 269.90（+0.0%）。', holding: 'x' } });
+  const row = nodes['stance-flat'].children[1];
+  assert.equal(row.children[1].textContent, '上方最近的价位：20 日均线 269.90（+0.0%）。');
+  assert.equal(row.children[2].textContent, '完整价位表');
+});
