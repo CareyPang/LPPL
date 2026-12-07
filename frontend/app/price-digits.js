@@ -62,14 +62,27 @@
     var more = a.new_high > names.length ? ' 等 ' + a.new_high + ' 只' : '';
     return '<details class="digits-names"><summary>创新高的 ' + a.new_high + ' 只</summary><p class="note">' + esc(names.join('、') + more) + '</p></details>';
   }
+  function conceptRankHtml(data, side) {
+    var c = (data && data.concepts) || {}, rows = c[side] || [];
+    if (!rows.length) return '';
+    var top = side === 'top', word = top ? '对子顶' : '对子底', base = (c.market_pct || {})[side];
+    return '<div class="digits-concepts"><p class="note"><strong>' + word + '最多的概念板块</strong>（' + (c.boards || 0) + ' 个概念按名单上的只数排名，不含已' +
+      (top ? '被突破' : '跌破') + '的；成分是 ' + esc(c.snapshot || '') + ' 的名单）' +
+      (base == null ? '' : '。全部股票里这个占比是 ' + base.toFixed(1) + '%，成分多的概念只数自然多，要对照占比看') + '。</p>' +
+      '<div class="table-scroll"><table class="digits-rank"><thead><tr><th>概念</th><th class="r">' + word + '</th><th class="r">其中当天新出现</th><th class="r">成分</th><th class="r">占比</th><th>股票</th></tr></thead><tbody>' +
+      rows.slice(0, 10).map(function (r) {
+        return '<tr><td>' + esc(r.concept) + '</td><td class="r m">' + r.count + '</td><td class="r m">' + r.today + '</td><td class="r m">' + r.n +
+          '</td><td class="r m">' + r.share_pct.toFixed(1) + '%</td><td>' + esc((r.names || []).slice(0, 6).join('、')) + (r.count > 6 ? ' 等' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div><p class="note">概念成分用的是现在的名单，不是当时的名单，没有做过回测，只作记录，不报警。</p></div>';
+  }
   function conceptHtml(data) {
     var c = (data && data.concepts) || {}, today = c.today || [], past = c.history || [];
     if (!today.length && !past.length) return '';
-    var html = '<div class="digits-concepts"><p class="note"><strong>概念板块</strong>（' + esc(c.snapshot || '') + ' 的成分名单）当天创 60 日新高：' +
-      esc(today.map(function (r) { return r.concept + ' ' + r.n + ' 只里 ' + r.new_high + ' 只（' + r.share_pct.toFixed(1) + '%）'; }).join('；') || '无数据') +
+    var html = '<div class="digits-concepts"><p class="note"><strong>概念板块集体新高</strong>（' + esc(c.snapshot || '') + ' 的成分名单）当天创 60 日新高占比达到 30% 的：' +
+      esc(today.map(function (r) { return r.concept + ' ' + r.n + ' 只里 ' + r.new_high + ' 只（' + r.share_pct.toFixed(1) + '%）'; }).join('；') || '没有') +
       '。成分用的是现在的名单，不是当时的名单，也没有做过回测，只作记录，不报警。</p>';
     if (past.length) {
-      html += '<details class="digits-history"><summary>此前概念板块占比达到 30% 的记录（' + past.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
+      html += '<details class="digits-history"><summary>此前概念板块占比达到 40% 的记录（' + past.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
         '<th>日期</th><th>概念</th><th class="r">成分</th><th class="r">60 日新高</th><th class="r">占比</th><th class="r">其中形态顶</th><th>名单</th></tr></thead><tbody>' +
         past.map(function (a) {
           return '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.concept) + '</td><td class="r">' + a.n + '</td><td class="r">' + a.new_high +
@@ -142,7 +155,7 @@
       return '<button class="chip" type="button" data-digits-filter="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] +
         ' <small>' + (c[f[0]] || 0) + '</small></button>';
     }).join('');
-    return (side === 'top' ? alertHtml(data) : '') + industryHtml(data, side) +
+    return (side === 'top' ? alertHtml(data) : '') + industryHtml(data, side) + conceptRankHtml(data, side) +
       '<div class="chips digits-filters" role="group" aria-label="状态">' + chips + '</div>' + tableHtml(data, side, filter) +
       (side === 'top' ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
       ' 五种形态：对子（小数两位相同）、豹子（小数两位相同且等于整数个位）、拖拉机（整数个位和小数两位连续递增）、AABB、ABAB。</p>';
@@ -166,6 +179,6 @@
     draw();
   }
 
-  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, namesHtml: namesHtml,
+  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, conceptRankHtml: conceptRankHtml, namesHtml: namesHtml,
     industryHtml: industryHtml, tableHtml: tableHtml, panelHtml: panelHtml, ruleText: ruleText, mount: mount };
 });

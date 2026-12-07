@@ -20,6 +20,7 @@ on:
       - research/data/events.py
       - research/data/breadth.py
       - research/data/price_digits.py
+      - research/data/concept_members.py
       - data/market/sw_industry_history.csv
       - data/market/sw_industry_codes.csv
       - tests/test_price_digits.py
@@ -220,9 +221,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # 概念名单取不到时用仓库里的名单
+          python -m research.data.concept_members --out out/digits/concept_members.csv \
+            --snapshot "${{ steps.fetch.outputs.asof }}" || echo "::warning::概念成分取数失败，用仓库里的名单"
           python -m research.data.price_digits \
             --asof "${{ steps.fetch.outputs.asof }}" \
             --cache-dir data/cache/digits \
+            --concepts out/digits/concept_members.csv \
             --out out/digits/digits_latest.json
       - name: Save price digits cache
         if: always() && steps.digits.outcome == 'success' && steps.digits_cache.outputs.cache-primary-key != ''
