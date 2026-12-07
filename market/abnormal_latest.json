@@ -1,20 +1,20 @@
 {
   "asof": "2026-12-07",
-  "generated": "2026-12-07T11:06:49.348665+00:00",
+  "generated": "2026-12-07T13:14:05.517071+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 159,
-    "available_count": 159,
+    "candidate_count": 157,
+    "available_count": 157,
     "missing": 0,
     "missing_codes": [],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 159,
-    "available_count": 159,
-    "near": 39,
-    "triggered": 26,
+    "candidate_count": 157,
+    "available_count": 157,
+    "near": 38,
+    "triggered": 25,
     "stale_bar": 0
   },
   "rules": {
@@ -502,6 +502,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
+        "hot_eastmoney",
         "dragon_tiger"
       ],
       "dev_3d": 27.51725229703745,
@@ -646,43 +647,6 @@
       "triggered": true
     },
     {
-      "code": "600120",
-      "name": "浙江东方",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-07",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_eastmoney"
-      ],
-      "dev_3d": 21.128790687867617,
-      "dev_10d": 20.622431289893207,
-      "dev_30d": 6.778224713916692,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
       "code": "600198",
       "name": "大唐电信",
       "board": "沪主板",
@@ -690,8 +654,7 @@
       "last_bar_date": "2026-12-07",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths",
-        "hot_eastmoney"
+        "hot_ths"
       ],
       "dev_3d": 27.81241818561502,
       "dev_10d": 42.54805016892826,
@@ -1556,8 +1519,7 @@
       "last_bar_date": "2026-12-07",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zb",
-        "hot_eastmoney"
+        "limit_pools_zb"
       ],
       "dev_3d": 14.43011029850083,
       "dev_10d": 17.305852485298413,
@@ -1746,7 +1708,8 @@
       "last_bar_date": "2026-12-07",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 14.046209672522748,
       "dev_10d": 22.423787509775494,
@@ -1860,6 +1823,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
+        "hot_ths",
         "hot_eastmoney",
         "dragon_tiger"
       ],
@@ -1966,6 +1930,43 @@
       "remaining_pp": 6.977792192910631,
       "near": false,
       "triggered": false
+    },
+    {
+      "code": "603366",
+      "name": "日出东方",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-07",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_dt"
+      ],
+      "dev_3d": -12.935239040220424,
+      "dev_10d": -18.209673138781568,
+      "dev_30d": 21.512720934326477,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -20.0,
+        "remaining_pp": 7.064760959779576
+      },
+      "remaining_pp": 7.064760959779576,
+      "near": false,
+      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1973,7 +1974,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-07",
-    "file": "versions/abnormal/2026-12-07/20261207T110649Z_48a2ac02.json.gz",
-    "sha256": "48a2ac02a319d343d805c2c38912b5b80c56640c36db17de0ca130adbaa2df4b"
+    "file": "versions/abnormal/2026-12-07/20261207T131405Z_ea7dc7f9.json.gz",
+    "sha256": "ea7dc7f9a2d4d05137aca9bf9434334b6f73380cb4e7d35252a722c21b0563e0"
   }
 }
