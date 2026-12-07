@@ -2502,7 +2502,8 @@ def test_market_valuation_macro_tab_shows_legu_monthly_pe_percentiles(page: Page
         response = route.fetch()
         payload = response.json()
         for code, values in percentiles.items():
-            payload["valuation"]["indices"][code].update(values)
+            indices = payload["valuation"]["indices"]
+            indices[code] = {**(indices.get(code) or {}), **values}  # 当天某个指数估值缺数时发布值为 null
         payload["valuation"]["note"] = (
             "PE1/PE2 与股息率取中证官方；PE 10 年分位使用乐咕月度静态 PE1 历史计算。"
         )
