@@ -95,11 +95,27 @@ def test_industry_alert_counts_new_highs_by_sw_level_two():
             high[-1] = 11.22 if i < 2 else 11.3
         frames.append(_bars(code, low, high))
         rows.append({"code": code, "start": "2000-01-01", "ind": "1", "l1": "电子", "l2": "半导体", "l3": "x"})
-    result = pdg.scan(pd.concat(frames), pd.DataFrame(rows))
+    concepts = pd.DataFrame({"concept": "光模块", "code": [f"{i:06d}" for i in range(4, 20)], "snapshot": "2026-12-07"})
+    result = pdg.scan(pd.concat(frames), pd.DataFrame(rows), concepts)
     assert result["alerts"] == [{
         "date": result["asof"], "l1": "电子", "l2": "半导体", "n": 20, "new_high": 9, "share_pct": 45.0,
-        "pattern_tops": 2, "pattern_names": ["测试", "测试"], "level": "alert",
+        "pattern_tops": 2, "pattern_names": ["测试", "测试"], "level": "alert", "high_names": ["测试"] * 9,
     }]
+    # 概念板块用快照名单：16 只里 5 只创新高，只记录，不进行业报警
+    assert result["concepts"]["snapshot"] == "2026-12-07"
+    assert result["concepts"]["today"] == [{
+        "date": result["asof"], "concept": "光模块", "n": 16, "new_high": 5, "share_pct": 31.2,
+        "pattern_tops": 0, "pattern_names": [], "high_names": ["测试"] * 5,
+    }]
+    assert result["concepts"]["history"] == []
+    assert pdg.scan(pd.concat(frames), pd.DataFrame(rows))["concepts"] == {"snapshot": None, "today": [], "history": []}
+
+
+def test_concept_snapshot_file_is_complete_and_dated():
+    members = pdg.load_concepts()
+    assert set(members["concept"]) == {"CPO", "光模块", "存储芯片"}
+    assert members["code"].str.fullmatch(r"\d{6}").all() and members["snapshot"].nunique() == 1
+    assert not members.duplicated(["concept", "code"]).any()
 
 
 def test_industry_asof_ignores_later_reclassification():

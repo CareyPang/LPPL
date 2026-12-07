@@ -33,6 +33,23 @@ test('panels list stocks by status and keep broken bottoms out of the industry l
   assert.doesNotMatch(top + bottom, BANNED);
 });
 
+test('alert rows open the list of stocks at new highs; concept boards are a dated record only', () => {
+  const row = { date: '2026-07-01', l1: '电子', l2: '半导体', n: 175, new_high: 3, share_pct: 52.5, pattern_tops: 1, level: 'alert', high_names: ['甲', '乙'] };
+  assert.match(V.namesHtml(row), /<summary>创新高的 3 只<\/summary><p class="note">甲、乙 等 3 只<\/p>/);
+  assert.equal(V.namesHtml({ new_high: 2 }), '');
+  assert.match(V.historyHtml({ alert_history: [row] }), /<th>名单<\/th>[\s\S]*创新高的 3 只/);
+  const html = V.conceptHtml({ concepts: { snapshot: '2026-12-07',
+    today: [{ concept: '光模块', n: 139, new_high: 0, share_pct: 0 }],
+    history: [{ date: '2026-07-01', concept: '存储芯片', n: 204, new_high: 88, share_pct: 43.1, pattern_tops: 22, high_names: ['丙'] }] } });
+  assert.match(html, /2026-12-07 的成分名单/);
+  assert.match(html, /光模块 139 只里 0 只（0\.0%）/);
+  assert.match(html, /不是当时的名单，也没有做过回测，只作记录，不报警/);
+  assert.match(html, /存储芯片<\/td><td class="r">204/);
+  assert.doesNotMatch(html, /digits-alert/);
+  assert.doesNotMatch(html, BANNED);
+  assert.equal(V.conceptHtml({}), '');
+});
+
 test('no alert day says so instead of showing an empty box', () => {
   const html = V.alertHtml({ asof: '2026-12-07', alerts: [], evidence: {} });
   assert.match(html, /没有行业达到集体新高报警线/);
