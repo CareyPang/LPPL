@@ -67,6 +67,7 @@ test('markup lists levels and rule conditions without trade wording or probabili
   assert.ok(html.includes('60 日前高'));
   assert.ok(html.includes('R1 回踩'));
   assert.ok(html.includes('不足 5 段'));
+  assert.match(html, /pp-explain[\s\S]*R1 回踩<\/b>：[\s\S]*R2 突破<\/b>：[\s\S]*R3 反弹减仓<\/b>：[\s\S]*“本股历史”<\/b>：/);
   assert.doesNotMatch(html, /买入|卖出|止损|止盈|支撑|压力|概率|目标价/);
   assert.ok(PP.html(PP.view(flat(50))).includes('不足 120 个交易日'));
 });
