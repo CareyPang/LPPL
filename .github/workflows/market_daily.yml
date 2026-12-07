@@ -19,6 +19,10 @@ on:
       - research/data/lhb_seats.py
       - research/data/events.py
       - research/data/breadth.py
+      - research/data/price_digits.py
+      - data/market/sw_industry_history.csv
+      - data/market/sw_industry_codes.csv
+      - tests/test_price_digits.py
       - data/market/breadth_state_seed.csv
       - research/data/top_risk.py
       - research/data/top_risk_episodes.py
@@ -200,6 +204,32 @@ jobs:
         with:
           path: data/cache/breadth
           key: ${{ steps.breadth_cache.outputs.cache-primary-key }}
+      - name: Restore price digits cache
+        id: digits_cache
+        if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/cache/digits
+          key: market-digits-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            market-digits-v1-
+      - name: Scan price digits
+        id: digits
+        if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m research.data.price_digits \
+            --asof "${{ steps.fetch.outputs.asof }}" \
+            --cache-dir data/cache/digits \
+            --out out/digits/digits_latest.json
+      - name: Save price digits cache
+        if: always() && steps.digits.outcome == 'success' && steps.digits_cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/cache/digits
+          key: ${{ steps.digits_cache.outputs.cache-primary-key }}
       - name: Collect top risk snapshot
         id: top_risk
         if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
@@ -272,7 +302,7 @@ jobs:
             gh workflow run pages.yml --ref main
           fi
       - name: Publish to stock-results
-        if: always() && steps.install.outcome == 'success' && (steps.fetch.outputs.limit_ok == 'true' || steps.fetch.outputs.abnormal_ok == 'true' || steps.fetch.outputs.bottom_ok == 'true' || steps.breadth.outcome == 'success' || steps.top_risk.outcome == 'success' || steps.strategy.outcome == 'success' || steps.range_stats.outcome == 'success' || steps.stock_list.outputs.stock_list_ok == 'true' || steps.lhb_seats.outcome == 'success')
+        if: always() && steps.install.outcome == 'success' && (steps.fetch.outputs.limit_ok == 'true' || steps.fetch.outputs.abnormal_ok == 'true' || steps.fetch.outputs.bottom_ok == 'true' || steps.breadth.outcome == 'success' || steps.digits.outcome == 'success' || steps.top_risk.outcome == 'success' || steps.strategy.outcome == 'success' || steps.range_stats.outcome == 'success' || steps.stock_list.outputs.stock_list_ok == 'true' || steps.lhb_seats.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -304,6 +334,10 @@ jobs:
           if [[ -f out/market/breadth_latest.json ]]; then
             cp out/market/breadth_latest.json market/breadth_latest.json
             git add market/breadth_latest.json
+          fi
+          if [[ -f out/digits/digits_latest.json ]]; then
+            cp out/digits/digits_latest.json market/digits_latest.json
+            git add market/digits_latest.json
           fi
           if [[ -f out/market/top_risk_latest.json ]]; then
             cp out/market/top_risk_latest.json market/top_risk_latest.json

@@ -13,6 +13,7 @@ DATASETS = [
     ("market", "市场复盘", "market/market_latest.json"),
     ("events", "事件日历", "events/events_latest.json"),
     ("abnormal", "异动提醒", "market/abnormal_latest.json"),
+    ("digits", "盘口数字", "market/digits_latest.json"),
     ("range", "区间统计", "market/range_latest.json"),
     ("macro", "全球宏观", "macro/macro_latest.json"),
     ("growth", "成长监控", "growth/growth_latest.json"),

@@ -414,6 +414,7 @@
   const ntEtf = () => opt('nt_etf/nt_etf_latest.json');
   const events = () => opt('events/events_latest.json');
   const abnormal = () => opt('market/abnormal_latest.json');
+  const digits = () => opt('market/digits_latest.json');
   const bottomSignal = () => opt('market/bottom_signal_latest.json');
   const bottomEvidence = async () => {
     const [calibration, location] = await Promise.all([
@@ -430,5 +431,5 @@
   const rangeStats = () => opt('market/range_latest.json');
   const macro = () => opt('macro/macro_latest.json');
   const growthMonitor = () => opt('growth/growth_latest.json');
-  G.LPPL = { BASE, SYMS, GLOBAL_SYMS, global: globalData, REPLAYS, resolve, load, replay, strategy, ev, catalog, overview, history, stock, stockList, breadth, liveNews, askAI, quote, quoteTimeLabel, ntEtf, events, abnormal, bottomSignal, bottomEvidence, longWindowEvidence, rangeStats, macro, market, growthMonitor, resultOf, fetchResult };
+  G.LPPL = { BASE, SYMS, GLOBAL_SYMS, global: globalData, REPLAYS, resolve, load, replay, strategy, ev, catalog, overview, history, stock, stockList, breadth, liveNews, askAI, quote, quoteTimeLabel, ntEtf, events, abnormal, digits, bottomSignal, bottomEvidence, longWindowEvidence, rangeStats, macro, market, growthMonitor, resultOf, fetchResult };
 })(window);
