@@ -158,7 +158,8 @@ def test_concept_select_drops_regions_industries_and_status_tags():
     codes = [f"{i:06d}" for i in range(1, 17)]
     rows = pd.DataFrame(
         [{"SECURITY_CODE": c, "BOARD_NAME": b, "BOARD_TYPE": t}
-         for b, t in (("光通信模块", None), ("广东板块", "板块"), ("半导体", "行业"), ("融资融券", None), ("百日新高", None))
+         for b, t in (("光通信模块", None), ("广东板块", "板块"), ("半导体", "行业"), ("融资融券", None), ("百日新高", None),
+                      ("北上重仓", None), ("证金持股", None), ("央视50_", None), ("上海自贸", None))
          for c in codes]
         + [{"SECURITY_CODE": "920001", "BOARD_NAME": "光通信模块", "BOARD_TYPE": None},
            {"SECURITY_CODE": "000001", "BOARD_NAME": "小概念", "BOARD_TYPE": None}]
