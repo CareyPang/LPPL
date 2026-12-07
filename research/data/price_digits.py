@@ -32,15 +32,17 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CACHE = ROOT / "data" / "cache" / "digits"
 IND_HISTORY = ROOT / "data" / "market" / "sw_industry_history.csv"
 IND_CODES = ROOT / "data" / "market" / "sw_industry_codes.csv"
+CONCEPTS = ROOT / "data" / "market" / "concept_members.csv"
+NAMES_MAX = 80
 BAR_COLS = ["date", "market", "code", "name", "prev_close", "high", "low", "close", "volume"]
 EVIDENCE = {
     "sample": "2015-01 至 2025-09 全部沪深 A 股；超额 = 之后 20 个交易日涨跌减同期全市场等权平均；"
     "标准在 2015–2018 年选定，2019–2021、2022–2025 两段只验证",
     "digits": "五种数字形态与普通数字的结果没有稳定差别，顶、底两侧都是如此",
-    "bottom": "区间新低 + CCI 超卖 + 放量突破：36 套标准的超额在 −1.5% 到 +0.5% 之间，三段方向不一致，未跑赢市场",
+    "bottom": "区间新低 + CCI 超卖 + 放量突破：72 套标准的超额在 −1.6% 到 +0.6% 之间，三段方向不一致，未跑赢市场",
     "top_warn": "120 日新高 + CCI 超买 + 5 日内 2 倍量收盘跌破该 K 线最低价：之后 20 日超额 "
     "−5.6% / −2.5% / −3.5%（三段），约三分之二跑输市场",
-    "industry": "申万二级行业当天创 60 日新高的股票占比 ≥ 40%：之后 20 日行业超额 −1.4% / −1.7% / −1.1%（三段）",
+    "industry": "申万二级行业当天创 60 日新高的股票占比 ≥ 40%：之后 20 日行业超额 −1.3% / −1.7% / −1.2%（三段）",
 }
 
 
@@ -177,7 +179,7 @@ def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
     return out, new_high60
 
 
-def scan(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
+def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | None = None) -> dict[str, Any]:
     """bars：最近若干交易日的全市场日线（未复权盘面价）；返回发布用的结构。"""
     bars = bars.sort_values(["market", "code", "date"]).reset_index(drop=True)
     days = sorted(bars["date"].unique())
@@ -218,9 +220,11 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
         return sorted(rows, key=lambda r: -r["count"])[:20]
 
     history: list[dict[str, Any]] = []
+    concept_rows: list[dict[str, Any]] = []
     if flags:
         flag = pd.concat(flags, ignore_index=True)
         flag = flag.loc[flag["date"] >= days[min(IND_WINDOW, len(days) - 1)]]
+        concept_rows = _concept_rows(flag, concepts)
         # 行业按每个交易日当时的归属，不用今天的归属回填
         flag = pd.merge_asof(
             flag.assign(_d=pd.to_datetime(flag["date"])).sort_values("_d"),
@@ -235,11 +239,13 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
         grouped = grouped.loc[grouped["n"] >= IND_MIN]
         grouped["share"] = grouped["k"] / grouped["n"]
         for row in grouped.loc[grouped["share"] >= IND_WATCH].itertuples(index=False):
-            members = flag.loc[(flag["date"] == row.date) & (flag["l2"] == row.l2) & flag["pat_high"], "name"]
+            day = flag.loc[(flag["date"] == row.date) & (flag["l2"] == row.l2)]
+            members = day.loc[day["pat_high"], "name"]
             history.append({
                 "date": row.date, "l1": row.l1, "l2": row.l2, "n": int(row.n), "new_high": int(row.k),
                 "share_pct": round(float(row.share) * 100, 1), "pattern_tops": int(row.p),
                 "pattern_names": members.tolist()[:12], "level": "alert" if row.share >= IND_ALERT else "watch",
+                "high_names": day.loc[day["new_high"], "name"].tolist()[:NAMES_MAX],
             })
         history.sort(key=lambda r: (r["date"], r["share_pct"]), reverse=True)
     return {
@@ -256,7 +262,38 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
         "industries": {"top": by_industry(tops), "bottom": by_industry(bottoms)},
         "alerts": [r for r in history if r["date"] == asof],
         "alert_history": [r for r in history if r["date"] != asof][:120],
+        "concepts": {
+            "snapshot": None if concepts is None or concepts.empty else str(concepts["snapshot"].max()),
+            "today": [r for r in concept_rows if r["date"] == asof],
+            "history": [r for r in concept_rows if r["date"] != asof and r["share_pct"] >= IND_WATCH * 100][:60],
+        },
     }
+
+
+def _concept_rows(flag: pd.DataFrame, concepts: pd.DataFrame | None) -> list[dict[str, Any]]:
+    """概念板块当天创 60 日新高的占比。成分是快照日的名单，不是当时的名单，只作记录不报警。"""
+    if concepts is None or concepts.empty:
+        return []
+    joined = flag.merge(concepts[["concept", "code"]], on="code")
+    joined["pat_high"] = joined["new_high"] & joined["pattern"]
+    rows = []
+    for (date, concept), day in joined.groupby(["date", "concept"]):
+        if len(day) < IND_MIN:
+            continue
+        high = day.loc[day["new_high"]]
+        rows.append({
+            "date": date, "concept": concept, "n": int(len(day)), "new_high": int(len(high)),
+            "share_pct": round(len(high) / len(day) * 100, 1), "pattern_tops": int(day["pat_high"].sum()),
+            "pattern_names": day.loc[day["pat_high"], "name"].tolist()[:12],
+            "high_names": high["name"].tolist()[:NAMES_MAX],
+        })
+    return sorted(rows, key=lambda r: (r["date"], r["share_pct"]), reverse=True)
+
+
+def load_concepts(path: Path = CONCEPTS) -> pd.DataFrame:
+    if not Path(path).is_file():
+        return pd.DataFrame(columns=["concept", "code", "name", "snapshot"])
+    return pd.read_csv(path, dtype=str)
 
 
 def _stocks(records: pd.DataFrame) -> pd.DataFrame:
@@ -308,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--out", type=Path, default=Path("out/digits/digits_latest.json"))
     args = parser.parse_args(argv)
-    result = scan(collect(args.asof, args.cache_dir), load_industry())
+    result = scan(collect(args.asof, args.cache_dir), load_industry(), load_concepts())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     print(f"{args.out}: {result['asof']} tops={len(result['tops'])} bottoms={len(result['bottoms'])} "

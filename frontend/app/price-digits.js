@@ -56,6 +56,28 @@
       : '';
     return a.l2 + '（' + a.l1 + '）：' + a.n + ' 只里 ' + a.new_high + ' 只创 60 日新高，占 ' + a.share_pct.toFixed(1) + '%' + extra;
   }
+  function namesHtml(a) {
+    var names = (a && a.high_names) || [];
+    if (!names.length) return '';
+    var more = a.new_high > names.length ? ' 等 ' + a.new_high + ' 只' : '';
+    return '<details class="digits-names"><summary>创新高的 ' + a.new_high + ' 只</summary><p class="note">' + esc(names.join('、') + more) + '</p></details>';
+  }
+  function conceptHtml(data) {
+    var c = (data && data.concepts) || {}, today = c.today || [], past = c.history || [];
+    if (!today.length && !past.length) return '';
+    var html = '<div class="digits-concepts"><p class="note"><strong>概念板块</strong>（' + esc(c.snapshot || '') + ' 的成分名单）当天创 60 日新高：' +
+      esc(today.map(function (r) { return r.concept + ' ' + r.n + ' 只里 ' + r.new_high + ' 只（' + r.share_pct.toFixed(1) + '%）'; }).join('；') || '无数据') +
+      '。成分用的是现在的名单，不是当时的名单，也没有做过回测，只作记录，不报警。</p>';
+    if (past.length) {
+      html += '<details class="digits-history"><summary>此前概念板块占比达到 30% 的记录（' + past.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
+        '<th>日期</th><th>概念</th><th class="r">成分</th><th class="r">60 日新高</th><th class="r">占比</th><th class="r">其中形态顶</th><th>名单</th></tr></thead><tbody>' +
+        past.map(function (a) {
+          return '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.concept) + '</td><td class="r">' + a.n + '</td><td class="r">' + a.new_high +
+            '</td><td class="r">' + a.share_pct.toFixed(1) + '%</td><td class="r">' + a.pattern_tops + '</td><td>' + namesHtml(a) + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
+    }
+    return html + '</div>';
+  }
   function alertHtml(data) {
     var all = (data && data.alerts) || [];
     var hot = all.filter(function (a) { return a.level === 'alert'; });
@@ -63,7 +85,7 @@
     var html = '';
     if (hot.length) {
       html += '<div class="digits-alert" role="status"><strong>行业集体新高报警（' + esc(data.asof) + '）</strong><ul>' +
-        hot.map(function (a) { return '<li>' + esc(alertLine(a)) + '</li>'; }).join('') +
+        hot.map(function (a) { return '<li>' + esc(alertLine(a)) + namesHtml(a) + '</li>'; }).join('') +
         '</ul><p class="note">' + esc((data.evidence || {}).industry || '') + '。幅度不大，是提示不是结论。</p></div>';
     } else {
       html += '<p class="note">' + esc(data.asof) + ' 没有行业达到集体新高报警线（行业内创 60 日新高的股票占比 ≥ 40%）。</p>';
@@ -77,10 +99,10 @@
     var rows = ((data && data.alert_history) || []).filter(function (a) { return a.level === 'alert'; }).slice(0, 30);
     if (!rows.length) return '';
     return '<details class="digits-history"><summary>此前的行业集体新高记录（' + rows.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
-      '<th>日期</th><th>行业</th><th class="r">成分</th><th class="r">60 日新高</th><th class="r">占比</th><th class="r">其中形态顶</th></tr></thead><tbody>' +
+      '<th>日期</th><th>行业</th><th class="r">成分</th><th class="r">60 日新高</th><th class="r">占比</th><th class="r">其中形态顶</th><th>名单</th></tr></thead><tbody>' +
       rows.map(function (a) {
         return '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.l2) + ' <small>' + esc(a.l1) + '</small></td><td class="r">' + a.n +
-          '</td><td class="r">' + a.new_high + '</td><td class="r">' + a.share_pct.toFixed(1) + '%</td><td class="r">' + a.pattern_tops + '</td></tr>';
+          '</td><td class="r">' + a.new_high + '</td><td class="r">' + a.share_pct.toFixed(1) + '%</td><td class="r">' + a.pattern_tops + '</td><td>' + namesHtml(a) + '</td></tr>';
       }).join('') + '</tbody></table></div></details>';
   }
   function industryHtml(data, side) {
@@ -122,7 +144,7 @@
     }).join('');
     return (side === 'top' ? alertHtml(data) : '') + industryHtml(data, side) +
       '<div class="chips digits-filters" role="group" aria-label="状态">' + chips + '</div>' + tableHtml(data, side, filter) +
-      (side === 'top' ? historyHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
+      (side === 'top' ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
       ' 五种形态：对子（小数两位相同）、豹子（小数两位相同且等于整数个位）、拖拉机（整数个位和小数两位连续递增）、AABB、ABAB。</p>';
   }
 
@@ -144,6 +166,6 @@
     draw();
   }
 
-  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml,
+  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, namesHtml: namesHtml,
     industryHtml: industryHtml, tableHtml: tableHtml, panelHtml: panelHtml, ruleText: ruleText, mount: mount };
 });
