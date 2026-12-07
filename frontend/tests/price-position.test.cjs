@@ -108,9 +108,13 @@ test('stance text names the nearest levels above and below the close and the rul
   const s = PP.stance(PP.view(bars));
   assert.match(s.flat, /收盘 12\.00。\n上方最近的价位：10 日前高、20 日前高、60 日前高 13\.00（\+8\.3%）。\n下方最近的价位：/);
   assert.match(s.flat, /R1 回踩的条件：收盘在 9\.90 至 /);
-  assert.match(s.flat, /R2 突破的条件：收盘首次高于 13\.00，当日不满足/);
+  assert.match(s.flat, /R2 突破的条件：收盘高于 13\.00，并且前一日收盘没有高于它当时的 60 日前高，当日不满足/);
   assert.match(s.holding, /R3 反弹幅度：/);
   assert.match(s.flat + s.holding, /都没有通过/);
   assert.doesNotMatch(s.flat + s.holding, /买入|卖出|止损|止盈|加仓|减仓|概率/);
   assert.equal(PP.stance(null), null);
+  const v = PP.view(bars);
+  const near = PP.stance({ ...v, levels: { ...v.levels, ma20: 12.004, ma60: 11.996 } });
+  assert.match(near.flat, /上方最近的价位：20 日均线 12\.00/);
+  assert.match(near.flat, /下方最近的价位：60 日均线 12\.00/);
 });
