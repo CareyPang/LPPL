@@ -127,6 +127,33 @@
       history: h, bars: i + 1, first: bars[0].date };
   }
 
+  // “空仓看什么 / 持有看什么”里的价位行：离收盘最近的上下各三个价位，加登记规则的触发条件。只写价位和条件，不写操作。
+  function stance(v) {
+    if (!v) return null;
+    var L = v.levels, c = L.close, merged = {};
+    [['10 日前高', L.h10], ['20 日前高', L.h20], ['60 日前高', L.h60], ['20 日均线', L.ma20], ['60 日均线', L.ma60], ['120 日均线', L.ma120],
+      ['10 日前低', L.l10], ['20 日前低', L.l20], ['60 日前低', L.l60]].forEach(function (r) {
+      if (!num(r[1])) return;
+      var key = (r[1] >= c ? 'a' : 'b') + px(r[1]); (merged[key] = merged[key] || { price: r[1], names: [] }).names.push(r[0]);
+    });
+    var all = Object.keys(merged).map(function (k) { return merged[k]; });
+    var side = function (list) {
+      return list.slice(0, 3).map(function (x) { return x.names.join('、') + ' ' + px(x.price) + '（' + gap(x.price, c) + '）'; }).join('；');
+    };
+    var above = all.filter(function (x) { return x.price >= c; }).sort(function (a, b) { return a.price - b.price; });
+    var below = all.filter(function (x) { return x.price < c; }).sort(function (a, b) { return b.price - a.price; });
+    var levelsText = L.date + ' 收盘 ' + px(c) + '。' +
+      '\n上方最近的价位：' + (above.length ? side(above) : '前高和均线都在收盘下方') + '。' +
+      '\n下方最近的价位：' + (below.length ? side(below) : '前低和均线都在收盘上方') + '。';
+    var r1 = 'R1 回踩的条件：收盘在 ' + px(v.r1.low) + ' 至 ' + px(v.r1.band) + ' 之间并且高于前一日收盘，此前 10 个交易日内没有触发过，当日' + (v.r1.on ? '满足' : '不满足') + '；规则的下沿是 ' + px(v.r1.low) + '。';
+    var r2 = 'R2 突破的条件：收盘高于 ' + px(v.r2.high) + '，并且前一日收盘没有高于它当时的 60 日前高，当日' + (v.r2.on ? '满足' : '不满足') + '；规则的下沿是 ' + px(v.r2.floor) + '。';
+    var r3 = v.r3.median == null ? 'R3 反弹幅度：已结束的反弹段不足 5 段，不计算。'
+      : !v.r3.inRebound ? 'R3 反弹幅度：历史反弹幅度中位数 ' + pct(v.r3.median) + '，当前不在反弹段内。'
+      : 'R3 反弹幅度：本段起点 ' + px(v.r3.start) + '，按历史中位数 ' + pct(v.r3.median) + ' 对应 ' + px(v.r3.level) + '（' + gap(v.r3.level, c) + '），' + (v.r3.fired ? '本段已达到' : '未达到') + '。';
+    var verdict = '\n这些登记规则在全市场检验中都没有通过，只列价位和条件。';
+    return { flat: levelsText + '\n' + r1 + '\n' + r2 + verdict, holding: levelsText + '\n' + r3 + verdict };
+  }
+
   function badge(level, opts) { var B = (typeof self !== 'undefined' ? self : {}).CPEvidenceBadge; return B ? B.html(level, opts) : ''; }
   function statCell(s, sell) {
     if (!s.n) return '0 次';
@@ -201,5 +228,5 @@
     paint();
   }
 
-  return { levels: levels, tradeReturn: tradeReturn, reboundState: reboundState, history: history, stat: stat, view: view, html: html, calc: calc, calcHtml: calcHtml, render: render, RULES: RULES };
+  return { levels: levels, tradeReturn: tradeReturn, reboundState: reboundState, history: history, stat: stat, view: view, stance: stance, html: html, calc: calc, calcHtml: calcHtml, render: render, RULES: RULES };
 });

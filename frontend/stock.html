@@ -1445,7 +1445,9 @@
         stale: !frame && stockDecisionMarket?.stale === true}, context.rule);
       const decision = window.LPPLDecisionState.build({data, history, context});
       window.LPPLStockConclusion?.render(document, decision,
-        {positionHref: market === 'cn' && !frame ? '#price-position' : ''});
+        {positionHref: market === 'cn' && !frame ? '#price-position' : '',
+         position: market === 'cn' && !frame && window.PricePosition
+           ? window.PricePosition.stance(window.PricePosition.view(stockDecisionMarket?.price, null)) : null});
       const summary = $('summary');
       if (summary) {
         const card = document.createElement('section'); card.className = 'sum-card top';
