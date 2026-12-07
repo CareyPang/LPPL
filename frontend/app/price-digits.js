@@ -17,14 +17,14 @@
   var STATUS = {
     top: {
       warn: function (e) { return md(e.confirm_date) + ' 放量跌破 ' + px(e.line); },
-      waiting: function (e) { return '观察中，还剩 ' + e.days_left + ' 日'; },
+      waiting: function (e) { return '观察中，观察期还剩 ' + e.days_left + ' 个交易日'; },
       record: function () { return '5 日内没有放量跌破'; },
       void: function (e) { return md(e.void_date) + ' 已被突破'; }
     },
     bottom: {
       broke_out: function (e) { return md(e.confirm_date) + ' 放量突破 ' + px(e.line) + '，仍在线上'; },
       fell_back: function (e) { return md(e.confirm_date) + ' 突破后收盘跌回 ' + px(e.line) + ' 以下'; },
-      waiting: function (e) { return '等待放量突破 ' + px(e.line) + '，还剩 ' + e.days_left + ' 日'; },
+      waiting: function (e) { return '等待放量突破 ' + px(e.line) + '，观察期还剩 ' + e.days_left + ' 个交易日'; },
       expired: function (e) { return '10 日内没有放量突破 ' + px(e.line); },
       void: function (e) { return md(e.void_date) + ' 跌破，不算'; }
     }
