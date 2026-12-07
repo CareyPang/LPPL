@@ -107,3 +107,17 @@ def test_industry_asof_ignores_later_reclassification():
                         "l1": ["a", "b"], "l2": ["a2", "b2"], "l3": ["a3", "b3"]})
     assert pdg.industry_asof(ind, "2026-07-31").loc["000001", "l2"] == "a2"
     assert pdg.industry_asof(ind, "2026-08-01").loc["000001", "l2"] == "b2"
+
+
+def test_limit_close_does_not_confirm_and_line_follows_ex_dividend_scale():
+    tail = dict(tail_close=[20.0, 20.1, 22.11], tail_high=[20.27, 20.3, 22.11], tail_volume=[1000, 1000, 1600])
+    bars = _falling([19.77, 19.9, 20.0], **tail)
+    assert _tail(pdg.scan(bars, IND))[0]["status"] == "waiting"  # 主板 10% 涨停收盘，买不到
+    chinext = bars.assign(code="300001")
+    ind = IND.assign(code="300001")
+    assert _tail(pdg.scan(chinext, ind))[0]["status"] == "broke_out"  # 创业板 20%，+10% 不是涨停
+
+    split = _falling([19.77, 19.9, 10.0], tail_close=[20.0, 20.1, 10.1], tail_high=[20.27, 20.3, 10.12])
+    split.loc[split.index[-1], "prev_close"] = 10.05  # 10 送 10 除权
+    event = _tail(pdg.scan(split, IND))[0]
+    assert (event["price"], event["status"], event["line"]) == (19.77, "waiting", 10.13)

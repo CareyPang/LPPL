@@ -108,8 +108,10 @@ def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
         return [], new_high60
     cci = _cci(ah, al, ac)
     vr = vol / pd.Series(vol).shift(1).rolling(5).mean().to_numpy()
-    limit_up = (close >= prev * 1.095) & (close == high)
-    limit_dn = (close <= prev * 0.905) & (close == low)
+    code, name = str(g["code"].iloc[-1]), str(g["name"].iloc[-1])
+    limit = 0.05 if "ST" in name.upper() else 0.20 if code.startswith(("30", "688", "689")) else 0.10
+    limit_up = (close >= np.round(prev * (1 + limit), 2) - 0.005) & (close == high)
+    limit_dn = (close <= np.round(prev * (1 - limit), 2) + 0.005) & (close == low)
     out: list[dict[str, Any]] = []
     for side, a, raw, rule in (("top", ah, high, TOP), ("bottom", al, low, BOTTOM)):
         series = s_high if side == "top" else s_low
@@ -146,7 +148,7 @@ def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
                 "price": round(float(raw[t]), 2),
                 "type": kind,
                 "nine": bool(nine[t] >= 9),
-                "line": round(float(line), 2),
+                "line": round(float(line / factor[t] * factor[-1]), 2),  # 折算到最新价格口径，和最新收盘可比
                 "close": round(float(close[-1]), 2),
                 "from_price_pct": round(float(ac[-1] / a[t] - 1) * 100, 2),
                 "confirm_date": None,
