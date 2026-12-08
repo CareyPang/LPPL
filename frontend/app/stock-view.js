@@ -568,6 +568,7 @@
     }
     function paintPosition() {
       root.PricePosition?.render($('price-position'), allPrices, historyMode ? historyCutoffIndex : null);
+      root.HoldingSituation?.render($('price-position'), allPrices, historyMode ? historyCutoffIndex : null, lastCurrent?.price_history);
     }
     function activateHistory(frame, eventDate, eventId) {
       const cutoffIndex = lastIndexAtOrBefore(allPrices, frame.asof);
@@ -1016,6 +1017,7 @@
       if (next.current && (lastCurrent !== next.current || lastHistory !== history)) {
         lastCurrent = next.current; lastHistory = history;
         rebuildFcoOverlay();
+        if (allPrices.length) paintPosition();
         options.renderResult(next.current, history, next.market);
         visibility?.observe($('summary').querySelector('.top') || $('risk'), next.current);
         if (next.history && !history) $('history-note').textContent =

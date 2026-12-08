@@ -366,6 +366,7 @@
       holding: [
         { label: '顶部区间', tone: topTone, text: topText },
         { label: '位置', tone: 'gray', text: drawdown || '当前结果没有附带离前高的数据。' },
+        { label: '情况', tone: 'gray', link: 'price-position', key: 'situation', text: '区间位置、日线中枢和几种走法' },
         Object.assign({ text: '前低、均线价位，以及按成本和股数算的盈亏' }, levels)
       ]
     };
