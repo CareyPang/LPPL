@@ -1,29 +1,30 @@
 {
   "asof": "2026-12-07",
-  "generated_at": "2026-12-07T22:07:15.552028+00:00",
+  "generated_at": "2026-12-07T23:54:32.403649+00:00",
   "sources": {
     "board_flow_industry": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-07T22:04:03.347973+00:00",
+      "fetched_at": "2026-12-07T23:51:44.064266+00:00",
       "ok": true,
-      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f164&fs=m%3A90%2Bt%3A2&fields=f12%2Cf14%2Cf109%2Cf164%2Cf165%2Cf257&pn=1"
+      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: ReadTimeout; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A2&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_concept": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-07T22:04:08.146570+00:00",
+      "fetched_at": "2026-12-07T23:51:49.377398+00:00",
       "ok": true,
       "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A3&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_region": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-07T22:04:48.066148+00:00",
+      "fetched_at": "2026-12-07T23:52:33.875094+00:00",
       "ok": true,
       "fallback_from": "RuntimeError: Eastmoney board hosts failed: push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_history": {
       "url_host": "push2his.eastmoney.com",
-      "fetched_at": "2026-12-07T22:04:49.090748+00:00",
-      "ok": true,
+      "fetched_at": "2026-12-07T23:52:39.297375+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: ConnectionError; ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
       "provider": "eastmoney",
       "code": "BK0475",
       "reference_board": true,
@@ -32,85 +33,89 @@
     },
     "limit_pools": {
       "url_host": "push2ex.eastmoney.com",
-      "fetched_at": "2026-12-07T22:04:54.211424+00:00",
+      "fetched_at": "2026-12-07T23:52:44.403568+00:00",
       "ok": true
     },
     "themes": {
       "url_host": "zx.10jqka.com.cn",
-      "fetched_at": "2026-12-07T22:04:55.455662+00:00",
+      "fetched_at": "2026-12-07T23:52:46.226460+00:00",
       "ok": true
     },
     "breadth": {
       "url_host": "push2delay.eastmoney.com",
-      "fetched_at": "2026-12-07T22:05:37.023717+00:00",
-      "ok": true
+      "fetched_at": "2026-12-07T23:52:50.605328+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/ulist.np/get?secids=1.000001%2C0.399001&fields=f12%2Cf14%2Cf104%2Cf105%2Cf106%2Cf6&fltt=2&invt=2"
     },
     "board_strength": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-07T22:05:47.288440+00:00",
+      "fetched_at": "2026-12-07T23:53:00.462952+00:00",
       "ok": true,
       "provider": "sina",
       "fallback_from": "push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140"
     },
     "hot_ths": {
       "url_host": "dq.10jqka.com.cn",
-      "fetched_at": "2026-12-07T22:05:48.806511+00:00",
+      "fetched_at": "2026-12-07T23:53:02.325826+00:00",
       "ok": true
     },
     "hot_eastmoney": {
       "url_host": "emappdata.eastmoney.com",
-      "fetched_at": "2026-12-07T22:05:51.074937+00:00",
-      "ok": true
+      "fetched_at": "2026-12-07T23:53:07.995563+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/ulist.np/get?ut=f057cbcbce2a86e2866ab8877db1d059&fltt=2&invt=2&fields=f14%2Cf3%2Cf12%2Cf2&secids=0.002195%2C0.000062%2C1.600839%2C0.002268%2C0.000536%2C1.600410%2C0.000158%2C0.000555%2C0.002086%2C1.600059%2C1.603919%2C0.000066%2C0.000521%2C0.002173%2C1.603232%2C1.601579%2C0.000721%2C1.603118%2C1.600280%2C1.603038%2C0.002261%2C0.002197%2C1.603708%2C0.002172%2C0.002855%2C0.002242%2C0.002065%2C0.000711%2C1.601778%2C0.002076%2C0.002568%2C0.300741%2C1.600519%2C0.002990%2C0.002900%2C1.603610%2C0.000786%2C0.002578%2C0.003040%2C1.600983%2C0.300308%2C0.002713%2C0.002372%2C1.603112%2C0.002161%2C0.003005%2C0.001255%2C1.600809%2C1.600235%2C1.605338"
     },
     "dragon_tiger": {
       "url_host": "datacenter-web.eastmoney.com",
-      "fetched_at": "2026-12-07T22:05:53.683574+00:00",
+      "fetched_at": "2026-12-07T23:53:10.274603+00:00",
       "ok": true
     },
     "news_cls": {
       "url_host": "www.cls.cn",
-      "fetched_at": "2026-12-07T22:05:54.682933+00:00",
+      "fetched_at": "2026-12-07T23:53:11.126803+00:00",
       "ok": true
     },
     "news_eastmoney": {
       "url_host": "np-weblist.eastmoney.com",
-      "fetched_at": "2026-12-07T22:05:55.608155+00:00",
+      "fetched_at": "2026-12-07T23:53:12.077543+00:00",
       "ok": true
     },
     "northbound": {
       "url_host": "www.hkex.com.hk",
-      "fetched_at": "2026-12-07T22:05:56.060617+00:00",
+      "fetched_at": "2026-12-07T23:53:12.679795+00:00",
       "ok": true
     },
     "index_valuation_000300": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-07T22:06:08.497264+00:00",
+      "fetched_at": "2026-12-07T23:53:15.828590+00:00",
       "ok": true
     },
     "index_valuation_000905": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-07T22:06:11.431835+00:00",
+      "fetched_at": "2026-12-07T23:53:18.202182+00:00",
       "ok": true
     },
     "index_valuation_000016": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-07T22:06:13.965024+00:00",
+      "fetched_at": "2026-12-07T23:53:20.569980+00:00",
       "ok": true
     },
     "index_valuation_000852": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-07T22:06:16.417505+00:00",
+      "fetched_at": "2026-12-07T23:53:22.636947+00:00",
       "ok": true
     },
     "margin": {
       "url_host": "sse.szse.official",
-      "fetched_at": "2026-12-07T22:07:15.552014+00:00",
+      "fetched_at": "2026-12-07T23:54:32.403634+00:00",
       "ok": true,
       "provider": "sse.szse.official",
-      "asof": "2026-12-03",
-      "stale": false,
-      "missing_dates": [],
-      "trading_days_stale": 1
+      "asof": "2026-12-04",
+      "stale": true,
+      "missing_dates": [
+        "2026-12-07"
+      ],
+      "trading_days_stale": 0
     }
   },
   "board_flow": {
@@ -4547,977 +4552,7 @@
         "main_pct_10d": null
       }
     ],
-    "history_sample": {
-      "code": "BK0475",
-      "reference_board": true,
-      "rows": [
-        {
-          "date": "2026-06-12",
-          "main_net": 1877177344.0,
-          "small_net": -1065879808.0,
-          "medium_net": -811297792.0,
-          "large_net": 676446464.0,
-          "super_net": 1200730880.0
-        },
-        {
-          "date": "2026-06-15",
-          "main_net": 1444840448.0,
-          "small_net": -1004578304.0,
-          "medium_net": -440262400.0,
-          "large_net": 1108011264.0,
-          "super_net": 336829184.0
-        },
-        {
-          "date": "2026-06-16",
-          "main_net": -1034419152.0,
-          "small_net": 355690752.0,
-          "medium_net": 678728448.0,
-          "large_net": -71598080.0,
-          "super_net": -962821072.0
-        },
-        {
-          "date": "2026-06-17",
-          "main_net": -1833538464.0,
-          "small_net": 1148588288.0,
-          "medium_net": 684950272.0,
-          "large_net": -119296768.0,
-          "super_net": -1714241696.0
-        },
-        {
-          "date": "2026-06-18",
-          "main_net": -3650028544.0,
-          "small_net": 1986213376.0,
-          "medium_net": 1663815168.0,
-          "large_net": -587602944.0,
-          "super_net": -3062425600.0
-        },
-        {
-          "date": "2026-06-22",
-          "main_net": 434859520.0,
-          "small_net": -110583296.0,
-          "medium_net": -324276224.0,
-          "large_net": 318875904.0,
-          "super_net": 115983616.0
-        },
-        {
-          "date": "2026-06-23",
-          "main_net": 2868747264.0,
-          "small_net": -2222025984.0,
-          "medium_net": -646721280.0,
-          "large_net": 1145469696.0,
-          "super_net": 1723277568.0
-        },
-        {
-          "date": "2026-06-24",
-          "main_net": -1649420800.0,
-          "small_net": 1016850176.0,
-          "medium_net": 632570368.0,
-          "large_net": -297584640.0,
-          "super_net": -1351836160.0
-        },
-        {
-          "date": "2026-06-25",
-          "main_net": -1146782720.0,
-          "small_net": 967252736.0,
-          "medium_net": 179529984.0,
-          "large_net": -25220608.0,
-          "super_net": -1121562112.0
-        },
-        {
-          "date": "2026-06-26",
-          "main_net": -1559570176.0,
-          "small_net": 794529792.0,
-          "medium_net": 765040640.0,
-          "large_net": -747980032.0,
-          "super_net": -811590144.0
-        },
-        {
-          "date": "2026-06-29",
-          "main_net": 633725952.0,
-          "small_net": -450908928.0,
-          "medium_net": -182817024.0,
-          "large_net": 378695168.0,
-          "super_net": 255030784.0
-        },
-        {
-          "date": "2026-06-30",
-          "main_net": -1635596288.0,
-          "small_net": 880231936.0,
-          "medium_net": 755364352.0,
-          "large_net": 36741888.0,
-          "super_net": -1672338176.0
-        },
-        {
-          "date": "2026-07-01",
-          "main_net": 687093856.0,
-          "small_net": -633528320.0,
-          "medium_net": -53565184.0,
-          "large_net": 227883520.0,
-          "super_net": 459210336.0
-        },
-        {
-          "date": "2026-07-02",
-          "main_net": 652415232.0,
-          "small_net": -509328384.0,
-          "medium_net": -143086848.0,
-          "large_net": 320768768.0,
-          "super_net": 331646464.0
-        },
-        {
-          "date": "2026-07-03",
-          "main_net": 18114992.0,
-          "small_net": 406757632.0,
-          "medium_net": -424872704.0,
-          "large_net": 124526848.0,
-          "super_net": -106411856.0
-        },
-        {
-          "date": "2026-07-06",
-          "main_net": 1474843392.0,
-          "small_net": -116800256.0,
-          "medium_net": -1358042624.0,
-          "large_net": 497780480.0,
-          "super_net": 977062912.0
-        },
-        {
-          "date": "2026-07-07",
-          "main_net": 646961568.0,
-          "small_net": -170646016.0,
-          "medium_net": -476315648.0,
-          "large_net": -188810752.0,
-          "super_net": 835772320.0
-        },
-        {
-          "date": "2026-07-08",
-          "main_net": 222861056.0,
-          "small_net": 324648704.0,
-          "medium_net": -547510016.0,
-          "large_net": -361988352.0,
-          "super_net": 584849408.0
-        },
-        {
-          "date": "2026-07-09",
-          "main_net": -663899968.0,
-          "small_net": 628934144.0,
-          "medium_net": 34965760.0,
-          "large_net": -850437888.0,
-          "super_net": 186537920.0
-        },
-        {
-          "date": "2026-07-10",
-          "main_net": 923771392.0,
-          "small_net": -386968576.0,
-          "medium_net": -536802560.0,
-          "large_net": -356394240.0,
-          "super_net": 1280165632.0
-        },
-        {
-          "date": "2026-07-13",
-          "main_net": -575423232.0,
-          "small_net": 824968448.0,
-          "medium_net": -249544960.0,
-          "large_net": -238578432.0,
-          "super_net": -336844800.0
-        },
-        {
-          "date": "2026-07-14",
-          "main_net": -1420643328.0,
-          "small_net": 1559793664.0,
-          "medium_net": -139150336.0,
-          "large_net": -181630720.0,
-          "super_net": -1239012608.0
-        },
-        {
-          "date": "2026-07-15",
-          "main_net": -2132490752.0,
-          "small_net": 1299408640.0,
-          "medium_net": 833082112.0,
-          "large_net": -931893760.0,
-          "super_net": -1200596992.0
-        },
-        {
-          "date": "2026-07-16",
-          "main_net": -1394000240.0,
-          "small_net": 1189441536.0,
-          "medium_net": 204558592.0,
-          "large_net": -808055808.0,
-          "super_net": -585944432.0
-        },
-        {
-          "date": "2026-07-17",
-          "main_net": -1117158656.0,
-          "small_net": 1539080192.0,
-          "medium_net": -421921792.0,
-          "large_net": -731347456.0,
-          "super_net": -385811200.0
-        },
-        {
-          "date": "2026-07-20",
-          "main_net": 367011584.0,
-          "small_net": 200677120.0,
-          "medium_net": -567688960.0,
-          "large_net": -309733376.0,
-          "super_net": 676744960.0
-        },
-        {
-          "date": "2026-07-21",
-          "main_net": -2870245376.0,
-          "small_net": 2745730816.0,
-          "medium_net": 124514560.0,
-          "large_net": -842768384.0,
-          "super_net": -2027476992.0
-        },
-        {
-          "date": "2026-07-22",
-          "main_net": -734588928.0,
-          "small_net": 127832320.0,
-          "medium_net": 606756352.0,
-          "large_net": -145239552.0,
-          "super_net": -589349376.0
-        },
-        {
-          "date": "2026-07-23",
-          "main_net": -1246832896.0,
-          "small_net": 969271808.0,
-          "medium_net": 277560832.0,
-          "large_net": -176881920.0,
-          "super_net": -1069950976.0
-        },
-        {
-          "date": "2026-07-24",
-          "main_net": -1868831344.0,
-          "small_net": 1244096512.0,
-          "medium_net": 624734720.0,
-          "large_net": -424404736.0,
-          "super_net": -1444426608.0
-        },
-        {
-          "date": "2026-07-27",
-          "main_net": -336579040.0,
-          "small_net": -9960960.0,
-          "medium_net": 346540288.0,
-          "large_net": -148649728.0,
-          "super_net": -187929312.0
-        },
-        {
-          "date": "2026-07-28",
-          "main_net": 1527127040.0,
-          "small_net": -640977920.0,
-          "medium_net": -886149120.0,
-          "large_net": 419064576.0,
-          "super_net": 1108062464.0
-        },
-        {
-          "date": "2026-07-29",
-          "main_net": -1873975040.0,
-          "small_net": 1013725440.0,
-          "medium_net": 860249600.0,
-          "large_net": -555909632.0,
-          "super_net": -1318065408.0
-        },
-        {
-          "date": "2026-07-30",
-          "main_net": 2457556736.0,
-          "small_net": -1482446080.0,
-          "medium_net": -975110656.0,
-          "large_net": 601014272.0,
-          "super_net": 1856542464.0
-        },
-        {
-          "date": "2026-07-31",
-          "main_net": -583167744.0,
-          "small_net": 554406912.0,
-          "medium_net": 28761088.0,
-          "large_net": -1206195456.0,
-          "super_net": 623027712.0
-        },
-        {
-          "date": "2026-08-03",
-          "main_net": -531045632.0,
-          "small_net": 78370048.0,
-          "medium_net": 452675584.0,
-          "large_net": -584262400.0,
-          "super_net": 53216768.0
-        },
-        {
-          "date": "2026-08-04",
-          "main_net": -1904451584.0,
-          "small_net": 1450008064.0,
-          "medium_net": 454443776.0,
-          "large_net": -299712512.0,
-          "super_net": -1604739072.0
-        },
-        {
-          "date": "2026-08-05",
-          "main_net": -888339456.0,
-          "small_net": 539880704.0,
-          "medium_net": 348458752.0,
-          "large_net": -158636544.0,
-          "super_net": -729702912.0
-        },
-        {
-          "date": "2026-08-06",
-          "main_net": -79432448.0,
-          "small_net": -93998592.0,
-          "medium_net": 173431040.0,
-          "large_net": 179037952.0,
-          "super_net": -258470400.0
-        },
-        {
-          "date": "2026-08-07",
-          "main_net": -1150113024.0,
-          "small_net": 453979392.0,
-          "medium_net": 696133888.0,
-          "large_net": -293655296.0,
-          "super_net": -856457728.0
-        },
-        {
-          "date": "2026-08-10",
-          "main_net": 185113264.0,
-          "small_net": -174598656.0,
-          "medium_net": -10514688.0,
-          "large_net": 134636032.0,
-          "super_net": 50477232.0
-        },
-        {
-          "date": "2026-08-11",
-          "main_net": 26195600.0,
-          "small_net": -521020672.0,
-          "medium_net": 494825216.0,
-          "large_net": -253987072.0,
-          "super_net": 280182672.0
-        },
-        {
-          "date": "2026-08-12",
-          "main_net": 622181872.0,
-          "small_net": -478419968.0,
-          "medium_net": -143762176.0,
-          "large_net": 102123008.0,
-          "super_net": 520058864.0
-        },
-        {
-          "date": "2026-08-13",
-          "main_net": 1885086128.0,
-          "small_net": -882291456.0,
-          "medium_net": -1002794752.0,
-          "large_net": 338667520.0,
-          "super_net": 1546418608.0
-        },
-        {
-          "date": "2026-08-14",
-          "main_net": 213499088.0,
-          "small_net": -145074688.0,
-          "medium_net": -68424448.0,
-          "large_net": 474421504.0,
-          "super_net": -260922416.0
-        },
-        {
-          "date": "2026-08-17",
-          "main_net": 164387728.0,
-          "small_net": 254774528.0,
-          "medium_net": -419161856.0,
-          "large_net": 24876544.0,
-          "super_net": 139511184.0
-        },
-        {
-          "date": "2026-08-18",
-          "main_net": 597585152.0,
-          "small_net": -403668480.0,
-          "medium_net": -193916928.0,
-          "large_net": 249543680.0,
-          "super_net": 348041472.0
-        },
-        {
-          "date": "2026-08-19",
-          "main_net": -389923072.0,
-          "small_net": -92696832.0,
-          "medium_net": 482619648.0,
-          "large_net": 4449792.0,
-          "super_net": -394372864.0
-        },
-        {
-          "date": "2026-08-20",
-          "main_net": 94190848.0,
-          "small_net": 474290176.0,
-          "medium_net": -568481280.0,
-          "large_net": -309323520.0,
-          "super_net": 403514368.0
-        },
-        {
-          "date": "2026-08-21",
-          "main_net": -849395152.0,
-          "small_net": 1035278336.0,
-          "medium_net": -185883392.0,
-          "large_net": -544127744.0,
-          "super_net": -305267408.0
-        },
-        {
-          "date": "2026-08-24",
-          "main_net": 287024384.0,
-          "small_net": 144332800.0,
-          "medium_net": -431356928.0,
-          "large_net": 77878016.0,
-          "super_net": 209146368.0
-        },
-        {
-          "date": "2026-08-25",
-          "main_net": -1195614208.0,
-          "small_net": 474555648.0,
-          "medium_net": 721058816.0,
-          "large_net": -299073024.0,
-          "super_net": -896541184.0
-        },
-        {
-          "date": "2026-08-26",
-          "main_net": -547244800.0,
-          "small_net": 590242048.0,
-          "medium_net": -42997504.0,
-          "large_net": -377907712.0,
-          "super_net": -169337088.0
-        },
-        {
-          "date": "2026-08-27",
-          "main_net": -1211495168.0,
-          "small_net": 919403008.0,
-          "medium_net": 292092160.0,
-          "large_net": -560247296.0,
-          "super_net": -651247872.0
-        },
-        {
-          "date": "2026-08-28",
-          "main_net": -591374848.0,
-          "small_net": 225968384.0,
-          "medium_net": 365406464.0,
-          "large_net": -500178944.0,
-          "super_net": -91195904.0
-        },
-        {
-          "date": "2026-08-31",
-          "main_net": 1880653056.0,
-          "small_net": -1157505024.0,
-          "medium_net": -723147776.0,
-          "large_net": 140305920.0,
-          "super_net": 1740347136.0
-        },
-        {
-          "date": "2026-09-01",
-          "main_net": 540546560.0,
-          "small_net": -613789440.0,
-          "medium_net": 73242624.0,
-          "large_net": -401865472.0,
-          "super_net": 942412032.0
-        },
-        {
-          "date": "2026-09-02",
-          "main_net": -511031552.0,
-          "small_net": 1041495552.0,
-          "medium_net": -530464000.0,
-          "large_net": -268660480.0,
-          "super_net": -242371072.0
-        },
-        {
-          "date": "2026-09-03",
-          "main_net": -1748387328.0,
-          "small_net": 1549057792.0,
-          "medium_net": 199329536.0,
-          "large_net": -435448320.0,
-          "super_net": -1312939008.0
-        },
-        {
-          "date": "2026-09-04",
-          "main_net": -37918464.0,
-          "small_net": -289988096.0,
-          "medium_net": 327906560.0,
-          "large_net": 525696512.0,
-          "super_net": -563614976.0
-        },
-        {
-          "date": "2026-09-07",
-          "main_net": -1695075328.0,
-          "small_net": 871762944.0,
-          "medium_net": 823312640.0,
-          "large_net": -1472619520.0,
-          "super_net": -222455808.0
-        },
-        {
-          "date": "2026-09-08",
-          "main_net": -162483712.0,
-          "small_net": 120780032.0,
-          "medium_net": 41703424.0,
-          "large_net": -216144640.0,
-          "super_net": 53660928.0
-        },
-        {
-          "date": "2026-09-09",
-          "main_net": -265560816.0,
-          "small_net": 659595520.0,
-          "medium_net": -394034688.0,
-          "large_net": -14840320.0,
-          "super_net": -250720496.0
-        },
-        {
-          "date": "2026-09-10",
-          "main_net": 337296896.0,
-          "small_net": -384659200.0,
-          "medium_net": 47361792.0,
-          "large_net": 283554816.0,
-          "super_net": 53742080.0
-        },
-        {
-          "date": "2026-09-11",
-          "main_net": -395451136.0,
-          "small_net": 233872896.0,
-          "medium_net": 161577984.0,
-          "large_net": 361428992.0,
-          "super_net": -756880128.0
-        },
-        {
-          "date": "2026-09-14",
-          "main_net": -846595584.0,
-          "small_net": 323399936.0,
-          "medium_net": 523195648.0,
-          "large_net": -437290752.0,
-          "super_net": -409304832.0
-        },
-        {
-          "date": "2026-09-15",
-          "main_net": -1707262208.0,
-          "small_net": 1225617152.0,
-          "medium_net": 481645312.0,
-          "large_net": -1363859712.0,
-          "super_net": -343402496.0
-        },
-        {
-          "date": "2026-09-16",
-          "main_net": -515766384.0,
-          "small_net": 246903296.0,
-          "medium_net": 268863232.0,
-          "large_net": -118361856.0,
-          "super_net": -397404528.0
-        },
-        {
-          "date": "2026-09-17",
-          "main_net": -974575392.0,
-          "small_net": 955912960.0,
-          "medium_net": 18662144.0,
-          "large_net": -60356608.0,
-          "super_net": -914218784.0
-        },
-        {
-          "date": "2026-09-18",
-          "main_net": -238173728.0,
-          "small_net": -116058624.0,
-          "medium_net": 354232320.0,
-          "large_net": -149260288.0,
-          "super_net": -88913440.0
-        },
-        {
-          "date": "2026-09-21",
-          "main_net": 811808560.0,
-          "small_net": -674525952.0,
-          "medium_net": -137282560.0,
-          "large_net": 409498112.0,
-          "super_net": 402310448.0
-        },
-        {
-          "date": "2026-09-22",
-          "main_net": -47487888.0,
-          "small_net": -640265216.0,
-          "medium_net": 687752960.0,
-          "large_net": 397088000.0,
-          "super_net": -444575888.0
-        },
-        {
-          "date": "2026-09-23",
-          "main_net": -1035212112.0,
-          "small_net": 432707584.0,
-          "medium_net": 602504704.0,
-          "large_net": -479936768.0,
-          "super_net": -555275344.0
-        },
-        {
-          "date": "2026-09-24",
-          "main_net": 150986528.0,
-          "small_net": -181584896.0,
-          "medium_net": 30598144.0,
-          "large_net": 65774592.0,
-          "super_net": 85211936.0
-        },
-        {
-          "date": "2026-09-28",
-          "main_net": -896960544.0,
-          "small_net": 467605504.0,
-          "medium_net": 429355264.0,
-          "large_net": 14447872.0,
-          "super_net": -911408416.0
-        },
-        {
-          "date": "2026-09-29",
-          "main_net": -134974144.0,
-          "small_net": 350119680.0,
-          "medium_net": -215145472.0,
-          "large_net": 200832000.0,
-          "super_net": -335806144.0
-        },
-        {
-          "date": "2026-09-30",
-          "main_net": -86997760.0,
-          "small_net": 763414784.0,
-          "medium_net": -676417024.0,
-          "large_net": -480263424.0,
-          "super_net": 393265664.0
-        },
-        {
-          "date": "2026-10-08",
-          "main_net": -1094552832.0,
-          "small_net": 248886784.0,
-          "medium_net": 845665792.0,
-          "large_net": -366516992.0,
-          "super_net": -728035840.0
-        },
-        {
-          "date": "2026-10-09",
-          "main_net": -1464721920.0,
-          "small_net": 1068846080.0,
-          "medium_net": 395876096.0,
-          "large_net": -674104576.0,
-          "super_net": -790617344.0
-        },
-        {
-          "date": "2026-10-12",
-          "main_net": 867660032.0,
-          "small_net": -1107266048.0,
-          "medium_net": 239606016.0,
-          "large_net": 785893888.0,
-          "super_net": 81766144.0
-        },
-        {
-          "date": "2026-10-13",
-          "main_net": -185250816.0,
-          "small_net": -507014912.0,
-          "medium_net": 692265728.0,
-          "large_net": -242702848.0,
-          "super_net": 57452032.0
-        },
-        {
-          "date": "2026-10-14",
-          "main_net": -675228928.0,
-          "small_net": 346990080.0,
-          "medium_net": 328238848.0,
-          "large_net": 291014144.0,
-          "super_net": -966243072.0
-        },
-        {
-          "date": "2026-10-15",
-          "main_net": -679960576.0,
-          "small_net": -227800064.0,
-          "medium_net": 907760384.0,
-          "large_net": 29279744.0,
-          "super_net": -709240320.0
-        },
-        {
-          "date": "2026-10-16",
-          "main_net": -228243200.0,
-          "small_net": 67286784.0,
-          "medium_net": 160956416.0,
-          "large_net": -306760960.0,
-          "super_net": 78517760.0
-        },
-        {
-          "date": "2026-10-19",
-          "main_net": 329946368.0,
-          "small_net": -168072448.0,
-          "medium_net": -161873664.0,
-          "large_net": 157430528.0,
-          "super_net": 172515840.0
-        },
-        {
-          "date": "2026-10-20",
-          "main_net": -120851712.0,
-          "small_net": -1621793536.0,
-          "medium_net": 1742645248.0,
-          "large_net": 46475008.0,
-          "super_net": -167326720.0
-        },
-        {
-          "date": "2026-10-21",
-          "main_net": -285363456.0,
-          "small_net": -260294144.0,
-          "medium_net": 545657600.0,
-          "large_net": -401412096.0,
-          "super_net": 116048640.0
-        },
-        {
-          "date": "2026-10-22",
-          "main_net": -250843392.0,
-          "small_net": -1062877696.0,
-          "medium_net": 1313721088.0,
-          "large_net": 83061248.0,
-          "super_net": -333904640.0
-        },
-        {
-          "date": "2026-10-23",
-          "main_net": -2990732544.0,
-          "small_net": 222788864.0,
-          "medium_net": 2767943680.0,
-          "large_net": -976008448.0,
-          "super_net": -2014724096.0
-        },
-        {
-          "date": "2026-10-26",
-          "main_net": 76684288.0,
-          "small_net": 180716032.0,
-          "medium_net": -257400064.0,
-          "large_net": 218077952.0,
-          "super_net": -141393664.0
-        },
-        {
-          "date": "2026-10-27",
-          "main_net": 769581056.0,
-          "small_net": -1083543552.0,
-          "medium_net": 313962496.0,
-          "large_net": 247047168.0,
-          "super_net": 522533888.0
-        },
-        {
-          "date": "2026-10-28",
-          "main_net": 781145088.0,
-          "small_net": -686778112.0,
-          "medium_net": -94366976.0,
-          "large_net": 267683840.0,
-          "super_net": 513461248.0
-        },
-        {
-          "date": "2026-10-29",
-          "main_net": 111467264.0,
-          "small_net": 538778624.0,
-          "medium_net": -650245632.0,
-          "large_net": 33657344.0,
-          "super_net": 77809920.0
-        },
-        {
-          "date": "2026-10-30",
-          "main_net": -103999232.0,
-          "small_net": -141435904.0,
-          "medium_net": 245435136.0,
-          "large_net": -3421952.0,
-          "super_net": -100577280.0
-        },
-        {
-          "date": "2026-11-02",
-          "main_net": -1949459456.0,
-          "small_net": 1428441856.0,
-          "medium_net": 521017600.0,
-          "large_net": -651324416.0,
-          "super_net": -1298135040.0
-        },
-        {
-          "date": "2026-11-03",
-          "main_net": -2626982656.0,
-          "small_net": 624986368.0,
-          "medium_net": 2001996544.0,
-          "large_net": -269960704.0,
-          "super_net": -2357021952.0
-        },
-        {
-          "date": "2026-11-04",
-          "main_net": -1533481984.0,
-          "small_net": 1311800320.0,
-          "medium_net": 221681408.0,
-          "large_net": -842822144.0,
-          "super_net": -690659840.0
-        },
-        {
-          "date": "2026-11-05",
-          "main_net": 850560768.0,
-          "small_net": -293484800.0,
-          "medium_net": -557076224.0,
-          "large_net": 877322752.0,
-          "super_net": -26761984.0
-        },
-        {
-          "date": "2026-11-06",
-          "main_net": 852760576.0,
-          "small_net": -632973056.0,
-          "medium_net": -219787264.0,
-          "large_net": 1031089152.0,
-          "super_net": -178328576.0
-        },
-        {
-          "date": "2026-11-09",
-          "main_net": 978803712.0,
-          "small_net": -199609088.0,
-          "medium_net": -779194624.0,
-          "large_net": 772943616.0,
-          "super_net": 205860096.0
-        },
-        {
-          "date": "2026-11-10",
-          "main_net": -125745120.0,
-          "small_net": 288832000.0,
-          "medium_net": -163086848.0,
-          "large_net": 205702912.0,
-          "super_net": -331448032.0
-        },
-        {
-          "date": "2026-11-11",
-          "main_net": -321137152.0,
-          "small_net": 499056128.0,
-          "medium_net": -177918720.0,
-          "large_net": -273106688.0,
-          "super_net": -48030464.0
-        },
-        {
-          "date": "2026-11-12",
-          "main_net": 745964288.0,
-          "small_net": -110717184.0,
-          "medium_net": -635247104.0,
-          "large_net": 736970496.0,
-          "super_net": 8993792.0
-        },
-        {
-          "date": "2026-11-13",
-          "main_net": 1225672704.0,
-          "small_net": -943927808.0,
-          "medium_net": -281744896.0,
-          "large_net": 927293696.0,
-          "super_net": 298379008.0
-        },
-        {
-          "date": "2026-11-16",
-          "main_net": 388940288.0,
-          "small_net": -457909760.0,
-          "medium_net": 68969216.0,
-          "large_net": 1118542080.0,
-          "super_net": -729601792.0
-        },
-        {
-          "date": "2026-11-17",
-          "main_net": -1354427392.0,
-          "small_net": 934429184.0,
-          "medium_net": 419997952.0,
-          "large_net": 23712512.0,
-          "super_net": -1378139904.0
-        },
-        {
-          "date": "2026-11-18",
-          "main_net": -2633210112.0,
-          "small_net": 2123592448.0,
-          "medium_net": 509617664.0,
-          "large_net": -997784576.0,
-          "super_net": -1635425536.0
-        },
-        {
-          "date": "2026-11-19",
-          "main_net": -1929012992.0,
-          "small_net": 1373260288.0,
-          "medium_net": 555752704.0,
-          "large_net": -270711808.0,
-          "super_net": -1658301184.0
-        },
-        {
-          "date": "2026-11-20",
-          "main_net": -624495360.0,
-          "small_net": -719043840.0,
-          "medium_net": 1343539200.0,
-          "large_net": -32735232.0,
-          "super_net": -591760128.0
-        },
-        {
-          "date": "2026-11-23",
-          "main_net": 1810674432.0,
-          "small_net": -2452760320.0,
-          "medium_net": 642086400.0,
-          "large_net": 670414336.0,
-          "super_net": 1140260096.0
-        },
-        {
-          "date": "2026-11-24",
-          "main_net": 541007872.0,
-          "small_net": 213698560.0,
-          "medium_net": -754706432.0,
-          "large_net": 355721472.0,
-          "super_net": 185286400.0
-        },
-        {
-          "date": "2026-11-25",
-          "main_net": -1019087616.0,
-          "small_net": -311181056.0,
-          "medium_net": 1330268672.0,
-          "large_net": 493379328.0,
-          "super_net": -1512466944.0
-        },
-        {
-          "date": "2026-11-26",
-          "main_net": 178493184.0,
-          "small_net": -285595136.0,
-          "medium_net": 107101696.0,
-          "large_net": 461383680.0,
-          "super_net": -282890496.0
-        },
-        {
-          "date": "2026-11-27",
-          "main_net": -3551185408.0,
-          "small_net": 2591070464.0,
-          "medium_net": 960115200.0,
-          "large_net": -1557974784.0,
-          "super_net": -1993210624.0
-        },
-        {
-          "date": "2026-11-30",
-          "main_net": -106435584.0,
-          "small_net": 1067247616.0,
-          "medium_net": -960812032.0,
-          "large_net": -769605376.0,
-          "super_net": 663169792.0
-        },
-        {
-          "date": "2026-12-01",
-          "main_net": -1039344896.0,
-          "small_net": 661746688.0,
-          "medium_net": 377597952.0,
-          "large_net": -47667968.0,
-          "super_net": -991676928.0
-        },
-        {
-          "date": "2026-12-02",
-          "main_net": -58221312.0,
-          "small_net": 349334016.0,
-          "medium_net": -291112704.0,
-          "large_net": 417955840.0,
-          "super_net": -476177152.0
-        },
-        {
-          "date": "2026-12-03",
-          "main_net": -1139814912.0,
-          "small_net": 486834944.0,
-          "medium_net": 652980224.0,
-          "large_net": -321188864.0,
-          "super_net": -818626048.0
-        },
-        {
-          "date": "2026-12-04",
-          "main_net": 470973696.0,
-          "small_net": -1019365376.0,
-          "medium_net": 548391424.0,
-          "large_net": 788232192.0,
-          "super_net": -317258496.0
-        },
-        {
-          "date": "2026-12-07",
-          "main_net": -581308928.0,
-          "small_net": -740191744.0,
-          "medium_net": 1321500672.0,
-          "large_net": 188136704.0,
-          "super_net": -769445632.0
-        }
-      ],
-      "column_order_verified": false,
-      "verified": false,
-      "verified_asof": "2026-12-07",
-      "matched_fields": [],
-      "verify_reason": "snapshot 来自新浪，无法交叉核对列顺序"
-    }
+    "history_sample": null
   },
   "limit_pools": {
     "evidence": "descriptive",
@@ -7186,7 +6221,7 @@
         "seal_fund": 10424656.0,
         "board_amount": 774028024.0,
         "days": 1,
-        "open_times": 4,
+        "open_times": 5,
         "amount": 937649408.0,
         "turnover": 8.058573722839355,
         "industry": "化学制品"
@@ -7431,7 +6466,7 @@
         "pct": -10.011122703552246,
         "last_seal": "11:05:30",
         "seal_fund": 72530344.0,
-        "board_amount": 566595079.0,
+        "board_amount": 570413559.0,
         "days": 2,
         "open_times": 7,
         "amount": 672900672.0,
@@ -7972,48 +7007,8 @@
   },
   "breadth": {
     "evidence": "descriptive",
-    "note": "这是实时快照，仅在收盘后同日运行时有效。只作市场背景，不进入 LPPLS 报警或任何模型。",
-    "up": 1560,
-    "down": 3593,
-    "flat": 145,
-    "amount_yuan": 1574319231295.3984,
-    "indices": [
-      {
-        "code": "000001",
-        "name": "上证指数",
-        "up": 743,
-        "down": 1543,
-        "flat": 72,
-        "amount_yuan": 733220670090.3
-      },
-      {
-        "code": "399001",
-        "name": "深证成指",
-        "up": 817,
-        "down": 2050,
-        "flat": 73,
-        "amount_yuan": 841098561205.0983
-      }
-    ],
-    "snapshot_at": "2026-12-07T22:04:56.022673+00:00",
-    "dist": {
-      "zt": 51,
-      "gt10": 7,
-      "7_10": 31,
-      "3_7": 311,
-      "0_3": 1156,
-      "flat": 139,
-      "m0_3": 2153,
-      "m3_7": 1517,
-      "m7_10": 133,
-      "lt10": 41,
-      "dt": 42
-    },
-    "dist_n": 5581,
-    "dist_source": "sina hs_a",
-    "dist_limit_sets": true,
-    "amount_prev_yuan": 2023260682391.95,
-    "amount_prev_date": "2026-12-04"
+    "note": "实时市场宽度快照；仅在收盘后同日运行时有效。只作市场背景，不进入 LPPLS 报警或任何模型。",
+    "data": null
   },
   "themes": {
     "evidence": "descriptive",
@@ -9080,7 +8075,7 @@
         "rank": 1,
         "code": "600410",
         "name": "华胜天成",
-        "heat": 8459128.0,
+        "heat": 8452058.0,
         "pct": 3.6,
         "rank_chg": 0.0,
         "concepts": [
@@ -9093,7 +8088,7 @@
         "rank": 2,
         "code": "600839",
         "name": "四川长虹",
-        "heat": 7771385.0,
+        "heat": 7764273.0,
         "pct": 7.6744,
         "rank_chg": 0.0,
         "concepts": [
@@ -9106,7 +8101,7 @@
         "rank": 3,
         "code": "000158",
         "name": "常山北明",
-        "heat": 7305336.0,
+        "heat": 7298755.0,
         "pct": -1.943,
         "rank_chg": 0.0,
         "concepts": [
@@ -9119,7 +8114,7 @@
         "rank": 4,
         "code": "002242",
         "name": "九阳股份",
-        "heat": 6423690.0,
+        "heat": 6421122.0,
         "pct": 1.9663,
         "rank_chg": 0.0,
         "concepts": [
@@ -9132,7 +8127,7 @@
         "rank": 5,
         "code": "002086",
         "name": "东方海洋",
-        "heat": 5064266.0,
+        "heat": 5061622.0,
         "pct": 8.1466,
         "rank_chg": 0.0,
         "concepts": [
@@ -9145,7 +8140,7 @@
         "rank": 6,
         "code": "002261",
         "name": "拓维信息",
-        "heat": 4574595.0,
+        "heat": 4572107.0,
         "pct": 1.9778,
         "rank_chg": 0.0,
         "concepts": [
@@ -9158,7 +8153,7 @@
         "rank": 7,
         "code": "000066",
         "name": "中国长城",
-        "heat": 4552970.0,
+        "heat": 4546546.0,
         "pct": 2.6817,
         "rank_chg": 0.0,
         "concepts": [
@@ -9171,7 +8166,7 @@
         "rank": 8,
         "code": "000062",
         "name": "深圳华强",
-        "heat": 3668952.0,
+        "heat": 3673295.0,
         "pct": 10.0112,
         "rank_chg": 0.0,
         "concepts": [
@@ -9184,7 +8179,7 @@
         "rank": 9,
         "code": "300502",
         "name": "新易盛",
-        "heat": 3058583.0,
+        "heat": 3057304.0,
         "pct": -8.0763,
         "rank_chg": 0.0,
         "concepts": [
@@ -9197,7 +8192,7 @@
         "rank": 10,
         "code": "300308",
         "name": "中际旭创",
-        "heat": 3039513.0,
+        "heat": 3039997.0,
         "pct": -6.9091,
         "rank_chg": 0.0,
         "concepts": [
@@ -9210,7 +8205,7 @@
         "rank": 11,
         "code": "000536",
         "name": "华映科技",
-        "heat": 2858594.0,
+        "heat": 2859701.0,
         "pct": 10.0756,
         "rank_chg": 0.0,
         "concepts": [
@@ -9223,7 +8218,7 @@
         "rank": 12,
         "code": "002197",
         "name": "证通电子",
-        "heat": 2626997.0,
+        "heat": 2626524.0,
         "pct": 7.6087,
         "rank_chg": 0.0,
         "concepts": [
@@ -9236,7 +8231,7 @@
         "rank": 13,
         "code": "002384",
         "name": "东山精密",
-        "heat": 2524912.0,
+        "heat": 2523675.0,
         "pct": -9.593,
         "rank_chg": 0.0,
         "concepts": [
@@ -9249,7 +8244,7 @@
         "rank": 14,
         "code": "002642",
         "name": "荣联科技",
-        "heat": 2426775.0,
+        "heat": 2423501.0,
         "pct": -2.3239,
         "rank_chg": 0.0,
         "concepts": [
@@ -9262,7 +8257,7 @@
         "rank": 15,
         "code": "000530",
         "name": "冰山冷热",
-        "heat": 2390761.0,
+        "heat": 2388932.0,
         "pct": -9.9923,
         "rank_chg": 0.0,
         "concepts": [
@@ -9275,7 +8270,7 @@
         "rank": 16,
         "code": "002579",
         "name": "中京电子",
-        "heat": 2200378.0,
+        "heat": 2199744.0,
         "pct": -9.989,
         "rank_chg": 0.0,
         "concepts": [
@@ -9288,7 +8283,7 @@
         "rank": 17,
         "code": "002065",
         "name": "东华软件",
-        "heat": 2111940.0,
+        "heat": 2112255.0,
         "pct": 8.7075,
         "rank_chg": 0.0,
         "concepts": [
@@ -9301,7 +8296,7 @@
         "rank": 18,
         "code": "002685",
         "name": "华东重机",
-        "heat": 2075967.0,
+        "heat": 2075255.0,
         "pct": 5.6063,
         "rank_chg": 0.0,
         "concepts": [
@@ -9314,7 +8309,7 @@
         "rank": 19,
         "code": "603232",
         "name": "格尔软件",
-        "heat": 2064555.0,
+        "heat": 2063975.0,
         "pct": 10.0155,
         "rank_chg": 0.0,
         "concepts": [
@@ -9327,7 +8322,7 @@
         "rank": 20,
         "code": "000034",
         "name": "神州数码",
-        "heat": 2004336.0,
+        "heat": 2002596.0,
         "pct": 2.055,
         "rank_chg": 0.0,
         "concepts": [
@@ -9340,7 +8335,7 @@
         "rank": 21,
         "code": "000555",
         "name": "神州信息",
-        "heat": 1990504.0,
+        "heat": 1989565.0,
         "pct": 10.0,
         "rank_chg": 0.0,
         "concepts": [
@@ -9353,7 +8348,7 @@
         "rank": 22,
         "code": "003040",
         "name": "楚天龙",
-        "heat": 1908047.0,
+        "heat": 1907522.0,
         "pct": 6.0627,
         "rank_chg": 0.0,
         "concepts": [
@@ -9366,7 +8361,7 @@
         "rank": 23,
         "code": "000002",
         "name": "万科A",
-        "heat": 1851822.0,
+        "heat": 1854173.0,
         "pct": 6.6202,
         "rank_chg": 0.0,
         "concepts": [
@@ -9379,7 +8374,7 @@
         "rank": 24,
         "code": "002268",
         "name": "电科网安",
-        "heat": 1801202.0,
+        "heat": 1802632.0,
         "pct": 9.9941,
         "rank_chg": 0.0,
         "concepts": [
@@ -9390,24 +8385,11 @@
       },
       {
         "rank": 25,
-        "code": "002226",
-        "name": "江南化工",
-        "heat": 1739267.0,
-        "pct": -10.0536,
-        "rank_chg": 0.0,
-        "concepts": [
-          "民爆概念",
-          "雅下水电概念"
-        ],
-        "popularity_tag": "3天2板"
-      },
-      {
-        "rank": 26,
         "code": "688795",
         "name": "摩尔线程",
-        "heat": 1739139.0,
+        "heat": 1738635.0,
         "pct": 4.5786,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "芯片概念",
           "人形机器人"
@@ -9415,10 +8397,23 @@
         "popularity_tag": null
       },
       {
+        "rank": 26,
+        "code": "002226",
+        "name": "江南化工",
+        "heat": 1737908.0,
+        "pct": -10.0536,
+        "rank_chg": -1.0,
+        "concepts": [
+          "民爆概念",
+          "雅下水电概念"
+        ],
+        "popularity_tag": "3天2板"
+      },
+      {
         "rank": 27,
         "code": "002131",
         "name": "利欧股份",
-        "heat": 1708072.0,
+        "heat": 1705610.0,
         "pct": -8.061,
         "rank_chg": 0.0,
         "concepts": [
@@ -9431,7 +8426,7 @@
         "rank": 28,
         "code": "000995",
         "name": "皇台酒业",
-        "heat": 1660155.0,
+        "heat": 1659813.0,
         "pct": 7.438,
         "rank_chg": 0.0,
         "concepts": [
@@ -9444,7 +8439,7 @@
         "rank": 29,
         "code": "688825",
         "name": "长鑫科技",
-        "heat": 1652684.0,
+        "heat": 1652162.0,
         "pct": -0.7634,
         "rank_chg": 0.0,
         "concepts": [
@@ -9457,7 +8452,7 @@
         "rank": 30,
         "code": "603030",
         "name": "全筑股份",
-        "heat": 1570576.0,
+        "heat": 1570252.0,
         "pct": -9.5847,
         "rank_chg": 0.0,
         "concepts": [
@@ -9468,24 +8463,11 @@
       },
       {
         "rank": 31,
-        "code": "300324",
-        "name": "旋极信息",
-        "heat": 1541586.0,
-        "pct": -2.5118,
-        "rank_chg": 0.0,
-        "concepts": [
-          "算力租赁",
-          "云游戏"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 32,
         "code": "002195",
         "name": "岩山科技",
-        "heat": 1537616.0,
+        "heat": 1542338.0,
         "pct": 10.0386,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "AI智能体",
           "AI应用"
@@ -9493,10 +8475,23 @@
         "popularity_tag": "首板涨停"
       },
       {
+        "rank": 32,
+        "code": "300324",
+        "name": "旋极信息",
+        "heat": 1539763.0,
+        "pct": -2.5118,
+        "rank_chg": -1.0,
+        "concepts": [
+          "算力租赁",
+          "云游戏"
+        ],
+        "popularity_tag": null
+      },
+      {
         "rank": 33,
         "code": "300339",
         "name": "润和软件",
-        "heat": 1531787.0,
+        "heat": 1529307.0,
         "pct": -5.684,
         "rank_chg": 0.0,
         "concepts": [
@@ -9509,7 +8504,7 @@
         "rank": 34,
         "code": "600198",
         "name": "大唐电信",
-        "heat": 1499964.0,
+        "heat": 1497933.0,
         "pct": 4.1199,
         "rank_chg": 0.0,
         "concepts": [
@@ -9522,7 +8517,7 @@
         "rank": 35,
         "code": "600519",
         "name": "贵州茅台",
-        "heat": 1435465.0,
+        "heat": 1436279.0,
         "pct": 1.3139,
         "rank_chg": 0.0,
         "concepts": [
@@ -9535,7 +8530,7 @@
         "rank": 36,
         "code": "600722",
         "name": "金牛化工",
-        "heat": 1432809.0,
+        "heat": 1431928.0,
         "pct": -10.0,
         "rank_chg": 0.0,
         "concepts": [
@@ -9548,7 +8543,7 @@
         "rank": 37,
         "code": "300394",
         "name": "天孚通信",
-        "heat": 1421778.0,
+        "heat": 1420771.0,
         "pct": -5.806,
         "rank_chg": 0.0,
         "concepts": [
@@ -9561,7 +8556,7 @@
         "rank": 38,
         "code": "688836",
         "name": "宇树科技",
-        "heat": 1376922.0,
+        "heat": 1377186.0,
         "pct": -1.127,
         "rank_chg": 0.0,
         "concepts": [
@@ -9574,7 +8569,7 @@
         "rank": 39,
         "code": "002104",
         "name": "恒宝股份",
-        "heat": 1360307.0,
+        "heat": 1359760.0,
         "pct": 5.2786,
         "rank_chg": 0.0,
         "concepts": [
@@ -9587,7 +8582,7 @@
         "rank": 40,
         "code": "601138",
         "name": "工业富联",
-        "heat": 1323026.0,
+        "heat": 1323384.0,
         "pct": -7.2899,
         "rank_chg": 0.0,
         "concepts": [
@@ -9600,7 +8595,7 @@
         "rank": 41,
         "code": "000858",
         "name": "五粮液",
-        "heat": 1299559.0,
+        "heat": 1301326.0,
         "pct": 3.1963,
         "rank_chg": 0.0,
         "concepts": [
@@ -9613,20 +8608,20 @@
         "rank": 42,
         "code": "002298",
         "name": "中电鑫龙",
-        "heat": 1267727.0,
+        "heat": 1265205.0,
         "pct": 0.3452,
         "rank_chg": 0.0,
         "concepts": [
           "东数西算(算力)",
           "时空大数据"
         ],
-        "popularity_tag": null
+        "popularity_tag": "8天4板"
       },
       {
         "rank": 43,
         "code": "000525",
         "name": "红太阳",
-        "heat": 1255373.0,
+        "heat": 1255887.0,
         "pct": -1.7176,
         "rank_chg": 0.0,
         "concepts": [
@@ -9639,7 +8634,7 @@
         "rank": 44,
         "code": "300750",
         "name": "宁德时代",
-        "heat": 1228796.0,
+        "heat": 1228957.0,
         "pct": 0.3805,
         "rank_chg": 0.0,
         "concepts": [
@@ -9652,7 +8647,7 @@
         "rank": 45,
         "code": "002173",
         "name": "创新医疗",
-        "heat": 1223441.0,
+        "heat": 1225658.0,
         "pct": 10.0128,
         "rank_chg": 0.0,
         "concepts": [
@@ -9665,7 +8660,7 @@
         "rank": 46,
         "code": "600371",
         "name": "万向德农",
-        "heat": 1213097.0,
+        "heat": 1211939.0,
         "pct": 5.3343,
         "rank_chg": 0.0,
         "concepts": [
@@ -9678,7 +8673,7 @@
         "rank": 47,
         "code": "002771",
         "name": "真视通",
-        "heat": 1197057.0,
+        "heat": 1196780.0,
         "pct": 4.8575,
         "rank_chg": 0.0,
         "concepts": [
@@ -9691,7 +8686,7 @@
         "rank": 48,
         "code": "000521",
         "name": "长虹美菱",
-        "heat": 1182892.0,
+        "heat": 1184085.0,
         "pct": 9.9602,
         "rank_chg": 0.0,
         "concepts": [
@@ -9704,7 +8699,7 @@
         "rank": 49,
         "code": "600895",
         "name": "张江高科",
-        "heat": 1175634.0,
+        "heat": 1172851.0,
         "pct": -9.9936,
         "rank_chg": 0.0,
         "concepts": [
@@ -9717,7 +8712,7 @@
         "rank": 50,
         "code": "002281",
         "name": "光迅科技",
-        "heat": 1168346.0,
+        "heat": 1167258.0,
         "pct": -4.9107,
         "rank_chg": 0.0,
         "concepts": [
@@ -9727,408 +8722,7 @@
         "popularity_tag": "7天4板"
       }
     ],
-    "eastmoney": [
-      {
-        "rank": 1,
-        "code": "002195",
-        "name": "岩山科技",
-        "price": 5.7,
-        "pct": 10.04,
-        "rank_chg": 3.0
-      },
-      {
-        "rank": 2,
-        "code": "600839",
-        "name": "四川长虹",
-        "price": 9.26,
-        "pct": 7.67,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 3,
-        "code": "000062",
-        "name": "深圳华强",
-        "price": 29.34,
-        "pct": 10.01,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 4,
-        "code": "002268",
-        "name": "电科网安",
-        "price": 18.6,
-        "pct": 9.99,
-        "rank_chg": 5.0
-      },
-      {
-        "rank": 5,
-        "code": "600410",
-        "name": "华胜天成",
-        "price": 28.49,
-        "pct": 3.6,
-        "rank_chg": -3.0
-      },
-      {
-        "rank": 6,
-        "code": "000536",
-        "name": "华映科技",
-        "price": 4.37,
-        "pct": 10.08,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 7,
-        "code": "000158",
-        "name": "常山北明",
-        "price": 23.72,
-        "pct": -1.94,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 8,
-        "code": "000555",
-        "name": "神州信息",
-        "price": 12.98,
-        "pct": 10.0,
-        "rank_chg": 3.0
-      },
-      {
-        "rank": 9,
-        "code": "002086",
-        "name": "东方海洋",
-        "price": 5.31,
-        "pct": 8.15,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 10,
-        "code": "000066",
-        "name": "中国长城",
-        "price": 14.55,
-        "pct": 2.68,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 11,
-        "code": "603919",
-        "name": "金徽酒",
-        "price": 18.92,
-        "pct": 10.0,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 12,
-        "code": "600059",
-        "name": "古越龙山",
-        "price": 8.64,
-        "pct": 10.06,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 13,
-        "code": "002173",
-        "name": "创新医疗",
-        "price": 17.25,
-        "pct": 10.01,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 14,
-        "code": "000521",
-        "name": "长虹美菱",
-        "price": 5.52,
-        "pct": 9.96,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 15,
-        "code": "603232",
-        "name": "格尔软件",
-        "price": 21.31,
-        "pct": 10.02,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 16,
-        "code": "601579",
-        "name": "会稽山",
-        "price": 22.02,
-        "pct": 9.99,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 17,
-        "code": "000721",
-        "name": "西安饮食",
-        "price": 6.24,
-        "pct": 10.05,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 18,
-        "code": "603118",
-        "name": "共进股份",
-        "price": 15.53,
-        "pct": 9.99,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 19,
-        "code": "603038",
-        "name": "华立股份",
-        "price": 14.37,
-        "pct": 10.03,
-        "rank_chg": 5.0
-      },
-      {
-        "rank": 20,
-        "code": "002242",
-        "name": "九阳股份",
-        "price": 36.3,
-        "pct": 1.97,
-        "rank_chg": -10.0
-      },
-      {
-        "rank": 21,
-        "code": "600280",
-        "name": "中央商场",
-        "price": 3.18,
-        "pct": 10.03,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 22,
-        "code": "002261",
-        "name": "拓维信息",
-        "price": 33.0,
-        "pct": 1.98,
-        "rank_chg": -9.0
-      },
-      {
-        "rank": 23,
-        "code": "002197",
-        "name": "证通电子",
-        "price": 10.89,
-        "pct": 7.61,
-        "rank_chg": -4.0
-      },
-      {
-        "rank": 24,
-        "code": "002172",
-        "name": "澳洋健康",
-        "price": 4.81,
-        "pct": 10.07,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 25,
-        "code": "603708",
-        "name": "家家悦",
-        "price": 11.06,
-        "pct": 10.05,
-        "rank_chg": 5.0
-      },
-      {
-        "rank": 26,
-        "code": "002855",
-        "name": "捷荣技术",
-        "price": 13.11,
-        "pct": 9.98,
-        "rank_chg": 7.0
-      },
-      {
-        "rank": 27,
-        "code": "601778",
-        "name": "晶科科技",
-        "price": 2.96,
-        "pct": 10.04,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 28,
-        "code": "000711",
-        "name": "京蓝科技",
-        "price": 4.48,
-        "pct": 10.07,
-        "rank_chg": 3.0
-      },
-      {
-        "rank": 29,
-        "code": "002065",
-        "name": "东华软件",
-        "price": 7.99,
-        "pct": 8.71,
-        "rank_chg": -4.0
-      },
-      {
-        "rank": 30,
-        "code": "002568",
-        "name": "百润股份",
-        "price": 18.92,
-        "pct": 10.0,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 31,
-        "code": "002076",
-        "name": "星光股份",
-        "price": 2.34,
-        "pct": 9.86,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 32,
-        "code": "300741",
-        "name": "华宝股份",
-        "price": 19.55,
-        "pct": 20.01,
-        "rank_chg": 6.0
-      },
-      {
-        "rank": 33,
-        "code": "603610",
-        "name": "麒盛科技",
-        "price": 9.91,
-        "pct": 9.99,
-        "rank_chg": 16.0
-      },
-      {
-        "rank": 34,
-        "code": "000786",
-        "name": "北新建材",
-        "price": 16.24,
-        "pct": 10.03,
-        "rank_chg": 7.0
-      },
-      {
-        "rank": 35,
-        "code": "002900",
-        "name": "哈三联",
-        "price": 11.76,
-        "pct": 10.01,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 36,
-        "code": "002990",
-        "name": "盛视科技",
-        "price": 36.66,
-        "pct": 9.99,
-        "rank_chg": 8.0
-      },
-      {
-        "rank": 37,
-        "code": "600519",
-        "name": "贵州茅台",
-        "price": 1532.88,
-        "pct": 1.31,
-        "rank_chg": -11.0
-      },
-      {
-        "rank": 38,
-        "code": "002578",
-        "name": "闽发铝业",
-        "price": 4.54,
-        "pct": 9.93,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 39,
-        "code": "600983",
-        "name": "惠而浦",
-        "price": 9.14,
-        "pct": 9.99,
-        "rank_chg": 7.0
-      },
-      {
-        "rank": 40,
-        "code": "002372",
-        "name": "伟星新材",
-        "price": 8.65,
-        "pct": 10.05,
-        "rank_chg": 10.0
-      },
-      {
-        "rank": 41,
-        "code": "603112",
-        "name": "华翔股份",
-        "price": 17.44,
-        "pct": 10.03,
-        "rank_chg": 10.0
-      },
-      {
-        "rank": 42,
-        "code": "003040",
-        "name": "楚天龙",
-        "price": 15.22,
-        "pct": 6.06,
-        "rank_chg": -10.0
-      },
-      {
-        "rank": 43,
-        "code": "002713",
-        "name": "东易日盛",
-        "price": 7.99,
-        "pct": 10.06,
-        "rank_chg": 14.0
-      },
-      {
-        "rank": 44,
-        "code": "002161",
-        "name": "远 望 谷",
-        "price": 5.06,
-        "pct": 10.0,
-        "rank_chg": 12.0
-      },
-      {
-        "rank": 45,
-        "code": "003005",
-        "name": "竞业达",
-        "price": 13.2,
-        "pct": 10.0,
-        "rank_chg": 17.0
-      },
-      {
-        "rank": 46,
-        "code": "001255",
-        "name": "博菲电气",
-        "price": 28.06,
-        "pct": 10.0,
-        "rank_chg": 13.0
-      },
-      {
-        "rank": 47,
-        "code": "605338",
-        "name": "巴比食品",
-        "price": 22.79,
-        "pct": 9.99,
-        "rank_chg": 7.0
-      },
-      {
-        "rank": 48,
-        "code": "600235",
-        "name": "民丰特纸",
-        "price": 5.67,
-        "pct": 10.1,
-        "rank_chg": 12.0
-      },
-      {
-        "rank": 49,
-        "code": "003010",
-        "name": "若羽臣",
-        "price": 29.32,
-        "pct": 10.02,
-        "rank_chg": 12.0
-      },
-      {
-        "rank": 50,
-        "code": "600809",
-        "name": "山西汾酒",
-        "price": 159.83,
-        "pct": 8.54,
-        "rank_chg": -13.0
-      }
-    ]
+    "eastmoney": null
   },
   "dragon_tiger": {
     "evidence": "descriptive",
@@ -10476,335 +9070,335 @@
     "cls": [
       {
         "source": "财联社",
+        "time": "2026-12-08 07:52",
+        "title": "财联社12月8日电，美国财长贝森特将于美东时间12月8日上午9:30就伊朗问题举行新闻发布会。\n",
+        "url": "https://api3.cls.cn/share/article/2555555?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:51",
+        "title": "财联社12月8日电，日本第三季度名义GDP环比增长0.3%，预估为0.4%。日本第三季度GDP折合年率-0.8%，预估为-0.1%。",
+        "url": "https://api3.cls.cn/share/article/2555554?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:41",
+        "title": "投资日历：周二资本市场大事提醒",
+        "url": "https://api3.cls.cn/share/article/2555549?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:41",
+        "title": "今日申购指南及新股定位分析",
+        "url": "https://api3.cls.cn/share/article/2555550?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:40",
+        "title": "同业存款利率下调 期货公司保证金利息收入将进一步承压",
+        "url": "https://api3.cls.cn/share/article/2555551?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:36",
+        "title": "阿里巴巴新一代视频生成大模型HappyWan正式发布",
+        "url": "https://api3.cls.cn/share/article/2555546?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:35",
+        "title": "A股限售股解禁一览：57.11亿元市值限售股今日解禁",
+        "url": "https://api3.cls.cn/share/article/2555545?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:35",
+        "title": "【点金互动易】AI算力+机器视觉，国产算力服务器新建产线已正式签约，自研行业大模型融入端边云设备，这家公司旗下视觉机器人业务从物流场景延伸至半导体与新能源电池制造",
+        "url": "https://api3.cls.cn/share/article/2555397?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:34",
+        "title": "人民日报金社平：百年变局中 “稳”是一种“硬通货”",
+        "url": "https://api3.cls.cn/share/article/2555543?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:30",
+        "title": "财联社12月8日电，日本10月劳动现金收入同比增长3.6%，前值由4.60%修正为4.40%。",
+        "url": "https://api3.cls.cn/share/article/2555542?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:23",
+        "title": "多条航线出现“抢运” 集运旺季提前启动",
+        "url": "https://api3.cls.cn/share/article/2555538?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:15",
+        "title": "中央气象台12月8日06时继续发布暴雪蓝色预警",
+        "url": "https://api3.cls.cn/share/article/2555536?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:01",
+        "title": "财联社12月8日电，美股股指期货高开，其中纳指期货涨0.3%，标普500指数期货涨0.1%。",
+        "url": "https://api3.cls.cn/share/article/2555528?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 07:00",
+        "title": "财联社12月8日电，韩国10月未季调经常帐 503.6亿美元，前值由614.575亿美元修正为614.6亿美元。",
+        "url": "https://api3.cls.cn/share/article/2555527?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:55",
+        "title": "【研选•研报数据】集运淡季不淡，出海提速或为未来3年需求端重要变量，分析师看好集运相关A股上市公司；公司光互联业务持续放量，800G及1.6T产品规模化交付，海外客户拓展和产能扩张有望打开增长空间",
+        "url": "https://api3.cls.cn/share/article/2554168?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:54",
+        "title": "新材料让半波片薄至传统元件的1/120",
+        "url": "https://api3.cls.cn/share/article/2555526?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:53",
+        "title": "科学家将70微米物体“压缩”至量子态",
+        "url": "https://api3.cls.cn/share/article/2555524?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:52",
+        "title": "“巨型原子”在受控光环境中首次亮相 为研究量子模拟、量子通信等开辟路径",
+        "url": "https://api3.cls.cn/share/article/2555523?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:47",
+        "title": "近3000亿元“红包”落地近半 银行中期分红进入兑付高峰",
+        "url": "https://api3.cls.cn/share/article/2555517?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:44",
+        "title": "年内超130家公司成功登陆港交所 硬科技集群效应凸显",
+        "url": "https://api3.cls.cn/share/article/2555522?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:42",
+        "title": "财联社12月8日电，超微电脑盘后一度跌超4%，此前英伟达总法律顾问表示英伟达叫停了与超微的多项潜在交易。",
+        "url": "https://api3.cls.cn/share/article/2555521?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:42",
+        "title": "物理AI加速落地 具身智能闯进真实场景",
+        "url": "https://api3.cls.cn/share/article/2555520?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:39",
+        "title": "超130家A股公司参与数据资产入表",
+        "url": "https://api3.cls.cn/share/article/2555519?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:32",
+        "title": "国产PCB设备订单放量 部分排单至2027年底",
+        "url": "https://api3.cls.cn/share/article/2555516?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:31",
+        "title": "资金“结构性”回流 债券型ETF再度逼近万亿元",
+        "url": "https://api3.cls.cn/share/article/2555515?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:22",
+        "title": "美股开启“23小时”交易时代 机构：初期夜盘流动性偏弱 对中国市场冲击有限",
+        "url": "https://api3.cls.cn/share/article/2555514?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:17",
+        "title": "美联储本周加息25个基点的概率为94.6%",
+        "url": "https://api3.cls.cn/share/article/2555512?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:09",
+        "title": "离岸人民币兑美元较上周五纽约尾盘跌18点",
+        "url": "https://api3.cls.cn/share/article/2555511?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-08 06:06",
+        "title": "财联社12月8日电，据知情人士透露，特斯拉电池生产负责人、公司副总裁邦尼·埃格尔斯顿（Bonne Eggleston）已于约一个月前离职。",
+        "url": "https://api3.cls.cn/share/article/2555510?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
         "time": "2026-12-08 06:03",
         "title": "周二你需要知道的隔夜全球要闻：机构看好美股年末行情，存储芯片再掀涨价潮，特斯拉大跌超10%、英伟达近4个交易日累跌16%",
         "url": "https://api3.cls.cn/share/article/2555509?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 06:03",
-        "title": "财联社12月8日电，国际贵金属期货收盘涨跌不一，COMEX黄金期货涨0.59%，报3805.7美元/盎司；COMEX白银期货跌1.46%，报45.45美元/盎司",
-        "url": "https://api3.cls.cn/share/article/2555508?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 06:00",
-        "title": "周二（12月8日）重点关注财经事件和经济数据",
-        "url": "https://api3.cls.cn/share/article/2555458?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:55",
-        "title": "SK海力士考虑将存内计算技术用于下一代HBM",
-        "url": "https://api3.cls.cn/share/article/2555507?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:31",
-        "title": "胡塞武装称沙特空袭也门多地致6人死亡",
-        "url": "https://api3.cls.cn/share/article/2555506?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:30",
-        "title": "美国银行建议逢低买入美元 预计美联储将连续加息三次",
-        "url": "https://api3.cls.cn/share/article/2555505?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:17",
-        "title": "财联社12月8日电，富时A50期指连续夜盘收跌0.06%，报12653点。",
-        "url": "https://api3.cls.cn/share/article/2555504?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:00",
-        "title": "利弗莫尔中概股龙头指数收跌0.46%",
-        "url": "https://api3.cls.cn/share/article/2555502?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 05:00",
-        "title": "美股收盘：三大指数集体收跌、费城半导体指数跌近4% 特斯拉大跌超10%、英伟达近4个交易日累跌16%",
-        "url": "https://api3.cls.cn/share/article/2555501?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 04:54",
-        "title": "财联社12月8日电，美国参议院民主党领袖舒默称，民主党人将制定新的税法。",
-        "url": "https://api3.cls.cn/share/article/2555500?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 04:39",
-        "title": "沙特首都利雅得传出爆炸声",
-        "url": "https://api3.cls.cn/share/article/2555499?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 04:32",
-        "title": "联合国机构：也门粮食危机加剧 8月初以来近40万人流离失所",
-        "url": "https://api3.cls.cn/share/article/2555498?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 04:16",
-        "title": "欧洲议会经济与货币事务委员会投票支持德科斯出任欧洲央行行长",
-        "url": "https://api3.cls.cn/share/article/2555497?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 04:01",
-        "title": "财联社12月8日电，美国10月消费者信贷环比增加61.54亿美元，预估增加131亿美元。",
-        "url": "https://api3.cls.cn/share/article/2555496?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:57",
-        "title": "伊朗称三艘油轮在霍尔木兹海峡附近触雷起火",
-        "url": "https://api3.cls.cn/share/article/2555495?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:39",
-        "title": "泽连斯基称英国将再向乌提供“风暴阴影”巡航导弹",
-        "url": "https://api3.cls.cn/share/article/2555493?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:32",
-        "title": "财联社12月8日电，芝商所推出美国国债现货清算服务CME SECURITIES CLEARING。",
-        "url": "https://api3.cls.cn/share/article/2555492?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:32",
-        "title": "国际原油期货结算价收跌近2%",
-        "url": "https://api3.cls.cn/share/article/2555491?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:22",
-        "title": "巴西计划和预算部长莫雷蒂：巴西的收入措施将在2027年增加220亿雷亚尔",
-        "url": "https://api3.cls.cn/share/article/2555490?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:10",
-        "title": "在岸人民币兑美元较上周五夜盘收盘跌12点",
-        "url": "https://api3.cls.cn/share/article/2555489?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 03:05",
-        "title": "财联社12月8日电，伊朗外长称，若美伊恢复核谈判 伊朗准备采取国际原子能机构相关措施。",
-        "url": "https://api3.cls.cn/share/article/2555488?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:59",
-        "title": "以军空袭炸死哈马斯军事负责人",
-        "url": "https://api3.cls.cn/share/article/2555487?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:39",
-        "title": "财联社12月8日电，万斯称，黄仁勋现在没有也从未受到调查。",
-        "url": "https://api3.cls.cn/share/article/2555486?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:31",
-        "title": "财联社12月8日电，伊朗外长阿拉格齐表示，解决核问题有“外交途径”。",
-        "url": "https://api3.cls.cn/share/article/2555485?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:29",
-        "title": "AI投资热颠覆美国债市40年来常态 华尔街预计公司债发行潮持续",
-        "url": "https://api3.cls.cn/share/article/2555484?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:27",
-        "title": "财联社12月8日电，特朗普表示，如果政府停摆就无法援助乌克兰。",
-        "url": "https://api3.cls.cn/share/article/2555483?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:26",
-        "title": "财联社12月8日电，周一（12月7日），美联储隔夜逆回购协议（RRP）使用规模为6.86亿美元。",
-        "url": "https://api3.cls.cn/share/article/2555482?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:13",
-        "title": "财联社12月8日电，雀巢就网络安全事件回应称，已聘请第三方网络安全专家与公司团队合作，调查正在进行中。现阶段，尚未发现任何对公司的运营造成影响，运营一切正常。",
-        "url": "https://api3.cls.cn/share/article/2555481?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 02:02",
-        "title": "欧盟气候监测机构：今年南极臭氧空洞面积仍较大",
-        "url": "https://api3.cls.cn/share/article/2555480?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-08 01:58",
-        "title": "土耳其北部一煤矿发生爆炸 已致14人受伤",
-        "url": "https://api3.cls.cn/share/article/2555479?os=web&sv=7.7.5&app="
       }
     ],
     "eastmoney": [
       {
         "source": "东方财富",
-        "time": "2026-12-08 06:03",
-        "title": "国际贵金属期货收盘涨跌不一 COMEX黄金期货涨0.59% COMEX白银期货跌1.46%"
+        "time": "2026-12-08 07:50",
+        "title": "也门首都萨那等多地遭袭 至少9人死亡"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 06:02",
-        "title": "周二（12月8日）重点关注财经事件和经济数据"
+        "time": "2026-12-08 07:50",
+        "title": "俄称打击乌多处设施 乌称击退多次进攻"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:56",
+        "time": "2026-12-08 07:48",
+        "title": "TPG据悉接近以65亿美元收购ParetoHealth"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:46",
+        "title": "《奥德赛》9项提名领跑入围金球奖 《激情邀约》紧随其后"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:41",
+        "title": "今日申购指南及新股定位分析"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:40",
+        "title": "人民日报金社平：百年变局中，“稳”是一种“硬通货”"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:36",
+        "title": "AI 算力需求升温 EDA产业整合潮再起"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:35",
+        "title": "A股限售股解禁一览：57.11亿元市值限售股今日解禁"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:32",
+        "title": "特斯拉负责电池生产的副总裁据悉已离职"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:30",
+        "title": "日本10月劳动现金收入同比增长3.6% 前值由4.60%修正为4.40%"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:28",
+        "title": "同业存款利率下调 期货公司保证金利息收入将进一步承压"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
+        "title": "美股23小时交易落地首日 券商纷纷上线新交易服务"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
+        "title": "新材料让半波片薄至传统元件的1/120"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
+        "title": "AI新工具可揭示细菌蛋白质未知功能"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
+        "title": "科学家将70微米物体“压缩”至量子态"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
+        "title": "“巨型原子”在受控光环境中首次亮相 为研究量子模拟、量子通信等开辟路径"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-08 07:25",
         "title": "SK海力士考虑将存内计算技术用于下一代HBM"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:53",
-        "title": "AI投资对美国经济显现“双刃剑”效应"
+        "time": "2026-12-08 07:21",
+        "title": "国产头部eVTOL齐聚珠海航展 赛道进入适航取证与商业化落地决胜阶段"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:35",
-        "title": "胡塞武装称沙特空袭也门多地致6人死亡"
+        "time": "2026-12-08 07:19",
+        "title": "理想汽车：董事、持股10%以上股东王兴减持619.81万股 套现约3539.91万美元"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:34",
-        "title": "美国银行建议逢低买入美元 预计美联储将连续加息三次"
+        "time": "2026-12-08 07:19",
+        "title": "菲利普莫里斯国际：20亿美元及15亿欧元两笔循环信贷协议展期"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:20",
-        "title": "富时A50期指连续夜盘收跌0.06% 报12653点"
+        "time": "2026-12-08 07:18",
+        "title": "摩根大通：选举前众议院议长Paul Ryan为董事"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 05:01",
-        "title": "美股收盘：三大指数集体收跌、费城半导体指数跌近4% 特斯拉大跌超10%、英伟达近4个交易日累跌16%"
+        "time": "2026-12-08 07:17",
+        "title": "百胜中国：高管Joey Wat拟出售5.73万股 市值约307.52万美元"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 04:55",
-        "title": "美国参议院民主党领袖舒默称 民主党人将制定新的税法"
+        "time": "2026-12-08 07:15",
+        "title": "丘博保险：高管Joseph F. Wayland拟出售1.47万股 市值约558.02万美元"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 04:41",
-        "title": "沙特首都利雅得传出爆炸声"
+        "time": "2026-12-08 07:14",
+        "title": "超微电脑美股盘后跌近3%"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 04:34",
-        "title": "联合国机构：也门粮食危机加剧 8月初以来近40万人流离失所"
+        "time": "2026-12-08 07:14",
+        "title": "“点数成金”提速 超130家A股公司参与数据资产入表"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 04:16",
-        "title": "欧洲议会经济与货币事务委员会投票支持德科斯出任欧洲央行行长"
+        "time": "2026-12-08 07:13",
+        "title": "特斯拉：高管Vaibhav Taneja拟出售2898股 市值约105.70万美元"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 04:06",
-        "title": "美国10月消费者信贷环比增加61.54亿美元 预估增加131亿美元"
+        "time": "2026-12-08 07:13",
+        "title": "赛默飞世尔科技：Marc Casper拟出售9720股 市值约688.06万美元"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 03:41",
-        "title": "泽连斯基称英国将再向乌提供“风暴阴影”巡航导弹"
+        "time": "2026-12-08 07:12",
+        "title": "中方强调国际社会应同缅甸加强接触合作"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 03:34",
-        "title": "芝商所推出美国国债现货清算服务CME SECURITIES CLEARING"
+        "time": "2026-12-08 07:12",
+        "title": "美航空航天局公布罗曼空间望远镜传回的首批图像"
       },
       {
         "source": "东方财富",
-        "time": "2026-12-08 03:33",
-        "title": "国际原油期货结算价收跌近2%"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 03:22",
-        "title": "巴西计划和预算部长莫雷蒂：巴西的收入措施将在2027年增加220亿雷亚尔"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 03:11",
-        "title": "在岸人民币兑美元较上周五夜盘收盘跌12点"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 03:01",
-        "title": "以军空袭炸死哈马斯军事负责人"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:40",
-        "title": "万斯称 黄仁勋现在没有也从未受到调查"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:31",
-        "title": "伊朗外长阿拉格齐表示：解决核问题有“外交途径”"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:29",
-        "title": "AI投资热颠覆美国债市40年来常态 华尔街预计公司债发行潮持续"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:27",
-        "title": "特朗普表示：如果政府停摆就无法援助乌克兰"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:26",
-        "title": "周一：美联储隔夜逆回购协议（RRP）使用规模为6.86亿美元"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:13",
-        "title": "雀巢就网络安全事件回应称：已聘请第三方网络安全专家与公司团队合作 调查正在进行中"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 02:10",
-        "title": "欧盟气候监测机构：今年南极臭氧空洞面积仍较大"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 01:58",
-        "title": "土耳其北部一煤矿发生爆炸 已致14人受伤"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 01:57",
-        "title": "据报道：美国加州议员寻求在AI公司派驻安全审计员"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 01:42",
-        "title": "礼来制药将回购高达300亿美元普通股"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-08 01:40",
-        "title": "纳斯达克100指数下跌2%触及盘中低点"
+        "time": "2026-12-08 07:12",
+        "title": "中国代表强调必须保护武装冲突中的医务人员和设施"
       }
     ]
   },
@@ -10878,21 +9472,21 @@
     "evidence": "descriptive",
     "note": "使用上交所与深交所官方两融日报刷新，余额按 T+1 可用日期展示；超过 5 个交易日标记 stale。只作市场背景，不进入 LPPLS 报警或任何模型。",
     "data": {
-      "asof": "2026-12-03",
-      "date": "2026-12-03",
-      "latest_date": "2026-12-03",
-      "available_date": "2026-12-04",
-      "rows_available": 41,
-      "fin_balance_sse": 1151998431006.0,
-      "fin_balance_szse": 1047966000000.0,
+      "asof": "2026-12-04",
+      "date": "2026-12-04",
+      "latest_date": "2026-12-04",
+      "available_date": "2026-12-07",
+      "rows_available": 42,
+      "fin_balance_sse": 1145659482939.0,
+      "fin_balance_szse": 1039658000000.0,
       "stale": false,
-      "trading_days_stale": 1,
-      "fin_balance_all": 2199964431006.0,
-      "fin_balance_all_change_20d": -71012380843.0,
-      "fin_balance_all_change_20d_pct": -0.03126953145117439,
-      "total_balance_all": 2230578053674.0,
-      "total_balance_all_change_20d": -69209615083.0,
-      "total_balance_all_change_20d_pct": -0.030093915200617993
+      "trading_days_stale": 0,
+      "fin_balance_all": 2185317482939.0,
+      "fin_balance_all_change_20d": -62150026732.0,
+      "fin_balance_all_change_20d_pct": -0.027653359376526798,
+      "total_balance_all": 2215629198277.0,
+      "total_balance_all_change_20d": -60252126786.0,
+      "total_balance_all_change_20d_pct": -0.026474195346865126
     }
   },
   "notes": [
@@ -10901,7 +9495,7 @@
   "version": {
     "kind": "market",
     "asof": "2026-12-07",
-    "file": "versions/market/2026-12-07/20261207T220715Z_1f3cb646.json.gz",
-    "sha256": "1f3cb646153189baa6c04d54e134b97e743a46923296f02c4647a44c3d743a03"
+    "file": "versions/market/2026-12-07/20261207T235432Z_76934a15.json.gz",
+    "sha256": "76934a15991ed143152af57945c1177c92578d7e63f3ce1478d44f724c9e19b7"
   }
 }
