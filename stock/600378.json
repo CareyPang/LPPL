@@ -1,8 +1,8 @@
 {
  "symbol": "sh600378",
  "name": "昊华科技",
- "asof": "2026-12-04",
- "data_version": "vintage_20261204_tencent_sina_hfq_5d0bd8db",
+ "asof": "2026-12-07",
+ "data_version": "vintage_20261207_tencent_sina_hfq_5d0bd8db",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "cn",
@@ -39,12 +39,12 @@
    ]
   },
   "bubble": {
-   "start": "2026-06-02",
+   "start": "2026-06-03",
    "duration_days": 127,
    "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": -0.327,
-   "size_realized": -0.265,
+   "size_model": -0.303,
+   "size_realized": -0.304,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -80,7 +80,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-06-02",
+    "best_t1": "2026-06-03",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -119,23 +119,23 @@
     "confidence": {
      "box": 0.0,
      "standard": 0.0,
-     "early": 0.2,
+     "early": 0.1,
      "end": 0.0,
      "pure": 0.0
     },
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2024-12-17",
+    "best_t1": "2024-12-18",
     "t1_qualified": false,
     "boundary_share": {
-     "m_lo": 0.6,
+     "m_lo": 0.5,
      "m_hi": 0.0,
-     "w_lo": 0.3,
+     "w_lo": 0.2,
      "w_hi": 0.0,
-     "tc_lo": 0.0,
+     "tc_lo": 0.1,
      "tc_hi": 0.0,
-     "any": 0.7,
+     "any": 0.5,
      "tol": 0.01
     },
     "null_fpr": {
@@ -295,7 +295,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-04",
+   "table_asof": "2026-12-07",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -777,7 +777,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": -0.265,
+    "size_realized": -0.304,
     "duration_days": 127,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -824,12 +824,12 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": true,
   "dead_cat_risk": true,
-  "drawdown_from_peak": -0.6141,
-  "elapsed_days_since_peak": 105,
+  "drawdown_from_peak": -0.6496,
+  "elapsed_days_since_peak": 106,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": false,
-  "note": "余震未消（近 15 日出现 4 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.65 倍；近 10 日再创 60 日新低（防死猫跳二次杀跌）），严禁左侧重仓抄底。",
+  "note": "余震未消（近 15 日出现 4 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.79 倍；近 10 日再创 60 日新低（防死猫跳二次杀跌）），严禁左侧重仓抄底。",
   "dashboard": {
    "verdict": "aftershock_block",
    "verdict_light": "red",
@@ -837,22 +837,22 @@
    "layers": {
     "odds": false,
     "clearing": false,
-    "right_side": true,
-    "passed_count": 1
+    "right_side": false,
+    "passed_count": 0
    },
    "dimensions": [
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 4 次 · 波动比 1.65×",
+     "value_text": "大阴线 4 次 · 波动比 1.79×",
      "pct": null,
      "light": "red",
      "active": true,
-     "drawdown_from_peak": -0.6141,
-     "elapsed_days_since_peak": 105,
+     "drawdown_from_peak": -0.6496,
+     "elapsed_days_since_peak": 106,
      "dead_cat_risk": true,
      "drop_threshold": -0.045,
-     "plain_text": "余震未消（近 15 日出现 4 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.65 倍；近 10 日再创 60 日新低（防死猫跳二次杀跌）），严禁左侧重仓抄底。",
+     "plain_text": "余震未消（近 15 日出现 4 次大阴线（阈值 -4.5%）；短期波动放大至 60 日均值的 1.79 倍；近 10 日再创 60 日新低（防死猫跳二次杀跌）），严禁左侧重仓抄底。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -886,9 +886,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 1.52× · 年内分位 91%",
-     "pct": 0.9127,
-     "ratio20": 1.52,
+     "value_text": "5/20日量比 1.58× · 年内分位 73%",
+     "pct": 0.7302,
+     "ratio20": 1.58,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -913,11 +913,11 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 +1.8%",
+     "value_text": "距 20 日线 -6.9%",
      "pct": null,
-     "light": "green",
-     "passed_bottom": true,
-     "plain_text": "价格站上 20 日线且均线走平/向上，右侧承接结构初步成立。",
+     "light": "red",
+     "passed_bottom": false,
+     "plain_text": "价格仍在 20 日线下方运行，右侧趋势尚未扭转，不急于抢跑。",
      "bottom_rule": "收盘站上 20 日线且 20 日线走平/拐头向上",
      "top_rule": "跌破 20 日线且反弹无力",
      "is_proxy": false
@@ -929,7 +929,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-10-25",
    "2023-10-26",
    "2023-10-27",
    "2023-10-30",
@@ -1684,10 +1683,10 @@
    "2026-12-01",
    "2026-12-02",
    "2026-12-03",
-   "2026-12-04"
+   "2026-12-04",
+   "2026-12-07"
   ],
   "open": [
-   117.765,
    116.093,
    114.953,
    120.082,
@@ -2442,10 +2441,10 @@
    124.911,
    124.872,
    137.652,
-   144.609
+   144.609,
+   118.423
   ],
   "high": [
-   118.904,
    116.739,
    121.639,
    121.905,
@@ -3200,10 +3199,10 @@
    125.614,
    127.021,
    137.652,
-   144.609
+   144.609,
+   120.651
   ],
   "low": [
-   115.789,
    114.308,
    114.953,
    117.499,
@@ -3958,10 +3957,10 @@
    122.175,
    123.074,
    137.652,
-   123.895
+   123.895,
+   112.521
   ],
   "close": [
-   116.777,
    116.321,
    120.5,
    120.006,
@@ -4716,10 +4715,10 @@
    123.934,
    125.145,
    137.652,
-   123.934
+   123.934,
+   112.521
   ],
   "volume": [
-   10131,
    8510,
    14766,
    12558,
@@ -5474,7 +5473,8 @@
    217575,
    212391,
    88338,
-   832898
+   832898,
+   514538
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5528,7 +5528,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": true,
-  "n_bars": 5969,
+  "n_bars": 5970,
   "degenerate_share": 0.002,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5558,22 +5558,22 @@
    "cutoff": "2026-11-03",
    "smoke": false,
    "n_events": 21122,
-   "reference_asof": "2026-12-04"
+   "reference_asof": "2026-12-07"
   },
   "state": {
-   "asof": "2026-12-04",
-   "close": 123.933873,
+   "asof": "2026-12-07",
+   "close": 112.521482,
    "peak_date": "2026-07-02",
    "runup": 2.533128,
-   "dd": -0.614093,
-   "td_since_peak": 105,
+   "dd": -0.649629,
+   "td_since_peak": 106,
    "low_date": "2026-11-26",
-   "bounce_from_low": 0.161964,
-   "ret20": -0.041125,
-   "ret60": -0.347933,
-   "rv20": 0.81398,
-   "rv20_pct5y": 0.951587,
-   "vol_d": 0.053529,
+   "bounce_from_low": 0.054965,
+   "ret20": -0.121721,
+   "ret60": -0.37071,
+   "rv20": 0.880516,
+   "rv20_pct5y": 0.969048,
+   "vol_d": 0.056702,
    "well_dist_below": null
   },
   "in_structure": true,
@@ -5806,9 +5806,9 @@
      "n": 3651
     },
     "rw": {
-     "U": 0.48035,
-     "L": 0.51725,
-     "none": 0.0024
+     "U": 0.47905,
+     "L": 0.51975,
+     "none": 0.0012
     }
    },
    "fh120": {
@@ -5819,18 +5819,18 @@
      "n": 3345
     },
     "rw": {
-     "U": 0.39415,
-     "L": 0.6014,
-     "none": 0.00445
+     "U": 0.39445,
+     "L": 0.6028,
+     "none": 0.00275
     }
    }
   },
   "regime": {
-   "p_hi_filtered": 0.354183,
-   "hi_vol_ann": 0.878148,
-   "lo_vol_ann": 0.318613,
-   "hi_mean_wk": 0.016613,
-   "lo_mean_wk": -0.000756,
+   "p_hi_filtered": 0.380795,
+   "hi_vol_ann": 0.918305,
+   "lo_vol_ann": 0.324347,
+   "hi_mean_wk": 0.014977,
+   "lo_mean_wk": -0.000869,
    "weeks": 260,
    "status": "ok",
    "seed": 20261110,
@@ -5840,9 +5840,8 @@
   }
  },
  "fit_code_version": "0bd3436ecf79c09fd264ba39742665059af8532aeca692b9acd7b80329af7783",
- "fit_input_hash": "ceb6ebcf8ca05f7c92893c4d8143456fd9f229fa5b7e58ac77c2f18fd0433576",
+ "fit_input_hash": "cde26bb9c7a67ca1451a1fa5a2e5b0ef4456bf1c59ad95213a9c8c7376d8b270",
  "history_input_hashes": {
-  "2023-12-01": "ca853bf1a95d7e764bf6baf30cf6d53ac2da71f5d296026ac21a0371c43e753c",
   "2023-12-04": "951508d18e3881383aeae8c2aa0b4c3caeae14ded5d7bb8999b3e652670f75bb",
   "2023-12-05": "b9c9c8cc049ae844527500dfb849ed34a755b1234909ae5dca6dca008ef6d614",
   "2023-12-06": "723814dcac4dff47674bfd3788ccf8195efad702d47dd9a13e7476bb15fab20f",
@@ -6524,60 +6523,61 @@
   "2026-09-18": "97902d879149924e391de07972ffe369ea099e9e26a42129f305118b7bb8a2d7",
   "2026-09-21": "a51d1e3e14472bb84141813f5c5b98e69f576fb668ae9424de7ec7f44d2c1e9f",
   "2026-09-22": "04786f3f5fd363ea46755a3a7d9ec1ff82fa108ca73f65af8ad7724d983c3056",
-  "2026-09-23": "a1fd06deaaf67c80a43903f2b1097d780706cce5957116b0bf1f357f694f350d",
-  "2026-09-24": "12754fe97489a8ee173532ec910967f95950a98373c5d4e1320248fba482e568",
-  "2026-09-28": "8dc1e5abc7044851a4203eb2843945c8c44c83db3d617c0bc1f791fef2a5db8e",
-  "2026-09-29": "38bce6b0bfaf0368ae30b976fb5a90299491673959d0e289a004a1959812ef6d",
-  "2026-09-30": "43afdfed54f657fd463b533ee4369bad9a2268ef0e1229e7d1a1603c9dd6f50b",
-  "2026-10-08": "033216f2f162b0a3ea1805f730d074ee3155b48fd2b2c750411054c433f09253",
-  "2026-10-09": "b90be8394dc005c7c4a32651b781e6b9942f85ba9032aea30bf7da6518e3d70b",
-  "2026-10-12": "0610f55c627b1256bbfce0062dd06b715db141f68265b12a6f56551ab9d074ba",
-  "2026-10-13": "607e243bbbba638e832cbe7aab2e20bbde3d267c21101e19a8ab7e75fe003c22",
-  "2026-10-14": "c0d02abae8f8a99b7ce8aa957625dc0e5583e8a7c968d9c640d9da413fe5c2c0",
-  "2026-10-15": "450f357c22ba181ef2776fbe360de7977436376c50cb70396d66e3e196cbd030",
-  "2026-10-16": "fa293d93f81499200bd56b3d8ea497eb11f22d9f940ce72ab0a6ba053ed34f95",
-  "2026-10-19": "82f09875414da55c52102fa0e4540841bfdf9cb5c3dd97d442b38d5696f3f9bc",
-  "2026-10-20": "01deae54073ad8b71b127efd0673f3c2c7926d8aa46b551f222001dca005db36",
-  "2026-10-21": "1579086444dce552937e1b46f259eac6c9369619d8d4424346156a0af29c37fc",
-  "2026-10-22": "2b8836694ea86fa7058a8274199f1b9af6e0c16549853e13ffe6a8f4392fbf6a",
-  "2026-10-23": "2757db7fb0c0bbda098f6217b6f8c526e2d9c96af1188b94090d63694952980d",
-  "2026-10-26": "0f07ff7b8293d1ca4b2804fd1f55f32b9d3c5599cbb67238102e64eb86c07eff",
-  "2026-10-27": "6b4d11122a88583c802da52b0eadd5e787ada1286b693b4910fa1c7ce956a872",
-  "2026-10-28": "2651e0226e2d7ea18e876667031447b65169132dffacb82623452467528f93bb",
-  "2026-10-29": "cabae1ae63572fd18106eb0f24e2f6c4139f1c92ceb43108cab423bb18ec2ef5",
-  "2026-10-30": "78dec5d514c6a0033c9dc7d362ca871c8a15254c95af8ebffbd91e5ae50f8fb1",
-  "2026-11-02": "d50fdf6eeca5beeb24f284d308ab27f20200cc39bd6cdb06b6c866679bc9cbdf",
-  "2026-11-03": "2ee580af629aff272a51c3db0551be0beb575891c981f5a89678024b5e398a5a",
-  "2026-11-04": "4f5edf5cfbe3f30ec4ce8057a9bd54122789548a43c2b7dd48ec40779509a074",
-  "2026-11-05": "47dc0f1b41b4113e36d717167b7d4556a343371ff9899fbcc900c8677f830d28",
-  "2026-11-06": "e98810149de95063ff5d2c424b418731d87b31667772e51e0a85c8c392ab417d",
-  "2026-11-09": "3d6fa1d504240e866d86909a80b9738860906b3e064a9166322b58f3ca0e0e49",
-  "2026-11-10": "ccc10142cc13d1988ab0e4db43d5af2c2947555e129b5e43271db5efbf45cad5",
-  "2026-11-11": "f29701b60ae10e122a1d15c8cc0ae157cd53083a359d993bb992c05c5c94a41b",
-  "2026-11-12": "d0151260c291a4efa00e9c4803c5d1ac9e2d3db061fec210d82391d535d60956",
-  "2026-11-13": "ee875e709e7253086fca55a9d62edac6d9b9ac775886aec834fe752d1edca3c0",
-  "2026-11-16": "2ea10131216fff4b62b4c64204b696cbaa62563a20df131d6e7a2c8728ad8e07",
-  "2026-11-17": "f92a3d6555d73dd0f51af795836f767c7fe24207de5e8aeccf375a7fc6aa8f46",
-  "2026-11-18": "feba3ca49b974f8dc7600345a7f9799824d2d0abbd214bc89b5fa0a96e9003a9",
-  "2026-11-19": "ac7c22d1825b6619d0a0d9f4035bc578cd3fba12472183045f72540e322dbb47",
-  "2026-11-20": "a4c180b35d82c61d985a3a6cbe520027d61d7bc1a52b315d495125efcb143f7f",
-  "2026-11-23": "bf135bda6cace50399377ee42868efe8efc0a33125a5aabd58693cb275b86db5",
-  "2026-11-24": "ea1839a94de68a8bb0105585a8e1fa052fbfc8c7124af6aa2fb2e943b83edaf9",
-  "2026-11-25": "202ee730411b665850eddbd7af8fd1a68c265ad0519c14a8d2cc59d5e26a8eae",
-  "2026-11-26": "94a81f84faf510ea2076bc09315c47b8935f009c06f04fcb00aafbf8d7fa4e78",
-  "2026-11-27": "ceaba91a6d2724db0ef26d854707314e1c2ff33434d89aee81d45b8e80a7c35f",
-  "2026-11-30": "ff44080fedb8edc7b3938ca406cebb0c41870133abed3f44baee25790c2856b8",
-  "2026-12-01": "9ca6f98454d6bc8ee5d13a0b12ddfa9d3770eebcc475304ec0bdcdac136a0171",
-  "2026-12-02": "4f6218382feb00623fd82018cbaeb24831f131f8c60e9d1c145a538e30464168",
-  "2026-12-03": "ad0d4dcef353afd664b929b43748e3b0b70e1a1635b697291986d3b351c10809",
-  "2026-12-04": "ceb6ebcf8ca05f7c92893c4d8143456fd9f229fa5b7e58ac77c2f18fd0433576"
+  "2026-09-23": "e28febd0729e133374a340c97bc85a91d9eba2ba7e34b41178b1014f4d86412f",
+  "2026-09-24": "46220b8355ec493f3650f96d4b06f9224f78f0f1778a59e599eba85dfd27d902",
+  "2026-09-28": "920ea32fb14d7ad2bdd41510bc2438bed823377979a1642486c264753f79286b",
+  "2026-09-29": "bf1db741af69dd31974338c559bb821c78c44bf1c0629946c7c09fc56bbfc252",
+  "2026-09-30": "a453291b0ccb4538bd129ffdc9d3c7c958ad0e6cc41ee2b2e48b239a6d9ed40f",
+  "2026-10-08": "6182ada78e1af8b78495ec0d52e345327f2f73203595f511a71996a1812de672",
+  "2026-10-09": "8a5503236f8595ab978810229ff658e2517c09ea7a1344f559224eba44f865cb",
+  "2026-10-12": "3191f769f247508177c4edfbeaa92abc0e1d7b4a3d645741f9a35f6fb628a5d1",
+  "2026-10-13": "5593350edcff68bf1fd47fec6d497c6a11fd00ae5d81dfe5c68ec06c13ce45c8",
+  "2026-10-14": "27c94c4d25c76bf05d4c7497491e446376bbcb58aa5c973985b2cc4c9abd005c",
+  "2026-10-15": "bcd81233afbe9667f25b4a3f6a75660303b67369e93ef046d5fb6b1135b952ba",
+  "2026-10-16": "bc965216e5ba98f51393e41e1170a51eb7a992527fd30482fe34e0b888261107",
+  "2026-10-19": "d358c7bbd34c09351bdd2a5a4975e44c9258e99b833be6ee5cdfb21e3329fe4d",
+  "2026-10-20": "5a24718bcc61600b3dcf8cc5962fd29b5ce6a1aceefc61332b536ed494b4b0d1",
+  "2026-10-21": "cb12be7cc3b14651f0a0b42ce578157b24ebbf8745fa0d288b37cd0fbc0a3138",
+  "2026-10-22": "c30749f2d0deb3ca44acb43a1d3ec1b89e36bd61fae11e55c7643cc45b681e48",
+  "2026-10-23": "657fdf43c0c09c5a69a0a13bbad50e95269d8b731409e257513f0539f6430c2e",
+  "2026-10-26": "84578756389988d8748e33012f98d662a2e081cb7ce636fecad903dcf979ffec",
+  "2026-10-27": "72561a8ca33eba392a70c388af18c8284bcbbed53a24f7713cf3e1976d02abbe",
+  "2026-10-28": "92845096028b67b1d170ec71c4ab75410004bfa5541ed681b0c99c28018f6861",
+  "2026-10-29": "27d4e3a31b0b91fde51ccba52aa0dd3cbb3b6cfe84e587c64fb89b8d8537b07b",
+  "2026-10-30": "10ec9cafd13a0742e3c0a9c1227e2ca7ce1fe48786e96560fca9c700c2be4fa8",
+  "2026-11-02": "d1be691c66b5167e260e6dec5c6bb4c58b120da0847172311902ef0c5fa766b4",
+  "2026-11-03": "f7473a7ad2d6d102a47023d9846d8ca8aebba387ab37977edd529fb4b65fa8f8",
+  "2026-11-04": "134967a8487d2a176cd8372950c284a3a38aecd97e4cf6666b384e82a7aa6243",
+  "2026-11-05": "5d512578eb06f604324523ad38c391204c17606412cc3f0ee0b1569d259b63e7",
+  "2026-11-06": "1ec6a2874706f0d05107cc811e4d4b5fc227b579ac8e4916a96e85ee79530d2c",
+  "2026-11-09": "fa9644ef385a67cc7c7e664309544d081a16e4be8022938ffa1baa38f54c7816",
+  "2026-11-10": "44dece2155917172a1a00a18ed85cde3461d2bd6cf5946d34ea377848550457a",
+  "2026-11-11": "12da1b8f06a8b4eb007776b5db032475be5ace090616a826fd2e0daa5aab193a",
+  "2026-11-12": "51493e56e0d06f6bf7fbbbcb78ad5e9b60335d6e3c047f9a7e71c8a10bb0b960",
+  "2026-11-13": "3b3ca970b9be8fb44ed81085bec3e0aaea45bb1d153cf91d1d80dea94aab6a95",
+  "2026-11-16": "05ec36bd2343ff273c5329b5857444c5af11fb2a7b193f029838e161099b5596",
+  "2026-11-17": "f4779174379209074676a17a66c9dcac9dedd470fe97d1d4a5b03f4f5694a28d",
+  "2026-11-18": "599a87795179e1c210956b30b365181fe462e2684b03c0c64c1a05869a5516c4",
+  "2026-11-19": "b508cbfe1a989f992c68cc68c7e748f3aaa2168d854bb1579099961ec96a5a33",
+  "2026-11-20": "e3f36f12979b2916834dd00bd571578611b46820dce351d0b85c68164484f419",
+  "2026-11-23": "8a11be3a5191c0d57b1ba5346ac1f599262e0dc79f05f7da973290d6547e79e3",
+  "2026-11-24": "c4119aa541f201356add02996fd9497abf46ef3986988c6e8d3f35f265f8ff2a",
+  "2026-11-25": "f2bd223f424c909ee0fa08a83c6021d89d75bf3a69c98d34a256efec249b76be",
+  "2026-11-26": "507e25ee228c7f576baadc3cf054c50c532974bd6d8025264a552fc00002e3a7",
+  "2026-11-27": "2d9f1291d672a7ae3b9f08716f3d1c8694b91af957fb6fb6b7126777280e9afc",
+  "2026-11-30": "0057e1143746239ea7927e73bb849f6004e280d1f11a86449c0a89f1da424c37",
+  "2026-12-01": "02b563cdbe53b78e09ac2fd3f6c267207a12589aad76ca410b26f72841cccd7f",
+  "2026-12-02": "a868725c59cb42a4ba9ecb1ac51b94f424489960a4d660516e7a3f8a5f91847e",
+  "2026-12-03": "fe68d5c827d02b3bd1b3f01ed834c5536c5f5a4ab2fcd0d3de81d9b84f85e92d",
+  "2026-12-04": "b4e47ed2d4eb8e3c6e5f2cea39bd2f3ef72387ecae98b20afeb62a31e95db29e",
+  "2026-12-07": "cde26bb9c7a67ca1451a1fa5a2e5b0ef4456bf1c59ad95213a9c8c7376d8b270"
  },
  "code": "600378",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-04T19:39:01.875069+00:00",
- "job_id": "f52ad669-b43e-4bd6-81a9-f3ffd37fc574",
- "requested_at": "2026-12-04T19:27:33.047631+00:00",
- "source_sha": "7380ab1df155aa73f6c9e99d075c3ce630065fd1",
- "batch_id": "e524e4f1-e569-4456-a0b8-62386d537e7d"
+ "generated_at": "2026-12-08T00:12:47.617088+00:00",
+ "job_id": "38722c76-b57f-4c1e-9316-22162851ea7d",
+ "requested_at": "2026-12-08T00:02:30.541551+00:00",
+ "source_sha": "771a2fecf4cad93657dc4ca0232786cea9eaff8e",
+ "batch_id": "4bb313fc-9707-4882-9f95-c9e27d32e731"
 }
