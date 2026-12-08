@@ -1017,6 +1017,7 @@
       if (next.current && (lastCurrent !== next.current || lastHistory !== history)) {
         lastCurrent = next.current; lastHistory = history;
         rebuildFcoOverlay();
+        if (allPrices.length) paintPosition();
         options.renderResult(next.current, history, next.market);
         visibility?.observe($('summary').querySelector('.top') || $('risk'), next.current);
         if (next.history && !history) $('history-note').textContent =
