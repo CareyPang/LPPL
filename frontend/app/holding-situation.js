@@ -77,22 +77,31 @@
 
   function cellKey(position, centre, direction) { return position + '|' + centre + '|' + direction; }
 
-  /* 用已发布的后复权收盘和未复权收盘之比做复权因子，再按第 i 天的因子折回，得到以第 i 天价格为基准的前复权日线。
-     price_history 没覆盖到的日期沿用最近一个因子；重合不足 MIN_BARS 天就不复权。 */
+  /* 把未复权日线折成以第 i 天价格为基准的前复权日线。price_history 里有后复权开高低收的日子直接用它除以第 i 天的复权因子；
+     只有后复权收盘的日子用当天的因子（后复权收盘 / 未复权收盘）乘未复权价，因子只在变化超出四舍五入误差时才换；
+     没覆盖到的日期沿用最近一个因子；重合不足 MIN_BARS 天就不复权。 */
   function adjust(bars, ph, end) {
     if (!Array.isArray(bars) || !bars.length || !ph || !Array.isArray(ph.dates) || !Array.isArray(ph.close)) return { bars: bars, adjusted: false };
-    var hfq = {}, i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1), seen = 0, first = null, f = [], last = null;
-    ph.dates.forEach(function (d, k) { if (num(ph.close[k]) && ph.close[k] > 0) hfq[d] = ph.close[k]; });
+    var at = {}, i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1), seen = 0, first = null, f = [], last = null, tol = 0;
+    var full = ['open', 'high', 'low'].every(function (k) { return Array.isArray(ph[k]); });
+    ph.dates.forEach(function (d, k) { if (num(ph.close[k]) && ph.close[k] > 0) at[d] = k; });
     for (var t = 0; t < bars.length; t++) {
-      var h = hfq[bars[t].date];
-      if (h && bars[t].close > 0) { last = h / bars[t].close; seen++; if (first == null) first = t; }
+      var k = at[bars[t].date];
+      if (k != null && bars[t].close > 0) {
+        var r = ph.close[k] / bars[t].close, e = 0.006 / bars[t].close + 0.006 / ph.close[k];
+        if (last == null || Math.abs(r / last - 1) > tol + e) { last = r; tol = e; }
+        seen++; if (first == null) first = t;
+      }
       f.push(last);
     }
     if (seen < MIN_BARS || f[i] == null) return { bars: bars, adjusted: false };
     for (t = 0; t < first; t++) f[t] = f[first];
-    var out = bars.map(function (b, k) {
-      var r = f[k] / f[i];
-      return Object.assign({}, b, { open: b.open * r, high: b.high * r, low: b.low * r, close: b.close * r });
+    var out = bars.map(function (b, n) {
+      var k = at[b.date], q = f[n] / f[i];
+      if (full && k != null && [ph.open[k], ph.high[k], ph.low[k]].every(function (x) { return num(x) && x > 0; })) {
+        return Object.assign({}, b, { open: ph.open[k] / f[i], high: ph.high[k] / f[i], low: ph.low[k] / f[i], close: ph.close[k] / f[i] });
+      }
+      return Object.assign({}, b, { open: b.open * q, high: b.high * q, low: b.low * q, close: b.close * q });
     });
     return { bars: out, adjusted: true, from: bars[first].date };
   }
@@ -212,7 +221,7 @@
     var range = STATS && STATS.window ? STATS.window[0].slice(0, 7) + ' 至 ' + STATS.window[1].slice(0, 7) : '';
     var s = v.stats, b = v.base;
     var statRow = function (name, x) {
-      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + (num(x.dd15_share) ? share(x.dd15_share) : '—') + '</td><td>' + (num(x.rel_median) && name !== '全部股票日' ? pct(x.rel_median, 2) : '—') + '</td></tr>' : '';
+      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + '</td><td>' + (num(x.dd15_share) ? share(x.dd15_share) : '—') + '</td><td>' + (num(x.rel_median) && name !== '全部股票日' ? pct(x.rel_median, 2) : '—') + '</td></tr>' : '';
     };
     var rules = STATS && STATS.rules ? STATS.rules : [];
     if (replay) {

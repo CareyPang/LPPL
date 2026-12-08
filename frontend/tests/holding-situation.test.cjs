@@ -106,3 +106,28 @@ test('own history uses only days at least 20 bars before the day shown', () => {
   assert.deepEqual(v.own, longer.own);
   assert.ok(v.since && v.since.days > 0 && v.since.high >= v.since.low);
 });
+
+test('adjust() keeps equal highs equal when the factor is constant and prices are rounded', () => {
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const raw = pad(zigzag([3, 4, 3.2, 3.9, 3.3, 4, 3.2, 3.9, 3.3, 3.6]), 260).map((b) => ({ ...b, open: r2(b.open), high: r2(b.high), low: r2(b.low), close: r2(b.close) }));
+  const r3 = (x) => Math.round(x * 7.3 * 1000) / 1000;
+  const ph = { dates: raw.map((b) => b.date), close: raw.map((b) => r3(b.close)) };
+  const a = HS.adjust(raw, ph, null);
+  assert.equal(a.adjusted, true);
+  a.bars.forEach((b, i) => assert.equal(b.high, raw[i].high));
+  const full = { ...ph, open: raw.map((b) => r3(b.open)), high: raw.map((b) => r3(b.high)), low: raw.map((b) => r3(b.low)) };
+  const c = HS.adjust(raw, full, null);
+  c.bars.forEach((b, i) => assert.ok(Math.abs(b.high - raw[i].high) < 0.005));
+  assert.equal(HS.view(raw, null, ph).zg, HS.view(raw).zg);
+});
+
+test('stats rows have one cell per header column', () => {
+  const html = HS.html(HS.view(pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16]), 260)));
+  const m = html.match(/<table class="table hs-stats">.*?<\/table>/s);
+  if (!m) return;
+  const heads = (m[0].match(/<th>/g) || []).length;
+  m[0].split('<tr>').slice(2).forEach((row) => {
+    const span = row.match(/colspan="(\d+)"/);
+    assert.equal((row.match(/<td/g) || []).length + (span ? Number(span[1]) - 1 : 0), heads);
+  });
+});
