@@ -67,3 +67,18 @@ test('stance text gives conditions, prices and structure only', () => {
   assert.match(text, /收盘跌破 12\.90（−[\d.]+%）：向下离开中枢/);
   assert.doesNotMatch(text, /买入|卖出|止损|止盈|加仓|减仓|概率/);
 });
+
+test('replay shows the structure of that day without later statistics or verdicts', () => {
+  const bars = pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16]), 260);
+  const page = HS.html(HS.view(bars), true);
+  assert.match(page, /回放时不显示/);
+  assert.doesNotMatch(page, /hs-stats|hs-rules|未通过/);
+});
+
+test('H1 is tagged only while the centre is still the one the third buy left', () => {
+  const bars = pad(zigzag([10, 20, 12, 18, 13, 30, 22, 34, 28]), 260);
+  const v = HS.view(bars, HS.chan(bars).buy3[0] + 3);
+  assert.equal(v.buy3Zg, true);
+  assert.equal(HS.paths(Object.assign({}, v, { buy3Zg: false })).some((p) => p.rule === 'H1'), false);
+  assert.equal(HS.paths(Object.assign({}, v, { centre: 'below', sell3: v.date })).some((p) => p.rule === 'H2'), false);
+});

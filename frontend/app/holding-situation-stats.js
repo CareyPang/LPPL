@@ -22,7 +22,9 @@
   "q25": -0.0714,
   "q75": 0.0689,
   "down_share": 0.517,
-  "dd15_share": 0.2377
+  "dd15_share": 0.2377,
+  "rel_median": 0.0,
+  "below_market_share": 0.4999
  },
  "cells": {
   "lower|below|down": {
@@ -31,7 +33,9 @@
    "q25": -0.0578,
    "q75": 0.0703,
    "down_share": 0.4835,
-   "dd15_share": 0.1881
+   "dd15_share": 0.1881,
+   "rel_median": 0.0019,
+   "below_market_share": 0.4874
   },
   "lower|below|up": {
    "n": 1967372,
@@ -39,7 +43,9 @@
    "q25": -0.0594,
    "q75": 0.0788,
    "down_share": 0.4692,
-   "dd15_share": 0.2048
+   "dd15_share": 0.2048,
+   "rel_median": 0.0038,
+   "below_market_share": 0.4765
   },
   "lower|inside|down": {
    "n": 402774,
@@ -47,7 +53,9 @@
    "q25": -0.062,
    "q75": 0.0628,
    "down_share": 0.5163,
-   "dd15_share": 0.1796
+   "dd15_share": 0.1796,
+   "rel_median": 0.0002,
+   "below_market_share": 0.4982
   },
   "lower|inside|up": {
    "n": 559011,
@@ -55,7 +63,9 @@
    "q25": -0.0656,
    "q75": 0.0607,
    "down_share": 0.5258,
-   "dd15_share": 0.189
+   "dd15_share": 0.189,
+   "rel_median": 0.0002,
+   "below_market_share": 0.4987
   },
   "lower|above|down": {
    "n": 109226,
@@ -63,7 +73,9 @@
    "q25": -0.0727,
    "q75": 0.0595,
    "down_share": 0.5474,
-   "dd15_share": 0.2314
+   "dd15_share": 0.2314,
+   "rel_median": -0.0034,
+   "below_market_share": 0.5192
   },
   "lower|above|up": {
    "n": 158475,
@@ -71,7 +83,9 @@
    "q25": -0.0704,
    "q75": 0.0698,
    "down_share": 0.5232,
-   "dd15_share": 0.2452
+   "dd15_share": 0.2452,
+   "rel_median": -0.0008,
+   "below_market_share": 0.5044
   },
   "middle|below|down": {
    "n": 475426,
@@ -79,7 +93,9 @@
    "q25": -0.0646,
    "q75": 0.0624,
    "down_share": 0.5173,
-   "dd15_share": 0.205
+   "dd15_share": 0.205,
+   "rel_median": 0.0013,
+   "below_market_share": 0.4922
   },
   "middle|below|up": {
    "n": 427895,
@@ -87,7 +103,9 @@
    "q25": -0.064,
    "q75": 0.0656,
    "down_share": 0.5047,
-   "dd15_share": 0.1945
+   "dd15_share": 0.1945,
+   "rel_median": 0.0026,
+   "below_market_share": 0.4848
   },
   "middle|inside|down": {
    "n": 665742,
@@ -95,7 +113,9 @@
    "q25": -0.0707,
    "q75": 0.0614,
    "down_share": 0.5336,
-   "dd15_share": 0.2104
+   "dd15_share": 0.2104,
+   "rel_median": 0.0001,
+   "below_market_share": 0.4994
   },
   "middle|inside|up": {
    "n": 616604,
@@ -103,7 +123,9 @@
    "q25": -0.071,
    "q75": 0.0594,
    "down_share": 0.5385,
-   "dd15_share": 0.2054
+   "dd15_share": 0.2054,
+   "rel_median": 0.0003,
+   "below_market_share": 0.4982
   },
   "middle|above|down": {
    "n": 708384,
@@ -111,7 +133,9 @@
    "q25": -0.0802,
    "q75": 0.0633,
    "down_share": 0.5458,
-   "dd15_share": 0.2701
+   "dd15_share": 0.2701,
+   "rel_median": -0.0052,
+   "below_market_share": 0.5262
   },
   "middle|above|up": {
    "n": 798865,
@@ -119,7 +143,9 @@
    "q25": -0.0807,
    "q75": 0.0589,
    "down_share": 0.556,
-   "dd15_share": 0.2662
+   "dd15_share": 0.2662,
+   "rel_median": -0.0042,
+   "below_market_share": 0.5218
   },
   "upper|below|down": {
    "n": 12389,
@@ -127,7 +153,9 @@
    "q25": -0.0734,
    "q75": 0.0647,
    "down_share": 0.5287,
-   "dd15_share": 0.2232
+   "dd15_share": 0.2232,
+   "rel_median": 0.0031,
+   "below_market_share": 0.4842
   },
   "upper|below|up": {
    "n": 8453,
@@ -135,7 +163,9 @@
    "q25": -0.0773,
    "q75": 0.0593,
    "down_share": 0.5366,
-   "dd15_share": 0.2303
+   "dd15_share": 0.2303,
+   "rel_median": 0.0028,
+   "below_market_share": 0.4874
   },
   "upper|inside|down": {
    "n": 193405,
@@ -143,7 +173,9 @@
    "q25": -0.0769,
    "q75": 0.0727,
    "down_share": 0.522,
-   "dd15_share": 0.2431
+   "dd15_share": 0.2431,
+   "rel_median": 0.0027,
+   "below_market_share": 0.4875
   },
   "upper|inside|up": {
    "n": 119521,
@@ -151,7 +183,9 @@
    "q25": -0.0757,
    "q75": 0.0725,
    "down_share": 0.5205,
-   "dd15_share": 0.2356
+   "dd15_share": 0.2356,
+   "rel_median": 0.0035,
+   "below_market_share": 0.4833
   },
   "upper|above|down": {
    "n": 1155558,
@@ -159,7 +193,9 @@
    "q25": -0.0959,
    "q75": 0.0793,
    "down_share": 0.545,
-   "dd15_share": 0.3541
+   "dd15_share": 0.3541,
+   "rel_median": -0.0058,
+   "below_market_share": 0.5229
   },
   "upper|above|up": {
    "n": 731136,
@@ -167,7 +203,9 @@
    "q25": -0.0949,
    "q75": 0.0732,
    "down_share": 0.5536,
-   "dd15_share": 0.3397
+   "dd15_share": 0.3397,
+   "rel_median": -0.0053,
+   "below_market_share": 0.5212
   }
  },
  "rules": [

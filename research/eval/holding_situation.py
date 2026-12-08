@@ -172,11 +172,13 @@ def describe(sub: pd.DataFrame) -> dict:
         return {"n": 0}
     q25, q50, q75 = np.quantile(sub.r20c, [0.25, 0.5, 0.75])
     return {"n": int(len(sub)), "median": float(q50), "q25": float(q25), "q75": float(q75),
-            "down_share": float((sub.r20c < 0).mean()), "dd15_share": float(sub.dd15.mean())}
+            "down_share": float((sub.r20c < 0).mean()), "dd15_share": float(sub.dd15.mean()),
+            **({"rel_median": float(sub.rel.median()), "below_market_share": float((sub.rel < 0).mean())} if "rel" in sub else {})}
 
 
 def cell_table(base: pd.DataFrame, regime: pd.Series) -> dict:
-    base = base.assign(regime=base.date.map(regime))
+    # 同日对照：每个股票日减去当天全部合格股票的 20 日涨跌中位数，避免某种情况集中在某些日期时和别的日期比
+    base = base.assign(regime=base.date.map(regime), rel=base.r20c - base.groupby("date").r20c.transform("median"))
     out = {}
     for name, sub in [("all", base)] + [(r, base[base.regime == r]) for r in ("bull", "bear", "range")]:
         cells = {cell_name(c): describe(g) for c, g in sub[sub.cell >= 0].groupby("cell")}

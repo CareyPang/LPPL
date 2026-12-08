@@ -96,12 +96,14 @@
       stroke: { dir: stroke.dir, low: stroke.low, high: stroke.high, start: bars[stroke.start].date, end: bars[stroke.end].date, confirmed: bars[stroke.confirmed].date },
       pending: s.pending ? { kind: s.pending.kind, price: s.pending.price, date: bars[s.pending.day].date } : null,
       buy3: lastOf(s.buy3), sell3: lastOf(s.sell3),
+      // H1 的退出价是三买确认当天的中枢上沿；之后又形成新中枢就不再是同一个价位
+      buy3Zg: s.buy3.length && s.zg[s.buy3[s.buy3.length - 1]] === zg,
       h4: num(zd) && c < zd && i > 0 && bars[i - 1].close >= zd,
       cell: key, stats: STATS && STATS.cells ? STATS.cells[key] || null : null, base: STATS ? STATS.every_stock_day || null : null,
     };
   }
 
-  function now(v) {
+  function now(v, plain) {
     var stroke = v.stroke.dir === 1
       ? '向上（' + md(v.stroke.start) + ' 的 ' + px(v.stroke.low) + ' 到 ' + md(v.stroke.end) + ' 的 ' + px(v.stroke.high) + '）'
       : '向下（' + md(v.stroke.start) + ' 的 ' + px(v.stroke.high) + ' 到 ' + md(v.stroke.end) + ' 的 ' + px(v.stroke.low) + '）';
@@ -109,24 +111,24 @@
       '近 120 日区间 ' + px(v.low) + ' 至 ' + px(v.high) + '，收盘 ' + px(v.close) + ' 在区间的' + POSITION_TEXT[v.position] + '（从下往上 ' + share(v.p) + ' 处）',
       v.zg == null ? '日线' + CENTRE_TEXT.none : '最近中枢 ' + px(v.zd) + ' 至 ' + px(v.zg) + '，收盘' + CENTRE_TEXT[v.centre],
       '最近一笔已确认的笔' + stroke,
-    ].concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置'] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置'] : []);
+    ].concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置' + (plain ? '' : ruleTag('H1'))] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置' + (plain ? '' : ruleTag('H2'))] : []);
   }
 
   /* 每条：收盘怎样 → 结构怎样变。只写条件、价位和结构，不写操作。 */
   function paths(v) {
     var c = v.close, out = [], add = function (cond, price, means, rule) { out.push({ cond: cond, price: price, gap: price / c - 1, means: means, rule: rule || null }); };
     if (v.centre === 'above') {
-      add('收盘跌回 ' + px(v.zg) + ' 以下', v.zg, '回到中枢内部，离开中枢的这一段没有站住', v.buy3 ? 'H1' : null);
+      add('收盘跌回 ' + px(v.zg) + ' 以下', v.zg, '回到中枢内部，离开中枢的这一段没有站住', v.buy3 && v.buy3Zg ? 'H1' : null);
       add('收盘跌破 ' + px(v.zd), v.zd, '从中枢上方落到中枢下方');
     } else if (v.centre === 'inside') {
       add('收盘高于 ' + px(v.zg), v.zg, '向上离开中枢；之后回落不破 ' + px(v.zg) + ' 并被确认，才算三买位置');
       add('收盘跌破 ' + px(v.zd), v.zd, '向下离开中枢', 'H4');
     } else if (v.centre === 'below') {
-      add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开没有延续', v.sell3 ? 'H2' : null);
+      add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开没有延续');
       add('收盘高于 ' + px(v.zg), v.zg, '从中枢下方回到中枢上方');
     }
-    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的顶作废，向上的一段延续');
-    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的底作废，向下的一段延续');
+    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的高点不再是这一段的最高点，向上的一段还没有结束');
+    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的低点不再是这一段的最低点，向下的一段还没有结束');
     if (v.high > c) add('最高价超过 ' + px(v.high), v.high, '创近 120 日新高，区间上移');
     if (v.low < c) add('最低价跌破 ' + px(v.low), v.low, '创近 120 日新低，区间下移');
     return out.sort(function (a, b) { return b.price - a.price; });
@@ -135,7 +137,7 @@
   function statText(s, base) {
     if (!s || !s.n) return '这种情况在历史样本里没有足够的记录。';
     var one = function (x) { return '涨跌中位数 ' + pct(x.median) + '，中间一半在 ' + pct(x.q25) + ' 至 ' + pct(x.q75) + '，下跌的占 ' + share(x.down_share) + '，期间最大回撤超过 15% 的占 ' + share(x.dd15_share); };
-    return '同样情况（' + s.n.toLocaleString('en-US') + ' 个股票日）之后 20 个交易日：' + one(s) + '。' + (base && base.n ? '全部股票日：' + one(base) + '。' : '');
+    return '同样情况（' + s.n.toLocaleString('en-US') + ' 个股票日）之后 20 个交易日：' + one(s) + (num(s.rel_median) ? '，和同一天全市场中位数相比的中位数是 ' + pct(s.rel_median, 2) : '') + '。' + (base && base.n ? '全部股票日：' + one(base) + '。' : '');
   }
 
   function ruleOf(id) { return STATS && STATS.rules ? STATS.rules.filter(function (r) { return r.id === id; })[0] : null; }
@@ -152,14 +154,21 @@
   }
 
   function badge(level, opts) { var Bd = (typeof self !== 'undefined' ? self : {}).CPEvidenceBadge; return Bd ? Bd.html(level, opts) : ''; }
-  function html(v) {
+  // replay：回放某个历史日期时只列当天的结构和价位；全市场统计和检验结论是事后算的，不显示
+  function html(v, replay) {
     if (!v) return '<p class="note">已发布日线不足 250 个交易日，或还没有已确认的笔，不判定当前情况。</p>';
     var range = STATS && STATS.window ? STATS.window[0].slice(0, 7) + ' 至 ' + STATS.window[1].slice(0, 7) : '';
     var s = v.stats, b = v.base;
     var statRow = function (name, x) {
-      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + '</td><td>' + share(x.dd15_share) + '</td></tr>' : '';
+      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + '</td><td>' + share(x.dd15_share) + '</td><td>' + (name === '同样情况' ? pct(x.rel_median, 2) : '—') + '</td></tr>' : '';
     };
     var rules = STATS && STATS.rules ? STATS.rules : [];
+    if (replay) {
+      return '<ul class="hs-now">' + now(v, true).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>说明结构变成</th></tr></thead><tbody>' +
+        paths(v).map(function (p) { return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<p class="note">这是 ' + esc(v.date) + ' 当天的结构。同样情况的历史统计和规则检验结论是事后算的，回放时不显示。</p>';
+    }
     return '<ul class="hs-now">' + now(v).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>说明结构变成</th></tr></thead><tbody>' +
       paths(v).map(function (p) {
@@ -167,7 +176,7 @@
         return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + (r ? ' ' + badge(r.passed ? 'pass' : 'fail', { label: p.rule + ' ' + r.verdict, detail: r.detail, n: r.n }) : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3 class="pp-sub">历史上同样情况之后 20 个交易日 ' + badge('descriptive', { detail: '全市场沪深 A 股 ' + range + ' 每个股票日按同一算法归入 24 种情况后的统计（后复权）。本页的情况是用这只股票已发布的未复权日线（' + esc(v.first) + ' 起）算的，窗口内有除权除息时结构会有出入。', n: s ? s.n : 0 }) + '</h3>' +
-      (s && s.n ? '<div class="hs-scroll"><table class="table hs-stats"><thead><tr><th></th><th>股票日</th><th>涨跌中位数</th><th>中间一半</th><th>下跌占比</th><th>最大回撤超 15%</th></tr></thead><tbody>' +
+      (s && s.n ? '<div class="hs-scroll"><table class="table hs-stats"><thead><tr><th></th><th>股票日</th><th>涨跌中位数</th><th>中间一半</th><th>下跌占比</th><th>最大回撤超 15%</th><th>比同日全市场中位数</th></tr></thead><tbody>' +
         statRow('同样情况', s) + statRow('全部股票日', b) + '</tbody></table></div>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
       (rules.length ? '<h3 class="pp-sub">四条登记规则的检验结论</h3><div class="hs-scroll"><table class="table hs-rules"><thead><tr><th>规则</th><th>条件</th><th>判定段结果</th></tr></thead><tbody>' +
         rules.map(function (r) { return '<tr><td>' + r.id + ' ' + esc(r.name) + ' ' + badge(r.passed ? 'pass' : 'fail', { label: r.verdict, detail: r.detail, n: r.n }) + '</td><td>' + esc(r.cond) + '</td><td>' + esc(r.result) + '</td></tr>'; }).join('') +
@@ -179,7 +188,7 @@
     if (!el) return;
     var v = view(bars, end);
     var body = el.querySelector('[data-hs-body]');
-    if (body) body.innerHTML = html(v);
+    if (body) body.innerHTML = html(v, end != null);
   }
 
   return { chan: chan, view: view, now: now, paths: paths, statText: statText, stance: stance, html: html, render: render };
