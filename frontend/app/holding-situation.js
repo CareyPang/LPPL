@@ -127,8 +127,8 @@
       add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开没有延续');
       add('收盘高于 ' + px(v.zg), v.zg, '从中枢下方回到中枢上方');
     }
-    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的高点不再是这一段的最高点，向上的一段还没有结束');
-    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的低点不再是这一段的最低点，向下的一段还没有结束');
+    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的高点不再是这一段的最高点；之后出现更高的顶分型，这一段的终点才改到那里');
+    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的低点不再是这一段的最低点；之后出现更低的底分型，这一段的终点才改到那里');
     if (v.high > c) add('最高价超过 ' + px(v.high), v.high, '创近 120 日新高，区间上移');
     if (v.low < c) add('最低价跌破 ' + px(v.low), v.low, '创近 120 日新低，区间下移');
     return out.sort(function (a, b) { return b.price - a.price; });
