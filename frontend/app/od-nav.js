@@ -109,7 +109,8 @@
     { t: '资金', h: '#s-breadth', ids: ['s-breadth', 's-board', 's-nb', 's-mg', 's-lhb', 's-lhb-seats'] },
     { t: '宽基ETF', h: 'nt.html', page: 'nt', nested: true },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
-    { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-digits', 's-range'] },
+    { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range'] },
+    { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
     { t: '宏观', h: '#s-val', ids: ['s-val', 's-macro', 's-growth'] }
   ];
   var MAIN = [

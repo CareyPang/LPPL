@@ -11,7 +11,7 @@ test('status text states what happened and at which price', () => {
   const e = { side: 'top', status: 'warn', confirm_date: '2026-12-04', line: 12.3 };
   assert.equal(V.statusText(e), '12-04 放量跌破 12.30');
   assert.equal(V.statusText({ side: 'top', status: 'void', void_date: '2026-12-03' }), '12-03 已被突破');
-  assert.equal(V.statusText({ side: 'bottom', status: 'waiting', line: 8.1, days_left: 3 }), '等待放量突破 8.10，还剩 3 日');
+  assert.equal(V.statusText({ side: 'bottom', status: 'waiting', line: 8.1, days_left: 3 }), '等待放量突破 8.10，观察期还剩 3 个交易日');
   assert.equal(V.statusText({ side: 'bottom', status: 'void', void_date: '2026-12-01' }), '12-01 跌破，不算');
   assert.equal(V.statusText({ side: 'bottom', status: 'x' }), '—');
 });
