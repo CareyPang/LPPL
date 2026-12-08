@@ -226,6 +226,12 @@
     #price-position .pp-levels { max-width: 640px; }
     #price-position .pp-explain { margin: 0 0 var(--s3); padding-left: 18px; max-width: 860px; line-height: 1.7; }
     #price-position .pp-explain b { color: var(--ink-2); font-weight: 600; }
+    #price-position .hs-title { margin-top: 0; }
+    #price-position .hs-scroll { overflow-x: auto; max-width: 100%; }
+    @media (max-width: 520px) { #price-position .hs-rules .cp-evb-pop, #price-position .hs-paths .cp-evb-pop { right: auto; left: 0; width: 220px; } }
+    #price-position .hs-now { margin: 0 0 var(--s3); padding-left: 18px; line-height: 1.7; font-size: 13px; }
+    #price-position .hs-paths td, #price-position .hs-rules td { white-space: normal; }
+    #price-position .hs-paths, #price-position .hs-stats, #price-position .hs-rules { max-width: 860px; }
     #price-position .pp-now td { font-weight: 600; background: #F6F8FB; }
     #price-position .pp-calc { margin-top: var(--s4); font-size: 13px; }
     #price-position .pp-calc summary { cursor: pointer; color: var(--ink-2); }
@@ -373,6 +379,8 @@
   <script src="app/top-clusters.js"></script>
   <script src="app/chart-tools.js"></script>
   <script src="app/price-position.js"></script>
+  <script src="app/holding-situation-stats.js"></script>
+  <script src="app/holding-situation.js"></script>
   <script src="app/stock-view.js"></script>
   <script src="app/stock-watchlist.js"></script>
   <script src="app/watchlist.js"></script>
@@ -503,6 +511,9 @@
 
     <section class="card" id="price-position" hidden aria-labelledby="price-position-title" data-ai-context="行情位置">
       <h2 id="price-position-title">行情位置</h2>
+      <h3 class="pp-sub hs-title" id="holding-situation">当前情况与几种走法</h3>
+      <div data-hs-body></div>
+      <h3 class="pp-sub">前高、前低和均线</h3>
       <div data-pp-body></div>
       <details class="pp-calc" data-ai-exclude>
         <summary>成本与仓位计算</summary>
@@ -1449,7 +1460,9 @@
       window.LPPLStockConclusion?.render(document, decision,
         {positionHref: market === 'cn' && !frame ? '#price-position' : '',
          position: market === 'cn' && !frame && window.PricePosition
-           ? window.PricePosition.stance(window.PricePosition.view(stockDecisionMarket?.price, null)) : null});
+           ? Object.assign({situation: window.HoldingSituation
+               ? window.HoldingSituation.stance(window.HoldingSituation.view(stockDecisionMarket?.price, null)) : null},
+             window.PricePosition.stance(window.PricePosition.view(stockDecisionMarket?.price, null))) : null});
       const summary = $('summary');
       if (summary) {
         const card = document.createElement('section'); card.className = 'sum-card top';

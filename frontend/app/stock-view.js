@@ -568,6 +568,7 @@
     }
     function paintPosition() {
       root.PricePosition?.render($('price-position'), allPrices, historyMode ? historyCutoffIndex : null);
+      root.HoldingSituation?.render($('price-position'), allPrices, historyMode ? historyCutoffIndex : null);
     }
     function activateHistory(frame, eventDate, eventId) {
       const cutoffIndex = lastIndexAtOrBefore(allPrices, frame.asof);

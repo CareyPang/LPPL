@@ -24,6 +24,7 @@ SEGMENTS = {
     "cal": ("2019-01-02", "2021-07-30"),
     "cal2": ("2022-01-04", "2025-08-29"),
     "judge": ("2025-10-09", None),
+    "full": ("2014-11-01", None),  # 只出情况格子的描述统计，不出规则结果
 }
 RULES = ("H1", "H2", "H3", "H4")
 SELL_RULES = ("H2", "H4")
@@ -201,15 +202,15 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    dev, judge = args.segment == "dev", args.segment == "judge"
+    dev, judge, full = args.segment == "dev", args.segment == "judge", args.segment == "full"
     if not dev and args.b is None:
         parser.error("开发段之外必须给出选定的 --b")
-    if judge and not args.end:
-        parser.error("判定段必须给出 --end")
-    start, end = SEGMENTS[args.segment][0], args.end if judge else SEGMENTS[args.segment][1]
+    if (judge or full) and not args.end:
+        parser.error("判定段和全样本描述统计必须给出 --end")
+    start, end = SEGMENTS[args.segment][0], args.end if judge or full else SEGMENTS[args.segment][1]
     grid = GRID_B if dev else (args.b,)
     regime = regimes(json.loads(args.index.read_text(encoding="utf-8")))
-    if judge and regime.index[-1] < end:
+    if (judge or full) and regime.index[-1] < end:
         parser.error(f"指数日线只到 {regime.index[-1]}，不够判定段")
     bear_days = frozenset(regime.index[regime == "bear"])
     work = partial(stock_rows, start=start, end=end, grid=grid, bear_days=bear_days)
@@ -217,6 +218,11 @@ def main() -> None:
         rows = [r for r in pool.imap_unordered(work, load(args.stocks), chunksize=16) if r is not None]
     base = pd.concat([r[0] for r in rows], ignore_index=True)
     events = pd.concat([r[1] for r in rows], ignore_index=True)
+    if full:
+        result = {"schema": "holding_situation_v1", "segment": "full", "window": [start, end], "b": args.b,
+                  "stock_days": int(len(base)), "cells": cell_table(base, regime)}
+        args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return
     per_b = {b: {rule: summarise(rule, base[base.b == b], events[(events.b == b) & (events.rule == rule)],
                                  regime, judge) for rule in RULES} for b in grid}
     chosen = choose_b(per_b) if dev else args.b

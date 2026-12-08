@@ -48,11 +48,11 @@
         if (item.link === 'price-position' && !href) return;
         var row = doc.createElement('li'); row.dataset.tone = item.tone || 'gray';
         var label = doc.createElement('b'); label.textContent = item.label;
-        var written = item.link === 'price-position' && position && position[side];
+        var written = item.link === 'price-position' && position && position[item.key || side];
         var text = doc.createElement('span'); text.textContent = written || item.text;
         row.append(label, text);
         if (item.link === 'price-position') {
-          var link = doc.createElement('a'); link.href = href; link.textContent = written ? '完整价位表' : '见行情位置';
+          var link = doc.createElement('a'); link.href = href; link.textContent = written ? (item.key ? '完整表格' : '完整价位表') : '见行情位置';
           row.appendChild(link);
         }
         target.appendChild(row);

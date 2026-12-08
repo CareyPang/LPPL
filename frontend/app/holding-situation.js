@@ -1,0 +1,186 @@
+/* 个股页“当前情况”：按 docs/preregistration_holding_situation.md 登记的固定算法，用已发布日线算
+   区间位置、日线笔和中枢，写出几种走法对应的价位，并列出同一种情况在历史上之后 20 日的涨跌（描述统计）。
+   四条登记规则 H1–H4 的检验结论来自 holding-situation-stats.js；没通过的只列条件和价位，不产生结论。 */
+(function (root, factory) {
+  var stats = typeof module === 'object' && module.exports ? require('./holding-situation-stats.js') : root.HoldingSituationStats;
+  var api = factory(stats || null);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.HoldingSituation = api;
+})(typeof self !== 'undefined' ? self : this, function (STATS) {
+  'use strict';
+  var WINDOW = 120, B = 3, RECENT = 20, MIN_BARS = 250;
+  var POSITIONS = ['lower', 'middle', 'upper'], CENTRES = ['none', 'below', 'inside', 'above'], DIRECTIONS = ['down', 'up'];
+  var POSITION_TEXT = { lower: '下沿', middle: '中部', upper: '上沿' };
+  var CENTRE_TEXT = { none: '还没有形成中枢', below: '在最近中枢下方', inside: '在最近中枢内部', above: '在最近中枢上方' };
+  var num = function (v) { return typeof v === 'number' && isFinite(v); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var px = function (v) { return num(v) ? v.toFixed(2) : '—'; };
+  var pct = function (v, d) { return num(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(d == null ? 1 : d) + '%' : '—'; };
+  var share = function (v) { return num(v) ? (v * 100).toFixed(0) + '%' : '—'; };
+  var gap = function (v, close) { return num(v) && num(close) && close ? pct(v / close - 1) : '—'; };
+  var md = function (date) { return String(date || '').slice(5); };
+
+  /* 与 research/features/chan_structure.py 的 chan() 逐行对应；只用 bars[0..end] */
+  function chan(bars, end, b) {
+    b = b == null ? B : b;
+    var n = (end == null ? bars.length - 1 : end) + 1;
+    var zgOut = new Array(n), zdOut = new Array(n), direction = new Array(n), buy3 = [], sell3 = [];
+    var merged = [], ends = [], strokes = [], zg = NaN, zd = NaN, active = false, floor = 0;
+    function onStroke(t) {
+      var i = strokes.length - 1, s = strokes[i];
+      if (active) {
+        var p = strokes[i - 1];
+        if (p.dir === 1 && p.high > zg && s.dir === -1 && s.low > zg) { buy3.push(t); active = false; floor = i; }
+        else if (p.dir === -1 && p.low < zd && s.dir === 1 && s.high < zd) { sell3.push(t); active = false; floor = i; }
+      }
+      if (!active && i - 2 >= floor) {
+        var three = strokes.slice(i - 2);
+        var top = Math.min(three[0].high, three[1].high, three[2].high), bottom = Math.max(three[0].low, three[1].low, three[2].low);
+        if (top > bottom) { zg = top; zd = bottom; active = true; }
+      }
+    }
+    function onFractal(kind, k, price, day, t) {
+      if (!ends.length) { ends.push({ kind: kind, k: k, price: price, day: day }); return; }
+      var last = ends[ends.length - 1];
+      if (kind === last.kind) {
+        if ((price - last.price) * kind > 0) ends[ends.length - 1] = { kind: kind, k: k, price: price, day: day };
+        return;
+      }
+      if (k - last.k < b + 1 || (price - last.price) * kind <= 0) return;
+      ends.push({ kind: kind, k: k, price: price, day: day });
+      if (ends.length >= 3) {
+        var a = ends[ends.length - 3], e = ends[ends.length - 2];
+        strokes.push({ dir: e.kind, low: Math.min(a.price, e.price), high: Math.max(a.price, e.price), start: a.day, end: e.day, confirmed: t });
+        onStroke(t);
+      }
+    }
+    for (var t = 0; t < n; t++) {
+      var h = bars[t].high, lo = bars[t].low, m = merged.length ? merged[merged.length - 1] : null;
+      if (m && ((h <= m[0] && lo >= m[1]) || (h >= m[0] && lo <= m[1]))) {
+        var pick = merged.length < 2 || m[0] > merged[merged.length - 2][0] ? Math.max : Math.min;
+        var nh = pick(h, m[0]), nl = pick(lo, m[1]);
+        merged[merged.length - 1] = [nh, nl, nh !== m[0] ? t : m[2], nl !== m[1] ? t : m[3]];
+      } else {
+        merged.push([h, lo, t, t]);
+        if (merged.length >= 3) {
+          var x = merged[merged.length - 3], y = merged[merged.length - 2], z = merged[merged.length - 1], k = merged.length - 2;
+          if (y[0] > x[0] && y[0] > z[0] && y[1] > x[1] && y[1] > z[1]) onFractal(1, k, y[0], y[2], t);
+          else if (y[0] < x[0] && y[0] < z[0] && y[1] < x[1] && y[1] < z[1]) onFractal(-1, k, y[1], y[3], t);
+        }
+      }
+      zgOut[t] = zg; zdOut[t] = zd; direction[t] = strokes.length ? strokes[strokes.length - 1].dir : 0;
+    }
+    var pending = ends.length ? ends[ends.length - 1] : null;
+    return { zg: zgOut, zd: zdOut, direction: direction, buy3: buy3, sell3: sell3, strokes: strokes,
+      pending: pending ? { kind: pending.kind, price: pending.price, day: pending.day } : null };
+  }
+
+  function cellKey(position, centre, direction) { return position + '|' + centre + '|' + direction; }
+
+  function view(bars, end) {
+    if (!Array.isArray(bars) || !bars.length) return null;
+    var i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1);
+    if (i + 1 < MIN_BARS) return null;
+    var high = -Infinity, low = Infinity;
+    for (var t = i - WINDOW + 1; t <= i; t++) { high = Math.max(high, bars[t].high); low = Math.min(low, bars[t].low); }
+    var c = bars[i].close, p = high > low ? (c - low) / (high - low) : null;
+    var s = chan(bars, i), zg = s.zg[i], zd = s.zd[i], dir = s.direction[i];
+    if (p == null || !dir) return null;
+    var position = POSITIONS[p < 1 / 3 ? 0 : p > 2 / 3 ? 2 : 1];
+    var centre = CENTRES[!num(zg) ? 0 : c < zd ? 1 : c > zg ? 3 : 2];
+    var lastOf = function (list) { var d = list.length ? list[list.length - 1] : -1; return d >= 0 && i - d <= RECENT ? bars[d].date : null; };
+    var stroke = s.strokes[s.strokes.length - 1], key = cellKey(position, centre, DIRECTIONS[dir === 1 ? 1 : 0]);
+    return {
+      date: bars[i].date, close: c, first: bars[0].date, high: high, low: low, p: p, position: position,
+      zg: num(zg) ? zg : null, zd: num(zd) ? zd : null, centre: centre, direction: dir,
+      stroke: { dir: stroke.dir, low: stroke.low, high: stroke.high, start: bars[stroke.start].date, end: bars[stroke.end].date, confirmed: bars[stroke.confirmed].date },
+      pending: s.pending ? { kind: s.pending.kind, price: s.pending.price, date: bars[s.pending.day].date } : null,
+      buy3: lastOf(s.buy3), sell3: lastOf(s.sell3),
+      h4: num(zd) && c < zd && i > 0 && bars[i - 1].close >= zd,
+      cell: key, stats: STATS && STATS.cells ? STATS.cells[key] || null : null, base: STATS ? STATS.every_stock_day || null : null,
+    };
+  }
+
+  function now(v) {
+    var stroke = v.stroke.dir === 1
+      ? '向上（' + md(v.stroke.start) + ' 的 ' + px(v.stroke.low) + ' 到 ' + md(v.stroke.end) + ' 的 ' + px(v.stroke.high) + '）'
+      : '向下（' + md(v.stroke.start) + ' 的 ' + px(v.stroke.high) + ' 到 ' + md(v.stroke.end) + ' 的 ' + px(v.stroke.low) + '）';
+    return [
+      '近 120 日区间 ' + px(v.low) + ' 至 ' + px(v.high) + '，收盘 ' + px(v.close) + ' 在区间的' + POSITION_TEXT[v.position] + '（从下往上 ' + share(v.p) + ' 处）',
+      v.zg == null ? '日线' + CENTRE_TEXT.none : '最近中枢 ' + px(v.zd) + ' 至 ' + px(v.zg) + '，收盘' + CENTRE_TEXT[v.centre],
+      '最近一笔已确认的笔' + stroke,
+    ].concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置'] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置'] : []);
+  }
+
+  /* 每条：收盘怎样 → 结构怎样变。只写条件、价位和结构，不写操作。 */
+  function paths(v) {
+    var c = v.close, out = [], add = function (cond, price, means, rule) { out.push({ cond: cond, price: price, gap: price / c - 1, means: means, rule: rule || null }); };
+    if (v.centre === 'above') {
+      add('收盘跌回 ' + px(v.zg) + ' 以下', v.zg, '回到中枢内部，离开中枢的这一段没有站住', v.buy3 ? 'H1' : null);
+      add('收盘跌破 ' + px(v.zd), v.zd, '从中枢上方落到中枢下方');
+    } else if (v.centre === 'inside') {
+      add('收盘高于 ' + px(v.zg), v.zg, '向上离开中枢；之后回落不破 ' + px(v.zg) + ' 并被确认，才算三买位置');
+      add('收盘跌破 ' + px(v.zd), v.zd, '向下离开中枢', 'H4');
+    } else if (v.centre === 'below') {
+      add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开没有延续', v.sell3 ? 'H2' : null);
+      add('收盘高于 ' + px(v.zg), v.zg, '从中枢下方回到中枢上方');
+    }
+    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的顶作废，向上的一段延续');
+    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的底作废，向下的一段延续');
+    if (v.high > c) add('最高价超过 ' + px(v.high), v.high, '创近 120 日新高，区间上移');
+    if (v.low < c) add('最低价跌破 ' + px(v.low), v.low, '创近 120 日新低，区间下移');
+    return out.sort(function (a, b) { return b.price - a.price; });
+  }
+
+  function statText(s, base) {
+    if (!s || !s.n) return '这种情况在历史样本里没有足够的记录。';
+    var one = function (x) { return '涨跌中位数 ' + pct(x.median) + '，中间一半在 ' + pct(x.q25) + ' 至 ' + pct(x.q75) + '，下跌的占 ' + share(x.down_share) + '，期间最大回撤超过 15% 的占 ' + share(x.dd15_share); };
+    return '同样情况（' + s.n.toLocaleString('en-US') + ' 个股票日）之后 20 个交易日：' + one(s) + '。' + (base && base.n ? '全部股票日：' + one(base) + '。' : '');
+  }
+
+  function ruleOf(id) { return STATS && STATS.rules ? STATS.rules.filter(function (r) { return r.id === id; })[0] : null; }
+  function ruleTag(id) { var r = ruleOf(id); return r ? '（' + id + ' ' + r.name + '的条件，' + r.verdict + '）' : ''; }
+
+  // “持有看什么”里的“情况”一行
+  function stance(v) {
+    if (!v) return null;
+    var lines = [v.date + '：' + now(v).join('；') + '。'];
+    paths(v).forEach(function (p) { lines.push(p.cond + '（' + pct(p.gap) + '）：' + p.means + (p.rule ? ruleTag(p.rule) : '') + '。'); });
+    lines.push(statText(v.stats, v.base));
+    lines.push('笔和中枢要等后面的 K 线确认，会比行情晚几天到十几天；这些是条件和历史统计。');
+    return lines.join('\n');
+  }
+
+  function badge(level, opts) { var Bd = (typeof self !== 'undefined' ? self : {}).CPEvidenceBadge; return Bd ? Bd.html(level, opts) : ''; }
+  function html(v) {
+    if (!v) return '<p class="note">已发布日线不足 250 个交易日，或还没有已确认的笔，不判定当前情况。</p>';
+    var range = STATS && STATS.window ? STATS.window[0].slice(0, 7) + ' 至 ' + STATS.window[1].slice(0, 7) : '';
+    var s = v.stats, b = v.base;
+    var statRow = function (name, x) {
+      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + '</td><td>' + share(x.dd15_share) + '</td></tr>' : '';
+    };
+    var rules = STATS && STATS.rules ? STATS.rules : [];
+    return '<ul class="hs-now">' + now(v).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>说明结构变成</th></tr></thead><tbody>' +
+      paths(v).map(function (p) {
+        var r = p.rule && ruleOf(p.rule);
+        return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + (r ? ' ' + badge(r.passed ? 'pass' : 'fail', { label: p.rule + ' ' + r.verdict, detail: r.detail, n: r.n }) : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<h3 class="pp-sub">历史上同样情况之后 20 个交易日 ' + badge('descriptive', { detail: '全市场沪深 A 股 ' + range + ' 每个股票日按同一算法归入 24 种情况后的统计（后复权）。本页的情况是用这只股票已发布的未复权日线（' + esc(v.first) + ' 起）算的，窗口内有除权除息时结构会有出入。', n: s ? s.n : 0 }) + '</h3>' +
+      (s && s.n ? '<div class="hs-scroll"><table class="table hs-stats"><thead><tr><th></th><th>股票日</th><th>涨跌中位数</th><th>中间一半</th><th>下跌占比</th><th>最大回撤超 15%</th></tr></thead><tbody>' +
+        statRow('同样情况', s) + statRow('全部股票日', b) + '</tbody></table></div>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
+      (rules.length ? '<h3 class="pp-sub">四条登记规则的检验结论</h3><div class="hs-scroll"><table class="table hs-rules"><thead><tr><th>规则</th><th>条件</th><th>判定段结果</th></tr></thead><tbody>' +
+        rules.map(function (r) { return '<tr><td>' + r.id + ' ' + esc(r.name) + ' ' + badge(r.passed ? 'pass' : 'fail', { label: r.verdict, detail: r.detail, n: r.n }) + '</td><td>' + esc(r.cond) + '</td><td>' + esc(r.result) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' : '') +
+      '<p class="note">笔至少 5 根合并后的 K 线，中枢是连续三笔的重叠区间，只用已确认的笔，所以结构比行情晚几天到十几天。' + (STATS && STATS.note ? esc(STATS.note) : '') + '</p>';
+  }
+
+  function render(el, bars, end) {
+    if (!el) return;
+    var v = view(bars, end);
+    var body = el.querySelector('[data-hs-body]');
+    if (body) body.innerHTML = html(v);
+  }
+
+  return { chan: chan, view: view, now: now, paths: paths, statText: statText, stance: stance, html: html, render: render };
+});
