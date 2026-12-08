@@ -8,7 +8,7 @@
   else root.HoldingSituation = api;
 })(typeof self !== 'undefined' ? self : this, function (STATS) {
   'use strict';
-  var WINDOW = 120, B = 3, RECENT = 20, MIN_BARS = 250;
+  var WINDOW = 120, B = 3, RECENT = 20, MIN_BARS = 250, HOLD = 20;
   var POSITIONS = ['lower', 'middle', 'upper'], CENTRES = ['none', 'below', 'inside', 'above'], DIRECTIONS = ['down', 'up'];
   var POSITION_TEXT = { lower: '下沿', middle: '中部', upper: '上沿' };
   var CENTRE_TEXT = { none: '还没有形成中枢', below: '在最近中枢下方', inside: '在最近中枢内部', above: '在最近中枢上方' };
@@ -77,8 +77,51 @@
 
   function cellKey(position, centre, direction) { return position + '|' + centre + '|' + direction; }
 
-  function view(bars, end) {
-    if (!Array.isArray(bars) || !bars.length) return null;
+  /* 用已发布的后复权收盘和未复权收盘之比做复权因子，再按第 i 天的因子折回，得到以第 i 天价格为基准的前复权日线。
+     price_history 没覆盖到的日期沿用最近一个因子；重合不足 MIN_BARS 天就不复权。 */
+  function adjust(bars, ph, end) {
+    if (!Array.isArray(bars) || !bars.length || !ph || !Array.isArray(ph.dates) || !Array.isArray(ph.close)) return { bars: bars, adjusted: false };
+    var hfq = {}, i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1), seen = 0, first = null, f = [], last = null;
+    ph.dates.forEach(function (d, k) { if (num(ph.close[k]) && ph.close[k] > 0) hfq[d] = ph.close[k]; });
+    for (var t = 0; t < bars.length; t++) {
+      var h = hfq[bars[t].date];
+      if (h && bars[t].close > 0) { last = h / bars[t].close; seen++; if (first == null) first = t; }
+      f.push(last);
+    }
+    if (seen < MIN_BARS || f[i] == null) return { bars: bars, adjusted: false };
+    for (t = 0; t < first; t++) f[t] = f[first];
+    var out = bars.map(function (b, k) {
+      var r = f[k] / f[i];
+      return Object.assign({}, b, { open: b.open * r, high: b.high * r, low: b.low * r, close: b.close * r });
+    });
+    return { bars: out, adjusted: true, from: bars[first].date };
+  }
+
+  function quant(sorted, q) { var x = (sorted.length - 1) * q, a = Math.floor(x); return sorted[a] + (sorted[Math.min(a + 1, sorted.length - 1)] - sorted[a]) * (x - a); }
+  /* 这只股票自己在第 i 天以前、和当天同一种情况的日子之后 HOLD 日的涨跌；只用到第 i 天为止的数据 */
+  function ownHistory(bars, s, i, key) {
+    var r = [], maxq = [], minq = [];
+    for (var t = 0; t + HOLD <= i; t++) {
+      while (maxq.length && bars[maxq[maxq.length - 1]].high <= bars[t].high) maxq.pop();
+      while (minq.length && bars[minq[minq.length - 1]].low >= bars[t].low) minq.pop();
+      maxq.push(t); minq.push(t);
+      if (maxq[0] <= t - WINDOW) maxq.shift();
+      if (minq[0] <= t - WINDOW) minq.shift();
+      if (t < MIN_BARS || !s.direction[t]) continue;
+      var hi = bars[maxq[0]].high, lo = bars[minq[0]].low, c = bars[t].close;
+      if (!(hi > lo)) continue;
+      var p = (c - lo) / (hi - lo), zg = s.zg[t], zd = s.zd[t];
+      var k = cellKey(POSITIONS[p < 1 / 3 ? 0 : p > 2 / 3 ? 2 : 1], CENTRES[!num(zg) ? 0 : c < zd ? 1 : c > zg ? 3 : 2], DIRECTIONS[s.direction[t] === 1 ? 1 : 0]);
+      if (k === key) r.push(bars[t + HOLD].close / c - 1);
+    }
+    if (!r.length) return { n: 0 };
+    r.sort(function (a, b) { return a - b; });
+    return { n: r.length, median: quant(r, 0.5), q25: quant(r, 0.25), q75: quant(r, 0.75), down_share: r.filter(function (x) { return x < 0; }).length / r.length };
+  }
+
+  function view(raw, end, ph) {
+    if (!Array.isArray(raw) || !raw.length) return null;
+    var adj = adjust(raw, ph, end), bars = adj.bars;
     var i = end == null ? bars.length - 1 : Math.min(end, bars.length - 1);
     if (i + 1 < MIN_BARS) return null;
     var high = -Infinity, low = Infinity;
@@ -99,8 +142,17 @@
       // H1 的退出价是三买确认当天的中枢上沿；之后又形成新中枢就不再是同一个价位
       buy3Zg: s.buy3.length && s.zg[s.buy3[s.buy3.length - 1]] === zg,
       h4: num(zd) && c < zd && i > 0 && bars[i - 1].close >= zd,
-      cell: key, stats: STATS && STATS.cells ? STATS.cells[key] || null : null, base: STATS ? STATS.every_stock_day || null : null,
+      adjusted: adj.adjusted, own: ownHistory(bars, s, i, key), since: since(bars, stroke.end, i),
+      cell: key, regimes: STATS && STATS.regimes ? STATS.regimes.map(function (r) { return { name: r.name, stats: r.cells[key] || null }; }) : [], stats: STATS && STATS.cells ? STATS.cells[key] || null : null, base: STATS ? STATS.every_stock_day || null : null,
     };
+  }
+
+  // 最近一笔已确认的笔结束之后到第 i 天：还没确认成笔的这一段走到了哪里
+  function since(bars, from, i) {
+    if (i <= from) return null;
+    var hi = from + 1, lo = from + 1;
+    for (var t = from + 1; t <= i; t++) { if (bars[t].high > bars[hi].high) hi = t; if (bars[t].low < bars[lo].low) lo = t; }
+    return { days: i - from, high: bars[hi].high, highDate: bars[hi].date, low: bars[lo].low, lowDate: bars[lo].date };
   }
 
   function now(v, plain) {
@@ -111,7 +163,7 @@
       '近 120 日区间 ' + px(v.low) + ' 至 ' + px(v.high) + '，收盘 ' + px(v.close) + ' 在区间的' + POSITION_TEXT[v.position] + '（从下往上 ' + share(v.p) + ' 处）',
       v.zg == null ? '日线' + CENTRE_TEXT.none : '最近中枢 ' + px(v.zd) + ' 至 ' + px(v.zg) + '，收盘' + CENTRE_TEXT[v.centre],
       '最近一笔已确认的笔' + stroke,
-    ].concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置' + (plain ? '' : ruleTag('H1'))] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置' + (plain ? '' : ruleTag('H2'))] : []);
+    ].concat(v.since ? ['这一笔之后的 ' + v.since.days + ' 个交易日还没有确认成新的笔：最高到过 ' + px(v.since.high) + '（' + md(v.since.highDate) + '），最低到过 ' + px(v.since.low) + '（' + md(v.since.lowDate) + '）'] : []).concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置' + (plain ? '' : ruleTag('H1'))] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置' + (plain ? '' : ruleTag('H2'))] : []);
   }
 
   /* 每条：收盘怎样 → 结构怎样变。只写条件、价位和结构，不写操作。 */
@@ -149,7 +201,7 @@
     var lines = [v.date + '：' + now(v).join('；') + '。'];
     paths(v).forEach(function (p) { lines.push(p.cond + '（' + pct(p.gap) + '）：' + p.means + (p.rule ? ruleTag(p.rule) : '') + '。'); });
     lines.push(statText(v.stats, v.base));
-    lines.push('笔和中枢要等后面的 K 线确认，会比行情晚几天到十几天；这些是条件和历史统计。');
+    lines.push('笔和中枢要等后面的 K 线确认，会比行情晚几天到十几天；这些是条件和历史统计。' + (v.adjusted ? '价位是前复权价。' : '价位用未复权日线算出。'));
     return lines.join('\n');
   }
 
@@ -160,7 +212,7 @@
     var range = STATS && STATS.window ? STATS.window[0].slice(0, 7) + ' 至 ' + STATS.window[1].slice(0, 7) : '';
     var s = v.stats, b = v.base;
     var statRow = function (name, x) {
-      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + '</td><td>' + share(x.dd15_share) + '</td><td>' + (name === '同样情况' ? pct(x.rel_median, 2) : '—') + '</td></tr>' : '';
+      return x && x.n ? '<tr><td>' + name + '</td><td>' + x.n.toLocaleString('en-US') + '</td><td>' + pct(x.median) + '</td><td>' + pct(x.q25) + ' 至 ' + pct(x.q75) + '</td><td>' + share(x.down_share) + (num(x.dd15_share) ? share(x.dd15_share) : '—') + '</td><td>' + (num(x.rel_median) && name !== '全部股票日' ? pct(x.rel_median, 2) : '—') + '</td></tr>' : '';
     };
     var rules = STATS && STATS.rules ? STATS.rules : [];
     if (replay) {
@@ -175,21 +227,22 @@
         var r = p.rule && ruleOf(p.rule);
         return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + (r ? ' ' + badge(r.passed ? 'pass' : 'fail', { label: p.rule + ' ' + r.verdict, detail: r.detail, n: r.n }) : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<h3 class="pp-sub">历史上同样情况之后 20 个交易日 ' + badge('descriptive', { detail: '全市场沪深 A 股 ' + range + ' 每个股票日按同一算法归入 24 种情况后的统计（后复权）。本页的情况是用这只股票已发布的未复权日线（' + esc(v.first) + ' 起）算的，窗口内有除权除息时结构会有出入。', n: s ? s.n : 0 }) + '</h3>' +
+      '<h3 class="pp-sub">历史上同样情况之后 20 个交易日 ' + badge('descriptive', { detail: '全市场沪深 A 股 ' + range + ' 每个股票日按同一算法归入 24 种情况后的统计（后复权）。本页的情况是用这只股票已发布的日线（' + esc(v.first) + ' 起）算的，' + (v.adjusted ? '已按复权因子折成以当天价格为基准的前复权价，和检验用的后复权口径一致。' : '这只股票没有已发布的复权数据，用的是未复权日线，窗口内有除权除息时结构会有出入。'), n: s ? s.n : 0 }) + '</h3>' +
       (s && s.n ? '<div class="hs-scroll"><table class="table hs-stats"><thead><tr><th></th><th>股票日</th><th>涨跌中位数</th><th>中间一半</th><th>下跌占比</th><th>最大回撤超 15%</th><th>比同日全市场中位数</th></tr></thead><tbody>' +
-        statRow('同样情况', s) + statRow('全部股票日', b) + '</tbody></table></div>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
+        statRow('同样情况', s) + (v.regimes || []).map(function (r) { return statRow('其中' + r.name, r.stats); }).join('') + statRow('全部股票日', b) + (v.own && v.own.n >= 20 ? statRow('本股同样情况', v.own) : '<tr><td>本股同样情况</td><td>' + (v.own ? v.own.n : 0) + '</td><td colspan="5">不足 20 个，不列统计</td></tr>') + '</tbody></table></div>' +
+        '<p class="note">“本股同样情况”是这只股票自己在 ' + esc(v.date) + ' 以前处在同一种情况的日子（' + (v.own && v.own.n ? v.own.n : 0) + ' 个，相邻的日子互相重叠，不是独立样本）。各种情况之间差别不大，这张表描述位置，不能用来预测涨跌。</p>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
       (rules.length ? '<h3 class="pp-sub">四条登记规则的检验结论</h3><div class="hs-scroll"><table class="table hs-rules"><thead><tr><th>规则</th><th>条件</th><th>判定段结果</th></tr></thead><tbody>' +
         rules.map(function (r) { return '<tr><td>' + r.id + ' ' + esc(r.name) + ' ' + badge(r.passed ? 'pass' : 'fail', { label: r.verdict, detail: r.detail, n: r.n }) + '</td><td>' + esc(r.cond) + '</td><td>' + esc(r.result) + '</td></tr>'; }).join('') +
         '</tbody></table></div>' : '') +
-      '<p class="note">笔至少 5 根合并后的 K 线，中枢是连续三笔的重叠区间，只用已确认的笔，所以结构比行情晚几天到十几天。' + (STATS && STATS.note ? esc(STATS.note) : '') + '</p>';
+      '<p class="note">笔至少 5 根合并后的 K 线，中枢是连续三笔的重叠区间，只用已确认的笔，所以结构比行情晚几天到十几天；还没确认的这一段单独列在上面。' + (v.adjusted ? '价位是前复权价，除权除息之前的价位和当时的成交价不同。' : '') + (STATS && STATS.note ? esc(STATS.note) : '') + '</p>';
   }
 
-  function render(el, bars, end) {
+  function render(el, bars, end, ph) {
     if (!el) return;
-    var v = view(bars, end);
+    var v = view(bars, end, ph);
     var body = el.querySelector('[data-hs-body]');
     if (body) body.innerHTML = html(v, end != null);
   }
 
-  return { chan: chan, view: view, now: now, paths: paths, statText: statText, stance: stance, html: html, render: render };
+  return { chan: chan, adjust: adjust, view: view, now: now, paths: paths, statText: statText, stance: stance, html: html, render: render };
 });

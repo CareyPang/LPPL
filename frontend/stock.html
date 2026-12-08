@@ -1461,7 +1461,7 @@
         {positionHref: market === 'cn' && !frame ? '#price-position' : '',
          position: market === 'cn' && !frame && window.PricePosition
            ? Object.assign({situation: window.HoldingSituation
-               ? window.HoldingSituation.stance(window.HoldingSituation.view(stockDecisionMarket?.price, null)) : null},
+               ? window.HoldingSituation.stance(window.HoldingSituation.view(stockDecisionMarket?.price, null, stockDecisionCurrent?.price_history)) : null},
              window.PricePosition.stance(window.PricePosition.view(stockDecisionMarket?.price, null))) : null});
       const summary = $('summary');
       if (summary) {

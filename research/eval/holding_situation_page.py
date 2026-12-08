@@ -53,6 +53,8 @@ def main() -> None:
         "schema": "holding_situation_page_v1", "b": full["b"], "window": full["window"], "judge_window": judge["window"],
         "stock_days": full["stock_days"], "every_stock_day": rounded(table["every_stock_day"]),
         "cells": {k: rounded(v) for k, v in table["cells"].items()}, "rules": rules,
+        "regimes": [{"name": name, "cells": {k: rounded(v) for k, v in full["cells"][key]["cells"].items()}}
+                    for key, name in (("bull", "上证牛市时"), ("range", "上证震荡时"), ("bear", "上证熊市时"))],
         "note": "" if any(r["passed"] for r in rules) else "四条登记规则在判定段都没有通过，这里只列条件、价位和历史统计。",
     }
     args.out.write_text(HEADER % json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -82,3 +82,27 @@ test('H1 is tagged only while the centre is still the one the third buy left', (
   assert.equal(HS.paths(Object.assign({}, v, { buy3Zg: false })).some((p) => p.rule === 'H1'), false);
   assert.equal(HS.paths(Object.assign({}, v, { centre: 'below', sell3: v.date })).some((p) => p.rule === 'H2'), false);
 });
+
+test('adjust() removes an ex-dividend gap and keeps the last day at its traded price', () => {
+  const raw = pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16]), 260);
+  const cut = raw.length - 30;
+  const split = raw.map((b, i) => (i < cut ? { ...b, open: b.open * 2, high: b.high * 2, low: b.low * 2, close: b.close * 2 } : b));
+  const ph = { dates: raw.map((b) => b.date), close: raw.map((b) => b.close * 7) };
+  const adj = HS.adjust(split, ph, null);
+  assert.equal(adj.adjusted, true);
+  adj.bars.forEach((b, i) => { assert.ok(Math.abs(b.high - raw[i].high) < 1e-9); assert.ok(Math.abs(b.close - raw[i].close) < 1e-9); });
+  const a = HS.view(split, null, ph), b = HS.view(raw);
+  assert.equal(a.adjusted, true);
+  assert.equal(a.cell, b.cell);
+  assert.ok(Math.abs(a.zg - b.zg) < 1e-9 && Math.abs(a.close - split[split.length - 1].close) < 1e-9);
+  assert.notEqual(HS.view(split).zg, b.zg);
+  assert.equal(HS.adjust(split, { dates: [], close: [] }, null).adjusted, false);
+});
+
+test('own history uses only days at least 20 bars before the day shown', () => {
+  const bars = pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16, 12, 18, 13, 19, 12.5, 19.5, 13, 16], 8), 260);
+  const v = HS.view(bars, bars.length - 40);
+  const longer = HS.view(bars.concat(bars.slice(-30).map((b, i) => ({ ...b, date: '2099-01-' + String(i + 1).padStart(2, '0'), close: b.close * 3 }))), bars.length - 40);
+  assert.deepEqual(v.own, longer.own);
+  assert.ok(v.since && v.since.days > 0 && v.since.high >= v.since.low);
+});
