@@ -30,8 +30,8 @@
     }
   };
   var FILTERS = {
-    top: [['warn', '放量跌破'], ['waiting', '观察中'], ['record', '未跌破'], ['void', '已被突破']],
-    bottom: [['waiting', '等待突破'], ['broke_out', '已突破'], ['fell_back', '突破后跌回'], ['expired', '未突破'], ['void', '已跌破']]
+    top: [['all', '全部'], ['warn', '放量跌破'], ['waiting', '观察中'], ['record', '未跌破'], ['void', '已被突破']],
+    bottom: [['all', '全部'], ['waiting', '等待突破'], ['broke_out', '已突破'], ['fell_back', '突破后跌回'], ['expired', '未突破'], ['void', '已跌破']]
   };
 
   function statusText(e) {
@@ -40,14 +40,12 @@
   }
   function list(data, side) { return (data && (side === 'top' ? data.tops : data.bottoms)) || []; }
   function counts(data, side) {
-    var out = {};
+    var out = { all: list(data, side).length };
     list(data, side).forEach(function (e) { out[e.status] = (out[e.status] || 0) + 1; });
     return out;
   }
   function defaultFilter(data, side) {
-    var c = counts(data, side);
-    var hit = FILTERS[side].filter(function (f) { return c[f[0]]; })[0];
-    return hit ? hit[0] : FILTERS[side][0][0];
+    return FILTERS[side][0][0];
   }
 
   function alertLine(a) {
@@ -125,18 +123,18 @@
       esc(rows.slice(0, 10).map(function (r) { return r.l2 + ' ' + r.count + ' 只'; }).join('，')) + '</p>';
   }
   function tableHtml(data, side, filter) {
-    var rows = list(data, side).filter(function (e) { return e.status === filter; });
+    var rows = list(data, side).filter(function (e) { return filter === 'all' || e.status === filter; });
     if (!rows.length) return '<p class="note">这一类目前没有记录。</p>';
-    var shown = rows.slice(0, 200);
+    var shown = rows.slice(0, 600);
     var top = side === 'top';
     return '<div class="table-scroll"><table class="digits-table"><thead><tr><th>日期</th><th>股票</th><th>行业</th><th class="r">' +
       (top ? '最高价' : '最低价') + '</th><th>形态</th><th>状态</th><th class="r">最新收盘</th><th class="r">距该价</th></tr></thead><tbody>' +
       shown.map(function (e) {
-        return '<tr><td>' + esc(md(e.date)) + '</td><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) +
+        return '<tr data-digits-key="' + esc(e.code + ' ' + e.name) + '"><td>' + esc(md(e.date)) + '</td><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) +
           '</small></td><td>' + esc(e.l2 || '未分类') + '</td><td class="r m">' + px(e.price) + '</td><td>' + esc(e.type) +
           (e.nine ? ' <small>' + (top ? '高 9' : '低 9') + '</small>' : '') + '</td><td' + (e.status === 'warn' ? ' class="wn"' : '') + '>' +
           esc(statusText(e)) + '</td><td class="r m">' + px(e.close) + '</td><td class="r m">' + pct(e.from_price_pct) + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
+      }).join('') + '</tbody></table></div><p class="note" data-digits-none hidden>名单里没有这只股票。</p>' +
       (rows.length > shown.length ? '<p class="note">共 ' + rows.length + ' 条，显示最近 ' + shown.length + ' 条。</p>' : '');
   }
   function ruleText(data, side) {
@@ -149,6 +147,11 @@
     return '对子底：当天最低价是五种形态之一、低于此前 ' + w + ' 个交易日的最低价，并且 CCI(14) 低于 −100。之后 ' + p.bottom.wait +
       ' 个交易日内，收盘站上那根 K 线的最高价且成交量达到前 5 日均量的 ' + p.bottom.vol + ' 倍，标为“已突破”。最低价被跌破后不算。回测：' + ev.bottom + '；' + ev.digits + '。';
   }
+  function keepText(data, side) {
+    var d = ((data && data.params) || {}).list_days;
+    if (!d) return '';
+    return '<p class="note">名单只保留最近 ' + d[side] + ' 个交易日出现的' + (side === 'top' ? '对子顶' : '对子底，其中已跌破的只保留最近 10 个交易日') + '；更早的不在表里。</p>';
+  }
   function panelHtml(data, side, filter) {
     var c = counts(data, side);
     var chips = FILTERS[side].map(function (f) {
@@ -156,15 +159,28 @@
         ' <small>' + (c[f[0]] || 0) + '</small></button>';
     }).join('');
     return (side === 'top' ? alertHtml(data) : '') + industryHtml(data, side) + conceptRankHtml(data, side) +
-      '<div class="chips digits-filters" role="group" aria-label="状态">' + chips + '</div>' + tableHtml(data, side, filter) +
+      '<div class="chips digits-filters" role="group" aria-label="状态">' + chips +
+      '<input class="digits-find" type="search" data-digits-find placeholder="名称或代码" aria-label="在名单里查找股票"></div>' + keepText(data, side) + tableHtml(data, side, filter) +
       (side === 'top' ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
       ' 五种形态：对子（小数两位相同）、豹子（小数两位相同且等于整数个位）、拖拉机（整数个位和小数两位连续递增）、AABB、ABAB。</p>';
   }
 
   function mount(body, tabs, data) {
-    var side = 'top', filter = defaultFilter(data, side);
+    var side = 'top', filter = defaultFilter(data, side), find = '';
+    function applyFind() {
+      var q = find.trim().toLowerCase(), any = false;
+      body.querySelectorAll('[data-digits-key]').forEach(function (tr) {
+        tr.hidden = !!q && tr.dataset.digitsKey.toLowerCase().indexOf(q) < 0;
+        if (!tr.hidden) any = true;
+      });
+      var none = body.querySelector('[data-digits-none]');
+      if (none) none.hidden = any || !q;
+    }
     function draw() {
       body.innerHTML = panelHtml(data, side, filter);
+      var box = body.querySelector('[data-digits-find]');
+      if (box) { box.value = find; box.addEventListener('input', function () { find = box.value; applyFind(); }); }
+      applyFind();
       body.querySelectorAll('[data-digits-filter]').forEach(function (b) {
         b.addEventListener('click', function () { filter = b.dataset.digitsFilter; draw(); });
       });

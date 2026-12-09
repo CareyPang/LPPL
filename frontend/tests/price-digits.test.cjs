@@ -81,3 +81,15 @@ test('market.html wires the section through LPPL.digits with a descriptive badge
   const nav = fs.readFileSync(path.join(__dirname, '..', 'app', 'od-nav.js'), 'utf8');
   assert.match(nav, /'s-digits'/);
 });
+
+test('the default view lists every status so no stock is hidden behind a status button', () => {
+  for (const side of ['top', 'bottom']) {
+    assert.equal(V.defaultFilter(DATA, side), 'all');
+    const rows = side === 'top' ? DATA.tops : DATA.bottoms;
+    const html = V.panelHtml(DATA, side, 'all');
+    assert.equal((html.match(/data-digits-key=/g) || []).length, Math.min(rows.length, 600));
+    assert.equal(V.counts(DATA, side).all, rows.length);
+    assert.match(html, /data-digits-find/);
+    assert.match(html, /名单只保留最近 \d+ 个交易日出现的/);
+  }
+});
