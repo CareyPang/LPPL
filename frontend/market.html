@@ -239,6 +239,17 @@ td.r, th.r { text-align: right; }
 #s-abnormal .table-scroll, #s-range .table-scroll { max-height: 360px; overflow: auto; }
 .digits-tabs, .digits-filters { margin: var(--s2) 0 var(--s3); }
 .digits-filters small { margin-left: 3px; font: 12px var(--f-m); }
+.digits-row { cursor: pointer; }
+.digits-row:hover, .digits-row[aria-expanded="true"] { background: var(--surface-2); }
+.digits-detail { margin: var(--s2) 0; padding: var(--s2) var(--s3); background: var(--surface-2); min-width: 0; }
+.digits-chart { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+.digits-chart svg { display: block; }
+.digits-chart .k-up { stroke: var(--up); fill: var(--up); } .digits-chart .k-dn { stroke: var(--dn); fill: var(--dn); }
+.digits-chart .digits-band { fill: var(--real); opacity: .16; }
+.digits-chart .digits-level { stroke: var(--real); stroke-dasharray: 4 3; }
+.digits-chart .digits-after { stroke: var(--ink-3); stroke-dasharray: 2 3; }
+.digits-chart .digits-tag { font: 11px var(--f-m); fill: var(--ink-2); stroke: none; }
+.digits-chart .digits-mark { fill: var(--real); font-weight: 600; }
 .digits-find { margin-left: var(--s2); padding: 4px 8px; width: 150px; max-width: 100%; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; }
 .digits-table { min-width: 760px; }
 #s-digits .table-scroll { max-height: 420px; overflow: auto; }
@@ -2316,7 +2327,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       return;
     }
     $('src-digits').textContent = `${data.source?.provider || '—'} · 截至 ${data.asof || '—'} · ${data.source?.stocks ?? 0} 只`;
-    PriceDigits.mount($('digits-body'), $('digits-tabs'), data);
+    PriceDigits.mount($('digits-body'), $('digits-tabs'), data, (code) => LPPL.stock.kline(code, 'd'));
   };
   LPPL.digits().then(renderDigits).catch(() => renderDigits(null));
   LPPL.rangeStats().then((data) => { rangeData = data; renderRange(); }).catch(() => {

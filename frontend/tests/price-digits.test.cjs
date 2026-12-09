@@ -87,9 +87,28 @@ test('the default view lists every status so no stock is hidden behind a status 
     assert.equal(V.defaultFilter(DATA, side), 'all');
     const rows = side === 'top' ? DATA.tops : DATA.bottoms;
     const html = V.panelHtml(DATA, side, 'all');
-    assert.equal((html.match(/data-digits-key=/g) || []).length, Math.min(rows.length, 600));
+    assert.equal((html.match(/data-digits-key=/g) || []).length, Math.min(rows.length, 1500));
     assert.equal(V.counts(DATA, side).all, rows.length);
     assert.match(html, /data-digits-find/);
     assert.match(html, /名单只保留最近 \d+ 个交易日出现的/);
   }
+});
+
+test('the expanded chart marks the bar of the event and returns where to scroll', () => {
+  const bars = Array.from({ length: 300 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    return { t: d, o: 10 + i * 0.01, h: 10.2 + i * 0.01, l: 9.9 + i * 0.01, c: 10.1 + i * 0.01 };
+  });
+  const e = { side: 'bottom', code: '000753', name: '漳州发展', date: bars[280].t, confirm_date: bars[285].t, void_date: null };
+  const c = V.chartHtml(bars, e);
+  assert.equal((c.html.match(/<g class="k-/g) || []).length, 250);
+  assert.equal(c.x, (280 - 50) * 8 + 4);
+  assert.match(c.html, /的对子底 K 线，横线是它的最高价 13\.00/);
+  assert.match(c.html, /放量突破/);
+  assert.match(c.html, /前复权/);
+  assert.doesNotMatch(c.html, BANNED);
+  const missing = V.chartHtml(bars, Object.assign({}, e, { date: '2020-01-01' }));
+  assert.equal(missing.x, null);
+  assert.match(missing.html, /画不出位置/);
+  assert.match(V.tableHtml(DATA, 'bottom', 'all'), /class="digits-row"[^>]*data-digits-id="\d{6}\|\d{4}-\d\d-\d\d"/);
 });

@@ -125,12 +125,12 @@
   function tableHtml(data, side, filter) {
     var rows = list(data, side).filter(function (e) { return filter === 'all' || e.status === filter; });
     if (!rows.length) return '<p class="note">这一类目前没有记录。</p>';
-    var shown = rows.slice(0, 600);
+    var shown = rows.slice(0, 1500);
     var top = side === 'top';
-    return '<div class="table-scroll"><table class="digits-table"><thead><tr><th>日期</th><th>股票</th><th>行业</th><th class="r">' +
+    return '<div class="table-scroll"><table class="digits-table"><thead><tr><th>日期</th><th>股票（点一行，在表上方看 K 线）</th><th>行业</th><th class="r">' +
       (top ? '最高价' : '最低价') + '</th><th>形态</th><th>状态</th><th class="r">最新收盘</th><th class="r">距该价</th></tr></thead><tbody>' +
       shown.map(function (e) {
-        return '<tr data-digits-key="' + esc(e.code + ' ' + e.name) + '"><td>' + esc(md(e.date)) + '</td><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) +
+        return '<tr class="digits-row" data-digits-key="' + esc(e.code + ' ' + e.name) + '" data-digits-id="' + esc(e.code + '|' + e.date) + '" tabindex="0" aria-expanded="false"><td>' + esc(md(e.date)) + '</td><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) +
           '</small></td><td>' + esc(e.l2 || '未分类') + '</td><td class="r m">' + px(e.price) + '</td><td>' + esc(e.type) +
           (e.nine ? ' <small>' + (top ? '高 9' : '低 9') + '</small>' : '') + '</td><td' + (e.status === 'warn' ? ' class="wn"' : '') + '>' +
           esc(statusText(e)) + '</td><td class="r m">' + px(e.close) + '</td><td class="r m">' + pct(e.from_price_pct) + '</td></tr>';
@@ -146,6 +146,48 @@
     }
     return '对子底：当天最低价是五种形态之一、低于此前 ' + w + ' 个交易日的最低价，并且 CCI(14) 低于 −100。之后 ' + p.bottom.wait +
       ' 个交易日内，收盘站上那根 K 线的最高价且成交量达到前 5 日均量的 ' + p.bottom.vol + ' 倍，标为“已突破”。最低价被跌破后不算。回测：' + ev.bottom + '；' + ev.digits + '。';
+  }
+  var BAR_W = 8, CHART_H = 260, PAD_T = 22, PAD_B = 22, CHART_BARS = 250;
+  /* bars：LPPL.stock.kline(code, 'd') 的前复权日线；返回图和那根 K 线的横坐标，供定位用。 */
+  function chartHtml(bars, e) {
+    var all = (bars || []).filter(function (b) { return b && Number.isFinite(b.h) && Number.isFinite(b.l); });
+    var at = -1;
+    all.forEach(function (b, i) { if (b.t === e.date) at = i; });
+    if (at < 0) return { html: '<p class="note">日线里没有 ' + esc(e.date) + ' 这一天，画不出位置。</p>', x: null };
+    var from = Math.max(0, Math.min(at - 60, all.length - CHART_BARS));
+    var rows = all.slice(from), k = at - from, top = e.side === 'top';
+    var hi = Math.max.apply(null, rows.map(function (b) { return b.h; }));
+    var lo = Math.min.apply(null, rows.map(function (b) { return b.l; }));
+    var span = hi - lo || 1, w = rows.length * BAR_W + 56;
+    var y = function (v) { return PAD_T + (hi - v) / span * (CHART_H - PAD_T - PAD_B); };
+    var cx = function (i) { return i * BAR_W + BAR_W / 2; };
+    var mark = rows[k], level = top ? mark.l : mark.h, ext = top ? mark.h : mark.l;
+    var idx = function (d) { var n = -1; rows.forEach(function (b, i) { if (b.t === d) n = i; }); return n; };
+    var out = '<rect class="digits-band" x="' + (k * BAR_W - 1) + '" y="0" width="' + (BAR_W + 2) + '" height="' + CHART_H + '"/>';
+    out += rows.map(function (b, i) {
+      var up = b.c >= b.o, a = y(Math.max(b.o, b.c)), z = y(Math.min(b.o, b.c));
+      return '<g class="' + (up ? 'k-up' : 'k-dn') + '"><line x1="' + cx(i) + '" x2="' + cx(i) + '" y1="' + y(b.h).toFixed(1) + '" y2="' + y(b.l).toFixed(1) +
+        '"/><rect x="' + (i * BAR_W + 1) + '" y="' + a.toFixed(1) + '" width="' + (BAR_W - 2) + '" height="' + Math.max(z - a, 1).toFixed(1) + '"/></g>';
+    }).join('');
+    out += '<line class="digits-level" x1="' + (k * BAR_W) + '" x2="' + (rows.length * BAR_W) + '" y1="' + y(level).toFixed(1) + '" y2="' + y(level).toFixed(1) + '"/>' +
+      '<text class="digits-tag" x="' + (rows.length * BAR_W + 3) + '" y="' + (y(level) + 4).toFixed(1) + '">' + px(level) + '</text>' +
+      '<text class="digits-tag digits-mark" text-anchor="middle" x="' + cx(k) + '" y="' + (top ? Math.max(y(ext) - 6, 10) : Math.min(y(ext) + 14, CHART_H - 4)).toFixed(1) + '">' +
+      esc(md(e.date) + (top ? ' 最高 ' : ' 最低 ') + px(ext)) + '</text>';
+    [[e.confirm_date, top ? '放量跌破' : '放量突破'], [e.void_date, top ? '被突破' : '跌破']].forEach(function (m) {
+      var n = m[0] ? idx(m[0]) : -1;
+      if (n < 0) return;
+      out += '<line class="digits-after" x1="' + cx(n) + '" x2="' + cx(n) + '" y1="' + PAD_T + '" y2="' + (CHART_H - PAD_B) + '"/>' +
+        '<text class="digits-tag" text-anchor="middle" x="' + cx(n) + '" y="' + (PAD_T - 6) + '">' + esc(md(m[0]) + ' ' + m[1]) + '</text>';
+    });
+    var last = rows[rows.length - 1];
+    return {
+      html: '<p class="note">' + esc(e.name + ' 日线（前复权，' + rows[0].t + ' 至 ' + last.t + '）。竖条是 ' + md(e.date) + (top ? ' 的对子顶' : ' 的对子底') +
+        ' K 线，横线是它的' + (top ? '最低价 ' : '最高价 ') + px(level) + '。前复权价和名单里的盘面价在除权除息后会不同。') +
+        ' <a href="stock.html?code=' + esc(e.code) + '">打开个股页</a></p>' +
+        '<div class="digits-chart" data-digits-chart><svg width="' + w + '" height="' + CHART_H + '" viewBox="0 0 ' + w + ' ' + CHART_H +
+        '" role="img" aria-label="' + esc(e.name + ' 日 K 线，标出 ' + e.date + ' 的 K 线') + '">' + out + '</svg></div>',
+      x: cx(k)
+    };
   }
   function keepText(data, side) {
     var d = ((data && data.params) || {}).list_days;
@@ -165,12 +207,44 @@
       ' 五种形态：对子（小数两位相同）、豹子（小数两位相同且等于整数个位）、拖拉机（整数个位和小数两位连续递增）、AABB、ABAB。</p>';
   }
 
-  function mount(body, tabs, data) {
-    var side = 'top', filter = defaultFilter(data, side), find = '';
+  function mount(body, tabs, data, loadBars) {
+    var side = 'top', filter = defaultFilter(data, side), find = '', open = null, cache = {};
+    function closeChart() {
+      var old = body.querySelector('.digits-detail');
+      if (old) old.remove();
+      body.querySelectorAll('.digits-row[aria-expanded="true"]').forEach(function (r) { r.setAttribute('aria-expanded', 'false'); });
+    }
+    function showChart(tr) {
+      var id = tr.dataset.digitsId, parts = id.split('|');
+      var e = list(data, side).filter(function (x) { return x.code === parts[0] && x.date === parts[1]; })[0];
+      var wrap = tr.closest('.table-scroll');
+      closeChart();
+      if (!e || !wrap || open === id) { open = null; return; }
+      open = id;
+      tr.setAttribute('aria-expanded', 'true');
+      var row = document.createElement('div');
+      row.className = 'digits-detail';
+      row.innerHTML = '<p class="note">日线加载中。</p>';
+      wrap.before(row);
+      row.scrollIntoView({ block: 'nearest' });
+      if (!loadBars) { row.innerHTML = '<p class="note">这里取不到日线。</p>'; return; }
+      (cache[e.code] || (cache[e.code] = Promise.resolve().then(function () { return loadBars(e.code); }))).then(function (res) {
+        if (!row.isConnected) return;
+        var c = chartHtml(res && res.bars, e);
+        row.innerHTML = c.html;
+        var box = row.querySelector('[data-digits-chart]');
+        if (box && c.x != null) box.scrollLeft = Math.max(c.x - box.clientWidth / 2, 0);
+        row.scrollIntoView({ block: 'nearest' });
+      }).catch(function () {
+        delete cache[e.code];
+        if (row.isConnected) row.innerHTML = '<p class="note">日线没有取到，稍后再点一次。</p>';
+      });
+    }
     function applyFind() {
       var q = find.trim().toLowerCase(), any = false;
       body.querySelectorAll('[data-digits-key]').forEach(function (tr) {
         tr.hidden = !!q && tr.dataset.digitsKey.toLowerCase().indexOf(q) < 0;
+        if (tr.hidden && tr.getAttribute('aria-expanded') === 'true') { closeChart(); open = null; }
         if (!tr.hidden) any = true;
       });
       var none = body.querySelector('[data-digits-none]');
@@ -178,6 +252,13 @@
     }
     function draw() {
       body.innerHTML = panelHtml(data, side, filter);
+      open = null;
+      body.querySelectorAll('.digits-row').forEach(function (tr) {
+        tr.addEventListener('click', function (ev) { if (!ev.target.closest('a')) showChart(tr); });
+        tr.addEventListener('keydown', function (ev) {
+          if (ev.target === tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); showChart(tr); }
+        });
+      });
       var box = body.querySelector('[data-digits-find]');
       if (box) { box.value = find; box.addEventListener('input', function () { find = box.value; applyFind(); }); }
       applyFind();
@@ -196,5 +277,5 @@
   }
 
   return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, conceptRankHtml: conceptRankHtml, namesHtml: namesHtml,
-    industryHtml: industryHtml, tableHtml: tableHtml, panelHtml: panelHtml, ruleText: ruleText, mount: mount };
+    industryHtml: industryHtml, tableHtml: tableHtml, chartHtml: chartHtml, panelHtml: panelHtml, ruleText: ruleText, mount: mount };
 });
