@@ -1,6 +1,6 @@
 {
   "asof": "2026-12-09",
-  "generated": "2026-12-09T10:21:08.583076+00:00",
+  "generated": "2026-12-09T11:11:43.222542+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
@@ -19,8 +19,8 @@
   "counts": {
     "candidate_count": 120,
     "available_count": 119,
-    "near": 39,
-    "triggered": 15,
+    "near": 40,
+    "triggered": 16,
     "stale_bar": 0
   },
   "rules": {
@@ -455,6 +455,43 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 30.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "301316",
+      "name": "慧博云通",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-09",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_ths"
+      ],
+      "dev_3d": 10.60690200989658,
+      "dev_10d": 101.86628845329462,
+      "dev_30d": 100.00291480885149,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "10d",
+        "direction": "up",
+        "threshold_pct": 100.0,
         "remaining_pp": 0.0
       },
       "remaining_pp": 0.0,
@@ -1714,7 +1751,8 @@
       "last_bar_date": "2026-12-09",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 14.128416384371967,
       "dev_10d": -0.20134568966574395,
@@ -1928,43 +1966,6 @@
       "remaining_pp": 6.7941134067583775,
       "near": false,
       "triggered": false
-    },
-    {
-      "code": "603988",
-      "name": "中电电机",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-09",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 13.091824401406793,
-      "dev_10d": 20.252715904138174,
-      "dev_30d": 4.634599232591818,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.908175598593207
-      },
-      "remaining_pp": 6.908175598593207,
-      "near": false,
-      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1972,7 +1973,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-09",
-    "file": "versions/abnormal/2026-12-09/20261209T102108Z_2eb3f2ce.json.gz",
-    "sha256": "2eb3f2ce98fdcc13593b3cbd46aff6c789af8fc7ab80c0f3e7b130185787a7d6"
+    "file": "versions/abnormal/2026-12-09/20261209T111143Z_40622a69.json.gz",
+    "sha256": "40622a69cc788157b1b4b50909130560b830222636b46421265c420db133ad04"
   }
 }
