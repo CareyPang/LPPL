@@ -82,7 +82,7 @@ def test_change_only_on_edge(monkeypatch):
     falling = series([100] * 200 + [110] * 30 + [95] * 30)
     monkeypatch.setattr(ts, "_yahoo", lambda session, symbol: falling if symbol == "DX-Y.NYB" else [])
     monkeypatch.setattr(ts, "_pboc", lambda session: [])
-    macro = {"treasury": {"latest": {"curve": {"2 Yr": 4.2}}}, "rates": {"effr": {"latest": {"rate": 4.1}}}}
+    macro = {"sources": {"treasury": {"ok": True}, "nyfed": {"ok": True}}, "treasury": {"latest": {"curve": {"2 Yr": 4.2}}}, "rates": {"effr": {"latest": {"rate": 4.1}}}}
     first = ts.build(macro, previous("not_met", "未出现"))
     assert [(c["key"], c["from"], c["to"]) for c in first["changes"]] == [("dollar", "未出现", "符合")]
     assert "未出现 → 符合" in ts.alert_body(first)
@@ -92,3 +92,24 @@ def test_change_only_on_edge(monkeypatch):
     left = ts.build(macro, first)
     assert [(c["from"], c["to"]) for c in left["changes"]] == [("符合", "部分符合")]
     assert ts.build(macro, previous("not_met", "未出现"))["changes"] == []
+
+
+def test_stale_official_rates_do_not_move_the_dollar_signal(monkeypatch):
+    falling = series([100] * 200 + [110] * 30 + [95] * 30)
+    monkeypatch.setattr(ts, "_yahoo", lambda session, symbol: falling if symbol == "DX-Y.NYB" else [])
+    monkeypatch.setattr(ts, "_pboc", lambda session: [])
+    macro = {
+        "sources": {"treasury": {"ok": True}, "nyfed": {"ok": False, "stale": True}},
+        "treasury": {"latest": {"curve": {"2 Yr": 4.2}}},
+        "rates": {"effr": {"latest": {"rate": 4.1}}},
+    }
+    out = ts.build(macro, previous("not_met", "未出现"))
+    dollar = next(s for s in out["signals"] if s["key"] == "dollar")
+    assert dollar["status"] == "not_met" and dollar["stale"] is True and out["changes"] == []
+
+
+def test_records_are_judged_on_their_own_day():
+    rolled = [80.0] + [100.0] * 245 + [90.0] * 5
+    assert ts._record(rolled[1:], 10, -1) is True
+    assert ts._record(rolled[:-4] + [95.0] * 4, 10, -1) is False
+    assert ts.eval_dollar(series([100] * 259 + [99]), 4.07, 3.82)["parts"][1]["ok"] is True

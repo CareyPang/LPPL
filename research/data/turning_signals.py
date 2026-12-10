@@ -38,6 +38,15 @@ LABELS = {
 }
 
 
+def _record(values: list[float], recent: int, sign: int) -> bool:
+    """True if any of the last `recent` values was a strict 250-observation extreme on its own day (sign=1 high, -1 low)."""
+    for i in range(len(values) - recent, len(values)):
+        window = values[max(0, i - YEAR + 1):i]
+        if window and all(sign * values[i] > sign * v for v in window):
+            return True
+    return False
+
+
 def _mean(values: list[float]) -> float:
     return sum(values) / len(values)
 
@@ -54,8 +63,8 @@ def eval_dollar(dxy: list[tuple[str, float]], y2: float | None, effr: float | No
     last, ma = closes[-1], _mean(closes[-DXY_MA:])
     high = max(closes[-YEAR:])
     high_date = next(d for d, c in reversed(dxy[-YEAR:]) if c == high)
-    dollar_ok = last < ma and max(closes[-DXY_HIGH_QUIET:]) < high
-    gap = y2 - effr
+    dollar_ok = last < ma and not _record(closes, DXY_HIGH_QUIET, 1)
+    gap = round(y2 - effr, 4)
     fed_ok = gap <= HIKE_PRICED
     status = "met" if dollar_ok and fed_ok else "partial" if dollar_ok or fed_ok else "not_met"
     return {
@@ -128,7 +137,7 @@ def eval_pboc(rows: list[tuple[str, float, float]]) -> dict:
 
 
 def _recent_low(values: list[float]) -> bool:
-    return min(values[-LOW_RECENT:]) < min(values[-YEAR:-LOW_RECENT])
+    return _record(values, LOW_RECENT, -1)
 
 
 def eval_credit(prices: dict[str, list[tuple[str, float]]]) -> dict:
@@ -217,6 +226,9 @@ def _pboc(session) -> list[tuple[str, float, float]]:
 
 
 def _macro_rates(macro: dict) -> tuple[float | None, float | None]:
+    sources = macro.get("sources") or {}
+    if any(not (sources.get(name) or {}).get("ok") for name in ("treasury", "nyfed")):
+        return None, None
     try:
         y2 = macro["treasury"]["latest"]["curve"]["2 Yr"]
         effr = macro["rates"]["effr"]["latest"]["rate"]
