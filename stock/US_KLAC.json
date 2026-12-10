@@ -1,8 +1,8 @@
 {
  "symbol": "US_KLAC",
  "name": "科磊",
- "asof": "2026-12-08",
- "data_version": "us_KLAC_20261208_3f7aec8ef46919d2",
+ "asof": "2026-12-09",
+ "data_version": "us_KLAC_20261209_516f8286747ea2b4",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "us",
@@ -62,12 +62,12 @@
    ]
   },
   "bubble": {
-   "start": "2026-06-09",
+   "start": "2026-06-10",
    "duration_days": 127,
    "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": -0.403,
-   "size_realized": -0.345,
+   "size_model": -0.402,
+   "size_realized": -0.326,
    "progress": null,
    "longest_qualified_scale": "12-24m",
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -103,7 +103,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-06-09",
+    "best_t1": "2026-06-10",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -141,15 +141,15 @@
     "n_windows": 10,
     "confidence": {
      "box": 0.0,
-     "standard": 0.2,
+     "standard": 0.1,
      "early": 0.6,
      "end": 0.0,
      "pure": 0.0
     },
-    "n_qualified_standard": 2,
+    "n_qualified_standard": 1,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2024-12-06",
+    "best_t1": "2024-12-09",
     "t1_qualified": true,
     "boundary_share": {
      "m_lo": 0.6,
@@ -190,9 +190,9 @@
    "rule_note": "置信度=该尺度窗口中通过过滤集的比例（E1/E4 定义）；box=本项目纯形态框（无阻尼/振荡条件），standard/early/end/pure=FCO 公开四套；振荡数按 (ω/2)·ln[(t_c−t₁)/(t_c−t₂)]≥2.5（E7 写法，≈0.8 周期），FCO 'oscillations≥2.5' 的口径未公开核验"
   },
   "combo": {
-   "p0.1": 0.001,
-   "p1": 0.1,
-   "p10": 0.187,
+   "p0.1": 0.0,
+   "p1": 0.05,
+   "p10": 0.093,
    "set": "standard",
    "scales": [
     "6-12m",
@@ -223,18 +223,13 @@
     "rule": "standard"
    },
    "12-24m": {
-    "n": 2,
+    "n": 1,
     "bin_days": 5,
     "rule": "standard",
     "bins": [
      [
-      "2026-07-10",
-      "2026-07-17",
-      1
-     ],
-     [
-      "2026-07-17",
-      "2026-07-24",
+      "2026-07-13",
+      "2026-07-20",
       1
      ]
     ]
@@ -330,7 +325,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-08",
+   "table_asof": "2026-12-09",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -812,7 +807,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": -0.345,
+    "size_realized": -0.326,
     "duration_days": 127,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -859,8 +854,8 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": true,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.5357,
-  "elapsed_days_since_peak": 112,
+  "drawdown_from_peak": -0.5228,
+  "elapsed_days_since_peak": 113,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": false,
@@ -879,12 +874,12 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 3 次 · 波动比 1.03×",
+     "value_text": "大阴线 3 次 · 波动比 0.85×",
      "pct": null,
      "light": "red",
      "active": true,
-     "drawdown_from_peak": -0.5357,
-     "elapsed_days_since_peak": 112,
+     "drawdown_from_peak": -0.5228,
+     "elapsed_days_since_peak": 113,
      "dead_cat_risk": false,
      "drop_threshold": -0.045,
      "plain_text": "余震未消（近 15 日出现 3 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
@@ -921,9 +916,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.82× · 年内分位 10%",
-     "pct": 0.0952,
-     "ratio20": 0.82,
+     "value_text": "5/20日量比 0.81× · 年内分位 13%",
+     "pct": 0.127,
+     "ratio20": 0.81,
      "light": "yellow",
      "passed_bottom": false,
      "passed_top": false,
@@ -948,7 +943,7 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 -3.8%",
+     "value_text": "距 20 日线 -0.8%",
      "pct": null,
      "light": "red",
      "passed_bottom": false,
@@ -964,7 +959,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-12-04",
    "2023-12-05",
    "2023-12-06",
    "2023-12-07",
@@ -1719,10 +1713,10 @@
    "2026-12-03",
    "2026-12-04",
    "2026-12-07",
-   "2026-12-08"
+   "2026-12-08",
+   "2026-12-09"
   ],
   "open": [
-   53.107,
    52.041,
    53.238,
    52.314,
@@ -2477,10 +2471,10 @@
    148.13,
    145.71,
    141.69,
-   142.72
+   142.72,
+   137.29
   ],
   "high": [
-   53.332,
    52.537,
    53.341,
    53.118,
@@ -3235,10 +3229,10 @@
    156.9,
    148.27,
    142.28,
-   144.5
+   144.5,
+   144.17
   ],
   "low": [
-   51.626,
    51.534,
    51.567,
    51.824,
@@ -3993,10 +3987,10 @@
    147.97,
    143.44,
    137.76,
-   137.8
+   137.8,
+   136.87
   ],
   "close": [
-   52.754,
    52.524,
    51.681,
    52.915,
@@ -4751,10 +4745,10 @@
    154.29,
    145.65,
    140.18,
-   139.71
+   139.71,
+   143.6
   ],
   "volume": [
-   862677,
    578796,
    766678,
    679495,
@@ -5509,7 +5503,8 @@
    8615642,
    14381735,
    10609778,
-   7816871
+   7816871,
+   8342186
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5563,7 +5558,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": false,
-  "n_bars": 4328,
+  "n_bars": 4329,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5593,9 +5588,8 @@
  "dip": null,
  "dip_note": "美股暂无抄底事件库",
  "fit_code_version": "6a62ff06c205758ec1132c4c3e1356011b3addaef804c9f063c7662f30ab2c12",
- "fit_input_hash": "5bd58169f1ed8af8db0d6e8bf8f26f2db589c1c3d4b4015082f23366f24ad220",
+ "fit_input_hash": "21cd6a61ba5d68b2ab62030019efb46c99b838fd27d4f1a5ede63f9bf4530d89",
  "history_input_hashes": {
-  "2023-12-05": "eeeb7e9643a475d2df711d5173512ae78103eea971de776617de7f016b6d4386",
   "2023-12-06": "10b601407d06cdbe036fe25156ceae5d0b9869d9ca8f6efa68d397dc85421b61",
   "2023-12-07": "a864ca040eb779c12701501a5635e7f949dc9a41e2c0179ad679f66691e6bb91",
   "2023-12-08": "963040ef18b4739117aa52f63e05136271ffe79c6ebd310a6148a8c83fb22d05",
@@ -6349,10 +6343,11 @@
   "2026-12-03": "b09e7fe971bd70c3c1623900ac5761c084acc1a167b2cce29115c6beb1d5b7d6",
   "2026-12-04": "948966592a0f6b9d339872134885960e0b5b99afe4a265e27d2cb80bfc5db1a6",
   "2026-12-07": "7fb6bf1c0c721082250fc4f95c4fd921234100e7cd065b0a80f2f65160aa6846",
-  "2026-12-08": "5bd58169f1ed8af8db0d6e8bf8f26f2db589c1c3d4b4015082f23366f24ad220"
+  "2026-12-08": "5bd58169f1ed8af8db0d6e8bf8f26f2db589c1c3d4b4015082f23366f24ad220",
+  "2026-12-09": "21cd6a61ba5d68b2ab62030019efb46c99b838fd27d4f1a5ede63f9bf4530d89"
  },
  "code": "US_KLAC",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-09T22:57:25.140909+00:00"
+ "generated_at": "2026-12-10T10:52:51.695429+00:00"
 }
