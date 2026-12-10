@@ -118,7 +118,7 @@ def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
         "spike": int(today["spike"].sum()), "both": int(today["both"].sum()),
         "items": items,
         "alerts": [r for r in rows if r["date"] == asof],
-        "history": [r for r in rows if r["date"] != asof][:120],
+        "history": [r for r in rows if r["date"] != asof],
     }
 
 

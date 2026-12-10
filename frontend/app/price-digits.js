@@ -117,7 +117,7 @@
     if (!h) return '';
     var ev = data.evidence || {}, sp = ((data.params || {}).spike) || {};
     var up = Math.round((sp.up || 0.03) * 100), back = Math.round((sp.back || 0.03) * 100), line = Math.round((sp.alert || 0.3) * 100);
-    var alerts = h.alerts || [], items = h.items || [], past = (h.history || []).slice(0, 30);
+    var alerts = h.alerts || [], items = h.items || [], past = h.history || [];
     var html = '<section class="digits-dayhigh"><h3>当日最高价对子（不要求新高）</h3>';
     if (alerts.length) {
       html += '<div class="digits-alert" role="status"><strong>行业集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
