@@ -3,7 +3,7 @@
 fit    ：按 §26.1 的拟合（LPPLS_BOX=v2 LPPLS_SIGN=neg LPPLS_WINDOWS=lite，tcgrid）在 as-of 当天拟合 127–504 日窗口，
          写出四个阻尼臂的合格比例。须在上述三个环境变量下运行。
 append ：把 fit 写出的 JSON 追加到日志（jsonl）；同一 (symbol, asof) 已有记录则跳过，不覆盖。
-status ：按 §26.2 的报警与首报口径数日志里的首报次数（只数次数，不算命中）。
+status ：按 §26.2 的报警与首报口径数首报次数（只数次数，不算命中）；默认读回补文件加 stock-results 分支上的每日记录。
 用法：python -m research.pipeline.neg_damping_log fit sh000300 --asof 2026-12-10 --out out/neg_damping
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ Q, GAP, STEP = 0.10, 20, 5
 START = "2025-09-01"  # 判定段（至 2025-08-31）之后
 GRID_ANCHOR = "2025-08-25"  # §26.1 扫描的最后一个 as-of；之后每 5 个交易日一个
 ENV = {"LPPLS_BOX": "v2", "LPPLS_SIGN": "neg", "LPPLS_WINDOWS": "lite"}
+PUBLISHED_REF, PUBLISHED_PATH = "stock-results", "research_log/neg_damping.jsonl"
 BACKFILL = Path(__file__).resolve().parents[2] / "data" / "research" / "neg_damping_backfill.jsonl"
 
 
@@ -68,12 +69,27 @@ def record(sym: str, logp, asof: str, data_version: str, backfilled: bool = Fals
     }
 
 
-def read_log(*paths: Path) -> list[dict]:
+def published_log() -> str | None:
+    """stock-results 分支上的每日记录；取不到返回 None。"""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+    subprocess.run(["git", "fetch", "--no-tags", "origin", PUBLISHED_REF], cwd=root, capture_output=True)
+    out = subprocess.run(
+        ["git", "show", f"origin/{PUBLISHED_REF}:{PUBLISHED_PATH}"], cwd=root, capture_output=True, text=True
+    )
+    return out.stdout if out.returncode == 0 else None
+
+
+def read_log(*sources: Path | str) -> list[dict]:
+    """Path 读文件，str 是 jsonl 文本；同一 (symbol, asof) 以先出现的为准。"""
     rows: dict[tuple[str, str], dict] = {}
-    for path in paths:
-        if not path.exists():
-            continue
-        for line in path.read_text(encoding="utf-8").splitlines():
+    for source in sources:
+        if isinstance(source, Path):
+            if not source.exists():
+                continue
+            source = source.read_text(encoding="utf-8")
+        for line in source.splitlines():
             if line.strip():
                 row = json.loads(line)
                 rows.setdefault((row["symbol"], row["asof"]), row)
@@ -125,7 +141,7 @@ def main() -> None:
     add.add_argument("--inputs", type=Path, required=True)
     add.add_argument("--log", type=Path, required=True)
     status = sub.add_parser("status")
-    status.add_argument("--log", type=Path, nargs="+", default=[BACKFILL])
+    status.add_argument("--log", type=Path, nargs="+", help="默认：回补文件 + stock-results 分支上的每日记录")
     args = parser.parse_args()
     if args.cmd == "fit":
         import numpy as np
@@ -144,7 +160,13 @@ def main() -> None:
     elif args.cmd == "append":
         print(f"neg_damping_log: 新增 {append(args.inputs, args.log)} 条")
     else:
-        rows = read_log(*args.log)
+        if args.log:
+            rows = read_log(*args.log)
+        else:
+            daily = published_log()
+            if daily is None:
+                print(f"取不到 origin/{PUBLISHED_REF}:{PUBLISHED_PATH}，只数回补文件")
+            rows = read_log(BACKFILL, daily or "")
         firsts = first_alarms(rows)
         print(f"记录 {len(rows)} 条（{rows[0]['asof'] if rows else '—'} 至 {rows[-1]['asof'] if rows else '—'}）；"
               f"D≥0.5 首报 {len(firsts)} 次（§26.8：满 20 次判一次）")

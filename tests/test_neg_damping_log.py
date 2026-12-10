@@ -79,7 +79,18 @@ def test_index_daily_records_without_touching_the_site():
     assert {k: step["env"][k] for k in log.ENV} == log.ENV
     publish = next(s for s in wf["jobs"]["publish"]["steps"] if s.get("name") == "Publish to stock-results")["run"]
     assert "research_log/neg_damping.jsonl" in publish
+    assert publish.count("git switch -c index-publish") == 1
     assert "index/neg" not in publish
     build = (ROOT / "scripts/build_site.sh").read_text(encoding="utf-8")
     assert "research_log" not in build
     assert not list((ROOT / "frontend").rglob("*neg_damping*"))
+
+
+def test_read_log_merges_backfill_file_and_published_text(tmp_path):
+    path = tmp_path / "b.jsonl"
+    path.write_text(json.dumps(_row("sh000300", "2025-09-01", 1, 0.0)) + "\n", encoding="utf-8")
+    text = "\n".join(json.dumps(r) for r in (
+        _row("sh000300", "2025-09-01", 1, 0.9), _row("sh000300", "2026-12-14", 63, 0.2)))
+    rows = log.read_log(path, text)
+    assert [(r["asof"], r["confidence"]["d05"]) for r in rows] == [("2025-09-01", 0.0), ("2026-12-14", 0.2)]
+    assert log.first_alarms(rows) == [("sh000300", "2026-12-14")]
