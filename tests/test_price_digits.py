@@ -186,3 +186,9 @@ def test_day_high_needs_no_new_high_and_flags_industry_wide_spikes():
     alert = day["alerts"][0]
     assert (alert["l2"], alert["n"], alert["spike"], alert["share_pct"], alert["pattern"]) == ("半导体", 20, 8, 40.0, 4)
     assert pdg.classify_high(74600) == "整数" and pdg.classify_high(13488) == "对子" and pdg.classify_high(16660) == ""
+    tech = day["tech_alert"]
+    assert (tech["l1"], tech["n"], tech["spike"], tech["share_pct"], tech["pattern"]) == (["电子", "计算机", "通信"], 20, 8, 40.0, 4)
+    assert tech["parts"] == [{"l2": "半导体", "n": 20, "spike": 8, "share_pct": 40.0}]
+    assert day["tech_history"] == []
+    other = pdg.scan(bars, ind.assign(l1="食品饮料", l2="白酒Ⅱ"))["day_high"]
+    assert other["tech_alert"] is None and other["alerts"][0]["l2"] == "白酒Ⅱ"
