@@ -24,6 +24,9 @@ on:
       - data/market/sw_industry_history.csv
       - data/market/sw_industry_codes.csv
       - tests/test_price_digits.py
+      - research/data/smallcap_liquidity.py
+      - data/smallcap/panel.csv
+      - tests/test_smallcap_liquidity.py
       - data/market/breadth_state_seed.csv
       - research/data/top_risk.py
       - research/data/top_risk_episodes.py
@@ -235,6 +238,15 @@ jobs:
         with:
           path: data/cache/digits
           key: ${{ steps.digits_cache.outputs.cache-primary-key }}
+      - name: Small-cap liquidity table (只作描述，失败时沿用上一份)
+        id: smallcap
+        if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python -m research.data.smallcap_liquidity \
+            --date "${{ steps.fetch.outputs.asof }}" \
+            --previous out/previous-market/smallcap_latest.json \
+            --out out/market/smallcap_latest.json
       - name: Collect top risk snapshot
         id: top_risk
         if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
@@ -307,7 +319,7 @@ jobs:
             gh workflow run pages.yml --ref main
           fi
       - name: Publish to stock-results
-        if: always() && steps.install.outcome == 'success' && (steps.fetch.outputs.limit_ok == 'true' || steps.fetch.outputs.abnormal_ok == 'true' || steps.fetch.outputs.bottom_ok == 'true' || steps.breadth.outcome == 'success' || steps.digits.outcome == 'success' || steps.top_risk.outcome == 'success' || steps.strategy.outcome == 'success' || steps.range_stats.outcome == 'success' || steps.stock_list.outputs.stock_list_ok == 'true' || steps.lhb_seats.outcome == 'success')
+        if: always() && steps.install.outcome == 'success' && (steps.fetch.outputs.limit_ok == 'true' || steps.fetch.outputs.abnormal_ok == 'true' || steps.fetch.outputs.bottom_ok == 'true' || steps.breadth.outcome == 'success' || steps.digits.outcome == 'success' || steps.smallcap.outcome == 'success' || steps.top_risk.outcome == 'success' || steps.strategy.outcome == 'success' || steps.range_stats.outcome == 'success' || steps.stock_list.outputs.stock_list_ok == 'true' || steps.lhb_seats.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -343,6 +355,10 @@ jobs:
           if [[ -f out/digits/digits_latest.json ]]; then
             cp out/digits/digits_latest.json market/digits_latest.json
             git add market/digits_latest.json
+          fi
+          if [[ -f out/market/smallcap_latest.json ]]; then
+            cp out/market/smallcap_latest.json market/smallcap_latest.json
+            git add market/smallcap_latest.json
           fi
           if [[ -f out/market/top_risk_latest.json ]]; then
             cp out/market/top_risk_latest.json market/top_risk_latest.json

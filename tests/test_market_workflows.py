@@ -445,3 +445,16 @@ def test_price_digits_scan_keeps_previous_output_on_failure_and_publishes():
     assert "steps.digits.outcome == 'success'" in publish["if"]
     assert "cp out/digits/digits_latest.json market/digits_latest.json" in publish["run"]
     assert "git add market/digits_latest.json" in publish["run"]
+
+
+def test_smallcap_liquidity_step_keeps_previous_output_on_failure_and_publishes():
+    steps = _workflow("market_daily.yml")["jobs"]["collect"]["steps"]
+    smallcap = next(step for step in steps if step.get("id") == "smallcap")
+    publish = next(step for step in steps if step.get("name") == "Publish to stock-results")
+
+    assert smallcap["continue-on-error"] is True
+    assert "research.data.smallcap_liquidity" in smallcap["run"]
+    assert "--previous out/previous-market/smallcap_latest.json" in smallcap["run"]
+    assert "steps.smallcap.outcome == 'success'" in publish["if"]
+    assert "cp out/market/smallcap_latest.json market/smallcap_latest.json" in publish["run"]
+    assert "git add market/smallcap_latest.json" in publish["run"]
