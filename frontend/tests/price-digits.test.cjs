@@ -116,8 +116,8 @@ test('the expanded chart marks the bar of the event and returns where to scroll'
 test('day-high section lists same-day highs without the new-high condition and warns on industry-wide spikes', () => {
   const html = V.dayHighHtml(DATA);
   assert.match(html, /当日最高价对子（不要求新高）/);
-  assert.match(html, /行业集体冲高回落警告（2026-12-10）/);
-  assert.match(html, /半导体（电子）：183 只里 135 只冲高回落，占 73\.8%，其中 37 只的最高价是对子等形态或整数/);
+  assert.match(html, /集体冲高回落警告（2026-12-10）/);
+  assert.match(html, /其中 71 只的最高价是对子等形态或整数/);
   assert.match(html, /中芯国际 134\.88/);
   assert.match(html, /<td>整数<\/td>/);
   assert.match(html, /最高价是不是对子没有带来差别/);
@@ -125,5 +125,21 @@ test('day-high section lists same-day highs without the new-high condition and w
   assert.doesNotMatch(V.panelHtml(DATA, 'bottom', 'all'), /digits-dayhigh/);
   assert.equal(V.dayHighHtml({}), '');
   assert.match(V.dayHighHtml({ asof: '2026-12-10', day_high: { asof: '2026-12-10', stocks: 10, pattern: 0, both: 0, items: [], alerts: [], history: [] } }), /没有行业达到集体冲高回落警告线（行业内冲高回落的股票占比 ≥ 30%）/);
+  assert.doesNotMatch(html, BANNED);
+});
+
+test('tech industries are merged into one warning line; other industries keep their own lines', () => {
+  const html = V.dayHighHtml(DATA);
+  assert.match(html, /科技股集体冲高回落警告（2026-12-10）/);
+  assert.match(html, /科技（电子、计算机、通信）：953 只里 317 只冲高回落，占 33\.3%。分行业：电子化学品Ⅱ 80\.6%，半导体 73\.8%/);
+  assert.match(html, /方向不一致/);
+  assert.doesNotMatch(html, /半导体（电子）：/);
+  assert.match(html, /此前的科技股集体冲高回落记录/);
+  const day = Object.assign({}, DATA.day_high, { tech_alert: null, tech_history: [] });
+  const plain = V.dayHighHtml(Object.assign({}, DATA, { day_high: day }));
+  assert.match(plain, /半导体（电子）：183 只里 135 只冲高回落/);
+  assert.doesNotMatch(plain, /科技股集体/);
+  const mixed = V.dayHighHtml(Object.assign({}, DATA, { day_high: Object.assign({}, DATA.day_high, { alerts: DATA.day_high.alerts.concat([{ date: '2026-12-10', l1: '食品饮料', l2: '白酒Ⅱ', n: 20, spike: 8, share_pct: 40, pattern: 0 }]) }) }));
+  assert.match(mixed, /其他行业集体冲高回落警告[\s\S]*白酒Ⅱ（食品饮料）：20 只里 8 只冲高回落/);
   assert.doesNotMatch(html, BANNED);
 });

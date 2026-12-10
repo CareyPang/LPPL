@@ -40,6 +40,14 @@ def main() -> None:
     ind = pdg.load_industry()
     hist = ind.assign(_d=pd.to_datetime(ind["start"]))[["code", "_d", "l2"]].sort_values("_d")
     e = pd.merge_asof(d.assign(_d=pd.to_datetime(d["date"])).sort_values("_d"), hist, on="_d", by="code").dropna(subset=["l2"])
+    ind1 = ind.assign(_d=pd.to_datetime(ind["start"]))[["code", "_d", "l1"]].sort_values("_d")
+    t = pd.merge_asof(d.assign(_d=pd.to_datetime(d["date"])).sort_values("_d"), ind1, on="_d", by="code")
+    t = t.loc[t["l1"].isin(pdg.TECH_L1)].groupby("date").agg(n=("code", "size"), spike=("spike", "sum"), f=("f20", "mean"))
+    t = t.join(d.groupby("date")["f20"].mean().rename("market")).dropna(subset=["f"]).reset_index()
+    t["x"] = t["f"] - t["market"]
+    t["period"] = bt.period(t["date"])
+    print("科技（电子、计算机、通信）冲高回落占比达到警告线", _by_period(t.loc[t["spike"] >= SHARE * t["n"]]))
+    print("科技未达到警告线", _by_period(t.loc[t["spike"] < SHARE * t["n"]]))
     e["both"] = (e["pat"] | e["rnd"]) & e["spike"]
     market = d.groupby("date")["f20"].mean().rename("market")
     g = e.groupby(["date", "l2"]).agg(n=("code", "size"), both=("both", "sum"), spike=("spike", "sum"), f=("f20", "mean"))

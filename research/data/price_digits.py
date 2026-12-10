@@ -24,6 +24,7 @@ WINDOW = 120  # 极值窗口：此前 120 个交易日
 CCI_N = 14
 TOP = {"wait": 5, "vol": 2.0}  # 顶：5 日内放量收盘跌破该 K 线最低价
 BOTTOM = {"wait": 10, "vol": 1.5}  # 底：10 日内放量收盘突破该 K 线最高价
+TECH_L1 = ("电子", "计算机", "通信")  # “科技”合并警告用的申万一级行业
 IND_WINDOW, IND_MIN, IND_ALERT, IND_WATCH = 60, 15, 0.40, 0.30
 LIST_DAYS = {"top": 30, "bottom": 60}
 SPIKE = {"up": 0.03, "back": 0.03, "min_members": 15, "alert": 0.30, "days": 60}  # 冲高回落：最高价比前收盘高 3% 以上，收盘比最高价低 3% 以上
@@ -51,6 +52,8 @@ EVIDENCE = {
     "五种形态 −1.5% / −1.2% / −1.4%，整数 −1.7% / −2.5% / −2.3%（三段）",
     "industry_spike": "申万二级行业当天冲高回落的股票占比 ≥ 30%：之后 20 日行业超额 −0.8% / −1.1% / −0.7%（三段）；"
     "其中最高价是形态的占比高低没有带来差别",
+    "tech_spike": "电子、计算机、通信三个申万一级行业合计冲高回落占比 ≥ 30%：2015–2025 年只有 55 天，之后 20 日科技股相对全市场 "
+    "+0.1% / −3.4% / +1.8%（三段，27 / 9 / 19 天），方向不一致，回测不支持把它当作偏弱的提示",
 }
 
 
@@ -113,7 +116,26 @@ def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
             "spike_names": day["name"].tolist()[:NAMES_MAX],
         })
     rows.sort(key=lambda r: (r["date"], r["share_pct"]), reverse=True)
+    tech_rows = []
+    tech = d.loc[d["l1"].isin(TECH_L1)]
+    for date, day in tech.groupby("date"):
+        n, k = len(day), int(day["spike"].sum())
+        if n < SPIKE["min_members"] or k < SPIKE["alert"] * n:
+            continue
+        parts = day.groupby("l2").agg(n=("code", "size"), k=("spike", "sum")).reset_index()
+        parts = parts.loc[parts["n"] >= SPIKE["min_members"]].assign(share=lambda x: x["k"] / x["n"]).sort_values("share", ascending=False)
+        both = day.loc[day["both"]].sort_values("back")
+        tech_rows.append({
+            "date": date, "l1": list(TECH_L1), "n": n, "spike": k, "share_pct": round(k / n * 100, 1),
+            "pattern": int(len(both)),
+            "pattern_names": [f"{r.name} {r.high:.2f}" for r in both.itertuples(index=False)][:NAMES_MAX],
+            "parts": [{"l2": r.l2, "n": int(r.n), "spike": int(r.k), "share_pct": round(float(r.share) * 100, 1)}
+                      for r in parts.itertuples(index=False)],
+        })
+    tech_rows.sort(key=lambda r: r["date"], reverse=True)
     return {
+        "tech_alert": next((r for r in tech_rows if r["date"] == asof), None),
+        "tech_history": [r for r in tech_rows if r["date"] != asof],
         "asof": asof, "stocks": int(len(today)), "pattern": int(today["pattern"].sum()),
         "spike": int(today["spike"].sum()), "both": int(today["both"].sum()),
         "items": items,
