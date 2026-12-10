@@ -112,6 +112,12 @@
       : '';
     return a.l2 + '（' + a.l1 + '）：' + a.n + ' 只里 ' + a.spike + ' 只冲高回落，占 ' + a.share_pct.toFixed(1) + '%' + extra;
   }
+  function techLine(t) {
+    var names = t.pattern_names || [];
+    return '科技（' + (t.l1 || []).join('、') + '）：' + t.n + ' 只里 ' + t.spike + ' 只冲高回落，占 ' + t.share_pct.toFixed(1) + '%。' +
+      '分行业：' + (t.parts || []).map(function (p) { return p.l2 + ' ' + p.share_pct.toFixed(1) + '%'; }).join('，') + '。' +
+      (t.pattern ? '其中 ' + t.pattern + ' 只的最高价是对子等形态或整数（' + names.join('、') + (t.pattern > names.length ? ' 等' : '') + '）' : '');
+  }
   function dayHighHtml(data) {
     var h = data && data.day_high;
     if (!h) return '';
@@ -119,11 +125,17 @@
     var up = Math.round((sp.up || 0.03) * 100), back = Math.round((sp.back || 0.03) * 100), line = Math.round((sp.alert || 0.3) * 100);
     var alerts = h.alerts || [], items = h.items || [], past = h.history || [];
     var html = '<section class="digits-dayhigh"><h3>当日最高价对子（不要求新高）</h3>';
+    var tech = h.tech_alert, techPast = h.tech_history || [];
+    if (tech) alerts = alerts.filter(function (a) { return (tech.l1 || []).indexOf(a.l1) < 0; });
+    if (tech) {
+      html += '<div class="digits-alert digits-tech" role="status"><strong>科技股集体冲高回落警告（' + esc(h.asof) + '）</strong><ul><li>' +
+        esc(techLine(tech)) + '</li></ul><p class="note">' + esc(ev.tech_spike || '') + '。只作记录。</p></div>';
+    }
     if (alerts.length) {
-      html += '<div class="digits-alert" role="status"><strong>行业集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
+      html += '<div class="digits-alert" role="status"><strong>' + (tech ? '其他' : '') + '行业集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
         alerts.map(function (a) { return '<li>' + esc(spikeLine(a)) + '</li>'; }).join('') +
         '</ul><p class="note">' + esc(ev.industry_spike || '') + '。幅度不大，是提示不是结论。</p></div>';
-    } else {
+    } else if (!tech) {
       html += '<p class="note">' + esc(h.asof) + ' 没有行业达到集体冲高回落警告线（行业内冲高回落的股票占比 ≥ ' + line + '%）。</p>';
     }
     html += '<p class="note">' + esc(h.asof) + ' 全市场 ' + h.stocks + ' 只里，最高价是对子等形态或整数的 ' + h.pattern + ' 只，其中冲高回落的 ' + h.both +
@@ -135,6 +147,14 @@
           return '<tr><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) + '</small></td><td>' + esc(e.l2 || '—') +
             '</td><td class="r">' + px(e.price) + '</td><td>' + esc(e.type) + '</td><td class="r">' + pct(e.up_pct) + '</td><td class="r">' + pct(e.back_pct) +
             '</td><td>' + (e.spike ? '是' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
+    }
+    if (techPast.length) {
+      html += '<details class="digits-history"><summary>此前的科技股集体冲高回落记录（' + techPast.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
+        '<th>日期</th><th class="r">成分</th><th class="r">冲高回落</th><th class="r">占比</th><th class="r">其中形态或整数</th><th>占比最高的行业</th></tr></thead><tbody>' +
+        techPast.map(function (a) {
+          return '<tr><td>' + esc(a.date) + '</td><td class="r">' + a.n + '</td><td class="r">' + a.spike + '</td><td class="r">' + a.share_pct.toFixed(1) +
+            '%</td><td class="r">' + a.pattern + '</td><td>' + esc((a.parts || []).slice(0, 3).map(function (p) { return p.l2 + ' ' + p.share_pct.toFixed(1) + '%'; }).join('，')) + '</td></tr>';
         }).join('') + '</tbody></table></div></details>';
     }
     if (past.length) {
