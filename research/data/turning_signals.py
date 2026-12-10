@@ -25,7 +25,7 @@ DXY_HIGH_QUIET = 20
 HIKE_PRICED = 0.25
 LOW_RECENT = 10
 PBOC_MONTHS = 3
-ALERT_STATES = {"met", "spread", "local"}
+ALERT_STATES = {"met", "partial", "spread", "local"}
 
 LABELS = {
     "met": "符合",

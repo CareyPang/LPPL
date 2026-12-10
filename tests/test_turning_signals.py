@@ -91,7 +91,13 @@ def test_change_only_on_edge(monkeypatch):
     monkeypatch.setattr(ts, "_macro_rates", lambda macro: (5.0, 4.1))
     left = ts.build(macro, first)
     assert [(c["from"], c["to"]) for c in left["changes"]] == [("符合", "部分符合")]
-    assert ts.build(macro, previous("not_met", "未出现"))["changes"] == []
+    entered = ts.build(macro, previous("not_met", "未出现"))
+    assert [(c["from"], c["to"]) for c in entered["changes"]] == [("未出现", "部分符合")]
+    assert ts.build(macro, entered)["changes"] == []
+    monkeypatch.setattr(ts, "_yahoo", lambda session, symbol: series([100] * 260) if symbol == "DX-Y.NYB" else [])
+    gone = ts.build(macro, entered)
+    assert next(s for s in gone["signals"] if s["key"] == "dollar")["status"] == "not_met"
+    assert gone["changes"] == []
 
 
 def test_stale_official_rates_do_not_move_the_dollar_signal(monkeypatch):
