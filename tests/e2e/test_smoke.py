@@ -2215,7 +2215,7 @@ def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> 
         ("今日", ["s-summary", "s-news", "s-events"]),
         ("资金", ["s-breadth", "s-board", "s-nb", "s-mg", "s-lhb", "s-lhb-seats"]),
         ("情绪", ["s-limit", "s-sentiment", "s-ladder", "s-strength", "s-themes", "s-hot"]),
-        ("风险", ["s-top-risk", "s-bottom", "s-abnormal", "s-range"]),
+        ("风险", ["s-top-risk", "s-bottom", "s-abnormal", "s-range", "s-smallcap"]),
         ("盘口数字", ["s-digits"]),
         ("宏观", ["s-val", "s-macro", "s-growth"]),
     ]
