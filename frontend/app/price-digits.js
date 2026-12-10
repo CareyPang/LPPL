@@ -106,6 +106,48 @@
     }
     return html;
   }
+  function spikeLine(a) {
+    var extra = a.pattern
+      ? '，其中 ' + a.pattern + ' 只的最高价是对子等形态或整数' + (a.pattern_names && a.pattern_names.length ? '（' + a.pattern_names.join('、') + (a.pattern > a.pattern_names.length ? ' 等' : '') + '）' : '')
+      : '';
+    return a.l2 + '（' + a.l1 + '）：' + a.n + ' 只里 ' + a.spike + ' 只冲高回落，占 ' + a.share_pct.toFixed(1) + '%' + extra;
+  }
+  function dayHighHtml(data) {
+    var h = data && data.day_high;
+    if (!h) return '';
+    var ev = data.evidence || {}, sp = ((data.params || {}).spike) || {};
+    var up = Math.round((sp.up || 0.03) * 100), back = Math.round((sp.back || 0.03) * 100), line = Math.round((sp.alert || 0.3) * 100);
+    var alerts = h.alerts || [], items = h.items || [], past = h.history || [];
+    var html = '<section class="digits-dayhigh"><h3>当日最高价对子（不要求新高）</h3>';
+    if (alerts.length) {
+      html += '<div class="digits-alert" role="status"><strong>行业集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
+        alerts.map(function (a) { return '<li>' + esc(spikeLine(a)) + '</li>'; }).join('') +
+        '</ul><p class="note">' + esc(ev.industry_spike || '') + '。幅度不大，是提示不是结论。</p></div>';
+    } else {
+      html += '<p class="note">' + esc(h.asof) + ' 没有行业达到集体冲高回落警告线（行业内冲高回落的股票占比 ≥ ' + line + '%）。</p>';
+    }
+    html += '<p class="note">' + esc(h.asof) + ' 全市场 ' + h.stocks + ' 只里，最高价是对子等形态或整数的 ' + h.pattern + ' 只，其中冲高回落的 ' + h.both +
+      ' 只。冲高回落：最高价比前收盘高 ' + up + '% 以上，收盘比最高价低 ' + back + '% 以上。</p>';
+    if (items.length) {
+      html += '<details class="digits-history"><summary>名单（' + items.length + ' 只，冲高回落的排在前面）</summary><div class="table-scroll"><table><thead><tr>' +
+        '<th>股票</th><th>行业</th><th class="r">最高价</th><th>数字</th><th class="r">最高比前收盘</th><th class="r">收盘比最高</th><th>冲高回落</th></tr></thead><tbody>' +
+        items.map(function (e) {
+          return '<tr><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) + '</small></td><td>' + esc(e.l2 || '—') +
+            '</td><td class="r">' + px(e.price) + '</td><td>' + esc(e.type) + '</td><td class="r">' + pct(e.up_pct) + '</td><td class="r">' + pct(e.back_pct) +
+            '</td><td>' + (e.spike ? '是' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
+    }
+    if (past.length) {
+      html += '<details class="digits-history"><summary>此前的行业集体冲高回落记录（' + past.length + ' 条）</summary><div class="table-scroll"><table><thead><tr>' +
+        '<th>日期</th><th>行业</th><th class="r">成分</th><th class="r">冲高回落</th><th class="r">占比</th><th class="r">其中形态或整数</th></tr></thead><tbody>' +
+        past.map(function (a) {
+          return '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.l2) + ' <small>' + esc(a.l1) + '</small></td><td class="r">' + a.n +
+            '</td><td class="r">' + a.spike + '</td><td class="r">' + a.share_pct.toFixed(1) + '%</td><td class="r">' + a.pattern + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
+    }
+    return html + '<p class="note">回测（2015–2025，分三段）：' + esc(ev.day_high || '') + '。' + esc(ev.spike || '') +
+      '。也就是说，之后偏弱来自冲高回落本身，最高价是不是对子没有带来差别，最高价是整数的弱一些；这一栏只作记录。</p></section>';
+  }
   function historyHtml(data) {
     var rows = ((data && data.alert_history) || []).filter(function (a) { return a.level === 'alert'; }).slice(0, 30);
     if (!rows.length) return '';
@@ -200,7 +242,7 @@
       return '<button class="chip" type="button" data-digits-filter="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] +
         ' <small>' + (c[f[0]] || 0) + '</small></button>';
     }).join('');
-    return (side === 'top' ? alertHtml(data) : '') + industryHtml(data, side) + conceptRankHtml(data, side) +
+    return (side === 'top' ? alertHtml(data) + dayHighHtml(data) : '') + industryHtml(data, side) + conceptRankHtml(data, side) +
       '<div class="chips digits-filters" role="group" aria-label="状态">' + chips +
       '<input class="digits-find" type="search" data-digits-find placeholder="名称或代码" aria-label="在名单里查找股票"></div>' + keepText(data, side) + tableHtml(data, side, filter) +
       (side === 'top' ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
@@ -276,6 +318,6 @@
     draw();
   }
 
-  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, conceptRankHtml: conceptRankHtml, namesHtml: namesHtml,
+  return { statusText: statusText, counts: counts, defaultFilter: defaultFilter, alertHtml: alertHtml, dayHighHtml: dayHighHtml, historyHtml: historyHtml, conceptHtml: conceptHtml, conceptRankHtml: conceptRankHtml, namesHtml: namesHtml,
     industryHtml: industryHtml, tableHtml: tableHtml, chartHtml: chartHtml, panelHtml: panelHtml, ruleText: ruleText, mount: mount };
 });

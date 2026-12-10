@@ -112,3 +112,18 @@ test('the expanded chart marks the bar of the event and returns where to scroll'
   assert.match(missing.html, /画不出位置/);
   assert.match(V.tableHtml(DATA, 'bottom', 'all'), /class="digits-row"[^>]*data-digits-id="\d{6}\|\d{4}-\d\d-\d\d"/);
 });
+
+test('day-high section lists same-day highs without the new-high condition and warns on industry-wide spikes', () => {
+  const html = V.dayHighHtml(DATA);
+  assert.match(html, /当日最高价对子（不要求新高）/);
+  assert.match(html, /行业集体冲高回落警告（2026-12-10）/);
+  assert.match(html, /半导体（电子）：183 只里 135 只冲高回落，占 73\.8%，其中 37 只的最高价是对子等形态或整数/);
+  assert.match(html, /中芯国际 134\.88/);
+  assert.match(html, /<td>整数<\/td>/);
+  assert.match(html, /最高价是不是对子没有带来差别/);
+  assert.match(V.panelHtml(DATA, 'top', 'all'), /digits-dayhigh/);
+  assert.doesNotMatch(V.panelHtml(DATA, 'bottom', 'all'), /digits-dayhigh/);
+  assert.equal(V.dayHighHtml({}), '');
+  assert.match(V.dayHighHtml({ asof: '2026-12-10', day_high: { asof: '2026-12-10', stocks: 10, pattern: 0, both: 0, items: [], alerts: [], history: [] } }), /没有行业达到集体冲高回落警告线（行业内冲高回落的股票占比 ≥ 30%）/);
+  assert.doesNotMatch(html, BANNED);
+});

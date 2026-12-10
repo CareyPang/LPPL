@@ -26,6 +26,7 @@ TOP = {"wait": 5, "vol": 2.0}  # 顶：5 日内放量收盘跌破该 K 线最低
 BOTTOM = {"wait": 10, "vol": 1.5}  # 底：10 日内放量收盘突破该 K 线最高价
 IND_WINDOW, IND_MIN, IND_ALERT, IND_WATCH = 60, 15, 0.40, 0.30
 LIST_DAYS = {"top": 30, "bottom": 60}
+SPIKE = {"up": 0.03, "back": 0.03, "min_members": 15, "alert": 0.30, "days": 60}  # 冲高回落：最高价比前收盘高 3% 以上，收盘比最高价低 3% 以上
 VOID_DAYS = 10
 KEEP_DAYS, BACKFILL = 260, 200
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +45,12 @@ EVIDENCE = {
     "top_warn": "120 日新高 + CCI 超买 + 5 日内 2 倍量收盘跌破该 K 线最低价：之后 20 日超额 "
     "−5.6% / −2.5% / −3.5%（三段），约三分之二跑输市场",
     "industry": "申万二级行业当天创 60 日新高的股票占比 ≥ 40%：之后 20 日行业超额 −1.1% / −1.3% / −1.2%（三段）",
+    "day_high": "不要求新高、只看当天最高价：五种形态之后 20 日超额 −0.0% / −0.0% / −0.1%（三段），和普通数字没有差别；"
+    "最高价是整数的 −0.8% / −0.6% / −0.7%",
+    "spike": "冲高回落（最高价比前收盘高 3% 以上、收盘比最高价低 3% 以上）之后 20 日超额：普通数字 −1.4% / −1.2% / −1.2%，"
+    "五种形态 −1.5% / −1.2% / −1.4%，整数 −1.7% / −2.5% / −2.3%（三段）",
+    "industry_spike": "申万二级行业当天冲高回落的股票占比 ≥ 30%：之后 20 日行业超额 −0.8% / −1.1% / −0.7%（三段）；"
+    "其中最高价是形态的占比高低没有带来差别",
 }
 
 
@@ -62,6 +69,57 @@ def classify(cents: int) -> str:
     if a == unit + 1 and b == a + 1:
         return "拖拉机"
     return "对子" if a == b else ""
+
+
+def classify_high(cents: int) -> str:
+    """当日最高价一栏的分类：五种形态之外，小数为 00 的记作“整数”。"""
+    return "整数" if int(cents) >= 100 and int(cents) % 100 == 0 else classify(cents)
+
+
+def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
+    """当日最高价是形态或整数的股票（不要求新高），和行业集体冲高回落记录。"""
+    days = sorted(bars["date"].unique())
+    asof = days[-1]
+    d = bars.loc[bars["date"] >= days[-min(SPIKE["days"], len(days))]].copy()
+    d = d.loc[d["prev_close"] > 0]
+    d["up"] = d["high"] / d["prev_close"] - 1
+    d["back"] = d["close"] / d["high"] - 1
+    d["spike"] = (d["up"] >= SPIKE["up"] - 1e-9) & (d["back"] <= -SPIKE["back"] + 1e-9)
+    d["type"] = [classify_high(c) for c in _cents(d["high"].to_numpy())]
+    d["pattern"] = d["type"] != ""
+    d = pd.merge_asof(
+        d.assign(_d=pd.to_datetime(d["date"])).sort_values("_d"),
+        industry.assign(_d=pd.to_datetime(industry["start"])).sort_values("_d")[["_d", "code", "l1", "l2"]],
+        on="_d", by="code",
+    ).drop(columns="_d")
+    d["both"] = d["spike"] & d["pattern"]
+    today = d.loc[d["date"] == asof]
+    items = [
+        {"code": r.code, "name": r.name, "price": round(float(r.high), 2), "type": r.type,
+         "up_pct": round(float(r.up) * 100, 1), "back_pct": round(float(r.back) * 100, 1),
+         "close": round(float(r.close), 2), "spike": bool(r.spike), "l2": None if pd.isna(r.l2) else r.l2}
+        for r in today.loc[today["pattern"]].sort_values(["spike", "back"], ascending=[False, True]).itertuples(index=False)
+    ]
+    grouped = d.loc[d["l2"].notna()].groupby(["date", "l1", "l2"]).agg(
+        n=("code", "size"), k=("spike", "sum"), p=("both", "sum")).reset_index()
+    grouped = grouped.loc[(grouped["n"] >= SPIKE["min_members"]) & (grouped["k"] >= SPIKE["alert"] * grouped["n"])]
+    rows = []
+    for row in grouped.itertuples(index=False):
+        day = d.loc[(d["date"] == row.date) & (d["l2"] == row.l2) & d["spike"]].sort_values("back")
+        rows.append({
+            "date": row.date, "l1": row.l1, "l2": row.l2, "n": int(row.n), "spike": int(row.k),
+            "share_pct": round(float(row.k / row.n) * 100, 1), "pattern": int(row.p),
+            "pattern_names": [f"{r.name} {r.high:.2f}" for r in day.loc[day["both"]].itertuples(index=False)][:NAMES_MAX],
+            "spike_names": day["name"].tolist()[:NAMES_MAX],
+        })
+    rows.sort(key=lambda r: (r["date"], r["share_pct"]), reverse=True)
+    return {
+        "asof": asof, "stocks": int(len(today)), "pattern": int(today["pattern"].sum()),
+        "spike": int(today["spike"].sum()), "both": int(today["both"].sum()),
+        "items": items,
+        "alerts": [r for r in rows if r["date"] == asof],
+        "history": [r for r in rows if r["date"] != asof],
+    }
 
 
 def _cents(prices: np.ndarray) -> np.ndarray:
@@ -276,11 +334,12 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
                    "stocks": n_stocks},
         "params": {"window": WINDOW, "cci": CCI_N, "top": TOP, "bottom": BOTTOM,
                    "industry": {"window": IND_WINDOW, "min_members": IND_MIN, "alert": IND_ALERT, "watch": IND_WATCH},
-                   "list_days": LIST_DAYS},
+                   "list_days": LIST_DAYS, "spike": SPIKE},
         "evidence": EVIDENCE,
         "tops": tops,
         "bottoms": bottoms,
         "industries": {"top": by_industry(tops), "bottom": by_industry(bottoms)},
+        "day_high": day_highs(bars, industry),
         "alerts": [r for r in history if r["date"] == asof],
         "alert_history": [r for r in history if r["date"] != asof][:120],
         "concepts": {

@@ -166,3 +166,23 @@ def test_concept_select_drops_regions_industries_and_status_tags():
     )
     out = cm.select(rows, "2026-12-07")
     assert set(out["concept"]) == {"光通信模块"} and len(out) == 16 and list(out.columns) == ["concept", "code", "snapshot"]
+
+
+def test_day_high_needs_no_new_high_and_flags_industry_wide_spikes():
+    frames = []
+    for i in range(20):
+        code = f"{i + 1:06d}"
+        low, high, close = np.full(10, 9.9), np.full(10, 10.2), np.full(10, 10.0)
+        if i < 8:
+            high[-1], close[-1] = (10.88 if i < 3 else 11.0 if i == 3 else 10.87), 10.3
+        frames.append(_bars(code, low, high, close))
+    bars = pd.concat(frames, ignore_index=True)
+    ind = pd.DataFrame({"code": [f"{i + 1:06d}" for i in range(20)], "start": "2000-01-01", "ind": "1", "l1": "电子", "l2": "半导体", "l3": "x"})
+    out = pdg.scan(bars, ind)
+    assert out["tops"] == []
+    day = out["day_high"]
+    assert (day["stocks"], day["pattern"], day["spike"], day["both"]) == (20, 4, 8, 4)
+    assert {e["type"] for e in day["items"]} == {"对子", "整数"}
+    alert = day["alerts"][0]
+    assert (alert["l2"], alert["n"], alert["spike"], alert["share_pct"], alert["pattern"]) == ("半导体", 20, 8, 40.0, 4)
+    assert pdg.classify_high(74600) == "整数" and pdg.classify_high(13488) == "对子" and pdg.classify_high(16660) == ""
