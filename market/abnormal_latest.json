@@ -1,13 +1,18 @@
 {
   "asof": "2026-12-10",
-  "generated": "2026-12-10T08:35:59.079777+00:00",
+  "generated": "2026-12-10T09:09:41.280875+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 138,
-    "available_count": 137,
-    "missing": 6,
+    "candidate_count": 131,
+    "available_count": 131,
+    "missing": 3,
     "missing_codes": [
+      {
+        "code": "600185",
+        "name": "珠免集团",
+        "error": "部分区间缺少足够个股日线或对应基准日期"
+      },
       {
         "code": "920670",
         "name": "数字人",
@@ -17,35 +22,15 @@
         "code": "920298",
         "name": "腾信精密",
         "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920309",
-        "name": "菊乐股份",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920196",
-        "name": "南方乳业",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "123270",
-        "name": "盛德转债",
-        "error": "无法映射所属板块"
-      },
-      {
-        "code": "920092",
-        "name": "汉鑫科技",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
       }
     ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 138,
-    "available_count": 137,
-    "near": 40,
-    "triggered": 19,
+    "candidate_count": 131,
+    "available_count": 131,
+    "near": 38,
+    "triggered": 18,
     "stale_bar": 0
   },
   "rules": {
@@ -378,8 +363,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "hot_eastmoney"
       ],
       "dev_3d": 31.141822383919607,
       "dev_10d": 30.916573904351672,
@@ -446,43 +430,6 @@
       "triggered": true
     },
     {
-      "code": "300044",
-      "name": "*ST赛为",
-      "board": "创业板",
-      "benchmark": "sz399006",
-      "last_bar_date": "2026-12-10",
-      "stale_bar": false,
-      "candidate_sources": [
-        "dragon_tiger"
-      ],
-      "dev_3d": -14.61147586860826,
-      "dev_10d": -71.44647152766059,
-      "dev_30d": -69.73854792926015,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "10d",
-        "direction": "down",
-        "threshold_pct": -50.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
       "code": "600749",
       "name": "西藏旅游",
       "board": "沪主板",
@@ -530,7 +477,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 31.61415847793414,
       "dev_10d": 46.20772236330015,
@@ -718,7 +666,8 @@
       "last_bar_date": "2026-12-10",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 30.22556153661624,
       "dev_10d": 30.112579774101466,
@@ -792,7 +741,8 @@
       "last_bar_date": "2026-12-10",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 34.0270492020029,
       "dev_10d": 34.84237917170281,
@@ -904,7 +854,8 @@
       "last_bar_date": "2026-12-10",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zb"
+        "limit_pools_zb",
+        "dragon_tiger"
       ],
       "dev_3d": 19.039562636751906,
       "dev_10d": 23.443443521147778,
@@ -1122,43 +1073,6 @@
       "triggered": false
     },
     {
-      "code": "002630",
-      "name": "*ST华西",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-10",
-      "stale_bar": false,
-      "candidate_sources": [
-        "dragon_tiger"
-      ],
-      "dev_3d": -9.774697606022553,
-      "dev_10d": -19.768103539931335,
-      "dev_30d": -18.27377665750899,
-      "thresholds": {
-        "3d": {
-          "up": 12.0,
-          "down": -12.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -12.0,
-        "remaining_pp": 2.2253023939774472
-      },
-      "remaining_pp": 2.2253023939774472,
-      "near": true,
-      "triggered": false
-    },
-    {
       "code": "603166",
       "name": "福达股份",
       "board": "沪主板",
@@ -1204,8 +1118,7 @@
       "stale_bar": false,
       "candidate_sources": [
         "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "hot_eastmoney"
       ],
       "dev_3d": -17.179676118050235,
       "dev_10d": 26.042184645705134,
@@ -1581,7 +1494,8 @@
       "last_bar_date": "2026-12-10",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "dragon_tiger"
       ],
       "dev_3d": 10.23795980013984,
       "dev_10d": 95.27958015999019,
@@ -1618,7 +1532,7 @@
       "last_bar_date": "2026-12-10",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "dragon_tiger"
       ],
       "dev_3d": 14.996257728767738,
       "dev_10d": -17.43085755044753,
@@ -1983,6 +1897,80 @@
       "remaining_pp": 8.23434618149415,
       "near": false,
       "triggered": false
+    },
+    {
+      "code": "002059",
+      "name": "云南旅游",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-10",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.448530554236891,
+      "dev_10d": 9.805802322991866,
+      "dev_30d": 9.868901758504922,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.551469445763109
+      },
+      "remaining_pp": 8.551469445763109,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603185",
+      "name": "弘元绿能",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-10",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.29932157836171,
+      "dev_10d": 10.28324415694275,
+      "dev_30d": -9.447705361777881,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.70067842163829
+      },
+      "remaining_pp": 8.70067842163829,
+      "near": false,
+      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1990,7 +1978,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-10",
-    "file": "versions/abnormal/2026-12-10/20261210T083559Z_8daf8e01.json.gz",
-    "sha256": "8daf8e015acdf10d7ceed2093d86e531a599ff1f39e89bb2589409d4c4d7b1aa"
+    "file": "versions/abnormal/2026-12-10/20261210T090941Z_a2dff38a.json.gz",
+    "sha256": "a2dff38a138788c4f1c949baa32787473fc7bf305330c4c83efed321ce5982a6"
   }
 }
