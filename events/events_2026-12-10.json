@@ -1,6 +1,6 @@
 {
   "asof": "2026-12-10",
-  "generated": "2026-12-10T09:01:14.661828+00:00",
+  "generated": "2026-12-10T09:31:08.700831+00:00",
   "window": {
     "lift": [
       "2026-12-10",
@@ -19,18 +19,19 @@
     "lift": {
       "ok": true,
       "provider": "datacenter-web.eastmoney.com",
-      "n": 165,
-      "source_rows_n": 165,
+      "n": 166,
+      "source_rows_n": 166,
       "stale": false,
-      "fetched_at": "2026-12-10T09:01:11.547190+00:00"
+      "fetched_at": "2026-12-10T09:31:04.932877+00:00"
     },
     "dividend": {
-      "ok": true,
+      "ok": false,
       "provider": "datacenter-web.eastmoney.com",
       "n": 44,
       "source_rows_n": 44,
-      "stale": false,
-      "fetched_at": "2026-12-10T09:01:13.043168+00:00"
+      "stale": true,
+      "fetched_at": "2026-12-10T09:31:06.616374+00:00",
+      "error": "RuntimeError: 东财 RPT_SHAREBONUS_DET 排序字段缺失: ('EX_DIVIDEND_DATE', 'SECURITY_CODE', 'REPORT_DATE', 'PRETAX_BONUS_RMB', 'ASSIGN_PROGRESS', 'IMPL_PLAN_PROFILE')"
     },
     "forecast": {
       "ok": true,
@@ -38,7 +39,7 @@
       "n": 9,
       "source_rows_n": 21,
       "stale": false,
-      "fetched_at": "2026-12-10T09:01:14.661807+00:00"
+      "fetched_at": "2026-12-10T09:31:08.700810+00:00"
     }
   },
   "lift": [
@@ -548,6 +549,19 @@
       "free_shares_type": "首发原股东限售股份,追加承诺限售股份上市流通",
       "batch_holder_num": 4.0,
       "first_seen_at": "2026-11-16T12:52:15.008548+00:00"
+    },
+    {
+      "code": "600713",
+      "name": "南京医药",
+      "free_date": "2026-12-16",
+      "free_shares_raw": 129018.4241,
+      "free_shares_raw_label": "东财 FREE_SHARES（口径未核实）",
+      "current_free_shares_10k": 36.992,
+      "lift_market_cap_10k": 183.48032,
+      "free_ratio": 0.000286800971,
+      "free_shares_type": "股权激励限售股份",
+      "batch_holder_num": 3.0,
+      "first_seen_at": "2026-12-10T09:31:08.700831+00:00"
     },
     {
       "code": "603889",
@@ -3088,8 +3102,8 @@
       "dividend_n": 7
     },
     "2026-12-16": {
-      "lift_n": 5,
-      "lift_cap": 1271839.6528440001,
+      "lift_n": 6,
+      "lift_cap": 1272023.133164,
       "dividend_n": 7
     },
     "2026-12-17": {
@@ -3178,7 +3192,7 @@
   "version": {
     "kind": "events",
     "asof": "2026-12-10",
-    "file": "versions/events/2026-12-10/20261210T090114Z_dfedbd14.json.gz",
-    "sha256": "dfedbd149d3d70e308b5835e27b0ad3f5c655c2ed3499c7295d8a0d6a1e210f2"
+    "file": "versions/events/2026-12-10/20261210T093108Z_c24bb2d7.json.gz",
+    "sha256": "c24bb2d7799e4ff39f9a27bf9386626351b4f5608e9d5fae45436ff3f03a2a1d"
   }
 }
