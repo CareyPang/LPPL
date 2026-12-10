@@ -84,7 +84,7 @@ def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
     d = d.loc[d["prev_close"] > 0]
     d["up"] = d["high"] / d["prev_close"] - 1
     d["back"] = d["close"] / d["high"] - 1
-    d["spike"] = (d["up"] >= SPIKE["up"]) & (d["back"] <= -SPIKE["back"])
+    d["spike"] = (d["up"] >= SPIKE["up"] - 1e-9) & (d["back"] <= -SPIKE["back"] + 1e-9)
     d["type"] = [classify_high(c) for c in _cents(d["high"].to_numpy())]
     d["pattern"] = d["type"] != ""
     d = pd.merge_asof(

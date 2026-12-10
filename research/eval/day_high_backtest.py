@@ -28,7 +28,7 @@ def main() -> None:
     d["f20"] = d.groupby("code")["ac"].shift(-20) / d["ac"] - 1
     d["pat"] = bt.is_pattern(d["high"])
     d["rnd"] = np.rint(d["high"] * 100).astype(int) % 100 == 0
-    d["spike"] = (d["high"] / d["preclose"] - 1 >= UP) & (d["close"] / d["high"] - 1 <= -BACK)
+    d["spike"] = (d["high"] / d["preclose"] - 1 >= UP - 1e-9) & (d["close"] / d["high"] - 1 <= -BACK + 1e-9)
     d = d.loc[d["date"] >= "2015-01-01"].copy()
     d["x"] = d["f20"] - d.groupby("date")["f20"].transform("mean")
     d["period"] = bt.period(d["date"])
