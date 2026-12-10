@@ -263,15 +263,17 @@ def update(asof: str, previous: dict | None, session=None, fetch=day_row) -> dic
 
     rows = previous["rows"] if previous and previous.get("schema") == SCHEMA and previous.get("rows") else load_seed()
     rows = [r for r in rows if r["date"] < asof]
-    # 最近 MAX_GAP 天里隐含波动率或贴水缺的（当时中金所没取到），从最早缺的那天起重取
+    gap = [str(d.date()) for d in cn_sessions(rows[-1]["date"], asof)]
+    gap = [d for d in gap if rows[-1]["date"] < d < asof]
+    if len(gap) > MAX_GAP:
+        raise RuntimeError(f"{rows[-1]['date']} 之后缺 {len(gap)} 个交易日，超过 {MAX_GAP}，需要先补历史")
+    # 最近 MAX_GAP 行里隐含波动率或贴水缺的（当时中金所没取到），从最早缺的那天起重取；不计入上面的上限
     for i in range(max(len(rows) - MAX_GAP, 1), len(rows)):
         if rows[i].get("iv") is None or rows[i].get("basis") is None:
             rows = rows[:i]
             break
     missing = [str(d.date()) for d in cn_sessions(rows[-1]["date"], asof)]
     missing = [d for d in missing if rows[-1]["date"] < d < asof]
-    if len(missing) > MAX_GAP:
-        raise RuntimeError(f"{rows[-1]['date']} 之后缺 {len(missing)} 个交易日，超过 {MAX_GAP}，需要先补历史")
     errors = []
     for day in [*missing, asof]:
         row, problems = fetch(day, session)

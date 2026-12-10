@@ -123,3 +123,16 @@ def test_update_refetches_recent_rows_that_lacked_cffex_readings():
     assert calls == [r["date"] for r in seed[-3:]]
     assert all(r["iv"] is not None for r in out["rows"][-3:])
     assert len(out["rows"]) == len(seed)
+
+
+def test_refetching_old_missing_rows_does_not_count_towards_the_gap_limit():
+    seed = S.load_seed()
+    holed = [dict(r) for r in seed[:-2]]  # 少一个交易日
+    holed[-S.MAX_GAP].update(iv=None, basis=None, basis_sym="")
+
+    def fetch(day, session):
+        return dict(next(r for r in seed if r["date"] == day)), []
+
+    out = S.update(seed[-1]["date"], S.build(holed), fetch=fetch)
+    assert [r["date"] for r in out["rows"]] == [r["date"] for r in seed]
+    assert all(r["iv"] is not None for r in out["rows"])
