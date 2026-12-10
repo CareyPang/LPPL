@@ -74,10 +74,10 @@ def published_log() -> str | None:
     import subprocess
 
     root = Path(__file__).resolve().parents[2]
-    subprocess.run(["git", "fetch", "--no-tags", "origin", PUBLISHED_REF], cwd=root, capture_output=True)
-    out = subprocess.run(
-        ["git", "show", f"origin/{PUBLISHED_REF}:{PUBLISHED_PATH}"], cwd=root, capture_output=True, text=True
-    )
+    fetched = subprocess.run(["git", "fetch", "--no-tags", "origin", PUBLISHED_REF], cwd=root, capture_output=True)
+    # 只跟踪 main 的克隆里 fetch 不会建 origin/stock-results，所以取到了就读 FETCH_HEAD
+    rev = "FETCH_HEAD" if fetched.returncode == 0 else f"origin/{PUBLISHED_REF}"
+    out = subprocess.run(["git", "show", f"{rev}:{PUBLISHED_PATH}"], cwd=root, capture_output=True, text=True)
     return out.stdout if out.returncode == 0 else None
 
 
