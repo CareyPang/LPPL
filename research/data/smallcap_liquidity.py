@@ -155,7 +155,7 @@ def market_counts(day: str, frame) -> dict:
         closes[key] = float(hit.iloc[-1]) if len(hit) else None
     return {
         "ld": int((close <= floor + 0.001).sum()),
-        "down7": int((close / prev_close - 1 <= DOWN).sum()),
+        "down7": int((close / prev_close - 1 < DOWN - 1e-9).sum()),  # 恰好 −7% 不算
         "amount_yi": round(float(stocks["amount"].sum()) / 1e8, 1),
         **closes,
     }
@@ -258,11 +258,16 @@ def build(rows: list[dict], errors: list[str] | None = None) -> dict:
 
 
 def update(asof: str, previous: dict | None, session=None, fetch=day_row) -> dict:
-    """在上一份（没有就用仓库里的历史）后面补到 asof；中间漏掉的交易日一并补，最多 MAX_GAP 天。"""
+    """在上一份（没有就用仓库里的历史）后面补到 asof；中间漏掉的交易日一并补，最多 MAX_GAP 天；缺中金所读数的近期行重取。"""
     from .trading_calendar import cn_sessions
 
     rows = previous["rows"] if previous and previous.get("schema") == SCHEMA and previous.get("rows") else load_seed()
     rows = [r for r in rows if r["date"] < asof]
+    # 最近 MAX_GAP 天里隐含波动率或贴水缺的（当时中金所没取到），从最早缺的那天起重取
+    for i in range(max(len(rows) - MAX_GAP, 1), len(rows)):
+        if rows[i].get("iv") is None or rows[i].get("basis") is None:
+            rows = rows[:i]
+            break
     missing = [str(d.date()) for d in cn_sessions(rows[-1]["date"], asof)]
     missing = [d for d in missing if rows[-1]["date"] < d < asof]
     if len(missing) > MAX_GAP:

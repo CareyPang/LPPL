@@ -50,6 +50,7 @@ def test_market_counts_limits_st_and_excludes_beijing():
             ("sz", "300001", "丙", 10.0, 9.0, 9.0, 1, 1e8),  # 创业板 −10%，不是跌停
             ("sh", "688001", "丁", 10.0, 8.0, 8.0, 1, 1e8),  # 科创板跌停
             ("sz", "000001", "戊", 10.0, 10.1, 10.0, 1, 1e8),
+            ("sz", "000003", "辛", 7.0, 6.51, 6.51, 1, 1e8),  # 恰好 −7% 不算跌超 7%
             ("bj", "830001", "己", 10.0, 7.0, 7.0, 1, 1e8),  # 北交所不算
             ("sz", "000002", "庚", 10.0, 9.0, 9.0, 0, 0.0),  # 停牌不算
             ("sh", "000852", "中证1000", 6000.0, 6100.0, 6000.0, 1, 1e9),
@@ -60,7 +61,7 @@ def test_market_counts_limits_st_and_excludes_beijing():
     assert S.market_counts("2026-12-10", frame) == {
         "ld": 3,
         "down7": 3,
-        "amount_yi": 5.0,
+        "amount_yi": 6.0,
         "c1000": 6100.0,
         "c300": 4010.0,
     }
@@ -106,3 +107,19 @@ def test_update_appends_fills_gaps_and_keeps_going_without_cffex():
     assert len(S.update(last, out, fetch=fetch)["rows"]) == len(seed)
     with pytest.raises(RuntimeError, match="需要先补历史"):
         S.update(last, S.build(seed[:-30]), fetch=fetch)
+
+
+def test_update_refetches_recent_rows_that_lacked_cffex_readings():
+    seed = S.load_seed()
+    holed = [dict(r) for r in seed[:-1]]
+    holed[-2].update(iv=None, basis=None, basis_sym="")
+    calls = []
+
+    def fetch(day, session):
+        calls.append(day)
+        return dict(next(r for r in seed if r["date"] == day)), []
+
+    out = S.update(seed[-1]["date"], S.build(holed), fetch=fetch)
+    assert calls == [r["date"] for r in seed[-3:]]
+    assert all(r["iv"] is not None for r in out["rows"][-3:])
+    assert len(out["rows"]) == len(seed)
