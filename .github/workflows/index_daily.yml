@@ -23,6 +23,7 @@ on:
       - .github/workflows/index_daily.yml
       - research/pipeline/daily.py
       - research/pipeline/index_daily.py
+      - research/pipeline/neg_damping_log.py
       - research/features/aftershock.py
       - scripts/build_site.sh
       - research/data/freshness.py
@@ -133,6 +134,22 @@ jobs:
           mkdir -p out/index
           LPPLS_BOX=v2 python -m research.pipeline.index_daily "$SYM" \
             --asof "$ASOF" --opt "$LPPLS_DAILY_OPT" --out out/index
+      - name: Record negative-bubble damping arms (预登记 §26.8，只记录，不进页面)
+        continue-on-error: true
+        env:
+          ASOF: ${{ needs.plan.outputs.asof }}
+          SYM: ${{ matrix.sym }}
+          LPPLS_BOX: v2
+          LPPLS_SIGN: neg
+          LPPLS_WINDOWS: lite
+        run: python -m research.pipeline.neg_damping_log fit "$SYM" --asof "$ASOF" --out out/neg_damping
+      - name: Upload negative-bubble damping record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neg-damping-${{ matrix.sym }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/neg_damping/*.json
+          if-no-files-found: ignore
       - name: Upload index fit artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -158,6 +175,12 @@ jobs:
         with:
           pattern: index-fit-*-${{ github.run_id }}-*
           path: out/artifacts
+      - name: Download negative-bubble damping records
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: neg-damping-*-${{ github.run_id }}-*
+          path: out/neg_damping
       - name: Publish to stock-results
         env:
           GH_TOKEN: ${{ github.token }}
@@ -165,6 +188,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cp research/pipeline/neg_damping_log.py "$RUNNER_TEMP/neg_damping_log.py"
+          git fetch --no-tags origin stock-results
+          git switch -c index-publish origin/stock-results
+          mkdir -p index
+          # 预登记 §26.8：负泡沫阻尼臂每日记录，追加式；失败不影响指数发布
+          if python3 "$RUNNER_TEMP/neg_damping_log.py" append --inputs out/neg_damping --log research_log/neg_damping.jsonl; then
+            if [[ -f research_log/neg_damping.jsonl ]]; then git add research_log/neg_damping.jsonl; fi
+          else
+            echo "::warning::负泡沫阻尼臂记录追加失败"
+            git checkout -- research_log 2>/dev/null || true
+          fi
           git fetch --no-tags origin stock-results
           git switch -c index-publish origin/stock-results
           mkdir -p index
