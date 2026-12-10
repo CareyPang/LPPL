@@ -14,6 +14,10 @@ from research.eval import price_digits_backtest as bt
 UP, BACK, MIN_MEMBERS, SHARE = (pdg.SPIKE[k] for k in ("up", "back", "min_members", "alert"))
 
 
+# 电子、计算机、通信的申万一级代码前两位；2021 年改版前的旧代码在名称表里查不到，按代码归类
+TECH_PREFIX = ("27", "71", "73")
+
+
 def _by_period(frame: pd.DataFrame) -> list[tuple[str, int, float]]:
     stats = frame.groupby("period")["x"].agg(["size", "mean"])
     return [(p, int(r["size"]), round(r["mean"] * 100, 2)) for p, r in stats.iterrows()]
@@ -40,9 +44,9 @@ def main() -> None:
     ind = pdg.load_industry()
     hist = ind.assign(_d=pd.to_datetime(ind["start"]))[["code", "_d", "l2"]].sort_values("_d")
     e = pd.merge_asof(d.assign(_d=pd.to_datetime(d["date"])).sort_values("_d"), hist, on="_d", by="code").dropna(subset=["l2"])
-    ind1 = ind.assign(_d=pd.to_datetime(ind["start"]))[["code", "_d", "l1"]].sort_values("_d")
+    ind1 = ind.assign(_d=pd.to_datetime(ind["start"]))[["code", "_d", "ind"]].sort_values("_d")
     t = pd.merge_asof(d.assign(_d=pd.to_datetime(d["date"])).sort_values("_d"), ind1, on="_d", by="code")
-    t = t.loc[t["l1"].isin(pdg.TECH_L1)].groupby("date").agg(n=("code", "size"), spike=("spike", "sum"), f=("f20", "mean"))
+    t = t.loc[t["ind"].str[:2].isin(TECH_PREFIX)].groupby("date").agg(n=("code", "size"), spike=("spike", "sum"), f=("f20", "mean"))
     t = t.join(d.groupby("date")["f20"].mean().rename("market")).dropna(subset=["f"]).reset_index()
     t["x"] = t["f"] - t["market"]
     t["period"] = bt.period(t["date"])
