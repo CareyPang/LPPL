@@ -199,9 +199,6 @@ jobs:
             echo "::warning::负泡沫阻尼臂记录追加失败"
             git checkout -- research_log 2>/dev/null || true
           fi
-          git fetch --no-tags origin stock-results
-          git switch -c index-publish origin/stock-results
-          mkdir -p index
           published=()
           published_symbols=()
           missing_symbols=()
