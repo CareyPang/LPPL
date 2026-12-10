@@ -83,9 +83,11 @@ def stats(alarm: np.ndarray, gpos: np.ndarray, epos: np.ndarray, ecov: np.ndarra
     return len(fa), hits, int((hi > lo).sum())
 
 
-def evaluate(seg: str, q: float = Q, h: int = H, scale: str = "6-24m") -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def evaluate(seg: str, q: float = Q, h: int = H, scale: str = "6-24m", cover_from_scan: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     feat, lo, hi = SEGMENTS[seg]
     lo, hi = pd.Timestamp(lo), pd.Timestamp(hi)
+    if not any((FEAT / feat).glob("*.parquet")):
+        raise FileNotFoundError(f"没有扫描文件：{FEAT / feat}（先跑 lppls_scan，见 §26.1）")
     per, eps = [], []
     null = {arm: np.zeros((N_PERM, 3)) for arm in ARMS}
     obs = {arm: np.zeros(3) for arm in ARMS}
@@ -105,7 +107,10 @@ def evaluate(seg: str, q: float = Q, h: int = H, scale: str = "6-24m") -> tuple[
         epos = bottom_events(sym, logp)
         grid = conf[(PRIMARY, scale)].index
         gpos = cal.get_indexer(grid)
-        ecov = epos[(epos >= gpos[0] + COVER_BACK) & (epos <= gpos[-1])]
+        # 覆盖率分母的起点：默认从第一个有 127 日以上窗口的 as-of 起算（此前不可能有报警）；
+        # cover_from_scan=True 改从第一个扫描日起算（§26.3 另一种读法，只影响科创50，见 §26.7）
+        start = cal.get_indexer([sc.date.min()])[0] if cover_from_scan else gpos[0]
+        ecov = epos[(epos >= start + COVER_BACK) & (epos <= gpos[-1])]
         n_events += len(ecov)
         step = max(1, int(np.median(np.diff(gpos))))
         for arm in ARMS:
