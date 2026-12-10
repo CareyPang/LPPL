@@ -1,27 +1,27 @@
 {
   "asof": "2026-12-10",
-  "generated": "2026-12-09T22:31:18+00:00",
+  "generated": "2026-12-10T03:37:06+00:00",
   "evidence": "descriptive",
   "note": "只作市场背景，不进入 LPPLS 报警或任何模型。",
   "sources": {
     "treasury": {
       "provider": "home.treasury.gov",
       "asof": "2026-12-09",
-      "fetched_at": "2026-12-09T22:31:18+00:00",
+      "fetched_at": "2026-12-10T03:37:06+00:00",
       "ok": true,
       "stale": false
     },
     "nyfed": {
       "provider": "markets.newyorkfed.org",
       "asof": "2026-12-08",
-      "fetched_at": "2026-12-09T22:31:18+00:00",
+      "fetched_at": "2026-12-10T03:37:07+00:00",
       "ok": true,
       "stale": false
     },
     "fed_h10": {
       "provider": "www.federalreserve.gov",
       "asof": "2026-11-23",
-      "fetched_at": "2026-12-09T22:31:19+00:00",
+      "fetched_at": "2026-12-10T03:37:07+00:00",
       "ok": false,
       "stale": true,
       "error": "ValueError: Federal Reserve H.10 CSV contains none of the requested series"
@@ -29,7 +29,7 @@
     "cftc": {
       "provider": "publicreporting.cftc.gov",
       "asof": "2026-12-01",
-      "fetched_at": "2026-12-09T22:31:22+00:00",
+      "fetched_at": "2026-12-10T03:37:09+00:00",
       "ok": true,
       "stale": false
     }
@@ -12621,10 +12621,169 @@
     "evidence": "descriptive",
     "note": "CFTC 统计每周二收盘持仓，通常周五美东 15:30 发布；非商业 = 大型投机者，商业 = 套保方。COT 指数 = 本周净持仓在近 N 周最低到最高之间的位置（0–100），只作描述，不作买卖信号。"
   },
+  "turning": {
+    "asof": "2026-12-10",
+    "generated": "2026-12-10T03:37:11+00:00",
+    "evidence": "descriptive",
+    "tested": false,
+    "note": "判断标准是固定的，但没有经过历史检验；只描述现状，不是买卖依据。",
+    "signals": [
+      {
+        "key": "dollar",
+        "title": "美元见顶、美联储停止加息",
+        "rule": "两项都成立算符合：美元指数跌破 60 日均值且 20 日内没有创 250 日新高；2 年期美债收益率比隔夜利率高出不到 0.25 个百分点（市场不再预期加息）。",
+        "status": "not_met",
+        "status_label": "未出现",
+        "asof": "2026-12-10",
+        "stale": false,
+        "metrics": [
+          {
+            "label": "美元指数",
+            "value": "104.65"
+          },
+          {
+            "label": "60 日均值",
+            "value": "102.55"
+          },
+          {
+            "label": "近 250 日最高",
+            "value": "105.04（2026-12-03）"
+          },
+          {
+            "label": "2 年期美债收益率 − 隔夜利率",
+            "value": "0.89 个百分点"
+          }
+        ],
+        "parts": [
+          {
+            "label": "美元跌破 60 日均值且 20 日内没有创 250 日新高",
+            "ok": false
+          },
+          {
+            "label": "2 年期美债收益率比隔夜利率高出不到 0.25 个百分点",
+            "ok": false
+          }
+        ]
+      },
+      {
+        "key": "cny",
+        "title": "人民币升值的同比动量放缓",
+        "rule": "美元兑人民币的同比升值幅度连续三个月收窄，或已不再升值。",
+        "status": "partial",
+        "status_label": "部分符合",
+        "asof": "2026-12-10",
+        "stale": false,
+        "metrics": [
+          {
+            "label": "美元兑人民币",
+            "value": "6.6699"
+          },
+          {
+            "label": "同比升值",
+            "value": "5.3%"
+          },
+          {
+            "label": "1 / 2 / 3 个月前的同比升值",
+            "value": "6.1% / 6.1% / 5.9%"
+          }
+        ],
+        "parts": [
+          {
+            "label": "同比升值幅度连续三个月收窄（或已不再升值）",
+            "ok": false
+          },
+          {
+            "label": "同比升值幅度小于三个月前",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "key": "pboc",
+        "title": "中国央行持续扩表",
+        "rule": "两项都成立算符合：央行总资产同比连续三个月加快且为正；对中央政府债权连续三个月增加。按月更新。",
+        "status": "partial",
+        "status_label": "部分符合",
+        "asof": "2026-10",
+        "stale": false,
+        "metrics": [
+          {
+            "label": "央行总资产（2026-10）",
+            "value": "51.38 万亿元"
+          },
+          {
+            "label": "总资产同比，近四个月",
+            "value": "9.3% / 7.6% / 7.1% / 9.2%"
+          },
+          {
+            "label": "对中央政府债权，近四个月",
+            "value": "2.11 / 2.13 / 2.18 / 2.27 万亿元"
+          }
+        ],
+        "parts": [
+          {
+            "label": "总资产同比连续三个月加快且为正",
+            "ok": false
+          },
+          {
+            "label": "对中央政府债权连续三个月增加",
+            "ok": true
+          }
+        ]
+      },
+      {
+        "key": "credit",
+        "title": "AI 信用压力是否扩散",
+        "rule": "反过来看的一项：只有高收益债或私募信贷创 250 日最低是“局部”；投资级债和杠杆贷款也创 250 日最低是“已扩散”。",
+        "status": "calm",
+        "status_label": "没有压力",
+        "asof": "2026-12-09",
+        "stale": false,
+        "metrics": [
+          {
+            "label": "高收益债相对国债，高于 250 日最低",
+            "value": "3.2%"
+          },
+          {
+            "label": "私募信贷公司，高于 250 日最低",
+            "value": "5.2%"
+          },
+          {
+            "label": "投资级债相对国债，高于 250 日最低",
+            "value": "1.0%"
+          },
+          {
+            "label": "杠杆贷款，高于 250 日最低",
+            "value": "6.5%"
+          }
+        ],
+        "parts": [
+          {
+            "label": "高收益债相对国债近 10 日创 250 日最低",
+            "ok": false
+          },
+          {
+            "label": "私募信贷公司近 10 日创 250 日最低",
+            "ok": false
+          },
+          {
+            "label": "投资级债相对国债近 10 日创 250 日最低",
+            "ok": false
+          },
+          {
+            "label": "杠杆贷款近 10 日创 250 日最低",
+            "ok": false
+          }
+        ]
+      }
+    ],
+    "changes": [],
+    "errors": {}
+  },
   "version": {
     "kind": "macro",
     "asof": "2026-12-10",
-    "file": "versions/macro/2026-12-10/20261209T223118Z_159d42ce.json.gz",
-    "sha256": "159d42ce057e527e1832c259d9cb5db03b454ef4da1be323448f3df77eb40d7b"
+    "file": "versions/macro/2026-12-10/20261210T033706Z_1994d01d.json.gz",
+    "sha256": "1994d01d6654cc59655f6646a3bb7e142bef08e336afaf7cb2e4b8befc609d93"
   }
 }
