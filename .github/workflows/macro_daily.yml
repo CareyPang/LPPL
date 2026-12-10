@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - research/data/global_macro.py
+      - research/data/turning_signals.py
+      - tests/test_turning_signals.py
       - tests/test_global_macro.py
       - tests/fixtures/global_macro/**
       - frontend/market.html
@@ -19,6 +21,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write
 
 concurrency:
   group: macro-daily
@@ -47,12 +50,17 @@ jobs:
           fi
       - name: Collect official macro context
         id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           args=()
           if [[ -f out/macro/previous.json ]]; then args+=(--previous out/macro/previous.json); fi
           python -m research.data.global_macro --out out/macro "${args[@]}"
+          alert=()
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then alert+=(--alert); fi
+          python -m research.data.turning_signals --out out/macro "${args[@]}" "${alert[@]}"
           python - <<'PY'
           import json
           from pathlib import Path
