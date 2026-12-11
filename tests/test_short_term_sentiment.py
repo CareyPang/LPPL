@@ -154,3 +154,48 @@ def test_leader_broke_day_and_sentiment_readings():
     assert not sent.loc[d[66], "leader_broke"] and not sent.loc[d[66], "height_day"]
     assert sent.loc[d[67], "promote_rate"] == 0.5
     assert sent.loc[d[66], "n_limit"] == 2 and sent.loc[d[66], "break_rate"] == 0
+
+
+def test_suspension_breaks_yesterday_and_next_day_alignment():
+    closes = [10.0] * 70 + [11.0] * 14
+    stopped = _frame(closes, "sz.000001")
+    stopped.loc[71, "tradestatus"] = 0  # 涨停次日停牌一天
+    full = _frame([10.0] * 84, "sz.000002")
+    rows = pd.concat([m.stock_rows(stopped), m.stock_rows(full)], ignore_index=True)
+    out = m.align_calendar(rows)
+    d = full.date
+    a = out[out.code == "sz.000001"].set_index("date")
+    b = out[out.code == "sz.000002"].set_index("date")
+
+    assert bool(rows[(rows.code == "sz.000001") & (rows.date == d[72])].prev_limit.iloc[0])
+    assert not a.loc[d[72], "prev_limit"] and a.loc[d[72], "prev_streak"] == 0
+    assert not a.loc[d[70], "buyable"] and bool(a.loc[d[72], "buyable"])
+    assert bool(b.loc[d[70], "buyable"])
+
+
+def test_suspended_leader_still_sets_the_height_and_counts_as_broken():
+    flat = [10.0] * 62
+    lead = flat + [11.0, 12.1, 13.31, 14.64, 16.1] + [16.1] * 9
+    stopped = _frame(lead, "sz.000001")
+    stopped.loc[67, "tradestatus"] = 0  # 5 连板后停牌
+    frames = [m.stock_rows(stopped)]
+    frames += [m.stock_rows(_frame(flat + [10.0] * 14, f"sz.0000{i}")) for i in range(10, 16)]
+    sent, _ = m.daily_tables(m.align_calendar(pd.concat(frames, ignore_index=True)))
+    d = _frame(lead).date
+
+    assert sent.loc[d[67], "prev_max_streak"] == 5 and bool(sent.loc[d[67], "leader_broke"])
+    assert sent.loc[d[68], "prev_max_streak"] == 0 and not sent.loc[d[68], "leader_broke"]
+
+
+def test_sentiment_ranks_use_readings_before_the_signal_window():
+    rows = pd.concat(
+        [
+            m.stock_rows(_frame([10.0] * 400, f"sz.0000{i}", start="2013-10-08"))
+            for i in range(10, 13)
+        ],
+        ignore_index=True,
+    )
+    sent, _ = m.daily_tables(rows)
+
+    assert sent.index.min() >= m.START
+    assert (sent.n_limit_state != "na").any()

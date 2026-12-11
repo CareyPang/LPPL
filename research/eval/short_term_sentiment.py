@@ -105,13 +105,29 @@ def stock_rows(frame: pd.DataFrame) -> pd.DataFrame:
         "prev_limit": np.r_[False, is_limit[:-1]],
         "prev_streak": np.r_[0, streak[:-1]],
         "prev_eligible": np.r_[False, eligible[:-1]],
+        "prev_date": np.r_[[""], dates[:-1]],
+        "next_date": np.r_[dates[1:], [""]],
         "buyable": buyable,
     }
     for k in HORIZONS:
         out[f"r{k}"] = ahead(adj, 1 + k, np.nan) / buy - 1
         out[f"stuck{k}"] = ahead(one_word_down, 1 + k, False)
     rows = pd.DataFrame(out)
-    return rows[(rows.date >= START) & (rows.date <= END)]
+    return rows[rows.date <= END]
+
+
+def align_calendar(rows: pd.DataFrame) -> pd.DataFrame:
+    """“昨日”“D+1”按全市场交易日对齐：上一有效行不是上一交易日的不算昨日涨停，
+    下一有效行不是下一交易日的不可买入。"""
+    order = {d: i for i, d in enumerate(sorted(rows.date.unique()))}
+    here = rows.date.map(order)
+    was_yesterday = rows.prev_date.map(order) == here - 1
+    out = rows.copy()
+    out["prev_limit"] = rows.prev_limit & was_yesterday
+    out["prev_eligible"] = rows.prev_eligible & was_yesterday
+    out["prev_streak"] = rows.prev_streak.where(was_yesterday, 0)
+    out["buyable"] = rows.buyable & (rows.next_date.map(order) == here + 1)
+    return out
 
 
 def load_rows(dirs: list[Path]) -> pd.DataFrame:
@@ -245,12 +261,12 @@ def daily_tables(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             "promote_rate": gp["limit"].mean(),
             "prev_limit_ret": gp["ret"].mean(),
             "max_streak": g["streak"].max(),
-            "prev_max_streak": gp["prev_streak"].max(),
         }
     ).sort_index()
-    top = prev.merge(sent["prev_max_streak"].rename("_top"), left_on="date", right_index=True)
+    sent["prev_max_streak"] = sent.max_streak.shift(1)
+    top = prev.join(sent["prev_max_streak"].rename("_top"), on="date")
     top = top[top.prev_streak == top["_top"]].groupby("date")["limit"].any()
-    sent["leader_broke"] = (~top.reindex(sent.index).fillna(True).astype(bool)) & (
+    sent["leader_broke"] = (~top.reindex(sent.index).fillna(False).astype(bool)) & (
         sent.prev_max_streak >= 5
     )
     sent["height_day"] = sent.prev_max_streak >= 5
@@ -272,7 +288,7 @@ def daily_tables(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         basket[f"x{k}"] = basket[f"r{k}"] - basket[f"r{k}_mkt"]
         basket[f"x{k}_chain"] = basket[f"r{k}_chain"] - basket[f"r{k}_mkt"]
     basket = basket[basket["count"] >= 5]
-    return sent, basket
+    return sent[sent.index >= START], basket[basket.index >= START]
 
 
 def role_rows(rows: pd.DataFrame) -> pd.DataFrame:
@@ -310,7 +326,9 @@ def _describe(frame: pd.DataFrame, prefix: str = "x") -> dict:
 
 
 def summarise(rows: pd.DataFrame) -> dict:
+    rows = align_calendar(rows)
     sent, basket = daily_tables(rows)
+    rows = rows[rows.date >= START]
     joined = basket.join(sent, how="inner")
     result: dict = {
         "schema": "short_term_sentiment_v1",
