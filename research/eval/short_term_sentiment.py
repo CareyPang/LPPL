@@ -119,7 +119,8 @@ def stock_rows(frame: pd.DataFrame) -> pd.DataFrame:
 def align_calendar(rows: pd.DataFrame) -> pd.DataFrame:
     """“昨日”“D+1”按全市场交易日对齐：上一有效行不是上一交易日的不算昨日涨停，
     下一有效行不是下一交易日的不可买入。"""
-    order = {d: i for i, d in enumerate(sorted(rows.date.unique()))}
+    days = set(rows.date) | set(rows.next_date) - {""}
+    order = {d: i for i, d in enumerate(sorted(days))}
     here = rows.date.map(order)
     was_yesterday = rows.prev_date.map(order) == here - 1
     out = rows.copy()

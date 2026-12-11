@@ -199,3 +199,11 @@ def test_sentiment_ranks_use_readings_before_the_signal_window():
 
     assert sent.index.min() >= m.START
     assert (sent.n_limit_state != "na").any()
+
+
+def test_last_signal_day_keeps_buys_whose_next_session_is_after_the_window():
+    frame = _frame([10.0] * 100, start="2026-08-03")
+    rows = m.align_calendar(m.stock_rows(frame))
+
+    assert rows.date.max() == m.END
+    assert bool(rows.set_index("date").loc[m.END, "buyable"])
