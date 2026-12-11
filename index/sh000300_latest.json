@@ -1,8 +1,8 @@
 {
  "symbol": "sh000300",
  "name": "沪深300",
- "asof": "2026-12-10",
- "data_version": "vintage_20261210_tencent_sina",
+ "asof": "2026-12-11",
+ "data_version": "vintage_20261211_tencent_sina",
  "model_version": "prereg_v1.7_v2.3",
  "future_calendar": {
   "market": "cn",
@@ -39,12 +39,12 @@
    ]
   },
   "bubble": {
-   "start": "2025-08-22",
+   "start": "2025-08-25",
    "duration_days": 315,
    "scale": "12-24m",
    "t1_qualified_standard": false,
-   "size_model": -0.121,
-   "size_realized": -0.082,
+   "size_model": -0.138,
+   "size_realized": -0.107,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -66,16 +66,16 @@
     "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2026-11-13",
+    "best_t1": "2026-11-26",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
      "m_hi": 0.167,
      "w_lo": 0.0,
-     "w_hi": 0.167,
+     "w_hi": 0.0,
      "tc_lo": 0.0,
      "tc_hi": 0.0,
-     "any": 0.333,
+     "any": 0.167,
      "tol": 0.01
     },
     "null_fpr": {
@@ -103,26 +103,26 @@
     "direction": "positive",
     "n_windows": 7,
     "confidence": {
-     "box": 0.143,
+     "box": 0.0,
      "standard": 0.0,
-     "early": 0.143,
+     "early": 0.286,
      "end": 0.0,
      "pure": 0.0
     },
     "n_qualified_standard": 0,
-    "n_qualified_box": 1,
+    "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2026-10-30",
+    "best_t1": "2026-09-11",
     "t1_qualified": false,
     "boundary_share": {
-     "m_lo": 0.286,
+     "m_lo": 0.429,
      "m_hi": 0.0,
-     "w_lo": 0.286,
+     "w_lo": 0.0,
      "w_hi": 0.0,
-     "tc_lo": 0.429,
-     "tc_hi": 0.143,
-     "any": 0.857,
+     "tc_lo": 0.286,
+     "tc_hi": 0.0,
+     "any": 0.714,
      "tol": 0.01
     },
     "null_fpr": {
@@ -144,7 +144,7 @@
      "note": "无泡沫随机序列中该过滤集的窗口级合格率 / as-of 级 standard>0 比例（描述性，不是显著性检验）"
     },
     "display_only": false,
-    "signal_status": "signal"
+    "signal_status": "no_qualified_fit"
    },
    "3-6m": {
     "direction": "positive",
@@ -160,16 +160,16 @@
     "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2026-06-17",
+    "best_t1": "2026-08-21",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
      "m_hi": 0.0,
      "w_lo": 0.0,
      "w_hi": 0.0,
-     "tc_lo": 0.154,
+     "tc_lo": 0.231,
      "tc_hi": 0.0,
-     "any": 0.154,
+     "any": 0.231,
      "tol": 0.01
     },
     "null_fpr": {
@@ -207,16 +207,16 @@
     "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2025-12-01",
+    "best_t1": "2026-04-20",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
      "m_hi": 0.32,
-     "w_lo": 0.52,
+     "w_lo": 0.44,
      "w_hi": 0.0,
      "tc_lo": 0.0,
      "tc_hi": 0.0,
-     "any": 0.64,
+     "any": 0.6,
      "tol": 0.01
     },
     "null_fpr": {
@@ -254,15 +254,15 @@
     "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2025-08-22",
+    "best_t1": "2025-08-25",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
-     "m_hi": 0.26,
+     "m_hi": 0.24,
      "w_lo": 0.7,
      "w_hi": 0.0,
      "tc_lo": 0.0,
-     "tc_hi": 0.06,
+     "tc_hi": 0.0,
      "any": 0.7,
      "tol": 0.01
     },
@@ -301,7 +301,7 @@
     "n_qualified_box": 0,
     "rule": "box",
     "threshold": 0.05,
-    "best_t1": "2024-10-23",
+    "best_t1": "2024-10-24",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.037,
@@ -309,7 +309,7 @@
      "w_lo": 0.825,
      "w_hi": 0.0,
      "tc_lo": 0.0,
-     "tc_hi": 0.125,
+     "tc_hi": 0.113,
      "any": 0.963,
      "tol": 0.01
     },
@@ -338,8 +338,8 @@
   },
   "combo": {
    "p0.1": 0.0,
-   "p1": 0.024,
-   "p10": 0.12,
+   "p1": 0.0,
+   "p10": 0.0,
    "set": "box",
    "scales": [
     "2-4w",
@@ -372,16 +372,9 @@
     "rule": "box"
    },
    "1-3m": {
-    "n": 1,
-    "bin_days": 5,
-    "rule": "box",
-    "bins": [
-     [
-      "2026-12-17",
-      "2026-12-24",
-      1
-     ]
-    ]
+    "n": 0,
+    "bins": [],
+    "rule": "box"
    },
    "3-6m": {
     "n": 0,
@@ -457,7 +450,7 @@
   },
   "lppls_confidence": {
    "2-4w": 0.0,
-   "1-3m": 0.143,
+   "1-3m": 0.0,
    "3-6m": 0.0,
    "6-12m": 0.0,
    "12-24m": 0.0,
@@ -521,7 +514,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-10",
+   "table_asof": "2026-12-11",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -1003,7 +996,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": -0.082,
+    "size_realized": -0.107,
     "duration_days": 315,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -1075,16 +1068,16 @@
     },
     "pe_latest": 12.17,
     "pe_date": "2026-10-30",
-    "close_ref": 4016.95,
-    "close_date": "2026-12-10",
+    "close_ref": 3989.75,
+    "close_date": "2026-12-11",
     "band_points": {
-     "q20": 3458.0,
-     "q50": 3563.0,
-     "q80": 4237.0
+     "q20": 3435.0,
+     "q50": 3539.0,
+     "q80": 4208.0
     },
     "floor_band_points": [
-     3458.0,
-     3563.0
+     3435.0,
+     3539.0
     ],
     "rule": "地板带 = 历次 PS 底部所在月 PE 的 20–50% 分位 × as-of 收盘 / as-of 可用的最新 PE（q80 仅作上参考）；PE 月频、按 1 个月发布滞后取用、事后整理",
     "evidence": "descriptive"
@@ -1137,20 +1130,20 @@
   }
  },
  "cooling_state": {
-  "phase": "cooling_after_top",
+  "phase": "reentry_watch",
   "top_conf_cleared": true,
-  "omori_aftershock_active": true,
+  "omori_aftershock_active": false,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.2061,
-  "elapsed_days_since_peak": 117,
+  "drawdown_from_peak": -0.2115,
+  "elapsed_days_since_peak": 118,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
-  "reentry_ready": false,
-  "note": "余震未消（短期波动放大至 60 日均值的 1.48 倍），严禁左侧重仓抄底。",
+  "reentry_ready": true,
+  "note": "既无顶部泡沫也未见底部三层共振 → 常态观望，不急于抄底",
   "dashboard": {
-   "verdict": "aftershock_block",
-   "verdict_light": "red",
-   "headline": "大跌余震未消 / 防死猫跳 → 严禁左侧抄底",
+   "verdict": "neutral",
+   "verdict_light": "gray",
+   "headline": "既无顶部泡沫也未见底部三层共振 → 常态观望，不急于抄底",
    "layers": {
     "odds": false,
     "clearing": false,
@@ -1161,15 +1154,15 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 0 次 · 波动比 1.48×",
+     "value_text": "大阴线 0 次 · 波动比 0.72×",
      "pct": null,
-     "light": "red",
-     "active": true,
-     "drawdown_from_peak": -0.2061,
-     "elapsed_days_since_peak": 117,
+     "light": "green",
+     "active": false,
+     "drawdown_from_peak": -0.2115,
+     "elapsed_days_since_peak": 118,
      "dead_cat_risk": false,
      "drop_threshold": -0.02,
-     "plain_text": "余震未消（短期波动放大至 60 日均值的 1.48 倍），严禁左侧重仓抄底。",
+     "plain_text": "距高点已过 118 交易日，大阴线与波动比（0.72×）均已衰减，未再破底。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -1203,9 +1196,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.94× · 年内分位 23%",
-     "pct": 0.2262,
-     "ratio20": 0.94,
+     "value_text": "5/20日量比 0.96× · 年内分位 52%",
+     "pct": 0.5198,
+     "ratio20": 0.96,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -1230,11 +1223,11 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 +0.4%",
+     "value_text": "距 20 日线 -0.3%",
      "pct": null,
-     "light": "yellow",
+     "light": "red",
      "passed_bottom": false,
-     "plain_text": "价格刚反抽至 20 日线上方，但 20 日线仍在下行，防反抽回落。",
+     "plain_text": "价格仍在 20 日线下方运行，右侧趋势尚未扭转，不急于抢跑。",
      "bottom_rule": "收盘站上 20 日线且 20 日线走平/拐头向上",
      "top_rule": "跌破 20 日线且反弹无力",
      "is_proxy": false
@@ -1246,7 +1239,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-10-31",
    "2023-11-01",
    "2023-11-02",
    "2023-11-03",
@@ -2001,10 +1993,10 @@
    "2026-12-07",
    "2026-12-08",
    "2026-12-09",
-   "2026-12-10"
+   "2026-12-10",
+   "2026-12-11"
   ],
   "open": [
-   3581.68,
    3605.76,
    3580.07,
    3558.53,
@@ -2759,10 +2751,10 @@
    3994.77,
    3994.35,
    3999.21,
-   4009.06
+   4009.06,
+   3976.23
   ],
   "high": [
-   3581.68,
    3606.41,
    3597.17,
    3596.1,
@@ -3517,10 +3509,10 @@
    4007.48,
    4025.92,
    4004.77,
-   4053.65
+   4053.65,
+   3995.91
   ],
   "low": [
-   3554.58,
    3564.64,
    3553.74,
    3558.53,
@@ -4275,10 +4267,10 @@
    3968.62,
    3969.47,
    3981.29,
-   3993.71
+   3993.71,
+   3952.37
   ],
   "close": [
-   3572.51,
    3571.03,
    3554.19,
    3584.14,
@@ -5033,10 +5025,10 @@
    3994.11,
    4013.84,
    3995.85,
-   4016.95
+   4016.95,
+   3989.75
   ],
   "volume": [
-   112587267,
    97645538,
    90359643,
    97542101,
@@ -5791,7 +5783,8 @@
    176212158,
    174472626,
    161351786,
-   179053753
+   179053753,
+   227797541
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5820,19 +5813,19 @@
   },
   "cheap": {
    "evidence": "descriptive",
-   "dd_now": -0.2061,
+   "dd_now": -0.2115,
    "peak_date": "2026-06-22",
    "peak_close": 5059.66,
    "dd_rank": {
     "all": {
-     "pct": 0.121,
+     "pct": 0.138,
      "n": 58
     },
     "a_share": {
      "pct": 0.036,
      "n": 28
     },
-    "note": "历史 58 次顶→谷回撤中，12% 比当前回撤浅（历史分位）"
+    "note": "历史 58 次顶→谷回撤中，14% 比当前回撤浅（历史分位）"
    },
    "pe_pct": {
     "value": 0.475,
@@ -5852,7 +5845,7 @@
    "confirmed": false,
    "peak_date": "2026-06-22",
    "peak_close": 5059.66,
-   "rebound_from_low": 0.0305
+   "rebound_from_low": 0.0235
   },
   "rebound": {
    "evidence": "descriptive",
@@ -5955,19 +5948,19 @@
   "aftershock": {
    "schema_version": "aftershock_v1",
    "symbol": "sh000300",
-   "asof": "2026-12-10",
-   "data_asof": "2026-12-10",
-   "data_version": "vintage_20261210_tencent_sina",
+   "asof": "2026-12-11",
+   "data_asof": "2026-12-11",
+   "data_version": "vintage_20261211_tencent_sina",
    "first_visible_at": null,
    "evidence_state": "historical_reconstruction",
    "method_version": "daily_aftershock_v2",
    "frequency": "daily",
    "source": {
-    "label": "vintage_20261210_tencent_sina",
+    "label": "vintage_20261211_tencent_sina",
     "mode": "daily_recalculation",
-    "input_hash": "e318ec5bbcef8d7629f55e791a4d7e6ee207ddc2d9397c4beaacaa064a3e8f9e",
+    "input_hash": "25d881baa85f0b91099108e1f87ee569aa30d0aa9ea132b98345e1f659755094",
     "first_date": "2005-04-08",
-    "rows": 5267
+    "rows": 5268
    },
    "method": {
     "return": "close-to-close log return",
@@ -6015,7 +6008,7 @@
       "mature": true,
       "min_fit_days": 10,
       "min_fit_events": 4,
-      "elapsed_since_mainshock": 177
+      "elapsed_since_mainshock": 178
      },
      "parameters": null,
      "summary": "冲击后的样本还不够",
@@ -6082,7 +6075,7 @@
       "observed_after_days": 20,
       "horizon_days": 20,
       "mature": true,
-      "elapsed_since_mainshock": 177
+      "elapsed_since_mainshock": 178
      },
      "parameters": {
       "gap_log10": -0.014455908618497597,
@@ -6154,7 +6147,7 @@
      "sigma_at_shock": 0.012596586017529518,
      "mainshock_abs_log_return": 0.04163614333596932,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4998,
+     "elapsed_since_mainshock": 4999,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.05805179831208207,
@@ -6168,7 +6161,7 @@
      "sigma_at_shock": 0.016884367201272295,
      "mainshock_abs_log_return": 0.052889238801444804,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4961,
+     "elapsed_since_mainshock": 4962,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.03571320300809422,
@@ -6182,7 +6175,7 @@
      "sigma_at_shock": 0.01114959908223496,
      "mainshock_abs_log_return": 0.03678342242957555,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4860,
+     "elapsed_since_mainshock": 4861,
      "mature": true,
      "aftershock_count": 8,
      "largest_aftershock_abs_log_return": 0.044754005597352986,
@@ -6196,7 +6189,7 @@
      "sigma_at_shock": 0.017854951621093174,
      "mainshock_abs_log_return": 0.0674928628847482,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4825,
+     "elapsed_since_mainshock": 4826,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.09695167582272557,
@@ -6210,7 +6203,7 @@
      "sigma_at_shock": 0.02108759782823436,
      "mainshock_abs_log_return": 0.0700071621671352,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4750,
+     "elapsed_since_mainshock": 4751,
      "mature": true,
      "aftershock_count": 2,
      "largest_aftershock_abs_log_return": 0.08001663862055608,
@@ -6224,7 +6217,7 @@
      "sigma_at_shock": 0.020749002307899417,
      "mainshock_abs_log_return": 0.07920822137604411,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4588,
+     "elapsed_since_mainshock": 4589,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.07947419622412788,
@@ -6238,7 +6231,7 @@
      "sigma_at_shock": 0.012894413221007841,
      "mainshock_abs_log_return": 0.053964718948908086,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4218,
+     "elapsed_since_mainshock": 4219,
      "mature": true,
      "aftershock_count": 8,
      "largest_aftershock_abs_log_return": 0.06299646208596776,
@@ -6252,7 +6245,7 @@
      "sigma_at_shock": 0.021020126427947965,
      "mainshock_abs_log_return": 0.0737131817661334,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4195,
+     "elapsed_since_mainshock": 4196,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.054205757510422004,
@@ -6266,7 +6259,7 @@
      "sigma_at_shock": 0.012781948691719915,
      "mainshock_abs_log_return": 0.05509299009202273,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 4043,
+     "elapsed_since_mainshock": 4044,
      "mature": true,
      "aftershock_count": 2,
      "largest_aftershock_abs_log_return": 0.05493596673079715,
@@ -6280,7 +6273,7 @@
      "sigma_at_shock": 0.01412913242444253,
      "mainshock_abs_log_return": 0.06416669831464716,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3906,
+     "elapsed_since_mainshock": 3907,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.044837973633942596,
@@ -6294,7 +6287,7 @@
      "sigma_at_shock": 0.010552731195091777,
      "mainshock_abs_log_return": 0.03210259105570046,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3779,
+     "elapsed_since_mainshock": 3780,
      "mature": true,
      "aftershock_count": 0,
      "largest_aftershock_abs_log_return": 0.019045829997632602,
@@ -6308,7 +6301,7 @@
      "sigma_at_shock": 0.01100313092813751,
      "mainshock_abs_log_return": 0.03303659462047648,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3735,
+     "elapsed_since_mainshock": 3736,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.03638221662839314,
@@ -6322,7 +6315,7 @@
      "sigma_at_shock": 0.014482785081246712,
      "mainshock_abs_log_return": 0.04723040342582152,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3347,
+     "elapsed_since_mainshock": 3348,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.03314598816489944,
@@ -6336,7 +6329,7 @@
      "sigma_at_shock": 0.013053704515700251,
      "mainshock_abs_log_return": 0.06515693655487365,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3275,
+     "elapsed_since_mainshock": 3276,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.04511230226748886,
@@ -6350,7 +6343,7 @@
      "sigma_at_shock": 0.010874187453933103,
      "mainshock_abs_log_return": 0.03308671181751688,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 3103,
+     "elapsed_since_mainshock": 3104,
      "mature": true,
      "aftershock_count": 2,
      "largest_aftershock_abs_log_return": 0.03383925847113112,
@@ -6364,7 +6357,7 @@
      "sigma_at_shock": 0.012500893183906873,
      "mainshock_abs_log_return": 0.0459120946429703,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2917,
+     "elapsed_since_mainshock": 2918,
      "mature": true,
      "aftershock_count": 6,
      "largest_aftershock_abs_log_return": 0.03623394705396343,
@@ -6378,7 +6371,7 @@
      "sigma_at_shock": 0.016981196365812086,
      "mainshock_abs_log_return": 0.08015091630722537,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2890,
+     "elapsed_since_mainshock": 2891,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.04397183009022143,
@@ -6392,7 +6385,7 @@
      "sigma_at_shock": 0.015638526087800655,
      "mainshock_abs_log_return": 0.06940472899007943,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2804,
+     "elapsed_since_mainshock": 2805,
      "mature": true,
      "aftershock_count": 6,
      "largest_aftershock_abs_log_return": 0.08195269907286473,
@@ -6406,7 +6399,7 @@
      "sigma_at_shock": 0.016715846612913494,
      "mainshock_abs_log_return": 0.07240355164048218,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2656,
+     "elapsed_since_mainshock": 2657,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.07185506702413669,
@@ -6420,7 +6413,7 @@
      "sigma_at_shock": 0.006786364873385679,
      "mainshock_abs_log_return": 0.024489553378881368,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2427,
+     "elapsed_since_mainshock": 2428,
      "mature": true,
      "aftershock_count": 0,
      "largest_aftershock_abs_log_return": 0.011465469128397743,
@@ -6434,7 +6427,7 @@
      "sigma_at_shock": 0.005016404726154473,
      "mainshock_abs_log_return": 0.030055191598908237,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2195,
+     "elapsed_since_mainshock": 2196,
      "mature": true,
      "aftershock_count": 7,
      "largest_aftershock_abs_log_return": 0.016381137476578544,
@@ -6448,7 +6441,7 @@
      "sigma_at_shock": 0.008705866594060963,
      "mainshock_abs_log_return": 0.02974442362333818,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2143,
+     "elapsed_since_mainshock": 2144,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.043660709525916275,
@@ -6462,7 +6455,7 @@
      "sigma_at_shock": 0.010404891472224957,
      "mainshock_abs_log_return": 0.035886718345373936,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 2058,
+     "elapsed_since_mainshock": 2059,
      "mature": true,
      "aftershock_count": 4,
      "largest_aftershock_abs_log_return": 0.029781328978286226,
@@ -6476,7 +6469,7 @@
      "sigma_at_shock": 0.013273398205035924,
      "mainshock_abs_log_return": 0.04397893751429649,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1985,
+     "elapsed_since_mainshock": 1986,
      "mature": true,
      "aftershock_count": 6,
      "largest_aftershock_abs_log_return": 0.0491816657108366,
@@ -6490,7 +6483,7 @@
      "sigma_at_shock": 0.015918540895432168,
      "mainshock_abs_log_return": 0.06019060948705679,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1846,
+     "elapsed_since_mainshock": 1847,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.035678361154209526,
@@ -6504,7 +6497,7 @@
      "sigma_at_shock": 0.007759004678915865,
      "mainshock_abs_log_return": 0.03147572404908239,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1666,
+     "elapsed_since_mainshock": 1667,
      "mature": true,
      "aftershock_count": 6,
      "largest_aftershock_abs_log_return": 0.08208697130283227,
@@ -6518,7 +6511,7 @@
      "sigma_at_shock": 0.011990760640495283,
      "mainshock_abs_log_return": 0.04929772582100078,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1553,
+     "elapsed_since_mainshock": 1554,
      "mature": true,
      "aftershock_count": 2,
      "largest_aftershock_abs_log_return": 0.04488697251874285,
@@ -6532,7 +6525,7 @@
      "sigma_at_shock": 0.009789696124336144,
      "mainshock_abs_log_return": 0.032741355630685476,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1303,
+     "elapsed_since_mainshock": 1304,
      "mature": true,
      "aftershock_count": 3,
      "largest_aftershock_abs_log_return": 0.035964816977164915,
@@ -6546,7 +6539,7 @@
      "sigma_at_shock": 0.009709906230882965,
      "mainshock_abs_log_return": 0.03246902715210709,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1156,
+     "elapsed_since_mainshock": 1157,
      "mature": true,
      "aftershock_count": 6,
      "largest_aftershock_abs_log_return": 0.04681822379849088,
@@ -6560,7 +6553,7 @@
      "sigma_at_shock": 0.015067701884891866,
      "mainshock_abs_log_return": 0.050684313507051826,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1123,
+     "elapsed_since_mainshock": 1124,
      "mature": true,
      "aftershock_count": 0,
      "largest_aftershock_abs_log_return": 0.029018945833929166,
@@ -6574,7 +6567,7 @@
      "sigma_at_shock": 0.009651532271762455,
      "mainshock_abs_log_return": 0.02969744803997365,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 1003,
+     "elapsed_since_mainshock": 1004,
      "mature": true,
      "aftershock_count": 4,
      "largest_aftershock_abs_log_return": 0.03513515078371654,
@@ -6588,7 +6581,7 @@
      "sigma_at_shock": 0.006508257076081401,
      "mainshock_abs_log_return": 0.02158017834599235,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 578,
+     "elapsed_since_mainshock": 579,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.02134718864280316,
@@ -6602,7 +6595,7 @@
      "sigma_at_shock": 0.017060817210221547,
      "mainshock_abs_log_return": 0.07312488986795529,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 529,
+     "elapsed_since_mainshock": 530,
      "mature": true,
      "aftershock_count": 1,
      "largest_aftershock_abs_log_return": 0.0355286964647874,
@@ -6616,7 +6609,7 @@
      "sigma_at_shock": 0.009169108120869497,
      "mainshock_abs_log_return": 0.07305950755246116,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 409,
+     "elapsed_since_mainshock": 410,
      "mature": true,
      "aftershock_count": 0,
      "largest_aftershock_abs_log_return": 0.016939163623156617,
@@ -6630,7 +6623,7 @@
      "sigma_at_shock": 0.005396255643110503,
      "mainshock_abs_log_return": 0.018391563304415826,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 330,
+     "elapsed_since_mainshock": 331,
      "mature": true,
      "aftershock_count": 5,
      "largest_aftershock_abs_log_return": 0.020755250838549344,
@@ -6644,7 +6637,7 @@
      "sigma_at_shock": 0.00827083353844982,
      "mainshock_abs_log_return": 0.03317380843773954,
      "observed_after_days": 20,
-     "elapsed_since_mainshock": 177,
+     "elapsed_since_mainshock": 178,
      "mature": true,
      "aftershock_count": 2,
      "largest_aftershock_abs_log_return": 0.03429661364640779,
@@ -6660,7 +6653,7 @@
     "sigma_at_shock": 0.00827083353844982,
     "mainshock_abs_log_return": 0.03317380843773954,
     "observed_after_days": 20,
-    "elapsed_since_mainshock": 177,
+    "elapsed_since_mainshock": 178,
     "mature": true,
     "aftershock_count": 2,
     "counts": [
