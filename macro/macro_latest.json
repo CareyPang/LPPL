@@ -1,27 +1,27 @@
 {
   "asof": "2026-12-11",
-  "generated": "2026-12-10T22:31:21+00:00",
+  "generated": "2026-12-11T11:45:40+00:00",
   "evidence": "descriptive",
   "note": "只作市场背景，不进入 LPPLS 报警或任何模型。",
   "sources": {
     "treasury": {
       "provider": "home.treasury.gov",
       "asof": "2026-12-10",
-      "fetched_at": "2026-12-10T22:31:21+00:00",
+      "fetched_at": "2026-12-11T11:45:41+00:00",
       "ok": true,
       "stale": false
     },
     "nyfed": {
       "provider": "markets.newyorkfed.org",
       "asof": "2026-12-09",
-      "fetched_at": "2026-12-10T22:31:22+00:00",
+      "fetched_at": "2026-12-11T11:45:41+00:00",
       "ok": true,
       "stale": false
     },
     "fed_h10": {
       "provider": "www.federalreserve.gov",
       "asof": "2026-11-23",
-      "fetched_at": "2026-12-10T22:31:22+00:00",
+      "fetched_at": "2026-12-11T11:45:41+00:00",
       "ok": false,
       "stale": true,
       "error": "ValueError: Federal Reserve H.10 CSV contains none of the requested series"
@@ -29,7 +29,7 @@
     "cftc": {
       "provider": "publicreporting.cftc.gov",
       "asof": "2026-12-01",
-      "fetched_at": "2026-12-10T22:31:24+00:00",
+      "fetched_at": "2026-12-11T11:45:45+00:00",
       "ok": true,
       "stale": false
     }
@@ -12622,8 +12622,8 @@
     "note": "CFTC 统计每周二收盘持仓，通常周五美东 15:30 发布；非商业 = 大型投机者，商业 = 套保方。COT 指数 = 本周净持仓在近 N 周最低到最高之间的位置（0–100），只作描述，不作买卖信号。"
   },
   "turning": {
-    "asof": "2026-12-10",
-    "generated": "2026-12-10T22:31:27+00:00",
+    "asof": "2026-12-11",
+    "generated": "2026-12-11T11:45:51+00:00",
     "evidence": "descriptive",
     "tested": false,
     "note": "判断标准是固定的，但没有经过历史检验；只描述现状，不是买卖依据。",
@@ -12634,20 +12634,20 @@
         "rule": "两项都成立算符合：美元指数跌破 60 日均值且 20 日内没有创 250 日新高；2 年期美债收益率比隔夜利率高出不到 0.25 个百分点（市场不再预期加息）。",
         "status": "not_met",
         "status_label": "未出现",
-        "asof": "2026-12-10",
+        "asof": "2026-12-11",
         "stale": false,
         "metrics": [
           {
             "label": "美元指数",
-            "value": "105.65"
+            "value": "105.14"
           },
           {
             "label": "60 日均值",
-            "value": "102.57"
+            "value": "102.65"
           },
           {
             "label": "近 250 日最高",
-            "value": "105.65（2026-12-10）"
+            "value": "105.67（2026-12-10）"
           },
           {
             "label": "2 年期美债收益率 − 隔夜利率",
@@ -12671,20 +12671,20 @@
         "rule": "美元兑人民币的同比升值幅度连续三个月收窄，或已不再升值。",
         "status": "partial",
         "status_label": "部分符合",
-        "asof": "2026-12-10",
+        "asof": "2026-12-11",
         "stale": false,
         "metrics": [
           {
             "label": "美元兑人民币",
-            "value": "6.6685"
+            "value": "6.6682"
           },
           {
             "label": "同比升值",
-            "value": "5.3%"
+            "value": "5.1%"
           },
           {
             "label": "1 / 2 / 3 个月前的同比升值",
-            "value": "6.1% / 6.1% / 5.9%"
+            "value": "6.1% / 6.0% / 6.0%"
           }
         ],
         "parts": [
@@ -12783,7 +12783,7 @@
   "version": {
     "kind": "macro",
     "asof": "2026-12-11",
-    "file": "versions/macro/2026-12-11/20261210T223121Z_469c4be3.json.gz",
-    "sha256": "469c4be3ace7dcba5b611c18ac1a332e0dc40eada03469dda90584d4256414b7"
+    "file": "versions/macro/2026-12-11/20261211T114540Z_f943497e.json.gz",
+    "sha256": "f943497e71b0bfaaa11b481312ab0352627fdfefa2f9634a961d1d6fc52f835d"
   }
 }
