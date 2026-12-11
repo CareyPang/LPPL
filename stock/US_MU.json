@@ -1,8 +1,8 @@
 {
  "symbol": "US_MU",
  "name": "美光科技",
- "asof": "2026-12-09",
- "data_version": "us_MU_20261209_98f38a3b597e8996",
+ "asof": "2026-12-10",
+ "data_version": "us_MU_20261210_5a3b1807ed9f4af0",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "us",
@@ -62,12 +62,12 @@
    ]
   },
   "bubble": {
-   "start": "2026-06-10",
+   "start": "2026-06-11",
    "duration_days": 127,
    "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": -0.494,
-   "size_realized": -0.171,
+   "size_model": -0.464,
+   "size_realized": -0.287,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -103,7 +103,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-01-15",
+    "best_t1": "2026-01-16",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -149,7 +149,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2025-07-18",
+    "best_t1": "2025-07-21",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -318,7 +318,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-09",
+   "table_asof": "2026-12-10",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -800,7 +800,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": -0.171,
+    "size_realized": -0.287,
     "duration_days": 127,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -847,8 +847,8 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": true,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.3908,
-  "elapsed_days_since_peak": 116,
+  "drawdown_from_peak": -0.415,
+  "elapsed_days_since_peak": 117,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": false,
@@ -860,19 +860,19 @@
    "layers": {
     "odds": false,
     "clearing": false,
-    "right_side": true,
-    "passed_count": 1
+    "right_side": false,
+    "passed_count": 0
    },
    "dimensions": [
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 4 次 · 波动比 1.05×",
+     "value_text": "大阴线 4 次 · 波动比 1.04×",
      "pct": null,
      "light": "red",
      "active": true,
-     "drawdown_from_peak": -0.3908,
-     "elapsed_days_since_peak": 116,
+     "drawdown_from_peak": -0.415,
+     "elapsed_days_since_peak": 117,
      "dead_cat_risk": false,
      "drop_threshold": -0.045,
      "plain_text": "余震未消（近 15 日出现 4 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
@@ -909,9 +909,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.99× · 年内分位 79%",
-     "pct": 0.7897,
-     "ratio20": 0.99,
+     "value_text": "5/20日量比 1.05× · 年内分位 75%",
+     "pct": 0.75,
+     "ratio20": 1.05,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -936,11 +936,11 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 +4.7%",
+     "value_text": "距 20 日线 +1.3%",
      "pct": null,
-     "light": "green",
-     "passed_bottom": true,
-     "plain_text": "价格站上 20 日线且均线走平/向上，右侧承接结构初步成立。",
+     "light": "yellow",
+     "passed_bottom": false,
+     "plain_text": "价格刚反抽至 20 日线上方，但 20 日线仍在下行，防反抽回落。",
      "bottom_rule": "收盘站上 20 日线且 20 日线走平/拐头向上",
      "top_rule": "跌破 20 日线且反弹无力",
      "is_proxy": false
@@ -952,7 +952,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-12-05",
    "2023-12-06",
    "2023-12-07",
    "2023-12-08",
@@ -1707,10 +1706,10 @@
    "2026-12-04",
    "2026-12-07",
    "2026-12-08",
-   "2026-12-09"
+   "2026-12-09",
+   "2026-12-10"
   ],
   "open": [
-   72.768,
    74.58,
    73.313,
    72.778,
@@ -2465,10 +2464,10 @@
    719.5,
    682.12,
    682.3,
-   664.64
+   664.64,
+   725.61
   ],
   "high": [
-   73.263,
    74.679,
    73.491,
    74.63,
@@ -3223,10 +3222,10 @@
    743.43,
    682.12,
    688.56,
-   739.76
+   739.76,
+   776.73
   ],
   "low": [
-   72.342,
    72.233,
    72.292,
    72.728,
@@ -3981,10 +3980,10 @@
    705.61,
    653.88,
    658.35,
-   664.01
+   664.01,
+   705.0
   ],
   "close": [
-   72.986,
    72.431,
    72.946,
    74.244,
@@ -4739,10 +4738,10 @@
    727.08,
    678.12,
    665.15,
-   739.08
+   739.08,
+   709.77
   ],
   "volume": [
-   8800259,
    8883783,
    10640924,
    12006757,
@@ -5497,7 +5496,8 @@
    36435986,
    31041090,
    25349153,
-   50329144
+   50329144,
+   46845292
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5551,7 +5551,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": false,
-  "n_bars": 3949,
+  "n_bars": 3950,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5581,9 +5581,8 @@
  "dip": null,
  "dip_note": "美股暂无抄底事件库",
  "fit_code_version": "6a62ff06c205758ec1132c4c3e1356011b3addaef804c9f063c7662f30ab2c12",
- "fit_input_hash": "91656fe5b2ec15127766ff7a842a338b60aba84862248ef614d78dbb0e0f5a01",
+ "fit_input_hash": "e08b15ba96db737bc6fa23c518fa509e8d39aaac60c8e696f9e9beb1c8f985a8",
  "history_input_hashes": {
-  "2023-12-06": "c4d555b4fedd91123a76825fd0b5ca108a17c3ad2eff4d03d103742e281a0ede",
   "2023-12-07": "d666128dc5ec404dcd6bfb35f54157fe1e80342d0d53b13559d78c322e60d14d",
   "2023-12-08": "95e8fc92bd1339c2b27dc182f3c54908cb1708b4a54965290a67ec5046c72c6c",
   "2023-12-11": "eb0db06a7747ef8967a44dd51951c4c6b8d027b4d4db817d4549c6b226f5ca85",
@@ -6337,10 +6336,11 @@
   "2026-12-04": "7f7e576db3a7a94c8a06840fd78159e16b157867276e8e76e3985f5623c63f53",
   "2026-12-07": "fc3c2846ecf2059d981feb10380f01ebe783c2183c7830a39e5fe7fd596e9c08",
   "2026-12-08": "1cd09699b6827cd5802718cf20716a9912bf8fe1ad0f578d555471a6064bff67",
-  "2026-12-09": "91656fe5b2ec15127766ff7a842a338b60aba84862248ef614d78dbb0e0f5a01"
+  "2026-12-09": "91656fe5b2ec15127766ff7a842a338b60aba84862248ef614d78dbb0e0f5a01",
+  "2026-12-10": "e08b15ba96db737bc6fa23c518fa509e8d39aaac60c8e696f9e9beb1c8f985a8"
  },
  "code": "US_MU",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-10T22:57:40.212430+00:00"
+ "generated_at": "2026-12-11T11:59:06.973118+00:00"
 }
