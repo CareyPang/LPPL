@@ -270,6 +270,11 @@ td.r, th.r { text-align: right; }
 .digits-names summary { cursor: pointer; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .digits-names p { margin: 2px 0 0; max-width: 520px; white-space: normal; }
 .digits-concepts { margin-top: var(--s3); }
+.smallcap-table { min-width: 860px; }
+.smallcap-table td:nth-child(3) { color: var(--ink-2); font-size: 12px; }
+.smallcap-recent { margin-top: var(--s3); font-size: 12px; }
+.smallcap-recent summary { cursor: pointer; color: var(--ink-2); }
+.smallcap-recent th, .smallcap-recent td { white-space: nowrap; }
 .digits-rank { min-width: 620px; }
 .digits-rank td:last-child { white-space: normal; min-width: 200px; }
 .lhb-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -583,6 +588,12 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     </div>
     <div id="range-body"></div>
   </section>
+  <section class="sec wide" id="s-smallcap" aria-labelledby="h-smallcap">
+    <div class="sec-h">
+      <h2 id="h-smallcap">小盘股流动性对照</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-smallcap"></span>
+    </div>
+    <div id="smallcap-body"><p class="note">小盘股流动性数据加载中。</p></div>
+  </section>
   <section class="sec wide" id="s-fresh" aria-labelledby="h-fresh">
     <div class="sec-h"><h2 id="h-fresh">数据更新状态</h2><span class="src" id="src-fresh"></span></div>
     <div id="fresh-body"><p class="note">加载中…</p></div>
@@ -600,6 +611,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 <script src="app/market-summary.js"></script>
 <script src="app/breadth-state.js"></script>
 <script src="app/price-digits.js"></script>
+<script src="app/smallcap-liquidity.js"></script>
 <script>
 (function () {
   'use strict';
@@ -2348,6 +2360,11 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     PriceDigits.mount($('digits-body'), $('digits-tabs'), data, (code) => LPPL.stock.kline(code, 'd'));
   };
   LPPL.digits().then(renderDigits).catch(() => renderDigits(null));
+  const renderSmallcap = (data) => {
+    $('src-smallcap').textContent = data && data.asof ? `${data.source || '—'} · 截至 ${data.asof}` : '数据未加载';
+    $('smallcap-body').innerHTML = SmallcapLiquidity.html(data);
+  };
+  LPPL.smallcap().then(renderSmallcap).catch(() => renderSmallcap(null));
   LPPL.rangeStats().then((data) => { rangeData = data; renderRange(); }).catch(() => {
     $('src-range').textContent = '数据未加载';
     $('range-body').innerHTML = '<p class="fail">区间统计数据未加载。</p>';
@@ -2371,6 +2388,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     ['事件日历', () => LPPL.events()],
     ['异动提醒', () => LPPL.abnormal()],
     ['盘口数字', () => LPPL.digits()],
+    ['小盘股流动性', () => LPPL.smallcap()],
     ['区间统计', () => LPPL.rangeStats()],
     ['全球宏观', () => LPPL.macro()],
     ['宽基ETF', () => LPPL.ntEtf()],
