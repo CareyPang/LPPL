@@ -1,6 +1,6 @@
 # 预登记：短线情绪、连板高度、龙头 / 中军 / 跟风，次日买入之后 1–5 日的走势（short_term_sentiment_v1）
 
-状态：**已登记，未运行**。本文件和 `research/eval/short_term_sentiment.py` 在读入任何结果之前提交；检验只跑一次。
+状态：**已运行**（2026-12-11）。本文件和 `research/eval/short_term_sentiment.py` 在读入任何结果之前提交；运行后有一次只改实现的更正，见文末。
 
 ## 问题
 
