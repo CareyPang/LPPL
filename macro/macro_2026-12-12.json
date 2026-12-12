@@ -1,27 +1,27 @@
 {
   "asof": "2026-12-12",
-  "generated": "2026-12-11T22:31:19+00:00",
+  "generated": "2026-12-12T11:58:05+00:00",
   "evidence": "descriptive",
   "note": "只作市场背景，不进入 LPPLS 报警或任何模型。",
   "sources": {
     "treasury": {
       "provider": "home.treasury.gov",
       "asof": "2026-12-11",
-      "fetched_at": "2026-12-11T22:31:19+00:00",
+      "fetched_at": "2026-12-12T11:58:06+00:00",
       "ok": true,
       "stale": false
     },
     "nyfed": {
       "provider": "markets.newyorkfed.org",
       "asof": "2026-12-10",
-      "fetched_at": "2026-12-11T22:31:20+00:00",
+      "fetched_at": "2026-12-12T11:58:06+00:00",
       "ok": true,
       "stale": false
     },
     "fed_h10": {
       "provider": "www.federalreserve.gov",
       "asof": "2026-11-23",
-      "fetched_at": "2026-12-11T22:31:20+00:00",
+      "fetched_at": "2026-12-12T11:58:06+00:00",
       "ok": false,
       "stale": true,
       "error": "ValueError: Federal Reserve H.10 CSV contains none of the requested series"
@@ -29,7 +29,7 @@
     "cftc": {
       "provider": "publicreporting.cftc.gov",
       "asof": "2026-12-08",
-      "fetched_at": "2026-12-11T22:31:24+00:00",
+      "fetched_at": "2026-12-12T11:58:09+00:00",
       "ok": true,
       "stale": false
     }
@@ -12622,8 +12622,8 @@
     "note": "CFTC 统计每周二收盘持仓，通常周五美东 15:30 发布；非商业 = 大型投机者，商业 = 套保方。COT 指数 = 本周净持仓在近 N 周最低到最高之间的位置（0–100），只作描述，不作买卖信号。"
   },
   "turning": {
-    "asof": "2026-12-11",
-    "generated": "2026-12-11T22:31:26+00:00",
+    "asof": "2026-12-12",
+    "generated": "2026-12-12T11:58:12+00:00",
     "evidence": "descriptive",
     "tested": false,
     "note": "判断标准是固定的，但没有经过历史检验；只描述现状，不是买卖依据。",
@@ -12639,7 +12639,7 @@
         "metrics": [
           {
             "label": "美元指数",
-            "value": "105.49"
+            "value": "105.51"
           },
           {
             "label": "60 日均值",
@@ -12669,28 +12669,28 @@
         "key": "cny",
         "title": "人民币升值的同比动量放缓",
         "rule": "美元兑人民币的同比升值幅度连续三个月收窄，或已不再升值。",
-        "status": "partial",
-        "status_label": "部分符合",
-        "asof": "2026-12-11",
+        "status": "met",
+        "status_label": "符合",
+        "asof": "2026-12-12",
         "stale": false,
         "metrics": [
           {
             "label": "美元兑人民币",
-            "value": "6.6803"
+            "value": "6.6762"
           },
           {
             "label": "同比升值",
-            "value": "4.9%"
+            "value": "5.0%"
           },
           {
             "label": "1 / 2 / 3 个月前的同比升值",
-            "value": "6.1% / 6.0% / 6.0%"
+            "value": "5.8% / 5.9% / 5.9%"
           }
         ],
         "parts": [
           {
             "label": "同比升值幅度连续三个月收窄（或已不再升值）",
-            "ok": false
+            "ok": true
           },
           {
             "label": "同比升值幅度小于三个月前",
@@ -12777,13 +12777,21 @@
         ]
       }
     ],
-    "changes": [],
+    "changes": [
+      {
+        "key": "cny",
+        "title": "人民币升值的同比动量放缓",
+        "from": "部分符合",
+        "to": "符合",
+        "asof": "2026-12-12"
+      }
+    ],
     "errors": {}
   },
   "version": {
     "kind": "macro",
     "asof": "2026-12-12",
-    "file": "versions/macro/2026-12-12/20261211T223119Z_7d924d0e.json.gz",
-    "sha256": "7d924d0e9fad0c2b7d2c957660c76b0a19ca83f2a2c944c4c4977783de1dbdcf"
+    "file": "versions/macro/2026-12-12/20261212T115805Z_636d9af6.json.gz",
+    "sha256": "636d9af635295a410c0c854e2cdb208b9461fff8d9caacb872f6f653b4aa5522"
   }
 }
