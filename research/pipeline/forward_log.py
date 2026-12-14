@@ -1,7 +1,7 @@
 """前瞻日志（FBE 做法）：把日更契约 JSON 原样封存并记录 sha256，事后按同一判据复盘。
 
 seal  ：把 web/mock/data/<sym>_latest.json 复制到 forward_log/<asof>/<sym>.json，追加 forward_log/ledger.jsonl
-        {asof, symbol, sha256, sealed_at, data_version, model_version, price_input_hash, bars_hash}；
+        {asof, symbol, sha256, sealed_at, data_version, model_version, close_history_hash, bars_hash}；
         同一 (asof, symbol) 已封存则跳过（不覆盖）；早于 as-of 当日 15:30（Asia/Shanghai）的不封存。
 preclose：现在是交易日且未到 15:30 则 exit 3（拟合前调用：此时取到的当日日线不是收盘价）。
 annotate：给 sealed_at 早于 as-of 当日 15:30 的旧记录在 forward_log/annotations.jsonl 追加 PRE_CLOSE 标注；
@@ -72,16 +72,20 @@ def session_open_now(now: datetime | str | None = None) -> tuple[bool, str]:
 
 
 def price_hashes(rec: dict) -> dict[str, str | None]:
-    """price_input_hash = 日期 + 收盘（入模序列）；bars_hash = 日期 + OHLCV。旧档没有 price_history 时为 None。"""
+    """close_history_hash = 契约里 price_history 的日期 + 收盘；bars_hash = 同一段的日期 + OHLCV。旧档没有 price_history 时为 None。
+
+    注意：price_history 是导出时截取的最近约 756 根、保留三位小数的展示序列，不是拟合实际读入的全部价格
+    （daily 用到约 1500 根未取整的收盘）。两个哈希只能发现这段展示序列的差异，不能证明入模输入相同。
+    """
     ph = rec.get("price_history") or {}
     if not ph.get("dates") or not ph.get("close"):
-        return dict(price_input_hash=None, bars_hash=None)
+        return dict(close_history_hash=None, bars_hash=None)
 
     def digest(keys: tuple[str, ...]) -> str:
         body = json.dumps([ph.get(k) for k in keys], separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(body.encode()).hexdigest()
 
-    return dict(price_input_hash=digest(("dates", "close")),
+    return dict(close_history_hash=digest(("dates", "close")),
                 bars_hash=digest(("dates", "open", "high", "low", "close", "volume")))
 
 

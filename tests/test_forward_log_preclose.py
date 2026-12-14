@@ -69,7 +69,7 @@ def test_seal_skips_intraday_and_one_failed_symbol_does_not_block_others(box):
     rows = fl.seal(("sh000001", "sh000016"), now="2026-12-11T17:00:00+08:00")  # sh000016 没有文件
     assert [r["symbol"] for r in rows] == ["sh000001"]
     assert rows[0]["sealed_at"] == "2026-12-11T09:00:00+00:00"
-    assert len(rows[0]["price_input_hash"]) == 64 and len(rows[0]["bars_hash"]) == 64
+    assert len(rows[0]["close_history_hash"]) == 64 and len(rows[0]["bars_hash"]) == 64
 
 
 def test_same_day_rerun_keeps_first_seal(box):
@@ -84,9 +84,9 @@ def test_same_day_rerun_keeps_first_seal(box):
 
 def test_price_hash_changes_with_last_close_only_not_with_generation_time():
     a, b = _contract("2026-12-11", 3615.40), _contract("2026-12-11", 3629.10)
-    assert fl.price_hashes(a)["price_input_hash"] != fl.price_hashes(b)["price_input_hash"]
+    assert fl.price_hashes(a)["close_history_hash"] != fl.price_hashes(b)["close_history_hash"]
     assert fl.price_hashes(a) == fl.price_hashes({**a, "generated_at": "later", "top": {"x": 1}})
-    assert fl.price_hashes({"asof": "2026-12-11"}) == dict(price_input_hash=None, bars_hash=None)
+    assert fl.price_hashes({"asof": "2026-12-11"}) == dict(close_history_hash=None, bars_hash=None)
 
 
 def _ledger_row(root, asof, sym, sealed_at):
