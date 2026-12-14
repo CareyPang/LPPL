@@ -212,7 +212,12 @@
     var summary = !hot.length && !pending.length
       ? lead + all.length + ' 个指数两档都没有顶部聚类，模型目前没有指向未来的顶部时间区间。'
       : lead + '检查了 ' + all.length + ' 个指数，' + parts.join('；') + '。';
-    return { items: items, hot: hot, pending: pending, quiet: quiet, total: all.length, asof: mixed ? '' : asof, summary: summary };
+    /* 主尺度之外有窗口通过规则但没有成簇：单独一句，不计入“有顶部聚类” */
+    var loose = list.filter(function (r) { return Array.isArray(r.candidates) && r.candidates.length; }).map(function (r) {
+      return (r.name || r.sym) + '（' + r.candidates.map(function (c) { return (c.label || c.scale) + '尺度 ' + c.windows + ' 个窗口中 ' + c.qualified + ' 个'; }).join('、') + '）';
+    });
+    if (loose.length) summary += '主尺度之外，' + loose.join('、') + '有窗口通过规则但没有聚成区间：只是候选窗口，不是日期共识，也不是提醒。';
+    return { items: items, hot: hot, pending: pending, quiet: quiet, loose: loose, total: all.length, asof: mixed ? '' : asof, summary: summary };
   }
   /* 页顶结论与下表共用同一份当日结果 */
   function topAnswer(now) {
