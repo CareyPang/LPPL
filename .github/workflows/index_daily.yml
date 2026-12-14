@@ -85,7 +85,9 @@ jobs:
               except json.JSONDecodeError:
                   matches = False
                   break
-              if not isinstance(payload, dict) or payload.get("asof") != asof:
+              # 手动用别的优化器发布过的当日文件不算已完成：定时任务要用 g3 重算，前瞻封存只收 g3
+              optimizer = (payload.get("params") or {}).get("optimizer") if isinstance(payload, dict) else None
+              if not isinstance(payload, dict) or payload.get("asof") != asof or optimizer != "g3":
                   matches = False
                   break
           print(str(matches).lower())
@@ -223,3 +225,5 @@ jobs:
             fi
           fi
           gh workflow run pages.yml --ref main
+          # 封存刚发布的这份文件（同一 as-of 已封存则不做任何事）
+          gh workflow run forward_log_seal.yml --ref main

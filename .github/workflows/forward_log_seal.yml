@@ -1,11 +1,14 @@
 name: forward_log_seal
-# 前瞻日志每日封存：六指数独立矩阵并行拟合后，将最新契约 JSON 汇总封存，
-# 只把 forward_log/ 的新增提交到 main（追加式，不改已封存文件）。取数走 research.data.cache（腾讯/新浪，限速）。
-# 取数失败的交易日不补封（补了就不是 PIT）；缺日由 forward_log_check 周检报告。
+# 前瞻日志每日封存：不再另算一遍，直接封存 index_daily 发布到 stock-results 分支的那份契约 JSON
+# （index/<sym>_latest.json），网站显示的和封存的是同一个文件。账本记下来源提交和发布时间。
+# 只把 forward_log/ 的新增提交到 main（追加式，不改已封存文件）。
+# 六个指数没有全部发布到同一个 as-of、或文件是 15:30 前发布的，当次不封存；
+# 过了下一交易日 09:15 仍未封存的交易日不补封（补了就不是 PIT），缺日由 forward_log_check 周检报告。
 
 on:
   schedule:
-    - cron: "30 10 * * 1-5" # 18:30 Asia/Shanghai, weekdays（收盘后，market_daily 之后半小时）
+    - cron: "30 10 * * 1-5" # 18:30 Asia/Shanghai, weekdays（index_daily 15:45 那次发布之后）
+    - cron: "30 13 * * 1-5" # 21:30 Asia/Shanghai（index_daily 19:00 那次发布之后的兜底；已封存则什么都不做）
   repository_dispatch:
     types: [forward_log_seal]
   workflow_dispatch:
@@ -18,40 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  fit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90 # 单指数实测 21–43 分钟；矩阵并行并预留高峰余量
-    strategy:
-      fail-fast: false
-      matrix:
-        sym: [sh000001, sh000016, sh000300, sh000905, sz399001, sz399006]
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install project
-        run: python -m pip install -e .
-      - name: Refuse to fit before the close (intraday bar would be sealed as the day's close)
-        run: python -m research.pipeline.forward_log preclose
-      - name: Fit one index
-        shell: bash
-        run: SYMS=${{ matrix.sym }} SKIP_SEAL=1 bash scripts/daily_update.sh
-      - name: Upload seal input
-        uses: actions/upload-artifact@v4
-        with:
-          name: forward-log-fit-${{ matrix.sym }}
-          path: web/mock/data/${{ matrix.sym }}_latest.json
-          if-no-files-found: error
-          retention-days: 1
   seal:
-    needs: fit
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # 汇总封存、校验与提交
+    timeout-minutes: 30 # 取已发布文件、封存、校验与提交
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -63,24 +35,40 @@ jobs:
           python-version: "3.12"
       - name: Install project
         run: python -m pip install -e .
-      - name: Download fitted index JSONs
-        uses: actions/download-artifact@v4
-        with:
-          pattern: forward-log-fit-*
-          path: fit-out/
-          merge-multiple: true
-      - name: Validate and stage fitted index JSONs
+      - name: Fetch the published index JSONs from stock-results
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
+          git fetch --no-tags --depth=1 origin stock-results
+          commit="$(git rev-parse origin/stock-results)"
+          mkdir -p published
+          asofs=()
+          : > published_at.tsv
+          ready=true
           for sym in sh000001 sh000016 sh000300 sh000905 sz399001 sz399006; do
-            src="fit-out/${sym}_latest.json"
-            if [[ ! -f "$src" ]]; then
-              echo "::error::missing fit for $sym"
-              exit 1
+            if ! git show "origin/stock-results:index/${sym}_latest.json" > "published/${sym}_latest.json"; then
+              echo "::warning::$sym is not published on stock-results"
+              ready=false
+              continue
             fi
-            cp "$src" web/mock/data/
+            asofs+=("$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["asof"])' "published/${sym}_latest.json")")
+            # 每个文件记自己最后一次发布的提交时间（七个指数不一定在同一次提交里发布）
+            printf '%s\t%s\n' "$sym" "$(gh api "repos/${GITHUB_REPOSITORY}/commits?sha=${commit}&path=index/${sym}_latest.json&per_page=1" --jq '.[0].commit.committer.date')" >> published_at.tsv
           done
+          distinct="$(printf '%s\n' "${asofs[@]}" | sort -u | wc -l)"
+          if [[ "$ready" != true || "$distinct" != 1 ]]; then
+            echo "::warning::published index files are incomplete or on different as-of dates (${asofs[*]:-none}); nothing sealed this run"
+            ready=false
+          fi
+          python -c 'import json,sys; print(json.dumps(dict(l.split() for l in open(sys.argv[1]) if len(l.split()) == 2)))' published_at.tsv > published_at.json
+          {
+            printf 'ready=%s\n' "$ready"
+            printf 'commit=%s\n' "$commit"
+          } >> "$GITHUB_OUTPUT"
+          echo "stock-results=$commit asof=[${asofs[*]:-}] published_at=$(cat published_at.json) ready=$ready"
       - name: Configure Git identity
         run: |
           git config user.name "github-actions[bot]"
@@ -89,7 +77,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m research.pipeline.forward_log seal
+          if [[ "${{ steps.published.outputs.ready }}" == "true" ]]; then
+            python -m research.pipeline.forward_log seal --src published \
+              --artifact-commit "${{ steps.published.outputs.commit }}" \
+              --published-at published_at.json --optimizer g3
+          fi
           python -m research.pipeline.forward_log verify | tail -8
       - name: Guard — seal before next trading-day deadline (no backfill)
         shell: bash
@@ -125,7 +117,7 @@ jobs:
             exit 0
           fi
           git commit -m "forward_log: 封存 $(python -c 'import json,pathlib; r=[json.loads(x) for x in pathlib.Path("forward_log/ledger.jsonl").read_text().splitlines() if x.strip()]; print(r[-1]["asof"])')"
-          git checkout -- .   # 丢弃 daily_update 对 web/mock/data 等已跟踪文件的改动，只提交 forward_log/
+          git checkout -- .   # 只提交 forward_log/
           git pull --rebase origin main
           git push origin HEAD:main
       - name: Post-check (hash / stale)
@@ -133,6 +125,11 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          # 已封存的同一 as-of 必须和现在发布的文件逐字节相同（网站显示的就是封存的那份）
+          if [[ -d published ]] && ! python -m research.pipeline.forward_log published --src published; then
+            echo "::error::published index file differs from the sealed record for the same as-of"
+            exit 1
+          fi
           # `check` 子命令随 PR #54 引入；未合并时退回 `verify`（只核哈希）
           if python -c "from research.pipeline.forward_log import check" 2>/dev/null; then
             python -m research.pipeline.forward_log check --max-stale 5; rc=$?

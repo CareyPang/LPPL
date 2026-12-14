@@ -132,3 +132,65 @@ def test_repo_ledger_pre_close_rows_are_all_annotated():
     assert set(zip(pre["asof"], pre["symbol"], strict=True)) == set(zip(ann["asof"], ann["symbol"], strict=True))
     assert set(pre["asof"]) == {"2026-12-11"} and len(pre) == 6
     assert isinstance(fl.eod_only(led), pd.DataFrame) and len(fl.eod_only(led)) == len(led) - 6
+
+
+def test_seal_from_published_dir_records_provenance_and_refuses_intraday_publish(box, tmp_path):
+    _, root = box
+    pub = tmp_path / "published"
+    pub.mkdir()
+    rec = _contract("2026-12-11", 3629.10)
+    rec["inputs"] = dict(close_sha256="a" * 64, n_bars=1500, code="c0ffee")
+    rec["params"] = dict(optimizer=fl.OPTIMIZER_NAMES["g3"])
+    (pub / "sh000001_latest.json").write_text(json.dumps(rec))
+    kw = dict(src=pub, artifact_commit="abc123", optimizer="g3")
+
+    # 文件是 12:36 发布的：即使现在已过收盘也不封存
+    assert fl.seal(("sh000001",), now="2026-12-11T18:30:00+08:00", published_at="2026-12-11T04:36:00Z", **kw) == []
+
+    rows = fl.seal(("sh000001",), now="2026-12-11T18:30:00+08:00", published_at="2026-12-11T07:50:00Z", **kw)
+    assert len(rows) == 1
+    row = rows[0]
+    assert (row["input_close_sha256"], row["input_n_bars"], row["code_version"]) == ("a" * 64, 1500, "c0ffee")
+    assert (row["artifact_commit"], row["published_at"]) == ("abc123", "2026-12-11T07:50:00+00:00")
+    assert (root / "2026-12-11" / "sh000001.json").read_bytes() == (pub / "sh000001_latest.json").read_bytes()
+
+    # 每个指数用自己的发布时间；没有发布时间的不封存
+    (pub / "sh000016_latest.json").write_text(json.dumps(rec))
+    (pub / "sh000300_latest.json").write_text(json.dumps(rec))
+    late = fl.seal(("sh000016", "sh000300"), now="2026-12-11T20:00:00+08:00",
+                   published_at={"sh000016": "2026-12-11T11:05:00Z"}, **kw)
+    assert [(r["symbol"], r["published_at"]) for r in late] == [("sh000016", "2026-12-11T11:05:00+00:00")]
+    (pub / "sh000016_latest.json").unlink()
+    (root / "2026-12-11" / "sh000016.json").unlink()
+
+    same = fl.published_matches(pub, ("sh000001", "sh000016"))
+    assert same.loc[same.symbol == "sh000001", "same"].item() is True
+    assert same.loc[same.symbol == "sh000016", "sealed"].item() is False
+
+    rec["price_history"]["close"][-1] = 3630.0  # 发布的文件后来被重算
+    (pub / "sh000001_latest.json").write_text(json.dumps(rec))
+    assert fl.published_matches(pub, ("sh000001",))["same"].item() is False
+
+
+def test_seal_skips_a_file_fitted_with_another_optimizer(box, tmp_path):
+    rec = _contract("2026-12-11", 3629.10)
+    rec["params"] = dict(optimizer=fl.OPTIMIZER_NAMES["de_trf"])
+    (tmp_path / "sh000001_latest.json").write_text(json.dumps(rec))
+    assert fl.seal(("sh000001",), now="2026-12-11T18:30:00+08:00", src=tmp_path, optimizer="g3") == []
+
+
+def test_fit_inputs_fingerprint_sees_any_price_or_date_change():
+    import numpy as np
+    import pandas as pd
+
+    from research.pipeline.daily import fit_inputs
+
+    days = pd.bdate_range("2020-01-01", periods=1500)
+    logp = pd.Series(np.log(np.linspace(3000, 3600, 1500)), index=days)
+    base = fit_inputs(logp)
+    assert base["n_bars"] == 1500 and base["last_date"] == str(days[-1].date())
+    assert fit_inputs(logp.copy())["close_sha256"] == base["close_sha256"]
+    early = logp.copy()
+    early.iloc[3] += 1e-9  # 展示序列（最近约 756 根、三位小数）看不到的改动
+    assert fit_inputs(early)["close_sha256"] != base["close_sha256"]
+    assert fit_inputs(logp.iloc[1:])["close_sha256"] != base["close_sha256"]

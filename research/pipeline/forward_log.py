@@ -1,8 +1,12 @@
 """前瞻日志（FBE 做法）：把日更契约 JSON 原样封存并记录 sha256，事后按同一判据复盘。
 
 seal  ：把 web/mock/data/<sym>_latest.json 复制到 forward_log/<asof>/<sym>.json，追加 forward_log/ledger.jsonl
-        {asof, symbol, sha256, sealed_at, data_version, model_version, close_history_hash, bars_hash}；
+        {asof, symbol, sha256, sealed_at, data_version, model_version, close_history_hash, bars_hash,
+         input_close_sha256, input_n_bars, code_version, artifact_commit, published_at}；
         同一 (asof, symbol) 已封存则跳过（不覆盖）；早于 as-of 当日 15:30（Asia/Shanghai）的不封存。
+        --src DIR 指定来源目录；--artifact-commit / --published-at 记下这份文件在 stock-results 上的提交和提交时间
+        （forward_log_seal 用它直接封存 index_daily 已发布的那份文件，不再另算一遍）。提交时间早于 15:30 的不封存。
+published：核对某目录下的 <sym>_latest.json 与已封存的同一 as-of 记录是否逐字节相同，不同则 exit 1。
 preclose：现在是交易日且未到 15:30 则 exit 3（拟合前调用：此时取到的当日日线不是收盘价）。
 annotate：给 sealed_at 早于 as-of 当日 15:30 的旧记录在 forward_log/annotations.jsonl 追加 PRE_CLOSE 标注；
         原档与 ledger 不改。review / precision 不读带标注的记录。
@@ -26,6 +30,7 @@ import numpy as np
 import pandas as pd
 
 from ..data.trading_calendar import cn_sessions, future_trading_days
+from ..features.lppls_scan import OPTIMIZER_NAMES
 
 UTC = timezone.utc  # noqa: UP017 — 运行环境 Python 3.10
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -180,20 +185,37 @@ def eod_only(led: pd.DataFrame) -> pd.DataFrame:
     return led[np.array(keep, dtype=bool)]
 
 
-def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None) -> list[dict]:
+def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None, src: Path | None = None,
+         artifact_commit: str | None = None, published_at: datetime | str | dict | None = None,
+         optimizer: str | None = None) -> list[dict]:
+    """src 默认为 SRC。给了 published_at（这份文件发布到 stock-results 的提交时间；可以是 {symbol: 时间}，
+    各文件不在同一次提交里发布时每个指数记自己的时间，字典里没有的指数不封存）时，
+    早于 as-of 当日 15:30 发布的文件不封存：它是盘中算的。
+    给了 optimizer 时只封存用这个优化器算的文件（手动用别的优化器发布的结果不进前瞻记录）。"""
     led = _ledger()
     current = _shanghai(now)
+    per_symbol = published_at if isinstance(published_at, dict) else None
+    src = SRC if src is None else Path(src)
     done = set(zip(led["asof"], led["symbol"], strict=True)) if len(led) else set()
     out = []
     for s in syms:
-        p = SRC / f"{s}_latest.json"
+        p = src / f"{s}_latest.json"
         if not p.exists():
             continue
         rec = json.loads(p.read_text())
         asof = rec["asof"]
         if (asof, s) in done:
             continue
-        if current < seal_open(asof):
+        if per_symbol is not None and not per_symbol.get(s):
+            print(f"skip {s}@{asof}: no publish time")
+            continue
+        when = per_symbol[s] if per_symbol is not None else published_at
+        published = _shanghai(when) if when is not None else None
+        used = (rec.get("params") or {}).get("optimizer")
+        if optimizer is not None and used != OPTIMIZER_NAMES[optimizer]:
+            print(f"skip {s}@{asof}: optimizer {used!r} is not {OPTIMIZER_NAMES[optimizer]!r}")
+            continue
+        if min(current, published or current) < seal_open(asof):
             print(f"skip {s}@{asof}: before close-ready {seal_open(asof).isoformat(timespec='minutes')}")
             continue
         dst = ROOT / asof / f"{s}.json"
@@ -202,11 +224,37 @@ def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None) -> lis
         row = dict(asof=asof, symbol=s, sha256=hashlib.sha256(dst.read_bytes()).hexdigest(),
                    sealed_at=current.astimezone(UTC).isoformat(timespec="seconds"),
                    data_version=rec.get("data_version"), model_version=rec.get("model_version"), path=str(dst),
-                   **price_hashes(rec))
+                   **price_hashes(rec), **_provenance(rec, artifact_commit, published))
         with LEDGER.open("a") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         out.append(row)
     return out
+
+
+def _provenance(rec: dict, artifact_commit: str | None, published: datetime | None) -> dict:
+    """入模价格指纹与来源。旧档没有 inputs 时相应字段为 None，不补算。"""
+    inputs = rec.get("inputs") or {}
+    return dict(input_close_sha256=inputs.get("close_sha256"), input_n_bars=inputs.get("n_bars"),
+                code_version=inputs.get("code"), artifact_commit=artifact_commit,
+                published_at=published.astimezone(UTC).isoformat(timespec="seconds") if published else None)
+
+
+def published_matches(src: Path, syms: tuple[str, ...] = SYMS) -> pd.DataFrame:
+    """src 下每个 <sym>_latest.json 对照已封存的同一 (asof, symbol)：
+    same = 逐字节相同；sealed = False 表示这个 as-of 没有封存（不算不一致）。"""
+    led = _ledger()
+    sha = {(a, s): h for a, s, h in zip(led["asof"], led["symbol"], led["sha256"], strict=True)} if len(led) else {}
+    rows = []
+    for s in syms:
+        p = Path(src) / f"{s}_latest.json"
+        if not p.exists():
+            rows.append(dict(symbol=s, asof=None, sealed=False, same=None))
+            continue
+        asof = json.loads(p.read_text())["asof"]
+        want = sha.get((asof, s))
+        rows.append(dict(symbol=s, asof=asof, sealed=want is not None,
+                         same=None if want is None else hashlib.sha256(p.read_bytes()).hexdigest() == want))
+    return pd.DataFrame(rows)
 
 
 def verify() -> pd.DataFrame:
@@ -397,16 +445,29 @@ def precision(since: str = "2026-01-01", refresh: bool = False) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["seal", "verify", "review", "review-v1", "check", "precision", "guard", "preclose", "annotate"])
+    ap.add_argument("cmd", choices=["seal", "verify", "review", "review-v1", "check", "precision", "guard", "preclose", "annotate", "published"])
     ap.add_argument("--since", default="2026-01-01")
     ap.add_argument("--max-stale", type=int, default=5, help="最近一次封存距今工作日数上限，超过即判停更（exit 2）")
     ap.add_argument("--refresh", action="store_true", help="precision：本地无价格缓存时联网取数（CI 全新 runner 需要；默认只读缓存）")
     ap.add_argument("--asof", action="append", default=[])
     ap.add_argument("--now")
+    ap.add_argument("--src", type=Path, help="seal / published：来源目录（默认 web/mock/data）")
+    ap.add_argument("--artifact-commit", help="seal：来源文件在 stock-results 上的提交")
+    ap.add_argument("--published-at", help="seal：发布时间（ISO 8601），或 {symbol: 时间} 的 JSON 文件路径")
+    ap.add_argument("--optimizer", choices=sorted(OPTIMIZER_NAMES), help="seal：只封存用这个优化器算的文件")
     a = ap.parse_args()
     if a.cmd == "seal":
-        rows = seal()
+        when = a.published_at
+        if when and Path(when).is_file():
+            when = json.loads(Path(when).read_text())
+        rows = seal(now=a.now, src=a.src, artifact_commit=a.artifact_commit, published_at=when,
+                    optimizer=a.optimizer)
         print(f"sealed {len(rows)}: " + ", ".join(f"{r['symbol']}@{r['asof']}" for r in rows))
+    elif a.cmd == "published":
+        m = published_matches(a.src or SRC)
+        print(m.to_string(index=False))
+        if (m["same"] == False).any():  # noqa: E712 — same 为 None 表示未封存
+            raise SystemExit(1)
     elif a.cmd == "preclose":
         is_open, message = session_open_now(a.now)
         print(message)
