@@ -340,7 +340,7 @@
       row.innerHTML = navHtml(ctx.list, i) + '<div data-digits-chart-box><p class="note">日线加载中。</p></div>';
       ctx.place(row);
       row.querySelectorAll('[data-digits-step]').forEach(function (b) {
-        b.addEventListener('click', function () { move(Number(b.dataset.digitsStep)); });
+        b.addEventListener('click', function () { move(Number(b.dataset.digitsStep), true); });
       });
       row.querySelector('[data-digits-close]').addEventListener('click', closeChart);
       row.scrollIntoView({ block: 'nearest' });
@@ -357,9 +357,11 @@
         if (row.isConnected) out.innerHTML = '<p class="note">日线没有取到，稍后再点一次。</p>';
       });
     }
-    function move(d) {
-      if (!nav) return;
+    function move(d, refocus) {
+      if (!nav || nav.ctx.list.length < 2) return;
       showAt(nav.ctx, step(nav.i, nav.ctx.list.length, d));
+      var b = refocus && body.querySelector('.digits-detail [data-digits-step="' + d + '"]');
+      if (b) b.focus();
     }
     function tableCtx() {
       var wrap = body.querySelector('[data-digits-table] .table-scroll');
@@ -406,7 +408,7 @@
       });
     }
     document.addEventListener('keydown', function (ev) {
-      if (!nav || !body.isConnected || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (!nav || !body.isConnected || !body.getClientRects().length || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       var t = ev.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); move(ev.key === 'ArrowLeft' ? -1 : 1); }
