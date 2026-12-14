@@ -411,7 +411,7 @@
       if (!nav || !body.isConnected || !body.getClientRects().length || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       var t = ev.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); move(ev.key === 'ArrowLeft' ? -1 : 1); }
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { if (nav.ctx.list.length < 2) return; ev.preventDefault(); move(ev.key === 'ArrowLeft' ? -1 : 1); }
       else if (ev.key === 'Escape') closeChart();
     });
     function drawTable() {
