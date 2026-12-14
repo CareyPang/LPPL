@@ -1,7 +1,11 @@
 """前瞻日志（FBE 做法）：把日更契约 JSON 原样封存并记录 sha256，事后按同一判据复盘。
 
 seal  ：把 web/mock/data/<sym>_latest.json 复制到 forward_log/<asof>/<sym>.json，追加 forward_log/ledger.jsonl
-        {asof, symbol, sha256, sealed_at, data_version, model_version}；同一 (asof, symbol) 已封存则跳过（不覆盖）。
+        {asof, symbol, sha256, sealed_at, data_version, model_version, price_input_hash, bars_hash}；
+        同一 (asof, symbol) 已封存则跳过（不覆盖）；早于 as-of 当日 15:30（Asia/Shanghai）的不封存。
+preclose：现在是交易日且未到 15:30 则 exit 3（拟合前调用：此时取到的当日日线不是收盘价）。
+annotate：给 sealed_at 早于 as-of 当日 15:30 的旧记录在 forward_log/annotations.jsonl 追加 PRE_CLOSE 标注；
+        原档与 ledger 不改。review / precision 不读带标注的记录。
 review：读取 ledger 中 since 之后的记录，取 top.indicators[scale].confidence[set]（6–12m / 12–24m × box/standard/end），
         报警 = 置信度 ≥ 0.05；用最新行情重算 ε-回撤顶标签（research.labels.run_top.build），按 H=120 算 A1/A2 与循环平移对照
         （与开发/校准/测试段同一函数）。顶标签需要事件后 ≥80 日成熟，所以复盘只覆盖 asof ≤ 最新日 − 120 交易日的记录。
@@ -28,6 +32,8 @@ SHANGHAI = ZoneInfo("Asia/Shanghai")
 
 ROOT = Path("forward_log")
 LEDGER = ROOT / "ledger.jsonl"
+CLOSE_READY = time(15, 30)  # 15:00 收盘 + 30 分钟，等数据源写完当日日线
+PRE_CLOSE = "PRE_CLOSE"
 SRC = Path("web/mock/data")
 SYMS = ("sh000001", "sh000016", "sh000300", "sh000905", "sz399001", "sz399006")
 Q, H = 0.05, 120
@@ -39,6 +45,44 @@ def seal_deadline(asof: date | str) -> datetime:
     asof_date = date.fromisoformat(asof) if isinstance(asof, str) else asof
     next_trading_day = future_trading_days(pd.Timestamp(asof_date), 1)[0].date()
     return datetime.combine(next_trading_day, time(9, 15), tzinfo=SHANGHAI)
+
+
+def seal_open(asof: date | str) -> datetime:
+    """as-of 当日日线可视为收盘数据的最早时刻。"""
+    asof_date = date.fromisoformat(asof) if isinstance(asof, str) else asof
+    return datetime.combine(asof_date, CLOSE_READY, tzinfo=SHANGHAI)
+
+
+def _shanghai(now: datetime | str | None) -> datetime:
+    if isinstance(now, str):
+        now = datetime.fromisoformat(now)
+    current = now or datetime.now(SHANGHAI)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=SHANGHAI)
+    return current.astimezone(SHANGHAI)
+
+
+def session_open_now(now: datetime | str | None = None) -> tuple[bool, str]:
+    """True = 今天是交易日且还没到 15:30：此时取数会把盘中价当成当日收盘。"""
+    current = _shanghai(now)
+    day = pd.Timestamp(current.date())
+    if len(cn_sessions(day, day)) and current < seal_open(current.date()):
+        return True, f"{current.isoformat(timespec='minutes')} is before close-ready {CLOSE_READY.isoformat(timespec='minutes')} on a trading day"
+    return False, f"{current.isoformat(timespec='minutes')}: no session in progress"
+
+
+def price_hashes(rec: dict) -> dict[str, str | None]:
+    """price_input_hash = 日期 + 收盘（入模序列）；bars_hash = 日期 + OHLCV。旧档没有 price_history 时为 None。"""
+    ph = rec.get("price_history") or {}
+    if not ph.get("dates") or not ph.get("close"):
+        return dict(price_input_hash=None, bars_hash=None)
+
+    def digest(keys: tuple[str, ...]) -> str:
+        body = json.dumps([ph.get(k) for k in keys], separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(body.encode()).hexdigest()
+
+    return dict(price_input_hash=digest(("dates", "close")),
+                bars_hash=digest(("dates", "open", "high", "low", "close", "volume")))
 
 
 def _trading_days_after(start: date, end: date) -> list[str]:
@@ -61,14 +105,11 @@ def guard(asofs: Sequence[date | str], now: datetime | str | None = None) -> tup
         return False, f"expected exactly one distinct new as-of, got {len(distinct_asofs)}"
 
     asof = next(iter(distinct_asofs))
-    if isinstance(now, str):
-        now = datetime.fromisoformat(now)
-    current = now or datetime.now(SHANGHAI)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=SHANGHAI)
-    current = current.astimezone(SHANGHAI)
+    current = _shanghai(now)
     if asof > current.date():
         return False, f"as-of {asof} is after today {current.date()} Asia/Shanghai"
+    if current < seal_open(asof):
+        return False, f"sealed before close-ready {seal_open(asof).isoformat(timespec='minutes')} (intraday bar)"
 
     deadline = seal_deadline(asof)
     if current >= deadline:
@@ -82,8 +123,62 @@ def _ledger() -> pd.DataFrame:
     return pd.DataFrame([json.loads(x) for x in LEDGER.read_text().splitlines() if x.strip()])
 
 
-def seal(syms: tuple[str, ...] = SYMS) -> list[dict]:
+def _annotations_path() -> Path:
+    return ROOT / "annotations.jsonl"
+
+
+def _sealed_early(asof: str, sealed_at: object) -> bool:
+    try:
+        return _shanghai(str(sealed_at)) < seal_open(asof)
+    except ValueError:  # 无法解析的时间不判为盘中
+        return False
+
+
+def annotations() -> pd.DataFrame:
+    if not _annotations_path().exists():
+        return pd.DataFrame(columns=["asof", "symbol", "sha256", "flag", "reason", "annotated_at"])
+    return pd.DataFrame([json.loads(x) for x in _annotations_path().read_text(encoding="utf-8").splitlines() if x.strip()])
+
+
+def _pre_close_rows(led: pd.DataFrame) -> pd.DataFrame:
+    if not len(led):
+        return led
+    early = [_sealed_early(a, t) for a, t in zip(led["asof"], led["sealed_at"], strict=True)]
+    return led[np.array(early, dtype=bool)]
+
+
+def annotate_pre_close() -> list[dict]:
+    """给早于收盘的旧记录追加标注（幂等）。原档字节、ledger 行和 sha256 都不动。"""
+    ann = annotations()
+    done = set(zip(ann["asof"], ann["symbol"], ann["flag"], strict=True)) if len(ann) else set()
+    out = []
+    for r in _pre_close_rows(_ledger()).itertuples():
+        if (r.asof, r.symbol, PRE_CLOSE) in done:
+            continue
+        local = _shanghai(r.sealed_at).isoformat(timespec="seconds")
+        out.append(dict(asof=r.asof, symbol=r.symbol, sha256=r.sha256, flag=PRE_CLOSE,
+                        reason=f"sealed_at {local} 早于当日 {CLOSE_READY.isoformat(timespec='minutes')}，末条日线是盘中价",
+                        annotated_at=datetime.now(UTC).isoformat(timespec="seconds")))
+    if out:
+        with _annotations_path().open("a", encoding="utf-8") as f:
+            for row in out:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return out
+
+
+def eod_only(led: pd.DataFrame) -> pd.DataFrame:
+    """去掉带 PRE_CLOSE 标注的记录（日终实绩只算收盘后封存的）。"""
+    ann = annotations()
+    if not len(led) or not len(ann):
+        return led
+    bad = set(zip(ann.loc[ann["flag"] == PRE_CLOSE, "asof"], ann.loc[ann["flag"] == PRE_CLOSE, "symbol"], strict=True))
+    keep = [(a, s) not in bad for a, s in zip(led["asof"], led["symbol"], strict=True)]
+    return led[np.array(keep, dtype=bool)]
+
+
+def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None) -> list[dict]:
     led = _ledger()
+    current = _shanghai(now)
     done = set(zip(led["asof"], led["symbol"], strict=True)) if len(led) else set()
     out = []
     for s in syms:
@@ -94,12 +189,16 @@ def seal(syms: tuple[str, ...] = SYMS) -> list[dict]:
         asof = rec["asof"]
         if (asof, s) in done:
             continue
+        if current < seal_open(asof):
+            print(f"skip {s}@{asof}: before close-ready {seal_open(asof).isoformat(timespec='minutes')}")
+            continue
         dst = ROOT / asof / f"{s}.json"
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(p, dst)
         row = dict(asof=asof, symbol=s, sha256=hashlib.sha256(dst.read_bytes()).hexdigest(),
-                   sealed_at=datetime.now(UTC).isoformat(timespec="seconds"),
-                   data_version=rec.get("data_version"), model_version=rec.get("model_version"), path=str(dst))
+                   sealed_at=current.astimezone(UTC).isoformat(timespec="seconds"),
+                   data_version=rec.get("data_version"), model_version=rec.get("model_version"), path=str(dst),
+                   **price_hashes(rec))
         with LEDGER.open("a") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         out.append(row)
@@ -151,7 +250,16 @@ def check(max_stale_bdays: int = 5) -> dict:
         .reset_index()
         .to_dict("records")
     )
-    out["ok"] = not out["bad_hash"] and not out["duplicates"] and not drift
+    syms_seen = sorted(set(led["symbol"]))
+    have = set(zip(led["asof"], led["symbol"], strict=True))
+    first = led.groupby("symbol")["asof"].min().to_dict()
+    out["missing_pairs"] = [dict(asof=a, symbol=s) for a in asofs for s in syms_seen if a >= first[s] and (a, s) not in have]
+    pre = _pre_close_rows(led)
+    ann = annotations()
+    flagged = set(zip(ann.loc[ann["flag"] == PRE_CLOSE, "asof"], ann.loc[ann["flag"] == PRE_CLOSE, "symbol"], strict=True)) if len(ann) else set()
+    out["pre_close"] = pre[["asof", "symbol"]].to_dict("records") if len(pre) else []
+    out["pre_close_unannotated"] = [r for r in out["pre_close"] if (r["asof"], r["symbol"]) not in flagged]
+    out["ok"] = not out["bad_hash"] and not out["duplicates"] and not drift and not out["pre_close_unannotated"]
     return out
 
 
@@ -162,7 +270,7 @@ def review(since: str = "2026-01-01") -> pd.DataFrame:
     from ..labels.run_top import build
 
     led = verify()
-    led = led[(led["asof"] >= since) & led["ok"]]
+    led = eod_only(led[(led["asof"] >= since) & led["ok"]])
     rows = []
     for s, g in led.groupby("symbol"):
         ohlc = cache.load(s, auto_refresh=False)
@@ -222,7 +330,7 @@ def precision(since: str = "2026-01-01", refresh: bool = False) -> pd.DataFrame:
     from ..labels.run_top import build
 
     led = verify()
-    led = led[(led["asof"] >= since) & led["ok"]]
+    led = eod_only(led[(led["asof"] >= since) & led["ok"]])
     rows = []
     for s, g in led.groupby("symbol"):
         ohlc = cache.load(s, auto_refresh=refresh)
@@ -249,7 +357,7 @@ def precision(since: str = "2026-01-01", refresh: bool = False) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["seal", "verify", "review", "check", "precision", "guard"])
+    ap.add_argument("cmd", choices=["seal", "verify", "review", "check", "precision", "guard", "preclose", "annotate"])
     ap.add_argument("--since", default="2026-01-01")
     ap.add_argument("--max-stale", type=int, default=5, help="最近一次封存距今工作日数上限，超过即判停更（exit 2）")
     ap.add_argument("--refresh", action="store_true", help="precision：本地无价格缓存时联网取数（CI 全新 runner 需要；默认只读缓存）")
@@ -259,6 +367,14 @@ def main() -> None:
     if a.cmd == "seal":
         rows = seal()
         print(f"sealed {len(rows)}: " + ", ".join(f"{r['symbol']}@{r['asof']}" for r in rows))
+    elif a.cmd == "preclose":
+        is_open, message = session_open_now(a.now)
+        print(message)
+        if is_open:
+            raise SystemExit(3)
+    elif a.cmd == "annotate":
+        rows = annotate_pre_close()
+        print(f"annotated {len(rows)}: " + ", ".join(f"{r['symbol']}@{r['asof']}" for r in rows))
     elif a.cmd == "guard":
         valid, message = guard(a.asof, a.now)
         print(message)

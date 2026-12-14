@@ -75,3 +75,11 @@ def test_no_backfill_flags():
     assert 'guard --asof "$new_asofs"' in TXT
     assert "forward_log seal --asof" not in TXT, "seal 仍从最新契约读取 as-of"
     assert "--frozen" not in TXT
+
+
+def test_fit_refuses_to_run_before_the_close():
+    steps = yaml.safe_load(TXT)["jobs"]["fit"]["steps"]
+    runs = [step.get("run", "") for step in steps]
+    gate = next(i for i, r in enumerate(runs) if "forward_log preclose" in r)
+    fit = next(i for i, r in enumerate(runs) if "daily_update.sh" in r)
+    assert gate < fit, "取数拟合之前先确认已过收盘"
