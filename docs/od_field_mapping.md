@@ -1,5 +1,7 @@
 # Open Design 前端 ↔ LPPL 后端字段映射（v1，基于 frontend-for-LPPL.zip）
 
+> 这份文档记录旧原型导入时的取舍。表内删除项针对该原型的实现和示意数据。新功能与共享适配层的开发遵循[前端数据契约](frontend_contract.md)及[协作规则](../frontend/AGENTS.md)。
+
 ## 0. 总结论
 
 导出包不是"套在我们后端上的界面"，而是一套**自带的第二模型**：`engine.js` + `critical.js` + `fco-core.js`（自己的 38 窗口 LPPLS、比原文放宽的过滤、t_c 聚类、阶段机、底部 6 项、交易模拟），外加用这套模型预算的快照 `fco-snapshot.js`、`tape-snapshot.js`、`data-snapshot.js`（东方财富 2026-10-23）。`docs/api-contract.md` 描述的是 `CP.run` 的输出，不是我们的契约。
@@ -7,7 +9,7 @@
 所以大部分字段不是"改名"问题，而是**换数据源 + 删掉后端没有证据的卡**。
 （实测：代码里没有 `tcOffset`、`bubbleScore`、`bubbleProgress` 字样；`fco-core.js` 定义了 `tcDensity` 但页面未调用。违规点见 §3。）
 
-标记：**✅ 有对应**（适配层改名）· **🟡 部分对应**（含义不同，按我们的口径显示）· **🔵 后端待补**（纯数据，不新增模型，我来补）· **❌ 删除**（后端没有、按规则不能显示）
+标记：**✅ 有对应**（适配层改名）· **🟡 部分对应**（含义不同，按我们的口径显示）· **🔵 后端待补**（旧版待补数据）· **❌ 删除**（后端没有、按规则不能显示）
 
 ## 1. 字段映射（index.html / tv.html / mobile.html / ui.js 实际读取的字段）
 
@@ -65,7 +67,7 @@
 | 负泡沫 `bot` 置信度 | `top.negative_bubble.signal_status`（只回放契约有数值） | 🟡 |
 | 三大指数 | 我们 6 个 A 股指数 | ✅ |
 
-## 3. 必须删的文件和代码
+## 3. 旧原型导入时移除的内容
 
 - `app/engine.js`、`app/critical.js`、`app/fco-core.js`：前端模型，全部移除（含 `api.js` 的 `fallback` 回退到 `CP.run`）。
 - `app/fco-snapshot.js`、`app/tape-snapshot.js`、`app/data-snapshot.js`：第二模型的输出与另一份行情，移除。
@@ -75,8 +77,7 @@
 
 ## 4. 接入方式
 
-1. 我在 `frontend/app/lppl-data.js` 写适配层（Devin 维护，Open Design 不改），提供：
-   `loadSymbol(sym)`、`loadReplay(sym, date)`、`loadCatalog()`、`loadHistory(sym)`；返回我们 JSON 原样 + 少量派生（`latest`、`dates`），不计算任何模型值。
-2. `api.js` 静态模式只调用这个适配层；失败显示"数据未加载"。
-3. Open Design 按 §1 的 ✅/🟡 重做卡片，❌ 的卡删掉或换成"无证据"状态卡；显示规则见 `docs/frontend_contract.md` §3。
-4. 我同时补 🔵 两项：`price_history` 加 OHLCV、`<sym>_history.json` 历史时间轴。
+1. 使用共享适配层 [window.LPPL](../frontend/app/lppl-data.js)。现有入口包括 `LPPL.load`、`LPPL.replay`、`LPPL.catalog` 和 `LPPL.history`。
+2. 原型导入时移除本地模型回退。缺数据时显示相应状态并保留可用内容。
+3. 旧字段映射见上表。新增研究字段按[前端数据契约](frontend_contract.md)登记和展示。
+4. 日线与历史记录分别核对 `price_history` 和 `<sym>_history.json`，按实际覆盖范围提供回放。
