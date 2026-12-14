@@ -662,3 +662,28 @@ test('without candidates the no-fit wording is unchanged, and a clustered scale 
   assert.equal(top.status, 'other_scale');
   assert.deepEqual(top.candidates, []);
 });
+
+test('candidate rules: selected scale keeps its candidate, no_cluster counts, a hidden published cluster does not', () => {
+  const cand = { signal_status: 'signal', rule: 'box', n_windows: 7, n_qualified_box: 1, display_only: false };
+  const own = setup();
+  own.data.raw.top.indicators['1-3m'] = { ...cand };
+  own.data.raw.top.lppls_confidence.scale_evidence['1-3m'] = 'failed';  // 数值证据的尺度走原有的 structure 文案
+  own.context.scale = '1-3m';
+  const mine = Decision.build(own).top;
+  assert.equal(mine.status, 'none');
+  assert.equal(mine.label, '本尺度有候选窗口，未形成顶部区间');
+  assert.match(mine.detail, /1–3个月尺度 7 个窗口中 1 个通过规则/);
+  assert.deepEqual(mine.candidates, []);
+
+  const intl = setup();
+  intl.data.raw.top.indicators['1-3m'] = { ...cand, signal_status: 'no_cluster' };
+  assert.deepEqual(Decision.build(intl).top.candidates.map((s) => s.scale), ['1-3m']);
+
+  const hidden = setup();
+  hidden.data.raw.top.indicators['1-3m'] = { ...cand, n_qualified_box: 5 };
+  hidden.data.raw.top.scale_clusters['1-3m'] = [{ q20_date: '2026-12-01', q80_date: '2026-12-20', share: 0.7, n: 5 }];
+  hidden.data.raw.top.lppls_confidence.scale_evidence['1-3m'] = 'failed';  // 证据规则不让显示日期
+  const top = Decision.build(hidden).top;
+  assert.deepEqual(top.candidates, []);
+  assert.equal(top.label, '本尺度未形成顶部区间');
+});

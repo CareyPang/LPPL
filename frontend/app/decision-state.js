@@ -221,16 +221,20 @@
         status: live.length ? 'window' : sealed.includes(s) || st && st !== 'not_computed' ? 'none' : 'not_computed' };
       // 算过、有窗口通过当前规则、但没有聚成区间：单独标出，不能和“没有合格拟合”混在一起，也不能当成日期共识。
       var passed = indicator.rule === 'standard' ? indicator.n_qualified_standard : indicator.n_qualified_box;
-      if (row.status === 'none' && st === 'signal' && indicator.display_only !== true && Number.isFinite(passed) && passed > 0 && Number.isFinite(indicator.n_windows)) {
+      // A 股导出器把“有窗口通过、未成簇”记作 signal，国际市场导出器记作 no_cluster。
+      // 已发布了未过期的区间、只是证据规则不让显示的尺度，不是“没有聚成区间”，不算候选。
+      var published = rawBands(top, s).some(function (b) { return b && date(b.q80_date) && b.q80_date >= reference; });
+      if (row.status === 'none' && (st === 'signal' || st === 'no_cluster') && !published && indicator.display_only !== true && Number.isFinite(passed) && passed > 0 && Number.isFinite(indicator.n_windows)) {
         row.candidate = { qualified: passed, windows: indicator.n_windows, rule: indicator.rule === 'standard' ? 'standard' : 'box' };
       }
       return row;
     });
     var candidates = scales.filter(function (s) { return s.candidate && s.scale !== scale; });
-    var candidateText = candidates.map(function (s) { return s.label + '尺度 ' + s.candidate.windows + ' 个窗口中 ' + s.candidate.qualified + ' 个通过'; }).join('，');
+    var own_ = scales.filter(function (s) { return s.candidate && s.scale === scale; });
+    var candidateText = own_.concat(candidates).map(function (s) { return s.label + '尺度 ' + s.candidate.windows + ' 个窗口中 ' + s.candidate.qualified + ' 个通过'; }).join('，');
     var structure = signal === 'signal' && Core && Core.NUMERIC_EVIDENCE.has(evidence) && !expired.length;
     var status = unavailable ? 'unavailable' : active.length ? 'active' : other.length ? 'other_scale' : structure ? 'structure' : expired.length ? 'expired' : 'none';
-    var loose = status === 'none' && candidates.length > 0;
+    var loose = status === 'none' && (candidates.length > 0 || own_.length > 0);
     var labels = { unavailable: '顶部结果未就绪', active: '当前有顶部区间', other_scale: '其他尺度有顶部区间', structure: '有加速迹象，未形成顶部聚类', expired: '旧顶部区间已过', none: '本尺度未形成顶部区间' };
     var details = {
       unavailable: data.ruleAvailable === false ? '该截止日未封存所选口径，可切换已有口径。' : '行情可以继续查看，等待对应模型结果。',
@@ -245,7 +249,7 @@
     };
     return { status: status, tone: status === 'active' || status === 'other_scale' ? 'red' : status === 'structure' ? 'amber' : 'gray',
       windows: active, expiredWindows: expired, otherWindows: other, scales: scales, candidates: candidates,
-      label: loose ? '本尺度暂无提醒，其他尺度有候选窗口' : labels[status],
+      label: !loose ? labels[status] : own_.length ? '本尺度有候选窗口，未形成顶部区间' : '本尺度暂无提醒，其他尺度有候选窗口',
       detail: loose ? '本尺度没有区间。' + candidateText + '规则，数量不足以聚成时间区间：只是候选窗口，不是日期共识，也不是提醒。' : details[status], structureStatus: signal, computed: sealed.includes(scale) || !!signal && signal !== 'not_computed', evidence: evidence, scale: scale };
   }
   function coolingState(raw, cutoff, invalid) {
