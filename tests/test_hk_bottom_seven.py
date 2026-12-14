@@ -83,14 +83,27 @@ def test_signal_just_before_the_sample_blocks_a_false_first_event():
     assert hb.excess(sig, fwd, lead)[1] == 1 and np.isclose(hb.excess(sig, fwd, lead)[0], 0.2 - fwd.mean())
 
 
-def test_load_drops_market_closure_rows(tmp_path, monkeypatch):
+def test_load_drops_market_wide_closures_but_keeps_one_index_gaps(tmp_path, monkeypatch):
     monkeypatch.setattr(hb, "DATA", tmp_path)
-    (tmp_path / "X.csv").write_text(
-        "date,open,close,high,low,volume\n"
-        "2023-07-13,10,11,12,9,5\n2023-07-14,11,12,13,10,5\n"
-        "2023-07-17,12,12,12,12,0\n2023-07-18,12,12,12.5,11.5,5\n"
+    head = "date,open,close,high,low,volume\n"
+    (tmp_path / "HSI.csv").write_text(
+        head + "2023-07-13,10,11,12,9,5\n2023-07-14,11,12,13,10,5\n"
+        "2023-07-17,12,12,12,12,0\n2023-07-18,12,12,12.5,11.5,5\n2023-07-19,12,13,13,12,5\n"
     )
-    assert [str(d.date()) for d in hb.load("X").index] == ["2023-07-13", "2023-07-14", "2023-07-18"]
+    (tmp_path / "X.csv").write_text(
+        head + "2023-07-13,5,6,6,5,1\n2023-07-14,6,7,7,6,1\n"
+        "2023-07-17,7,7,7,7,0\n2023-07-18,7,7,7,7,0\n2023-07-19,7,8,8,7,1\n"  # 07-18 只有 X 缺数，市场是开的
+    )
+    assert [str(d.date()) for d in hb.load("HSI").index] == ["2023-07-13", "2023-07-14", "2023-07-18", "2023-07-19"]
+    assert [str(d.date()) for d in hb.load("X").index] == ["2023-07-13", "2023-07-14", "2023-07-18", "2023-07-19"]
+
+
+def test_shifted_runs_that_wrap_around_are_one_event():
+    sig = np.zeros(1000, dtype=bool)
+    sig[980:] = True  # 平移 10 日后这一段跨过首尾：开头 10 日 + 末尾 10 日，仍是同一次事件
+    moved = np.roll(sig, 10)
+    assert hb.episode_starts(moved).tolist() == [0, 990]
+    assert hb.episode_starts(moved, lead=moved[-hb.GAP:]).tolist() == [990]
 
 
 def test_valid_waits_for_the_aftershock_baseline():

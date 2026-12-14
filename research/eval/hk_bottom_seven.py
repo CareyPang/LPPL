@@ -44,11 +44,17 @@ def fetch(sym: str, start: str = "1995-01-01") -> pd.DataFrame:
     return frame
 
 
+def closures() -> pd.DatetimeIndex:
+    """全市场休市日：恒生指数那天是一根开高低收都等于前收的 K 线（腾讯把前一日收盘原样填进来）。"""
+    hsi = pd.read_csv(DATA / "HSI.csv", index_col="date", parse_dates=True)
+    flat = hsi[["open", "high", "low"]].eq(hsi["close"], axis=0).all(axis=1)
+    return hsi.index[flat & hsi["close"].eq(hsi["close"].shift(1))]
+
+
 def load(name: str) -> pd.DataFrame:
-    """读原始日线。休市日（腾讯把前一日收盘原样填成一根开高低收相同的 K 线）不是交易日，去掉。"""
+    """读原始日线，去掉全市场休市日（不是交易日）。单个指数自己缺数的日子保留，仍算一个交易日。"""
     frame = pd.read_csv(DATA / f"{name}.csv", index_col="date", parse_dates=True)
-    flat = frame[["open", "high", "low"]].eq(frame["close"], axis=0).all(axis=1)
-    return frame[~(flat & frame["close"].eq(frame["close"].shift(1)))]
+    return frame[~frame.index.isin(closures())]
 
 
 def items(px: pd.DataFrame, vhsi: pd.Series) -> pd.DataFrame:
@@ -107,7 +113,7 @@ def excess(signal: np.ndarray, fwd: np.ndarray, lead: np.ndarray | None = None) 
 
 def shift_p(signal: np.ndarray, fwd: np.ndarray, min_shift: int = MIN_SHIFT, lead: np.ndarray | None = None) -> tuple[float, int]:
     """循环平移 k = min_shift … N − min_shift 全部穷举的单侧 p。平移后没有事件的记为不超过实际值。
-    lead 只用于实际值；平移后的序列首尾相接，没有“样本之前”。"""
+    lead 只用于实际值；平移后的序列首尾相接，开头那段的“之前 60 日”就是序列末尾 60 日。"""
     observed, _ = excess(signal, fwd, lead)
     n = len(signal)
     shifts = range(min_shift, n - min_shift + 1)
@@ -115,7 +121,8 @@ def shift_p(signal: np.ndarray, fwd: np.ndarray, min_shift: int = MIN_SHIFT, lea
         return float("nan"), 0
     hits = 0
     for k in shifts:
-        value, _ = excess(np.roll(signal, k), fwd)
+        moved = np.roll(signal, k)
+        value, _ = excess(moved, fwd, moved[-GAP:])
         hits += bool(np.isfinite(value) and value >= observed)
     return (1 + hits) / (1 + len(shifts)), len(shifts)
 
