@@ -463,6 +463,11 @@
       getVisibleRange: function () { return chart.timeScale().getVisibleLogicalRange(); },
       setVisibleRange: function (range) { if (range) chart.timeScale().setVisibleLogicalRange(range); },
       takeScreenshot: function () { return chart.takeScreenshot(); },
+      // 只改价格那一格；成交量和 OBV 保持线性
+      setLogScale: function (on) {
+        var modes = lib.PriceScaleMode || { Normal: 0, Logarithmic: 1 };
+        price.priceScale().applyOptions({ mode: on ? modes.Logarithmic : modes.Normal });
+      },
       destroy: function () {
         chart.unsubscribeCrosshairMove(crosshair);
         detachOverlays();

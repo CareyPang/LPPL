@@ -118,6 +118,7 @@
     const doc = options.document || root.document;
     const $ = id => doc.getElementById(id);
     let days = 120, allPrices = [], prices = [], windowStart = 0, windowEnd = 0;
+    let logScale = root.ChartScale.isLog();
     let selected = -1, lastCurrent, lastHistory, lastMarket, lastCode, shownMarketCode;
     let scenario = null, scenarioCode = null, selectedScale = root.ScaleBar?.DEFAULT_SCALE || '6-12m';
     let hoveredScale = null, hoveredFutureDate = null, scaleInitialized = false;
@@ -646,6 +647,7 @@
       $('quote-readout').textContent = bar.date + '  开 ' + number(bar.open) +
         '  高 ' + number(bar.high) + '  低 ' + number(bar.low) + '  收 ' + number(bar.close) + '  量 ' + number(bar.volume);
       $('quote-date').setAttribute('aria-valuetext', bar.date + '，收盘 ' + number(bar.close));
+      root.ChartScale.setCursor(bar.date, 'market');
     }
     function setRangePreset(button) {
       for (const other of doc.querySelectorAll('[data-days]')) {
@@ -697,7 +699,8 @@
       const volumeBottom = tools ? height * .72 : height - bottom;
       const subTop = height * .79, subBottom = height - bottom;
       const maxVolume = Math.max(1, ...prices.map(bar => bar.volume));
-      const y = p => top + (max - p) / (max - min) * (priceBottom - top);
+      const priceScale = root.ChartScale.scaler(min, max, top, priceBottom, logScale);
+      const y = priceScale.y;
       ctx.clearRect(0, 0, width, height); ctx.lineWidth = 1; ctx.textAlign = 'left';
       if (future) {
         const divider = xEdge(windowEnd);
@@ -705,8 +708,7 @@
         ctx.fillRect(divider, top, Math.max(0, width - right - divider), height - top - bottom);
       }
       ctx.font = '11px Consolas, monospace';
-      for (let i = 0; i <= 4; i++) {
-        const p = min + (max - min) * i / 4;
+      for (const p of priceScale.ticks(4)) {
         ctx.strokeStyle = '#E3E7EE'; ctx.beginPath(); ctx.moveTo(left, y(p)); ctx.lineTo(width - right, y(p)); ctx.stroke();
         ctx.fillStyle = '#6A6D78'; ctx.fillText(number(p), width - right + 8, y(p) + 4);
       }
@@ -1142,6 +1144,26 @@
       applySub(); draw();
     });
     applySub();
+    const logToggle = $('stock-log-toggle');
+    if (logToggle) {
+      logToggle.setAttribute('aria-pressed', String(logScale));
+      logToggle.addEventListener('click', () => {
+        logScale = root.ChartScale.setLog(!logScale);
+        logToggle.setAttribute('aria-pressed', String(logScale));
+        draw();
+        root.dispatchEvent(new root.CustomEvent('lppl:chart-log', { detail: { log: logScale } }));
+      });
+    }
+    /* 下方后复权历史图上移动光标时，K 线图跟到同一天（只在当前显示范围内） */
+    root.ChartScale.onCursor((date, source) => {
+      if (source === 'market' || !date || !prices.length) return;
+      const hit = root.ChartScale.indexAtOrBefore(prices.map(bar => bar.date), date);
+      if (hit < 0 || date > prices[prices.length - 1].date) return;
+      selected = windowStart + hit;
+      hoveredFutureDate = null;
+      $('quote-date').value = String(selected);
+      draw();
+    });
     const fcoToggle = $('stock-fco-toggle');
     if (fcoToggle) {
       fcoToggle.addEventListener('click', () => {
