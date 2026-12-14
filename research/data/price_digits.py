@@ -306,7 +306,7 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
             return []
         frame = pd.DataFrame(live)
         rows = [
-            {"l1": l1, "l2": l2, "count": int(len(sub)), "names": sub["name"].drop_duplicates().tolist()[:12]}
+            {"l1": l1, "l2": l2, "count": int(sub["code"].nunique()), "names": sub["name"].drop_duplicates().tolist()[:12]}
             for (l1, l2), sub in frame.groupby(["l1", "l2"])
         ]
         return sorted(rows, key=lambda r: -r["count"])[:20]

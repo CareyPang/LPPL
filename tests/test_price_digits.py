@@ -215,3 +215,11 @@ def test_unmarked_entries_are_kept_for_five_days_only():
     out = pdg.scan(_bars("000001", low, high, np.full(135, 20.0)), IND)
     assert [e["price"] for e in out["tops"]] == [20.22]
     assert out["params"]["plain_days"] == 5
+
+
+def test_industry_line_counts_a_stock_once_even_with_patterns_on_several_days():
+    flat = np.full(130, 20.0)
+    high = np.concatenate(([25.0], flat[1:] + 0.5, [20.33, 20.33, 20.33]))
+    out = pdg.scan(_bars("000001", np.concatenate((flat - 0.5, np.full(3, 19.6))), high, np.full(133, 20.0)), IND)
+    assert len([e for e in out["tops"] if e["status"] != "void"]) > 1
+    assert [(r["l2"], r["count"]) for r in out["industries"]["top"]] == [("半导体", 1)]
