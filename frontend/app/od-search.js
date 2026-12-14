@@ -49,7 +49,9 @@
      idx：LPPL.SYMS 形状 [{sym,name,code,alias}]；rows：stock_list 行；
      filter：all | index | stock；published：Set/数组（已发布结果的代码），只用于标记 */
   function search(p) {
-    var q = String(p.query == null ? '' : p.query).trim().replace(/\.(SH|SZ)$/i, '');
+    var q = StockSearch && StockSearch.normalize
+      ? StockSearch.normalize(p.query).q
+      : String(p.query == null ? '' : p.query).trim().replace(/\.(SH|SZ)$/i, '');
     var filter = p.filter || 'all', limit = p.limit || 10, out = [], seen = Object.create(null);
     if (!q) return out;
     var lo = q.toLowerCase();
