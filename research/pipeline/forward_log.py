@@ -6,7 +6,7 @@ seal  ：把 web/mock/data/<sym>_latest.json 复制到 forward_log/<asof>/<sym>.
 preclose：现在是交易日且未到 15:30 则 exit 3（拟合前调用：此时取到的当日日线不是收盘价）。
 annotate：给 sealed_at 早于 as-of 当日 15:30 的旧记录在 forward_log/annotations.jsonl 追加 PRE_CLOSE 标注；
         原档与 ledger 不改。review / precision 不读带标注的记录。
-review：读取 ledger 中 since 之后的记录，取 top.indicators[scale].confidence[set]（6–12m / 12–24m × box/standard/end），
+review：（下述为 v1 旧口径，保留为 review-v1；默认的 review 用 research.eval.forward_events 的 v2 口径）读取 ledger 中 since 之后的记录，取 top.indicators[scale].confidence[set]（6–12m / 12–24m × box/standard/end），
         报警 = 置信度 ≥ 0.05；用最新行情重算 ε-回撤顶标签（research.labels.run_top.build），按 H=120 算 A1/A2 与循环平移对照
         （与开发/校准/测试段同一函数）。顶标签需要事件后 ≥80 日成熟，所以复盘只覆盖 asof ≤ 最新日 − 120 交易日的记录。
 用法：python -m research.pipeline.forward_log seal | review [--since 2026-01-01]
@@ -267,7 +267,43 @@ def check(max_stale_bdays: int = 5) -> dict:
     return out
 
 
-def review(since: str = "2026-01-01") -> pd.DataFrame:
+def review(since: str = "2026-01-01", refresh: bool = False) -> pd.DataFrame:
+    """v2 口径（research.eval.forward_events）：事件表去掉未知标签和被截断的段；报警端只算成熟报警，
+    事件端只算有完整预警机会的事件。没有可评分样本时 status = pending（随访未完成），不出命中率。"""
+    from ..data import cache
+    from ..eval.calibration_lppls import _nanmean, _perm_pvalue
+    from ..eval.forward_events import event_positions, null_scores, score
+    from ..labels.run_top import build
+
+    led = verify()
+    led = eod_only(led[(led["asof"] >= since) & led["ok"]])
+    rows = []
+    for s, g in led.groupby("symbol"):
+        ohlc = cache.load(s, auto_refresh=refresh)
+        px = ohlc.set_index(pd.to_datetime(ohlc["date"]))["close"] if "date" in ohlc.columns else ohlc["close"]
+        cal = px.index
+        events, known_end = event_positions(build(s, cal, np.log(px.to_numpy(float)))["main__y"].to_numpy())
+        gpos, alarms = _alarm_matrix(g, cal, len(cal) - 1, Q)
+        rng = np.random.default_rng(0)
+        for key, alarm in alarms.items():
+            sc = score(alarm, gpos, events, known_end, H)
+            can_perm = sc["n_first"] >= 3 and len(gpos) >= 8
+            nul = null_scores(alarm, gpos, events, known_end, H, rng) if can_perm else np.empty((0, 2))
+            rows.append(dict(symbol=s, indicator=key, scoring="v2", **sc,
+                             first_hit_null=_nanmean(nul[:, 0]), first_hit_p=_perm_pvalue(nul[:, 0], sc["first_hit"]) if can_perm else float("nan"),
+                             recall_null=_nanmean(nul[:, 1])))
+    tab = pd.DataFrame(rows)
+    out = ROOT / f"review_{datetime.now(UTC).date()}.csv"
+    tab.to_csv(out, index=False)
+    if len(tab) and (tab["status"] == "scored").any():
+        print(tab.round(3).to_string(index=False))
+    else:
+        print("随访未完成：没有成熟的报警，也没有具备完整预警机会的事件")
+    return tab
+
+
+def review_v1(since: str = "2026-01-01") -> pd.DataFrame:
+    """旧口径，只为对照保留：NaN 标签会被当成顶，连续的 1 被重复计数，复核期之前的顶进 A2 分母。新结果用 review()。"""
     from ..data import cache
     from ..eval.calibration_lppls import _nanmean, _null, _perm_pvalue
     from ..eval.original_standard import _alarm_metrics
@@ -306,7 +342,7 @@ def review(since: str = "2026-01-01") -> pd.DataFrame:
                              A1=a1, A1_null=_nanmean(nul[:, 0]), A1_p=_perm_pvalue(nul[:, 0], a1) if can_perm else float("nan"),
                              A2=a2, A2_null=_nanmean(nul[:, 1])))
     tab = pd.DataFrame(rows)
-    out = ROOT / f"review_{datetime.now(UTC).date()}.csv"
+    out = ROOT / f"review_v1_{datetime.now(UTC).date()}.csv"
     tab.to_csv(out, index=False)
     print(tab.round(3).to_string(index=False) if len(tab) else "成熟记录不足，暂无可复盘样本")
     return tab
@@ -361,7 +397,7 @@ def precision(since: str = "2026-01-01", refresh: bool = False) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["seal", "verify", "review", "check", "precision", "guard", "preclose", "annotate"])
+    ap.add_argument("cmd", choices=["seal", "verify", "review", "review-v1", "check", "precision", "guard", "preclose", "annotate"])
     ap.add_argument("--since", default="2026-01-01")
     ap.add_argument("--max-stale", type=int, default=5, help="最近一次封存距今工作日数上限，超过即判停更（exit 2）")
     ap.add_argument("--refresh", action="store_true", help="precision：本地无价格缓存时联网取数（CI 全新 runner 需要；默认只读缓存）")
@@ -397,7 +433,9 @@ def main() -> None:
         v = verify()
         print(v[["asof", "symbol", "ok"]].to_string(index=False) if len(v) else "ledger 为空")
     elif a.cmd == "review":
-        review(a.since)
+        review(a.since, refresh=a.refresh)
+    elif a.cmd == "review-v1":
+        review_v1(a.since)
 
 
 if __name__ == "__main__":
