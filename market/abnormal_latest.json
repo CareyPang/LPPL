@@ -1,12 +1,12 @@
 {
   "asof": "2026-12-14",
-  "generated": "2026-12-14T09:04:57.496228+00:00",
+  "generated": "2026-12-14T09:35:39.485144+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 140,
-    "available_count": 140,
-    "missing": 5,
+    "candidate_count": 137,
+    "available_count": 136,
+    "missing": 2,
     "missing_codes": [
       {
         "code": "920906",
@@ -14,31 +14,16 @@
         "error": "部分区间缺少足够个股日线或对应基准日期"
       },
       {
-        "code": "920309",
-        "name": "菊乐股份",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920196",
-        "name": "南方乳业",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920092",
-        "name": "汉鑫科技",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "920113",
-        "name": "邦泽创科",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
+        "code": "113712",
+        "name": "N圣晖转",
+        "error": "无法映射所属板块"
       }
     ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 140,
-    "available_count": 140,
+    "candidate_count": 137,
+    "available_count": 136,
     "near": 45,
     "triggered": 21,
     "stale_bar": 0
@@ -257,8 +242,7 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "dragon_tiger"
+        "limit_pools_zt"
       ],
       "dev_3d": 22.319413665781052,
       "dev_10d": 21.692450418431864,
@@ -410,8 +394,7 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zb",
-        "dragon_tiger"
+        "limit_pools_zb"
       ],
       "dev_3d": 24.76491936878098,
       "dev_10d": 16.002001995218773,
@@ -434,43 +417,6 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "002630",
-      "name": "*ST华西",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-14",
-      "stale_bar": false,
-      "candidate_sources": [
-        "dragon_tiger"
-      ],
-      "dev_3d": -26.373106289031266,
-      "dev_10d": -27.83086030114391,
-      "dev_30d": -32.7286915009945,
-      "thresholds": {
-        "3d": {
-          "up": 12.0,
-          "down": -12.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -12.0,
         "remaining_pp": 0.0
       },
       "remaining_pp": 0.0,
@@ -602,7 +548,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 21.52344815138133,
       "dev_10d": 22.59551817994193,
@@ -641,7 +588,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 22.7074494523824,
       "dev_10d": 16.253930662981297,
@@ -679,7 +627,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 23.56549203034718,
       "dev_10d": 22.428308610615076,
@@ -794,11 +743,49 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 33.17470945893485,
       "dev_10d": 46.08362472654631,
       "dev_30d": 29.07547176413349,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "603890",
+      "name": "春秋电子",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-14",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": 24.998456828923864,
+      "dev_10d": 13.90267885014259,
+      "dev_30d": 17.956549021060223,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1060,8 +1047,7 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt",
-        "dragon_tiger"
+        "limit_pools_dt"
       ],
       "dev_3d": -18.585132369688118,
       "dev_10d": 11.522107263773208,
@@ -1175,8 +1161,7 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths",
-        "dragon_tiger"
+        "hot_ths"
       ],
       "dev_3d": 17.713148998156925,
       "dev_10d": 29.664296614780138,
@@ -1439,7 +1424,7 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "dragon_tiger"
+        "hot_ths"
       ],
       "dev_3d": 16.733093620762983,
       "dev_10d": -20.729160502814903,
@@ -1890,7 +1875,8 @@
       "last_bar_date": "2026-12-14",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 14.433895912575368,
       "dev_10d": 11.59074474979539,
@@ -2000,7 +1986,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-14",
-    "file": "versions/abnormal/2026-12-14/20261214T090457Z_2b6136f6.json.gz",
-    "sha256": "2b6136f6f4d821eca33372b449ed038d391c051dd48ec6c1c35e7bddb6f031fc"
+    "file": "versions/abnormal/2026-12-14/20261214T093539Z_6134f7cc.json.gz",
+    "sha256": "6134f7ccc11bab697efdaf07a523027f4cc2f4341f26a975d13319badff8a0a1"
   }
 }
