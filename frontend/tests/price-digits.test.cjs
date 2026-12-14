@@ -169,3 +169,33 @@ test('new-high and CCI are optional filters; the default list needs neither, and
   assert.match(V.tableHtml({ tops: many }, 'top', 'all', {}, '101599'), /股1599/);
   assert.match(V.panelHtml(Object.assign({}, data, { tops: [], bottoms: rows.map((e) => Object.assign({}, e, { side: 'bottom' })) }), 'bottom', 'all'), /创 120 日新低[\s\S]*CCI 低于 −100/);
 });
+
+test('spike alerts list their stocks as buttons when codes are published, and the chart header steps through the same list', () => {
+  const alert = { l1: '传媒', l2: '游戏Ⅱ', n: 26, spike: 3, share_pct: 92.3, pattern: 0,
+    spike_names: ['冰川网络', '中青宝'], spike_codes: ['300533', '300052'] };
+  const html = V.spikeNamesHtml(alert, alert.l2);
+  assert.equal((html.match(/data-digits-spike="游戏Ⅱ"/g) || []).length, 2);
+  assert.match(html, /data-digits-i="1"[^>]*>中青宝</);
+  assert.match(html, /等 3 只/);
+  assert.deepEqual(V.spikeList(alert, '2026-12-14')[1], { code: '300052', name: '中青宝', date: '2026-12-14', side: 'top' });
+  const old = V.spikeNamesHtml({ spike: 2, spike_names: ['甲', '乙'] }, 'x');
+  assert.doesNotMatch(old, /<button/);
+  assert.match(old, /甲、乙/);
+  assert.equal(V.spikeList({ spike_names: ['甲'] }, '2026-12-14').length, 0);
+  assert.equal(V.spikeNamesHtml({ spike: 0 }, 'x'), '');
+
+  assert.deepEqual([V.step(0, 3, -1), V.step(2, 3, 1), V.step(1, 3, 1), V.step(0, 0, 1)], [2, 0, 2, -1]);
+  const nav = V.navHtml(V.spikeList(alert, '2026-12-14'), 1);
+  assert.match(nav, /中青宝<\/strong> <small>300052<\/small> · 2 \/ 2/);
+  assert.match(nav, /data-digits-step="-1"[^>]*>‹ 上一只/);
+  assert.match(nav, /data-digits-step="1"[^>]*>下一只 ›/);
+  assert.match(V.navHtml([{ code: '1', name: '甲' }], 0), /data-digits-step="1"[^>]* disabled/);
+
+  const data = { day_high: { asof: '2026-12-14', stocks: 10, pattern: 1, both: 1, alerts: [alert], history: [],
+    items: [{ code: '601888', name: '中国中免', price: 55.88, type: 'AABB', up_pct: 4.6, back_pct: -3.3, spike: true, l2: '旅游零售Ⅱ' }] } };
+  const day = V.dayHighHtml(data);
+  assert.match(day, /class="digits-row" data-digits-day="0"/);
+  assert.match(day, /data-digits-spike="游戏Ⅱ"/);
+  assert.deepEqual(V.dayList(data), [{ code: '601888', name: '中国中免', date: '2026-12-14', side: 'top' }]);
+  assert.doesNotMatch(day + nav, /买入|卖出|见顶|逃顶/);
+});

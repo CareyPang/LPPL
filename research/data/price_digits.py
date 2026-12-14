@@ -37,6 +37,7 @@ IND_HISTORY = ROOT / "data" / "market" / "sw_industry_history.csv"
 IND_CODES = ROOT / "data" / "market" / "sw_industry_codes.csv"
 CONCEPTS = ROOT / "data" / "market" / "concept_members.csv"
 NAMES_MAX = 80
+TECH_NAMES_MAX = 400  # 科技三个行业合计，冲高回落的名单更长
 CONCEPT_RANK = 20
 BAR_COLS = ["date", "market", "code", "name", "prev_close", "high", "low", "close", "volume"]
 EVIDENCE = {
@@ -118,6 +119,7 @@ def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
             "share_pct": round(float(row.k / row.n) * 100, 1), "pattern": int(row.p),
             "pattern_names": [f"{r.name} {r.high:.2f}" for r in day.loc[day["both"]].itertuples(index=False)][:NAMES_MAX],
             "spike_names": day["name"].tolist()[:NAMES_MAX],
+            "spike_codes": day["code"].tolist()[:NAMES_MAX],
         })
     rows.sort(key=lambda r: (r["date"], r["share_pct"]), reverse=True)
     tech_rows = []
@@ -129,17 +131,21 @@ def day_highs(bars: pd.DataFrame, industry: pd.DataFrame) -> dict[str, Any]:
         parts = day.groupby("l2").agg(n=("code", "size"), k=("spike", "sum")).reset_index()
         parts = parts.loc[parts["n"] >= SPIKE["min_members"]].assign(share=lambda x: x["k"] / x["n"]).sort_values("share", ascending=False)
         both = day.loc[day["both"]].sort_values("back")
+        hit = day.loc[day["spike"]].sort_values("back")
         tech_rows.append({
             "date": date, "l1": list(TECH_L1), "n": n, "spike": k, "share_pct": round(k / n * 100, 1),
             "pattern": int(len(both)),
             "pattern_names": [f"{r.name} {r.high:.2f}" for r in both.itertuples(index=False)][:NAMES_MAX],
+            "spike_names": hit["name"].tolist()[:TECH_NAMES_MAX],
+            "spike_codes": hit["code"].tolist()[:TECH_NAMES_MAX],
             "parts": [{"l2": r.l2, "n": int(r.n), "spike": int(r.k), "share_pct": round(float(r.share) * 100, 1)}
                       for r in parts.itertuples(index=False)],
         })
     tech_rows.sort(key=lambda r: r["date"], reverse=True)
     return {
         "tech_alert": next((r for r in tech_rows if r["date"] == asof), None),
-        "tech_history": [r for r in tech_rows if r["date"] != asof],
+        "tech_history": [{k: v for k, v in r.items() if k not in ("spike_names", "spike_codes")}
+                         for r in tech_rows if r["date"] != asof],
         "asof": asof, "stocks": int(len(today)), "pattern": int(today["pattern"].sum()),
         "spike": int(today["spike"].sum()), "both": int(today["both"].sum()),
         "items": items,
