@@ -130,12 +130,12 @@ def load(name: str) -> pd.DataFrame | None:
 
 
 def build() -> pd.DataFrame:
-    south, us = load("southbound"), load("us10y")["us10y"]
-    ah = load("ah_premium")
-    days = pd.DatetimeIndex(pd.bdate_range("1973-01-01", pd.Timestamp(us.index[-1])))
+    south, us, ah = load("southbound"), load("us10y"), load("ah_premium")
+    last = max(frame.index[-1] for frame in (south, us, ah) if frame is not None)
+    days = pd.bdate_range("1973-01-01", last + pd.offsets.BDay(1))  # 最后一个收盘日的数，下一个工作日开盘前可用
     parts = []
     for code in ("HSI", "HSCEI"):
-        frame = panel(load(f"valuation_{code}"), us, south, None if ah is None else ah["ah_premium"], days)
+        frame = panel(load(f"valuation_{code}"), us["us10y"], south, None if ah is None else ah["ah_premium"], days)
         frame.insert(0, "index", code)
         parts.append(frame.dropna(subset=["pe"]))
     out = pd.concat(parts)
