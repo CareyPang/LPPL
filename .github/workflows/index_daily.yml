@@ -223,3 +223,5 @@ jobs:
             fi
           fi
           gh workflow run pages.yml --ref main
+          # 封存刚发布的这份文件（同一 as-of 已封存则不做任何事）
+          gh workflow run forward_log_seal.yml --ref main
