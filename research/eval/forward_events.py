@@ -4,8 +4,11 @@
 连续的 1 被当成多个顶，复核期之前的事件也进了 A2 的分母。这里改成：
   事件 = `y == 1` 的连续段，位置取段末 + 1；段末贴着最后一个已知标签的（被成熟期截断）不算事件。
   报警端：只算成熟报警（报警日 + H ≤ 最后已知标签），命中 = 之后 H 日内有事件。无成熟报警时没有分母（NaN）。
-  事件端：只算有完整预警机会的事件（事件前 H 日都在扫描覆盖期内），召回 = 这 H 日内有过报警。
-          有这样的事件而没有报警时召回为 0。覆盖不完整的事件单独计数，不进分母。
+          首报 = 报警且前 GAP 日每天都有扫描、都没有报警。前 GAP 日里有缺档的（包括复核起点截断的）
+          无法判断是不是首报，计入 n_first_unknown，不进首报命中率和提前量。
+  事件端：只算有完整预警机会的事件（事件前 H 日每天都有扫描），召回 = 这 H 日内有过报警。
+          有这样的事件而没有报警时召回为 0。前 H 日里有任何缺档的事件计入 n_events_partial，不进分母
+          （有缺档时只计命中、不计漏报会把召回抬高，所以两种都不计）。
 相邻不足 HORIZON 日的两个顶会并成一个事件（标签本身分不开）。
 """
 from __future__ import annotations
@@ -36,11 +39,19 @@ def score(alarm: np.ndarray, grid_pos: np.ndarray, events: np.ndarray, known_end
     grid_pos = np.asarray(grid_pos, dtype=int)
     events = np.sort(np.asarray(events, dtype=int))
     out = dict(status=PENDING, n_scans=int(len(grid_pos)), n_alarm=int(alarm.sum()), n_alarm_mature=0, n_alarm_pending=0,
-               alarm_hit=np.nan, n_first=0, first_hit=np.nan, lead_median=np.nan,
+               alarm_hit=np.nan, n_first=0, n_first_unknown=0, first_hit=np.nan, lead_median=np.nan,
                n_events=0, n_events_partial=0, n_missing_scans=0, recall=np.nan)
     if len(grid_pos) == 0 or known_end < 0:
         return out
-    lo, hi = int(grid_pos.min()), int(grid_pos.max())
+    lo = int(grid_pos.min())
+    scanned = np.zeros(int(grid_pos.max()) + 2, dtype=int)
+    scanned[grid_pos + 1] = 1
+    scanned = np.cumsum(scanned)
+
+    def _n_scans(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        """[a, b) 内有扫描的天数。"""
+        top = len(scanned) - 1
+        return scanned[np.clip(b, 0, top)] - scanned[np.clip(a, 0, top)]
 
     mature = grid_pos + horizon <= known_end
     ap = grid_pos[alarm & mature]
@@ -57,22 +68,25 @@ def score(alarm: np.ndarray, grid_pos: np.ndarray, events: np.ndarray, known_end
 
     if len(ap):
         out["alarm_hit"] = float(np.mean(_lead(ap) <= horizon))
-        first = grid_pos[first_alarms(alarm & mature, grid_pos, GAP)]
-        lead = _lead(first)
-        hit = lead <= horizon
-        out.update(n_first=int(len(first)), first_hit=float(hit.mean()),
-                   lead_median=float(np.median(lead[hit])) if hit.any() else np.nan)
+        cand = grid_pos[first_alarms(alarm & mature, grid_pos, GAP)]
+        clean = _n_scans(cand - GAP, cand) == GAP
+        first = cand[clean]
+        out.update(n_first=int(len(first)), n_first_unknown=int((~clean).sum()))
+        if len(first):
+            lead = _lead(first)
+            hit = lead <= horizon
+            out.update(first_hit=float(hit.mean()), lead_median=float(np.median(lead[hit])) if hit.any() else np.nan)
 
     seen = events[(events > lo) & (events <= known_end)]
-    full = seen[(seen - horizon >= lo) & (seen - 1 <= hi)]
+    missing = horizon - _n_scans(seen - horizon, seen)
+    full = seen[missing == 0]
+    out["n_missing_scans"] = int(missing[seen - horizon >= lo].sum())
     out["n_events"] = int(len(full))
     out["n_events_partial"] = int(len(seen) - len(full))
     if len(full):
         all_alarm = grid_pos[alarm]
         covered = [bool(((all_alarm >= e - horizon) & (all_alarm < e)).any()) for e in full]
         out["recall"] = float(np.mean(covered))
-        grid = set(grid_pos.tolist())
-        out["n_missing_scans"] = int(sum(p not in grid for e in full for p in range(e - horizon, e)))
     if out["n_alarm_mature"] or out["n_events"]:
         out["status"] = SCORED
     return out

@@ -106,3 +106,25 @@ def test_missing_scans_are_counted():
     grid = np.r_[np.arange(150, 250), np.arange(260, 450)]
     s = score(np.zeros(len(grid), bool), grid, events, known_end, H)
     assert s["n_missing_scans"] == 10
+
+
+def test_event_with_a_gap_in_its_window_is_partial_even_if_alarmed():
+    events, known_end = event_positions(_y(600, [300]))
+    grid = np.r_[np.arange(150, 250), np.arange(251, 450)]  # 只缺 250 一天
+    for alarm in (np.zeros(len(grid), bool), grid == 260):
+        s = score(alarm, grid, events, known_end, H)
+        assert s["n_events"] == 0 and s["n_events_partial"] == 1 and np.isnan(s["recall"])
+        assert s["n_missing_scans"] == 1
+
+
+def test_alarm_without_clean_lookback_is_not_a_first_alarm():
+    events, known_end = event_positions(_y(800, [400]))
+    grid = np.arange(300, 700)
+    cut = score(grid == 305, grid, events, known_end, H)  # 复核起点之前可能已经在报警
+    assert cut["n_first"] == 0 and cut["n_first_unknown"] == 1 and np.isnan(cut["first_hit"])
+    assert cut["alarm_hit"] == 1.0
+    ok = score(grid == 320, grid, events, known_end, H)   # 前 20 日 300..319 都扫过
+    assert ok["n_first"] == 1 and ok["n_first_unknown"] == 0 and ok["first_hit"] == 1.0
+    holed = np.r_[np.arange(300, 330), np.arange(331, 700)]
+    gap = score(holed == 340, holed, events, known_end, H)
+    assert gap["n_first"] == 0 and gap["n_first_unknown"] == 1
