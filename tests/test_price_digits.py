@@ -114,7 +114,7 @@ def test_industry_alert_counts_new_highs_by_sw_level_two():
 
 def test_concepts_are_ranked_by_how_many_members_are_on_the_list():
     def event(status="watch", date="2026-12-07"):
-        return ([{"status": status, "date": date, "side": "top"}], np.zeros(70, bool))
+        return ([{"status": status, "date": date, "side": "top", "record": True, "cci": True}], np.zeros(70, bool))
 
     codes = ["000001", "000002", "000003", "000016"]
     frames = [_bars(code, np.full(70, 10.0), np.full(70, 10.5)) for code in codes]
@@ -192,3 +192,26 @@ def test_day_high_needs_no_new_high_and_flags_industry_wide_spikes():
     assert day["tech_history"] == []
     other = pdg.scan(bars, ind.assign(l1="食品饮料", l2="白酒Ⅱ"))["day_high"]
     assert other["tech_alert"] is None and other["alerts"][0]["l2"] == "白酒Ⅱ"
+
+
+def test_pattern_high_without_new_high_or_cci_is_listed_and_only_marked():
+    flat = np.full(128, 20.0)
+    low = np.concatenate((flat - 0.5, [19.6, 19.6, 19.6, 19.6, 19.6]))
+    high = np.concatenate(([25.0], flat[1:] + 0.5, [20.4, 20.33, 20.4, 20.4, 20.3]))  # 20.33 低于 120 日内的 20.5
+    close = np.concatenate((flat, [20.0, 20.0, 20.0, 20.0, 20.0]))
+    out = pdg.scan(_bars("000001", low, high, close), IND)
+    top = [e for e in out["tops"] if e["price"] == 20.33][0]
+    assert (top["type"], top["record"], top["cci"]) == ("对子", False, False)
+    rising = np.linspace(10, 29, 130)
+    marked = pdg.scan(_bars("000001", np.concatenate((rising, [29.5])), np.concatenate((rising + 0.5, [30.88])),
+                            np.concatenate((rising + 0.25, [30.5]))), IND)["tops"][0]
+    assert (marked["price"], marked["record"], marked["cci"]) == (30.88, True, True)
+
+
+def test_unmarked_entries_are_kept_for_five_days_only():
+    flat = np.full(125, 20.0)
+    low = np.concatenate((flat - 0.5, np.full(10, 19.6)))
+    high = np.concatenate(([25.0], flat[1:] + 0.5, [20.33, 20.4, 20.4, 20.4, 20.4, 20.4, 20.4, 20.22, 20.3, 20.3]))
+    out = pdg.scan(_bars("000001", low, high, np.full(135, 20.0)), IND)
+    assert [e["price"] for e in out["tops"]] == [20.22]
+    assert out["params"]["plain_days"] == 5

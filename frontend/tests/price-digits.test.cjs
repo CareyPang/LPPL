@@ -90,7 +90,7 @@ test('the default view lists every status so no stock is hidden behind a status 
     assert.equal((html.match(/data-digits-key=/g) || []).length, Math.min(rows.length, 1500));
     assert.equal(V.counts(DATA, side).all, rows.length);
     assert.match(html, /data-digits-find/);
-    assert.match(html, /名单只保留最近 \d+ 个交易日出现的/);
+    assert.match(html, /保留天数：带“(新高|新低)”或“CCI”标记的保留最近 \d+ 个交易日/);
   }
 });
 
@@ -142,4 +142,30 @@ test('tech industries are merged into one warning line; other industries keep th
   const mixed = V.dayHighHtml(Object.assign({}, DATA, { day_high: Object.assign({}, DATA.day_high, { alerts: DATA.day_high.alerts.concat([{ date: '2026-12-10', l1: '食品饮料', l2: '白酒Ⅱ', n: 20, spike: 8, share_pct: 40, pattern: 0 }]) }) }));
   assert.match(mixed, /其他行业集体冲高回落警告[\s\S]*白酒Ⅱ（食品饮料）：20 只里 8 只冲高回落/);
   assert.doesNotMatch(html, BANNED);
+});
+
+test('new-high and CCI are optional filters; the default list needs neither, and search runs before the row cap', () => {
+  const rows = [
+    { side: 'top', code: '601888', name: '中国中免', date: '2026-12-14', price: 55.88, type: 'AABB', status: 'waiting', days_left: 5, record: false, cci: true, close: 54.03, from_price_pct: -3.3 },
+    { side: 'top', code: '000001', name: '甲', date: '2026-12-14', price: 10.22, type: '对子', status: 'waiting', days_left: 5, record: true, cci: true, close: 10, from_price_pct: -2 },
+    { side: 'top', code: '000002', name: '乙', date: '2026-12-14', price: 9.11, type: '对子', status: 'waiting', days_left: 5, record: false, cci: false, close: 9, from_price_pct: -1 }
+  ];
+  const data = { asof: '2026-12-14', tops: rows, bottoms: [], params: { window: 120, top: { wait: 5, vol: 2 }, bottom: { wait: 10, vol: 1.5 }, list_days: { top: 30, bottom: 60 }, plain_days: 5, void_days: 10 }, evidence: { marks: 'CCI 高于 100 之后偏弱' } };
+  const names = (m, q) => V.pick(data, 'top', 'all', m, q).map((e) => e.name);
+  assert.deepEqual(names(), ['中国中免', '甲', '乙']);
+  assert.deepEqual(names({ cci: true }), ['中国中免', '甲']);
+  assert.deepEqual(names({ record: true }), ['甲']);
+  assert.deepEqual(names({ record: true, cci: true }, '6018'), []);
+  assert.deepEqual(names({}, '6018'), ['中国中免']);
+  const html = V.panelHtml(data, 'top', 'all');
+  assert.match(html, /data-digits-mark="record" aria-pressed="false">创 120 日新高 <small>1<\/small>/);
+  assert.match(html, /data-digits-mark="cci" aria-pressed="false">CCI 高于 100 <small>2<\/small>/);
+  assert.match(html, /不要求创新高，也不要求 CCI/);
+  assert.match(html, /两项都没有的只保留最近 5 个交易日/);
+  assert.match(V.panelHtml(data, 'top', 'all', { cci: true }), /data-digits-mark="cci" aria-pressed="true"/);
+  assert.match(V.tableHtml(data, 'top', 'all', {}, ''), /<td>新高 · CCI<\/td>/);
+  assert.equal(V.tableHtml(data, 'top', 'all', {}, '不存在'), '<p class="note">名单里没有这只股票。</p>');
+  const many = Array.from({ length: 1600 }, (_, i) => Object.assign({}, rows[2], { code: String(100000 + i), name: '股' + i }));
+  assert.match(V.tableHtml({ tops: many }, 'top', 'all', {}, '101599'), /股1599/);
+  assert.match(V.panelHtml(Object.assign({}, data, { tops: [], bottoms: rows.map((e) => Object.assign({}, e, { side: 'bottom' })) }), 'bottom', 'all'), /创 120 日新低[\s\S]*CCI 低于 −100/);
 });
