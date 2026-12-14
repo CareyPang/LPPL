@@ -17,6 +17,7 @@ import pandas as pd
 
 ALGO = "breadth-history-v1"
 WINDOWS = (20, 60, 250)
+TIE = 1e-9
 COLS = ["date", "code", "open", "high", "low", "close", "preclose",
         "volume", "amount", "tradestatus", "isST"]
 PREFIX = ("sh.60", "sh.68", "sz.00", "sz.30")
@@ -100,8 +101,9 @@ def _roll(x: np.ndarray, k: int) -> dict[str, np.ndarray]:
     hi = s.shift(1).rolling(k - 1, min_periods=k - 1).max().to_numpy()
     lo = s.shift(1).rolling(k - 1, min_periods=k - 1).min().to_numpy()
     ok = ~np.isnan(ma)
-    return {"ok": ok, "P": ok & (x > ma), "NH": ok & (x > hi),
-            "NL": ok & (x < lo)}
+    # 相对容差：均值和连乘价格有浮点尾差，价格相等不算突破
+    return {"ok": ok, "P": ok & (x > ma * (1 + TIE)),
+            "NH": ok & (x > hi * (1 + TIE)), "NL": ok & (x < lo * (1 - TIE))}
 
 
 def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:

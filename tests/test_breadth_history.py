@@ -64,3 +64,15 @@ def test_mcl_is_difference_of_two_emas():
         alpha=0.05, adjust=False).mean()
     assert np.allclose(day["mcl"], want)
     assert day["ema_010"].iloc[0] == net.iloc[0]
+
+
+def test_equal_prices_are_not_breakouts():
+    from research.eval.breadth_history import _roll
+
+    flat = np.full(30, 10.03)
+    r = _roll(flat, 20)
+    assert not r["P"].any() and not r["NH"].any() and not r["NL"].any()
+    # 涨 1% 再跌回原价：连乘价格只差浮点尾差，不算新低
+    x = np.exp(np.cumsum(np.log1p(np.r_[0.0, [0.01, -0.01 / 1.01] * 15])))
+    r = _roll(x, 20)
+    assert not r["NL"].any()
