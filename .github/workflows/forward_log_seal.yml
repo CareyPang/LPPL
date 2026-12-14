@@ -36,6 +36,8 @@ jobs:
           python-version: "3.12"
       - name: Install project
         run: python -m pip install -e .
+      - name: Refuse to fit before the close (intraday bar would be sealed as the day's close)
+        run: python -m research.pipeline.forward_log preclose
       - name: Fit one index
         shell: bash
         run: SYMS=${{ matrix.sym }} SKIP_SEAL=1 bash scripts/daily_update.sh
