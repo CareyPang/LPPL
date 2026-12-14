@@ -69,3 +69,33 @@ def test_verdict_rules():
     assert hb.verdict(row, -0.1) == "无证据"
     row["p"] = 0.02
     assert hb.verdict(row, 0.1) == "无证据"
+
+
+def test_signal_just_before_the_sample_blocks_a_false_first_event():
+    sig = np.zeros(200, dtype=bool)
+    sig[[5, 100]] = True
+    lead = np.zeros(60, dtype=bool)
+    assert hb.episode_starts(sig, lead=lead).tolist() == [5, 100]
+    lead[50] = True  # 样本开始前 10 日有信号：第 5 日距它只有 15 日，不是新事件
+    assert hb.episode_starts(sig, lead=lead).tolist() == [100]
+    fwd = np.zeros(200)
+    fwd[5], fwd[100] = -0.5, 0.2
+    assert hb.excess(sig, fwd, lead)[1] == 1 and np.isclose(hb.excess(sig, fwd, lead)[0], 0.2 - fwd.mean())
+
+
+def test_load_drops_market_closure_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(hb, "DATA", tmp_path)
+    (tmp_path / "X.csv").write_text(
+        "date,open,close,high,low,volume\n"
+        "2023-07-13,10,11,12,9,5\n2023-07-14,11,12,13,10,5\n"
+        "2023-07-17,12,12,12,12,0\n2023-07-18,12,12,12.5,11.5,5\n"
+    )
+    assert [str(d.date()) for d in hb.load("X").index] == ["2023-07-13", "2023-07-14", "2023-07-18"]
+
+
+def test_valid_waits_for_the_aftershock_baseline():
+    rng = np.random.default_rng(5)
+    days = pd.bdate_range("2010-01-01", periods=400)
+    px = pd.DataFrame(dict(close=20000 * np.exp(np.cumsum(rng.normal(0, 0.02, 400))), volume=1e9), index=days)
+    valid = hb.items(px, pd.Series(25.0, index=days))["valid"].to_numpy()
+    assert not valid[:251].any() and valid[251:].all()

@@ -45,7 +45,10 @@ def fetch(sym: str, start: str = "1995-01-01") -> pd.DataFrame:
 
 
 def load(name: str) -> pd.DataFrame:
-    return pd.read_csv(DATA / f"{name}.csv", index_col="date", parse_dates=True)
+    """读原始日线。休市日（腾讯把前一日收盘原样填成一根开高低收相同的 K 线）不是交易日，去掉。"""
+    frame = pd.read_csv(DATA / f"{name}.csv", index_col="date", parse_dates=True)
+    flat = frame[["open", "high", "low"]].eq(frame["close"], axis=0).all(axis=1)
+    return frame[~(flat & frame["close"].eq(frame["close"].shift(1)))]
 
 
 def items(px: pd.DataFrame, vhsi: pd.Series) -> pd.DataFrame:
@@ -58,6 +61,7 @@ def items(px: pd.DataFrame, vhsi: pd.Series) -> pd.DataFrame:
     rsi = 100 - 100 / (1 + step.clip(lower=0).ewm(alpha=1 / 14).mean() / (-step.clip(upper=0)).ewm(alpha=1 / 14).mean())
     vol = px["volume"].replace(0, np.nan)
     after = omori(np.log(c))["after_ratio_20"]
+    sigma_ref = np.log(c).diff().rolling(250).std().shift(1)  # omori 的基准波动率，要 251 根 K 线
     low250 = c.rolling(250, min_periods=120).min()
     out = pd.DataFrame(index=c.index)
     out["深度"] = (dd <= -0.40) | (c / ma250 - 1 <= -0.20)
@@ -68,7 +72,7 @@ def items(px: pd.DataFrame, vhsi: pd.Series) -> pd.DataFrame:
     out["余震衰减"] = after <= 1.0
     out["止跌"] = (c > c.rolling(20).mean()) & (c.rolling(40).min() == low250)
     out = out.fillna(False).astype(bool)
-    out["valid"] = ma250.notna() & low250.notna() & v.rolling(60).max().notna() & rsi.rolling(60).min().notna()
+    out["valid"] = ma250.notna() & low250.notna() & v.rolling(60).max().notna() & rsi.rolling(60).min().notna() & sigma_ref.notna()
     return out
 
 
@@ -80,8 +84,12 @@ def conditions(flags: pd.DataFrame) -> dict[str, pd.Series]:
     return out
 
 
-def episode_starts(signal: np.ndarray, gap: int = GAP) -> np.ndarray:
-    """事件起点：信号日，且之前 gap 个交易日内没有信号日。返回位置。"""
+def episode_starts(signal: np.ndarray, gap: int = GAP, lead: np.ndarray | None = None) -> np.ndarray:
+    """事件起点：信号日，且之前 gap 个交易日内没有信号日。返回位置。
+    lead 是紧挨在 signal 之前的那段信号（样本开始前的交易日）：它只用来挡掉样本开头的假起点，自己不算事件。"""
+    if lead is not None and len(lead):
+        both = episode_starts(np.r_[lead, signal], gap) - len(lead)
+        return both[both >= 0]
     idx = np.flatnonzero(signal)
     if not len(idx):
         return idx
@@ -89,17 +97,18 @@ def episode_starts(signal: np.ndarray, gap: int = GAP) -> np.ndarray:
     return idx[keep]
 
 
-def excess(signal: np.ndarray, fwd: np.ndarray) -> tuple[float, int]:
+def excess(signal: np.ndarray, fwd: np.ndarray, lead: np.ndarray | None = None) -> tuple[float, int]:
     """S = 事件起点的 fwd 均值 − 全部样本日的 fwd 均值；没有事件时为 NaN。"""
-    starts = episode_starts(signal)
+    starts = episode_starts(signal, lead=lead)
     if not len(starts):
         return float("nan"), 0
     return float(fwd[starts].mean() - fwd.mean()), int(len(starts))
 
 
-def shift_p(signal: np.ndarray, fwd: np.ndarray, min_shift: int = MIN_SHIFT) -> tuple[float, int]:
-    """循环平移 k = min_shift … N − min_shift 全部穷举的单侧 p。平移后没有事件的记为不超过实际值。"""
-    observed, _ = excess(signal, fwd)
+def shift_p(signal: np.ndarray, fwd: np.ndarray, min_shift: int = MIN_SHIFT, lead: np.ndarray | None = None) -> tuple[float, int]:
+    """循环平移 k = min_shift … N − min_shift 全部穷举的单侧 p。平移后没有事件的记为不超过实际值。
+    lead 只用于实际值；平移后的序列首尾相接，没有“样本之前”。"""
+    observed, _ = excess(signal, fwd, lead)
     n = len(signal)
     shifts = range(min_shift, n - min_shift + 1)
     if not np.isfinite(observed) or len(shifts) <= 0:
@@ -138,13 +147,15 @@ def evaluate(name: str, px: pd.DataFrame, vhsi: pd.Series, since: str | None = N
     if until:
         sample &= c.index <= until
     days = c.index[sample.to_numpy()]
+    first = int(np.flatnonzero(sample.to_numpy())[0]) if sample.any() else 0
+    before = slice(max(0, first - GAP), first)
     f, w = fwd[sample].to_numpy(), worst[sample].to_numpy()
     rows, events = [], []
     for label, cond in conditions(flags).items():
-        sig = cond[sample].to_numpy()
-        starts = episode_starts(sig)
-        s, n = excess(sig, f)
-        p, n_shift = shift_p(sig, f) if label in PRIMARY else (float("nan"), 0)
+        sig, lead = cond[sample].to_numpy(), cond.to_numpy()[before]
+        starts = episode_starts(sig, lead=lead)
+        s, n = excess(sig, f, lead)
+        p, n_shift = shift_p(sig, f, lead=lead) if label in PRIMARY else (float("nan"), 0)
         rows.append(dict(index=name, condition=label, primary=label in PRIMARY, sample_days=int(len(f)),
                          signal_days=int(sig.sum()), events=n, S=s, mean_fwd=float(f[starts].mean()) if n else np.nan,
                          base_mean=float(f.mean()), win_rate=float((f[starts] > 0).mean()) if n else np.nan,
@@ -159,8 +170,9 @@ def evaluate(name: str, px: pd.DataFrame, vhsi: pd.Series, since: str | None = N
         window = c.index[max(0, pos - 60):pos + 21]
         row = dict(index=name, low=str(low.date()))
         for label in PRIMARY:
-            sig = conditions(flags)[label][sample]
-            starts = sig.index[episode_starts(sig.to_numpy())]
+            cond = conditions(flags)[label]
+            sig = cond[sample]
+            starts = sig.index[episode_starts(sig.to_numpy(), lead=cond.to_numpy()[before])]
             row[label] = bool(starts.isin(window).any())
         cover.append(row)
     return pd.DataFrame(rows), pd.DataFrame(events), pd.DataFrame(cover)
