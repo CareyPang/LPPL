@@ -103,6 +103,7 @@ def panel(valuation: pd.DataFrame, us10y: pd.Series, southbound: pd.DataFrame, a
           days: pd.DatetimeIndex) -> pd.DataFrame:
     """工作日面板：每个数都是那天开盘前能看到的。日度序列只用到它自己的前一个交易日。"""
     monthly = valuation[["pe", "dividend_yield"]].copy()
+    monthly.index = pd.DatetimeIndex(monthly.index) + pd.offsets.MonthEnd(0)  # 来源把闰年 2 月写成 28 日
     monthly["earnings_yield"] = 100 / monthly["pe"]
     month_us = us10y.reindex(us10y.index.union(monthly.index)).ffill().reindex(monthly.index)
     monthly["dy_minus_us10y"] = monthly["dividend_yield"] - month_us

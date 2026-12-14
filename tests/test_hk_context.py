@@ -41,3 +41,15 @@ def test_panel_daily_series_lag_one_trading_day():
     assert out["ah_premium"].iloc[-1] == len(days) - 2
     assert out["dy_minus_us10y"].iloc[-1] == 1.0
     assert out["pe_pct"].iloc[-1] == 1.0
+
+
+def test_leap_february_dated_28th_is_treated_as_month_end():
+    days = pd.bdate_range("2024-01-01", "2024-03-05")
+    valuation = pd.DataFrame({"pe": [10.0, 12.0], "dividend_yield": 3.0}, index=pd.to_datetime(["2024-01-31", "2024-02-28"]))
+    us = pd.Series(2.0, index=days)
+    us.loc["2024-02-29"] = 2.5
+    south = pd.DataFrame({"net_buy": 1.0}, index=days)
+    out = panel(valuation, us, south, None, days)
+    assert out.loc["2024-02-29", "pe"] == 10.0
+    assert out.loc["2024-03-01", "pe"] == 12.0
+    assert out.loc["2024-03-01", "dy_minus_us10y"] == 0.5
