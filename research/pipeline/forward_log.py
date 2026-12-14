@@ -186,14 +186,15 @@ def eod_only(led: pd.DataFrame) -> pd.DataFrame:
 
 
 def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None, src: Path | None = None,
-         artifact_commit: str | None = None, published_at: datetime | str | None = None,
+         artifact_commit: str | None = None, published_at: datetime | str | dict | None = None,
          optimizer: str | None = None) -> list[dict]:
-    """src 默认为 SRC。给了 published_at（这份文件发布到 stock-results 的提交时间）时，
+    """src 默认为 SRC。给了 published_at（这份文件发布到 stock-results 的提交时间；可以是 {symbol: 时间}，
+    各文件不在同一次提交里发布时每个指数记自己的时间，字典里没有的指数不封存）时，
     早于 as-of 当日 15:30 发布的文件不封存：它是盘中算的。
     给了 optimizer 时只封存用这个优化器算的文件（手动用别的优化器发布的结果不进前瞻记录）。"""
     led = _ledger()
     current = _shanghai(now)
-    published = _shanghai(published_at) if published_at is not None else None
+    per_symbol = published_at if isinstance(published_at, dict) else None
     src = SRC if src is None else Path(src)
     done = set(zip(led["asof"], led["symbol"], strict=True)) if len(led) else set()
     out = []
@@ -205,6 +206,11 @@ def seal(syms: tuple[str, ...] = SYMS, now: datetime | str | None = None, src: P
         asof = rec["asof"]
         if (asof, s) in done:
             continue
+        if per_symbol is not None and not per_symbol.get(s):
+            print(f"skip {s}@{asof}: no publish time")
+            continue
+        when = per_symbol[s] if per_symbol is not None else published_at
+        published = _shanghai(when) if when is not None else None
         used = (rec.get("params") or {}).get("optimizer")
         if optimizer is not None and used != OPTIMIZER_NAMES[optimizer]:
             print(f"skip {s}@{asof}: optimizer {used!r} is not {OPTIMIZER_NAMES[optimizer]!r}")
@@ -447,11 +453,14 @@ def main() -> None:
     ap.add_argument("--now")
     ap.add_argument("--src", type=Path, help="seal / published：来源目录（默认 web/mock/data）")
     ap.add_argument("--artifact-commit", help="seal：来源文件在 stock-results 上的提交")
-    ap.add_argument("--published-at", help="seal：该提交的时间（ISO 8601）")
+    ap.add_argument("--published-at", help="seal：发布时间（ISO 8601），或 {symbol: 时间} 的 JSON 文件路径")
     ap.add_argument("--optimizer", choices=sorted(OPTIMIZER_NAMES), help="seal：只封存用这个优化器算的文件")
     a = ap.parse_args()
     if a.cmd == "seal":
-        rows = seal(now=a.now, src=a.src, artifact_commit=a.artifact_commit, published_at=a.published_at,
+        when = a.published_at
+        if when and Path(when).is_file():
+            when = json.loads(Path(when).read_text())
+        rows = seal(now=a.now, src=a.src, artifact_commit=a.artifact_commit, published_at=when,
                     optimizer=a.optimizer)
         print(f"sealed {len(rows)}: " + ", ".join(f"{r['symbol']}@{r['asof']}" for r in rows))
     elif a.cmd == "published":

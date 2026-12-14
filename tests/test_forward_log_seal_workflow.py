@@ -31,7 +31,8 @@ def test_seals_the_published_files_not_a_second_fit():
     seal = next(step for step in steps if step.get("name") == "Seal and verify")
     assert steps.index(fetch) < steps.index(seal)
     assert 'steps.published.outputs.ready }}" == "true"' in seal["run"], "六个文件不齐或 as-of 不一致时不封存"
-    for flag in ("--src published", "--artifact-commit", "--published-at", "--optimizer g3"):
+    assert "path=index/${sym}_latest.json" in fetch["run"], "每个文件各自的发布时间"
+    for flag in ("--src published", "--artifact-commit", "--published-at published_at.json", "--optimizer g3"):
         assert flag in seal["run"], flag
     post = next(step for step in steps if step.get("name", "").startswith("Post-check"))
     assert "forward_log published --src published" in post["run"]
@@ -39,6 +40,7 @@ def test_seals_the_published_files_not_a_second_fit():
 
 def test_index_daily_triggers_the_seal_after_publishing():
     text = (WF.parent / "index_daily.yml").read_text(encoding="utf-8")
+    assert 'optimizer != "g3"' in text, "别的优化器发布的当日文件不能让定时任务跳过"
     assert text.index("git push origin HEAD:stock-results") < text.index("gh workflow run forward_log_seal.yml --ref main")
 
 

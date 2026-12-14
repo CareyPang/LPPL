@@ -46,7 +46,7 @@ jobs:
           commit="$(git rev-parse origin/stock-results)"
           mkdir -p published
           asofs=()
-          times=()
+          : > published_at.tsv
           ready=true
           for sym in sh000001 sh000016 sh000300 sh000905 sz399001 sz399006; do
             if ! git show "origin/stock-results:index/${sym}_latest.json" > "published/${sym}_latest.json"; then
@@ -55,21 +55,20 @@ jobs:
               continue
             fi
             asofs+=("$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["asof"])' "published/${sym}_latest.json")")
-            times+=("$(gh api "repos/${GITHUB_REPOSITORY}/commits?sha=${commit}&path=index/${sym}_latest.json&per_page=1" --jq '.[0].commit.committer.date')")
+            # 每个文件记自己最后一次发布的提交时间（七个指数不一定在同一次提交里发布）
+            printf '%s\t%s\n' "$sym" "$(gh api "repos/${GITHUB_REPOSITORY}/commits?sha=${commit}&path=index/${sym}_latest.json&per_page=1" --jq '.[0].commit.committer.date')" >> published_at.tsv
           done
           distinct="$(printf '%s\n' "${asofs[@]}" | sort -u | wc -l)"
           if [[ "$ready" != true || "$distinct" != 1 ]]; then
             echo "::warning::published index files are incomplete or on different as-of dates (${asofs[*]:-none}); nothing sealed this run"
             ready=false
           fi
-          # 六个文件里最早的那次发布时间：只要有一个是收盘前发布的，seal 就整体不通过该文件
-          published_at="$(printf '%s\n' "${times[@]}" | sort | head -n 1)"
+          python -c 'import json,sys; print(json.dumps(dict(l.split() for l in open(sys.argv[1]) if len(l.split()) == 2)))' published_at.tsv > published_at.json
           {
             printf 'ready=%s\n' "$ready"
             printf 'commit=%s\n' "$commit"
-            printf 'published_at=%s\n' "$published_at"
           } >> "$GITHUB_OUTPUT"
-          echo "stock-results=$commit asof=[${asofs[*]:-}] published_at=$published_at ready=$ready"
+          echo "stock-results=$commit asof=[${asofs[*]:-}] published_at=$(cat published_at.json) ready=$ready"
       - name: Configure Git identity
         run: |
           git config user.name "github-actions[bot]"
@@ -81,7 +80,7 @@ jobs:
           if [[ "${{ steps.published.outputs.ready }}" == "true" ]]; then
             python -m research.pipeline.forward_log seal --src published \
               --artifact-commit "${{ steps.published.outputs.commit }}" \
-              --published-at "${{ steps.published.outputs.published_at }}" --optimizer g3
+              --published-at published_at.json --optimizer g3
           fi
           python -m research.pipeline.forward_log verify | tail -8
       - name: Guard — seal before next trading-day deadline (no backfill)

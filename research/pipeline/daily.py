@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -73,14 +73,24 @@ def fit_asof(
     return d
 
 
+def _checked_out_commit() -> str | None:
+    try:
+        done = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
+                              cwd=Path(__file__).resolve().parent)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def fit_inputs(logp: pd.Series) -> dict:
     """入模序列的指纹：as-of 及以前全部交易日的日期 + 未取整的对数收盘（float64 原始字节）。
-    两次计算的 close_sha256 相同 = 读入的价格逐位相同；code 是计算时的提交（CI 里的 GITHUB_SHA，本地为 None）。"""
+    两次计算的 close_sha256 相同 = 读入的价格逐位相同；code 是计算时检出的提交（git rev-parse HEAD；不用 GITHUB_SHA：
+    手动从别的分支触发时它不是实际检出的 main）。"""
     days = ",".join(str(x.date()) for x in logp.index).encode()
     body = hashlib.sha256(days + b"|" + np.ascontiguousarray(logp.to_numpy("<f8")).tobytes())
     return dict(close_sha256=body.hexdigest(), n_bars=int(len(logp)),
                 first_date=str(logp.index[0].date()), last_date=str(logp.index[-1].date()),
-                code=os.environ.get("GITHUB_SHA"))
+                code=_checked_out_commit())
 
 
 def run(sym: str, frozen: bool = False, asof: str | None = None, windows: tuple[int, ...] | None = None,

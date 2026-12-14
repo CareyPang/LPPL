@@ -154,6 +154,15 @@ def test_seal_from_published_dir_records_provenance_and_refuses_intraday_publish
     assert (row["artifact_commit"], row["published_at"]) == ("abc123", "2026-12-11T07:50:00+00:00")
     assert (root / "2026-12-11" / "sh000001.json").read_bytes() == (pub / "sh000001_latest.json").read_bytes()
 
+    # 每个指数用自己的发布时间；没有发布时间的不封存
+    (pub / "sh000016_latest.json").write_text(json.dumps(rec))
+    (pub / "sh000300_latest.json").write_text(json.dumps(rec))
+    late = fl.seal(("sh000016", "sh000300"), now="2026-12-11T20:00:00+08:00",
+                   published_at={"sh000016": "2026-12-11T11:05:00Z"}, **kw)
+    assert [(r["symbol"], r["published_at"]) for r in late] == [("sh000016", "2026-12-11T11:05:00+00:00")]
+    (pub / "sh000016_latest.json").unlink()
+    (root / "2026-12-11" / "sh000016.json").unlink()
+
     same = fl.published_matches(pub, ("sh000001", "sh000016"))
     assert same.loc[same.symbol == "sh000001", "same"].item() is True
     assert same.loc[same.symbol == "sh000016", "sealed"].item() is False
