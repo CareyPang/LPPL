@@ -189,6 +189,11 @@ def test_day_high_needs_no_new_high_and_flags_industry_wide_spikes():
     tech = day["tech_alert"]
     assert (tech["l1"], tech["n"], tech["spike"], tech["share_pct"], tech["pattern"]) == (["电子", "计算机", "通信"], 20, 8, 40.0, 4)
     assert tech["parts"] == [{"l2": "半导体", "n": 20, "spike": 8, "share_pct": 40.0}]
+    for row in (alert, tech):
+        assert len(row["spike_codes"]) == len(row["spike_names"]) == 8
+        names = dict(zip(bars["code"], bars["name"], strict=True))
+        assert [names[c] for c in row["spike_codes"]] == row["spike_names"]
+    assert all("spike_codes" not in r for r in day["tech_history"])
     assert day["tech_history"] == []
     other = pdg.scan(bars, ind.assign(l1="食品饮料", l2="白酒Ⅱ"))["day_high"]
     assert other["tech_alert"] is None and other["alerts"][0]["l2"] == "白酒Ⅱ"
@@ -223,3 +228,4 @@ def test_industry_line_counts_a_stock_once_even_with_patterns_on_several_days():
     out = pdg.scan(_bars("000001", np.concatenate((flat - 0.5, np.full(3, 19.6))), high, np.full(133, 20.0)), IND)
     assert len([e for e in out["tops"] if e["status"] != "void"]) > 1
     assert [(r["l2"], r["count"]) for r in out["industries"]["top"]] == [("半导体", 1)]
+
