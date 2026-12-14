@@ -68,6 +68,7 @@
       var row = rowRecord(raw, fields);
       if (!row || !row.code) return;
       var codes = codeForms(row);
+      if (norm.full && row.kind === 'index' && codes[0] !== norm.full) return;
       var name = row.name.toLowerCase();
       var py = row.py.toLowerCase();
       var rank = norm.full && codes.indexOf(norm.full) >= 0 ? -1

@@ -49,9 +49,9 @@
      idx：LPPL.SYMS 形状 [{sym,name,code,alias}]；rows：stock_list 行；
      filter：all | index | stock；published：Set/数组（已发布结果的代码），只用于标记 */
   function search(p) {
-    var q = StockSearch && StockSearch.normalize
-      ? StockSearch.normalize(p.query).q
-      : String(p.query == null ? '' : p.query).trim().replace(/\.(SH|SZ)$/i, '');
+    var norm = StockSearch && StockSearch.normalize ? StockSearch.normalize(p.query) : null;
+    var q = norm ? norm.q : String(p.query == null ? '' : p.query).trim().replace(/\.(SH|SZ)$/i, '');
+    var full = norm ? norm.full : '';
     var filter = p.filter || 'all', limit = p.limit || 10, out = [], seen = Object.create(null);
     if (!q) return out;
     var lo = q.toLowerCase();
@@ -60,7 +60,9 @@
     if (filter === 'all' || filter === 'index') {
       (p.idx || []).forEach(function (x) {
         var names = [x.name, x.code, x.sym].concat(x.alias || []);
-        if (names.some(function (n) { return String(n).toLowerCase().indexOf(lo) >= 0; })) {
+        /* 带市场前缀（sz000001）时只认写法完全相同的指数，不让 sh000001 排到深市股票前面 */
+        if (full ? String(x.sym).toLowerCase() === full
+          : names.some(function (n) { return String(n).toLowerCase().indexOf(lo) >= 0; })) {
           add(hit('index', x.code, x.sym, x.name, { published: true }));
         }
       });
@@ -70,7 +72,7 @@
       /* 指数的拼音首字母只在 stock_list 行里，所以筛“指数”时也要查这里 */
       /* 行可能是数组格式，类型要等 match 归一化后才知道；筛类型时先多取再按类型挑，避免前 N 条被别的类型占满 */
       var took = 0;
-      StockSearch.match(rows, q, filter === 'all' ? limit : Math.max(limit * 20, 400)).forEach(function (row) {
+      StockSearch.match(rows, full || q, filter === 'all' ? limit : Math.max(limit * 20, 400)).forEach(function (row) {
         if (took >= limit) return;
         var k = kindOf(row);
         if (k === 'index') {
