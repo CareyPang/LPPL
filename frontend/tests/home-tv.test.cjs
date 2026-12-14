@@ -194,3 +194,15 @@ test('unready scales are reported as pending, never as "no cluster"', () => {
   assert.equal(H.topAnswer(quiet).text, '截至 12 月 2 日收盘：1 个主要指数都未出现顶部区间');
   assert.equal(H.topAnswer(null), null);
 });
+
+test('candidate windows outside the two main scales get their own sentence and never count as a cluster', () => {
+  const none = (scale) => ({ scale, status: 'none', windows: [], nWindows: 25, nQualified: 0 });
+  const row = (name, candidates) => ({ sym: name, name, asof: '2026-12-10', scaleStates: [none('6-12m'), none('12-24m')], candidates });
+  const now = H.nowModel([row('沪深300', [{ scale: '1-3m', label: '1–3个月', qualified: 1, windows: 7 }]), row('上证指数', [])]);
+  assert.deepEqual(now.hot, []);
+  assert.equal(now.quiet.length, 2);
+  assert.match(now.summary, /2 个指数两档都没有顶部聚类/);
+  assert.match(now.summary, /主尺度之外，沪深300（1–3个月尺度 7 个窗口中 1 个）有窗口通过规则但没有聚成区间：只是候选窗口，不是日期共识，也不是提醒。$/);
+  assert.equal(H.topAnswer(now).text, '截至 12 月 10 日收盘：2 个主要指数都未出现顶部区间');
+  assert.doesNotMatch(H.nowModel([row('上证指数', [])]).summary, /候选窗口/);
+});

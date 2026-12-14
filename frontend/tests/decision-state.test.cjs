@@ -629,3 +629,36 @@ test('index: a score older than the data date says so', () => {
   input.history.frames.pop();
   assert.match(Decision.build(input).stance.flat[1].text, /2026-11-16.*早于当前数据日期/);
 });
+
+test('a scale with passing windows but no cluster is a candidate, kept apart from no-fit and not-computed', () => {
+  const input = setup();
+  const ind = input.data.raw.top.indicators;
+  ind['1-3m'] = { signal_status: 'signal', rule: 'box', n_windows: 7, n_qualified_box: 1, n_qualified_standard: 0, display_only: false };
+  ind['3-6m'] = { signal_status: 'no_qualified_fit', rule: 'box', n_windows: 13, n_qualified_box: 0 };
+  ind['2-4w'] = { signal_status: 'signal', rule: 'box', n_windows: 6, n_qualified_box: 2, display_only: true };
+  const top = Decision.build(input).top;
+  assert.equal(top.status, 'none');
+  assert.equal(top.label, '本尺度暂无提醒，其他尺度有候选窗口');
+  assert.match(top.detail, /1–3个月尺度 7 个窗口中 1 个通过规则，数量不足以聚成时间区间：只是候选窗口，不是日期共识，也不是提醒/);
+  assert.deepEqual(top.candidates.map((s) => s.scale), ['1-3m']);
+  const by = Object.fromEntries(top.scales.map((s) => [s.scale, s]));
+  assert.deepEqual(by['1-3m'].candidate, { qualified: 1, windows: 7, rule: 'box' });
+  assert.equal(by['1-3m'].status, 'none');
+  assert.equal(by['3-6m'].status, 'none');
+  assert.equal(by['3-6m'].candidate, undefined);
+  assert.equal(by['2-4w'].candidate, undefined);
+  assert.equal(by['2-6y'].status, 'not_computed');
+  assert.deepEqual(top.windows, []);
+});
+
+test('without candidates the no-fit wording is unchanged, and a clustered scale is never a candidate', () => {
+  const plain = Decision.build(setup()).top;
+  assert.equal(plain.label, '本尺度未形成顶部区间');
+  assert.deepEqual(plain.candidates, []);
+  const input = setup();
+  active(input, '2026-12-01', '2026-12-20', '12-24m');
+  Object.assign(input.data.raw.top.indicators['12-24m'], { rule: 'box', n_windows: 50, n_qualified_box: 9 });
+  const top = Decision.build(input).top;
+  assert.equal(top.status, 'other_scale');
+  assert.deepEqual(top.candidates, []);
+});

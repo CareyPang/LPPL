@@ -33,7 +33,10 @@
       name: D.name, sym: D.sym.sym, code: D.sym.code, market: s.market || 'cn', asof: D.asof, bars: b,
       last: b[b.length - 1], prev: b[b.length - 2],
       status: decision.top.label, statusTitle: decision.top.detail,
-      windowText: win, scaleStates: scaleStates, decision: decision, historyStatus: historyStatus,
+      windowText: win, scaleStates: scaleStates, decision: decision,
+      /* 两档主尺度之外：有窗口通过规则但没有聚成区间的尺度（只作说明，不是提醒） */
+      candidates: international ? [] : (decision.top.scales || []).filter(function (x) { return x.candidate && x.scale !== '6-12m' && x.scale !== '12-24m'; })
+        .map(function (x) { return { scale: x.scale, label: x.label, qualified: x.candidate.qualified, windows: x.candidate.windows }; }), historyStatus: historyStatus,
       // A late history response enriches the card; it never blocks prices or invents a zero score.
       action: G.BottomAction && historyStatus !== 'loading' ? G.BottomAction.fromDecision(decision) : null,
     };
