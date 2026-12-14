@@ -27,6 +27,7 @@ BOTTOM = {"wait": 10, "vol": 1.5}  # 底：10 日内放量收盘突破该 K 线�
 TECH_L1 = ("电子", "计算机", "通信")  # “科技”合并警告用的申万一级行业
 IND_WINDOW, IND_MIN, IND_ALERT, IND_WATCH = 60, 15, 0.40, 0.30
 LIST_DAYS = {"top": 30, "bottom": 60}
+PLAIN_DAYS = 5  # 既不是新高 / 新低、CCI 也没过线的，只保留最近 5 个交易日
 SPIKE = {"up": 0.03, "back": 0.03, "min_members": 15, "alert": 0.30, "days": 60}  # 冲高回落：最高价比前收盘高 3% 以上，收盘比最高价低 3% 以上
 VOID_DAYS = 10
 KEEP_DAYS, BACKFILL = 260, 200
@@ -42,9 +43,12 @@ EVIDENCE = {
     "sample": "2015-01 至 2025-09 全部沪深 A 股；超额 = 之后 20 个交易日涨跌减同期全市场等权平均；"
     "标准在 2015–2018 年选定，2019–2021、2022–2025 两段只验证",
     "digits": "五种数字形态与普通数字的结果没有稳定差别，顶、底两侧都是如此",
-    "bottom": "区间新低 + CCI 超卖 + 放量突破：72 套标准的超额，五种形态在 −2.1% 到 +1.3% 之间，普通数字在 −1.5% 到 +0.6% 之间，三段方向不一致，未跑赢市场",
+    "bottom": "120 日新低 + CCI 超卖 + 放量突破：72 套标准的超额，五种形态在 −2.1% 到 +1.3% 之间，普通数字在 −1.5% 到 +0.6% 之间，三段方向不一致，未跑赢市场",
     "top_warn": "120 日新高 + CCI 超买 + 5 日内 2 倍量收盘跌破该 K 线最低价：之后 20 日超额 "
     "−5.6% / −2.5% / −3.5%（三段），约三分之二跑输市场",
+    "marks": "最高价是五种形态的日子，之后 20 日超额（按天平均，三段）：CCI 没过 100 的 −1.1% / +0.1% / +0.1%，"
+    "CCI 高于 100、没创 120 日新高的 −2.7% / −0.4% / −1.2%，CCI 高于 100、又创 120 日新高的 −1.5% / −0.5% / −2.0%；普通数字同样分组结果相同。"
+    "CCI 高于 100 之后偏弱，三段方向一致；是否创新高没有再带来稳定差别。底部一侧 CCI 低于 −100、创 120 日新低之后都没有跑赢",
     "industry": "申万二级行业当天创 60 日新高的股票占比 ≥ 40%：之后 20 日行业超额 −1.1% / −1.3% / −1.2%（三段）",
     "day_high": "不要求新高、只看当天最高价：五种形态之后 20 日超额 −0.0% / −0.0% / −0.1%（三段），和普通数字没有差别；"
     "最高价是整数的 −0.8% / −0.6% / −0.7%",
@@ -199,11 +203,10 @@ def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
     for side, a, raw, rule in (("top", ah, high, TOP), ("bottom", al, low, BOTTOM)):
         series = s_high if side == "top" else s_low
         if side == "top":
-            extreme = (a > series.shift(1).rolling(WINDOW).max().to_numpy()) & (cci > 100)
+            record, hot = a > series.shift(1).rolling(WINDOW).max().to_numpy(), cci > 100
         else:
-            extreme = (a < series.shift(1).rolling(WINDOW).min().to_numpy()) & (cci < -100)
-        idx = np.flatnonzero(extreme)
-        idx = idx[idx >= n - LIST_DAYS[side]]
+            record, hot = a < series.shift(1).rolling(WINDOW).min().to_numpy(), cci < -100
+        idx = np.arange(max(n - LIST_DAYS[side], WINDOW), n)  # 新高 / 新低和 CCI 只作标记，不作门槛
         if not len(idx):
             continue
         nine = _td_count(ac, side == "bottom")
@@ -231,6 +234,8 @@ def _stock_events(g: pd.DataFrame) -> tuple[list[dict[str, Any]], np.ndarray]:
                 "price": round(float(raw[t]), 2),
                 "type": kind,
                 "nine": bool(nine[t] >= 9),
+                "record": bool(record[t]),  # 是否高于（低于）此前 WINDOW 日的最高（最低）
+                "cci": bool(hot[t]),  # 顶 CCI > 100，底 CCI < −100
                 "line": round(float(line / factor[t] * factor[-1]), 2),  # 折算到最新价格口径，和最新收盘可比
                 "close": round(float(close[-1]), 2),
                 "from_price_pct": round(float(ac[-1] / a[t] - 1) * 100, 2),
@@ -286,8 +291,14 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
         }))
     events.sort(key=lambda e: (e["date"], e["code"]), reverse=True)
     recent = days[-min(VOID_DAYS, len(days))]  # 已跌破的底只保留最近 10 个交易日出现的
-    tops = [e for e in events if e["side"] == "top"]
-    bottoms = [e for e in events if e["side"] == "bottom" and (e["status"] != "void" or e["date"] >= recent)]
+    plain = days[-min(PLAIN_DAYS, len(days))]
+    tops, bottoms = (
+        [e for e in events if e["side"] == side and e["date"] >= (
+            recent if e["status"] == "void" and (e["record"] or e["cci"])
+            else plain if not (e["record"] or e["cci"]) else ""
+        )]
+        for side in ("top", "bottom")
+    )
 
     def by_industry(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         live = [e for e in items if e["status"] != "void" and e["l2"]]
@@ -295,7 +306,7 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
             return []
         frame = pd.DataFrame(live)
         rows = [
-            {"l1": l1, "l2": l2, "count": int(len(sub)), "names": sub["name"].drop_duplicates().tolist()[:12]}
+            {"l1": l1, "l2": l2, "count": int(sub["code"].nunique()), "names": sub["name"].drop_duplicates().tolist()[:12]}
             for (l1, l2), sub in frame.groupby(["l1", "l2"])
         ]
         return sorted(rows, key=lambda r: -r["count"])[:20]
@@ -356,7 +367,7 @@ def scan(bars: pd.DataFrame, industry: pd.DataFrame, concepts: pd.DataFrame | No
                    "stocks": n_stocks},
         "params": {"window": WINDOW, "cci": CCI_N, "top": TOP, "bottom": BOTTOM,
                    "industry": {"window": IND_WINDOW, "min_members": IND_MIN, "alert": IND_ALERT, "watch": IND_WATCH},
-                   "list_days": LIST_DAYS, "spike": SPIKE},
+                   "list_days": LIST_DAYS, "plain_days": PLAIN_DAYS, "void_days": VOID_DAYS, "spike": SPIKE},
         "evidence": EVIDENCE,
         "tops": tops,
         "bottoms": bottoms,
