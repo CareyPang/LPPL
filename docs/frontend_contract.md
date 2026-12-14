@@ -1,22 +1,22 @@
-# 前端数据契约（Open Design 交接）
+# 前端数据契约
 
-> 2026-11-13 个股异步 P0 补充：本文件的指数静态契约和 §3–4 证据规则保持不变；个股工作站新增的 `/market`、任务身份、独立 current/history、状态和可见时间见 [Worker API](../workers/stock-query/README.md) 及 [本轮验收报告](validation/2026-11-13-stock-current-first-p0.md)。下文旧版“后端不提供 API”仅描述初始静态交接，不用于否定个股异步接口。所有数据仍通过 `frontend/app/lppl-data.js` 进入页面。
+页面通过 [window.LPPL](../frontend/app/lppl-data.js) 使用三类来源。静态文件来自 `web/mock/data/` 及构建时合入的已发布结果，在 Pages 上对应 `lab/mock/data/`。个股行情与异步任务见 [Worker API](../workers/stock-query/README.md) 和 [P0 验收](validation/2026-11-13-stock-current-first-p0.md)。国际分析按环境配置使用服务，服务不可用时保留可读的已发布记录并显示截止日。
 
-目的：外部前端（Open Design，目录 `frontend/`）只通过本文列出的静态 JSON 与后端对接。后端不提供 API 服务（规划 2027-H2），仓库数据源位于 `web/mock/data/`，GitHub Pages 发布路径为 `lab/mock/data/`（例如 `https://careypang.github.io/LPPL/lab/mock/data/…`）。字段含义以 `docs/product_contract.md` 和 `research/eval/export_contract.py` 为准，本文只是索引；字段改名放在前端适配层，后端 JSON 不为前端改名。
+下表记录各接口的版本口径。旧版字段沿用原含义，新增输出需在对应生产者和适配层约定单位、版本、缺失值、证据及适用场景。初始交接见[产品契约](product_contract.md)和[导出实现](../research/eval/export_contract.py)。
 
 ## 1. 文件清单
 
 | 路径（相对站点根） | 内容 | 生成者 | 更新 |
 |---|---|---|---|
-| `lab/mock/data/<sym>_latest.json` | 单指数最新契约（6 个：sh000001 上证、sh000016 上证50、sh000300 沪深300、sh000905 中证500、sz399001 深证成指、sz399006 创业板指） | `research/pipeline/daily.py` → `build_record` | 日更（`scripts/daily_update.sh`） |
+| `lab/mock/data/<sym>_latest.json` | 单指数最新契约。[指数日更任务](../.github/workflows/index_daily.yml)默认 7 个指数，含科创 50。独立运行 `daily_update.sh` 默认 6 个，可用 `SYMS` 覆盖。前瞻封存范围单独核对 | `research/pipeline/daily.py` → `build_record` | 按指数任务配置更新 |
 | `lab/mock/data/sh000001_<date>.json` | 开发段回放（2007-10-12、2015-06-12），同结构，多一个 `movie` 帧数组 | `research/eval/export_contract.py` | 不更新 |
 | `lab/mock/data/price_layer/drawdown_table.json` | P1 全样本情景表（报告用；页面**不要**直接读它，读记录内的 `top.drawdown_price`） | `research/price_layer/drawdown_table.py` | 随冻结数据重生成 |
 | `lab/mock/data/price_layer/rebound_table.json` | LT 顶→谷后 250 日恢复事件与分位汇总 | `research/price_layer/bottom_cards.py` | 随冻结价格数据重生成 |
-| `lab/mock/data/catalog.json`、`stock_names.json` | 资产目录（316 标的：代码、名称、交易所、板块、所属指数） | 日更脚本 | 日更 |
+| `lab/mock/data/catalog.json`、`stock_names.json` | 资产目录（以实际返回为准，含代码、名称、交易所、板块、所属指数） | 日更脚本 | 日更 |
 | `lab/mock/data/universe_*.json` | 指数成分（当前 / 历史 PIT） | 日更脚本 | 日更 |
 | `lab/mock/data/stock/breadth_<idx>.json` | 成分股广度（夜间预算库，`stock_nightly` 同一截止日）：`n`（可统计成分股数）、`n_qualified_fit_dev` / `share_qualified_fit_dev`（6–12 月 / 12–24 月任一尺度有合格拟合）、`n_confidence_ge_0_5_dev`、`per_scale_*`、`asof_consistent`。`evidence=descriptive`：只显示比例与 n，文案“描述性统计，不是预测，不进模型”；不得进入报警、置信度或任何模型特征（R8 横截面广度为 Round 2 候选，未登记） | `research/pipeline/stock_batch.py breadth` → `stock-results` 分支 | 工作日 17:40 北京时间 |
 | `lab/mock/guide.md` | 用户指南副本（教育页渲染） | `docs/user_guide.md` 复制，CI 校验一致 | 随文档 |
-| `forward_log/` | 前瞻日志（append-only，只读） | `research/pipeline/forward_log.py` | 日更 |
+| `forward_log/` | 前瞻日志（追加封存，历史记录只读，封存不等于用户首次可见） | `research/pipeline/forward_log.py` | 日更 |
 
 ## 2. 记录结构 `<sym>_latest.json`
 
@@ -82,20 +82,34 @@
 
 `evidence` 取值（`web/dashboard.html` 的 `EV` 表）：`dev` 开发段 · `cal` 校准段 · `test` 最终测试 · `none` 无证据 · `rule` 规则非预测 · `dev_failed` · `dev_only` · `fail_i_iii` · `fail_i` · `cal_fragile` · `descriptive` · `dev_pending` · `pending_cal` · `pending_test`。
 
-- `none` / `fail*` / `dev_failed` / `dev_only`：**不显示裸数字**；显示状态文字（"无证据"、"开发段有信号·校准/测试未通过"等）。
-- `descriptive`：显示数字时必须同屏显示 `n` 和“历史分位”。
-- `rule`：只显示规则文字。
-- 任何卡不得合成新的分数或概率；后端没有的字段前端不得自己算（含后端请求失败时的"内置引擎"回退——失败就显示"数据未加载"）。
+- 对已发布的观测值和检验结果，显示来源、截止日、适用样本及证据。沿用 [证据徽章](../frontend/app/evidence-badge.js)，分别说明开发、校准、测试、待检验和未通过；阶段名本身不代表通过。未知状态或空值不能转成 0、通过或当日无信号。
+- `descriptive` 标明统计口径，有历史样本时列出样本数。`rule` 标明触发条件和确认时间。只有定义相同、适用范围匹配且通过验证的执行规则才可生成对应的买入、卖出、止损或止盈建议。
+- 失败、未验证、仅开发段的结果可以在研究视图中带状态呈现，不能升级成已验证的预测或买卖结论。对既有数据中明确为空的字段按原契约显示原因。
 
-## 4. 禁止项
+## 4. 预测和研究展示
 
-不显示、不新增、不在适配层合成：`bubbleScore`、`bubbleMultiScaleScore`、`bubbleProgress`、`tcOffset`、t_c 概率密度、精确顶部日期、目标价（`drawdown_price.value` 恒 null）、趋势/动量指标（只作研究对照基线，不进页面）。
+允许开发、评测和展示顶底预测、结构强度、趋势与动量工具。新增预测字段需说明事件、方向、预测期限、数据截止、方法版本和证据状态。候选区间、历史实测高低点、事后确认日分开呈现。单窗 `tc`、簇内分位、窗口合格比例和底部条件分数各有单位，均不能直接用作未来事件概率。概率需要独立校准与样本外评估。
+
+保留旧 `drawdown_price.value = null` 及旧快照语义。后续若接入价格分布、预计回撤和首达结果，需另行定义字段，注明价格基准、期限及条件。新定义不得复用旧原型中无对应生产者的字段造数。
+
+### 模块约定
+
+下列既有模块沿用各自的展示范围和检验结论。原有描述性指标只作行情与复盘信息。新增研究可单独登记、对照和评估，既有模型输入、结论、提示和评分的变化需要对应的新版本与验证记录。
+
+| 页面与模块 | 保留的口径和限制 |
+| --- | --- |
+| 首页市场状态，市场页成长监控、宽度与资金、顶部风险区 | 涨跌家数、宽度、估值、相对强弱、集中度与融资等按原定义展示。区分当日读数和历史分位，保持各自的证据标签。 |
+| 指数与个股图表、行情位置 | 均线、成交量和技术指标属于行情工具。前高低、触发价和止跌条件沿用 `price-position.js` 与[价位登记](preregistration_price_level_rules.md)，保留全市场、分市况和本股样本，标明未通过或未检验。 |
+| 个股持有情况及微观分析 | 价位和条件与明细共用公式。按[持有情况](preregistration_holding_situation.md)保留 H1–H4 结果及历史分布。按[微观分析](microstructure_descriptive_v1.md)区分逐笔数据与分钟代理，不推断特定资金意图。 |
+| 指数期权与宽基 ETF | 持仓、隐含波动和到期范围作描述。保留[份额背离](preregistration_etf_divergence.md)两个方向均未通过的结论，分钟成交额对比使用同一分钟。 |
+| 市场页盘口数字 | 按[盘口数字](price_digits_v1.md)保留对子名单、行业及概念统计和条件警告。明确数字形态未体现增益、对子底未跑赢市场、科技股回测方向不一致。 |
+| 市场页宏观及小盘股流动性 | [宏观条件](turning_signals_v1.md)沿用本站阈值和变更提醒，标注未经检验。[流动性对照](smallcap_liquidity_v1.md)只含一次可比事件，不据此估计命中率。 |
 
 ## 5. 适配层约定
 
-- 外部前端代码放 `frontend/`，只改该目录；后端只改 `research/`、`web/mock/data/`、`docs/`。
-- 前端所有数据访问经 `frontend/app/lppl-data.js`：`loadSymbol(sym)`、`loadPriceLayer()`、`loadCatalog()` 从 `lab/mock/data/` 的静态 JSON 加载；页面组件不得直接 fetch 路径。
-- 后端字段改动先改 `docs/product_contract.md` 与本文，再改 JSON；前端字段改名在适配层做。
+- 通过 `frontend/app/lppl-data.js` 统一读取业务数据，适配层可以随任务修改。保留旧调用、标的身份和回放日期。字段变化需同步更新生产者、适配层、相关契约及测试。
+- 页面可以计算显示格式、图表指标和已有登记规则的确定性条件。模型结果由对应生产者提供。接口失败时保留可用模块，展示失败原因或过期时间，禁止切换到原型模型。
+- 复盘只使用截止日可获得的记录。原始发布、历史重算、后来走势分开，首次实际可见时间缺失时保留未知。
 - 示例：`web/mock/data/sh000001_latest.json`（最新）、`sh000001_2015-06-12.json`（回放，含 movie）。
 
 ## 6. 市场背景 market_latest.json
