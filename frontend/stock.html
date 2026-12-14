@@ -966,7 +966,7 @@
       context.stroke();
       /* 光标日期：和上方 K 线图共用同一天 */
       const at = window.ChartScale.indexAtOrBefore(dates, window.ChartScale.cursor() || '');
-      if (at >= 0) {
+      if (at >= 0 && window.ChartScale.cursor() <= dates[dates.length - 1]) {
         const cx = x(dates[at]), cy = y(closes[at]);
         context.save();
         context.strokeStyle = '#9AA1AD'; context.lineWidth = 1; context.setLineDash([4, 4]);
@@ -991,7 +991,7 @@
     function wireHistoryPlot() {
       if (historyWired) return;
       historyWired = true;
-      const redrawHistory = () => { if (historyPlot) drawHistory(historyPlot.d, historyPlot.history); };
+      const redrawHistory = () => { if (historyPlot && $('plot').clientWidth) drawHistory(historyPlot.d, historyPlot.history); };
       window.ChartScale.onCursor(redrawHistory);
       window.addEventListener('lppl:chart-log', redrawHistory);
       $('plot').addEventListener('pointermove', (event) => {
@@ -1870,7 +1870,10 @@
       },
       onHistoryChange: frame => {
         stockDecisionFrame = frame;
-        if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, frame);
+        if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, frame);        /* 回放期间历史图是隐藏的，不重画；回到最新后补画一次，带上当前光标和坐标模式 */
+        if (!frame && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+          if (historyPlot && $('plot').clientWidth) drawHistory(historyPlot.d, historyPlot.history);
+        });
       },
       onScaleSelected: scale => {
         stockDecisionScale = scale;
