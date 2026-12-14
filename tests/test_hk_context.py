@@ -53,3 +53,15 @@ def test_leap_february_dated_28th_is_treated_as_month_end():
     assert out.loc["2024-02-29", "pe"] == 10.0
     assert out.loc["2024-03-01", "pe"] == 12.0
     assert out.loc["2024-03-01", "dy_minus_us10y"] == 0.5
+
+
+def test_last_session_before_closure_is_visible_during_closure():
+    days = pd.bdate_range("2023-01-02", "2024-10-10")
+    open_days = days[(days < "2024-10-01") | (days > "2024-10-07")]
+    south = pd.DataFrame({"net_buy": 1.0}, index=open_days)
+    south.loc["2024-09-30", "net_buy"] = 101.0
+    valuation = pd.DataFrame({"pe": 10.0, "dividend_yield": 3.0}, index=pd.date_range("2010-01-31", "2024-09-30", freq="ME"))
+    out = panel(valuation, pd.Series(2.0, index=days), south, None, days)
+    assert out.loc["2024-09-30", "southbound_20d"] == 20.0
+    assert out.loc["2024-10-01", "southbound_20d"] == 120.0
+    assert out.loc["2024-10-08", "southbound_20d"] == 120.0

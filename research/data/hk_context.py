@@ -99,6 +99,11 @@ def monthly_to_daily(monthly: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFr
     return stamped.reindex(days).ffill()
 
 
+def next_day(daily: pd.Series, days: pd.DatetimeIndex) -> pd.Series:
+    """日度数从下一个工作日起看得到；休市期间沿用最后一个已收盘交易日的数。"""
+    return daily.reindex(days, method="ffill").shift(1)
+
+
 def panel(valuation: pd.DataFrame, us10y: pd.Series, southbound: pd.DataFrame, ah: pd.Series | None,
           days: pd.DatetimeIndex) -> pd.DataFrame:
     """工作日面板：每个数都是那天开盘前能看到的。日度序列只用到它自己的前一个交易日。"""
@@ -111,11 +116,11 @@ def panel(valuation: pd.DataFrame, us10y: pd.Series, southbound: pd.DataFrame, a
         monthly[f"{col}_pct"] = past_percentile(monthly[col], MIN_HISTORY)
     out = monthly_to_daily(monthly, days)
     net20 = southbound["net_buy"].rolling(20, min_periods=15).sum()  # 20 个港股通交易日
-    out["southbound_20d"] = net20.shift(1).reindex(days, method="ffill")
-    out["southbound_20d_pct"] = past_percentile(net20, MIN_DAYS).shift(1).reindex(days, method="ffill")
+    out["southbound_20d"] = next_day(net20, days)
+    out["southbound_20d_pct"] = next_day(past_percentile(net20, MIN_DAYS), days)
     if ah is not None and len(ah):
-        out["ah_premium"] = ah.shift(1).reindex(days, method="ffill")
-        out["ah_premium_pct"] = past_percentile(ah, MIN_DAYS).shift(1).reindex(days, method="ffill")
+        out["ah_premium"] = next_day(ah, days)
+        out["ah_premium_pct"] = next_day(past_percentile(ah, MIN_DAYS), days)
     return out
 
 
