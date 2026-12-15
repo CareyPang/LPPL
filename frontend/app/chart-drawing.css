@@ -16,3 +16,59 @@
 }
 /* 画线工具只在全屏图表里显示；已保存的画线在普通视图照常显示。 */
 .chart-card:not(:fullscreen):not(.chart-expanded) #drawing-toolbar { display:none; }
+#drawing-toolbar .chart-drawing-tools {
+  margin-inline:0;padding-inline:0;min-width:0;scrollbar-width:thin;
+  scrollbar-color:#bad1e3 transparent;
+}
+#drawing-toolbar .chart-drawing-tools button {
+  font:550 .8125rem/1.25 var(--obs-font,system-ui);border-radius:9px;
+  color:var(--obs-ink,#112f47);border-color:var(--obs-line,#d6e1e9);
+}
+#drawing-toolbar .chart-drawing-tools button:hover:not(:disabled) { background:var(--obs-soft,#ecf3f9); }
+#drawing-toolbar .chart-drawing-tools button[aria-pressed=true]:not([data-drawing-visibility]) {
+  background:#e5f2ff;color:var(--obs-blue,#075ca8);border-color:#96c4e9;
+}
+#drawing-toolbar .chart-drawing-tools button[data-drawing-properties] {color:var(--obs-blue,#075ca8);}
+#drawing-toolbar :is(.chart-drawing-status,.chart-drawing-date-list) {
+  font-size:.75rem;color:var(--obs-muted,#496177);font-variant-numeric:tabular-nums;
+}
+#drawing-toolbar .chart-drawing-date-list:not([hidden]) {
+  grid-column:1/-1;flex-wrap:nowrap;overflow:auto;white-space:nowrap;
+}
+#drawing-toolbar .chart-drawing-status {color:var(--obs-blue,#075ca8);}
+@media (min-width:1000px) {
+  #drawing-toolbar .chart-drawing-status {grid-column:2;grid-row:2;align-self:center;text-align:right}
+  #drawing-toolbar .chart-drawing-history:not([hidden]) {grid-column:1/-1}
+}
+.drawing-properties {
+  margin:auto;padding:20px;width:min(356px,calc(100vw - 24px));box-sizing:border-box;
+  max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--obs-line,#d6e1e9);border-radius:18px;background:#fff;
+  color:var(--obs-ink,#112f47);box-shadow:0 18px 75px #0c2e4c33;
+  font:500 .875rem/1.55 var(--obs-font,system-ui);
+}
+.drawing-properties::backdrop {background:rgba(14,38,58,.36)}
+.drawing-properties [hidden] {display:none!important}
+.drawing-properties h3 {margin:0 0 5px;font-size:1.125rem}
+.drawing-properties p {margin:0 0 8px;color:var(--obs-muted,#496177);font-size:.8125rem}
+.drawing-properties :is(label,.drawing-palette,.drawing-dialog-actions,.drawing-sample) {
+  display:flex;align-items:center;justify-content:space-between;min-height:50px;
+}
+.drawing-properties :is(button,input,select) {
+  font:inherit;border:1px solid var(--obs-line,#d6e1e9);background:white;cursor:pointer;
+  padding:6px 12px;min-height:44px;border-radius:10px;color:inherit;box-sizing:border-box;
+}
+.drawing-properties :is(input,select) {width:124px}
+.drawing-properties :is(button,input,select):focus-visible {outline:2px solid var(--obs-blue,#075ca8);outline-offset:2px}
+.drawing-properties .drawing-palette button {
+  width:44px;height:44px;display:grid;place-content:center;padding:0;border-radius:50%;border:2px solid transparent;
+}
+.drawing-properties .drawing-palette button::before {content:"";width:30px;height:30px;background:var(--swatch);border-radius:50%}
+.drawing-properties .drawing-palette button[aria-pressed=true] {border-color:var(--swatch)}
+.drawing-properties .drawing-sample {padding:0 12px;gap:16px;border-radius:10px;background:var(--obs-soft,#ecf3f9);margin:12px 0}
+.drawing-sample i {flex:1}
+.drawing-dialog-actions button[data-reset] {padding:4px;border:0;color:var(--obs-muted,#496177);margin-right:auto}
+.drawing-dialog-actions button[type=submit] {margin-left:8px;background:var(--obs-blue,#075ca8);color:white}
+@media (max-width:355px) {
+  .drawing-properties {padding:12px}
+}

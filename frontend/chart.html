@@ -111,6 +111,8 @@
   <link rel="stylesheet" href="app/chart-studio.css">
   <link rel="stylesheet" href="app/chart-panes.css">
   <link rel="stylesheet" href="app/chart-timeline.css">
+  <link rel="stylesheet" href="app/chart-grid.css">
+  <link rel="stylesheet" href="app/chart-paper.css">
   <link rel="stylesheet" href="app/chart-compare.css">
   <link rel="stylesheet" href="app/chart-lab.css">
   <script src="app/lppl-data.js"></script>
@@ -224,8 +226,9 @@
           </div>
             <div id="studio-presets"></div>
             <div class="studio-commands studio-controls" role="group" aria-label="研究工具">
-              <button type="button" id="studio-compare" aria-controls="chart-compare" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 15 5-7 4 4 7-9M2 5l5 7 5-5 6 8"/></svg>对比</button>
+              <button type="button" id="studio-compare" title="对比与多图联动" aria-controls="chart-compare" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 15 5-7 4 4 7-9M2 5l5 7 5-5 6 8"/></svg>对比</button>
               <button type="button" id="studio-replay" aria-controls="studio-timeline" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v14m4-14v14l10-7z"/></svg>逐根回放</button>
+              <button type="button" id="strategy-open" aria-controls="chart-paper" title="日线策略回测">策略回测</button>
               <button type="button" id="lab-keys" aria-haspopup="dialog" aria-label="键盘快捷键" title="键盘快捷键 (?)"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M5 8h.1M8 8h.1M11 8h.1M14 8h.1M5 11h.1M8 11h.1M11 11h.1M14 11h.1M7 13.5h6"/></svg></button>
             </div>
           </div>
@@ -258,7 +261,9 @@
             <div id="studio-ohlc"></div>
             <div id="studio-values"></div>
           </div>
-          <div id="chart-host" class="chart-host" tabindex="0" role="group" aria-labelledby="asset-name price-heading" aria-describedby="chart-help"></div>
+          <div id="chart-grid">
+            <div id="chart-host" class="chart-host" tabindex="0" role="group" aria-labelledby="asset-name price-heading" aria-describedby="chart-help"></div>
+          </div>
           <div class="studio-bottom">
             <div id="studio-sub-values" data-ai-exclude></div>
             <div id="studio-ranges" class="studio-controls" role="group" aria-label="图表可见范围">
@@ -269,6 +274,7 @@
               <button type="button" data-range="reset" title="复位图表范围">复位</button>
             </div>
           </div>
+          <section id="chart-paper" hidden data-ai-exclude aria-label="模拟交易"></section>
           <div id="chart-compare" hidden data-ai-exclude></div>
           <dialog id="lab-shortcuts" aria-labelledby="lab-key-title">
             <form method="dialog">
@@ -393,6 +399,10 @@
   <script src="app/chart-indicators.js"></script>
   <script src="app/chart-studio.js"></script>
   <script src="app/chart-timeline.js"></script>
+  <script src="app/chart-grid.js"></script>
+  <script src="app/chart-signal-import.js"></script>
+  <script src="app/chart-strategies.js"></script>
+  <script src="app/chart-paper.js"></script>
   <script src="app/chart-compare.js"></script>
   <script src="app/chart-lab.js"></script>
   <script src="app/chart-page.js"></script>

@@ -63,7 +63,11 @@
         adjustment:item.type === 'index' ? '指数点位' : raw.price_history?.adjustment, stale:raw.stale };
     } else if (item.type === 'index') {
       const data = await reader.timed(() => api.load(item.code), '对照指数');
-      result = { symbol: data.raw?.symbol, name: data.name, price: data.bars, asof: data.asof,
+      // The general index adapter can substitute closes into missing OHLC fields.
+      // Read the original arrays for candles, and retain close-only rows as such.
+      const actual = data.raw?.price_history ? reader.barsFrom(data.raw) :
+        data.bars.map(bar => ({ date:bar.date || bar.time, close:bar.close }));
+      result = { symbol: data.raw?.symbol, name: data.name, price: actual, asof: data.asof,
         source: data.raw?.price_history?.source || data.raw?.source || '站点已发布指数行情',
         adjustment: '指数点位', stale: data.raw?.stale };
     } else {
@@ -80,7 +84,8 @@
     if (!prices.size) throw new Error('没有可用的收盘价。');
     const basis = ({ qfq:'前复权', hfq:'后复权', none:'不复权' })[result.adjustment] ||
       result.adjustment || '复权口径未标注';
-    return { name:result.name || item.name, prices, source:[result.source || '行情接口', basis,
+    const daily = result.price.filter(bar => prices.has(bar?.date || bar?.time));
+    return { name:result.name || item.name, daily, prices, source:[result.source || '行情接口', basis,
       result.stale ? '缓存待更新' : ''].filter(Boolean).join(' · ') };
   }
 
@@ -103,15 +108,21 @@
     let chart, series = [], legend = [], points = new Map(), lastDay;
     let bars = [], frequency = 'd', cutoff = '', open = false, scheduled = 0, lastRange = null, disposed = false;
     const axis = adapter.drawingTarget().chart.timeScale();
-    panel.innerHTML = '<div class="cc-head"><strong>区间涨跌幅</strong><span id="cc-window"></span>' +
+    panel.innerHTML = '<div class="cc-head"><strong id="cc-title">区间涨跌幅</strong><span id="cc-window"></span>' +
       '<button type="button" id="cc-close" aria-label="关闭对比">收起 ×</button></div>' +
-      '<form id="cc-form"><select id="cc-pick" aria-label="选择对照指数或个股"></select>' +
+      '<div id="cc-overlay"><form id="cc-form"><select id="cc-pick" aria-label="选择对照指数或个股"></select>' +
       '<input id="cc-code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" hidden placeholder="六位股票代码" aria-label="六位 A 股股票代码">' +
       '<button type="submit" id="cc-add">＋ 添加对照</button></form>' +
       '<div id="cc-feedback" role="status"></div><div id="cc-legend"></div>' +
       '<div id="cc-plot" hidden role="img" aria-label="共同交易日累计涨跌幅折线图"></div>' +
-      '<div id="cc-caption"></div><details id="cc-notes" hidden><summary>数据来源与口径</summary><div id="cc-basis"></div></details>';
+      '<div id="cc-caption"></div><details id="cc-notes" hidden><summary>数据来源与口径</summary><div id="cc-basis"></div></details></div>';
     const pick = $('cc-pick'), code = $('cc-code'), plot = $('cc-plot');
+    const gridApi = root.ChartGrid;
+    const fetchPeer = item => load(api, root.LPPLChartReadOnly, item);
+    const read = gridApi ? gridApi.cachedRead(fetchPeer, identity) : fetchPeer;
+    const grid = gridApi?.attach({ adapter, panel, peers, entries, mainKey, cn, identity, read,
+      onOverlay: () => { if (!panel.hidden) render(); } });
+    const showingOverlay = () => !panel.hidden && !$('cc-overlay').hidden;
     toggle.setAttribute('aria-controls', panel.id);
     toggle.setAttribute('aria-expanded', 'false');
     toggle.disabled = true;
@@ -143,7 +154,7 @@
     }
     function draw() {
       scheduled = 0;
-      if (disposed || panel.hidden) return;
+      if (disposed || !showingOverlay()) return;
       const range = adapter.getVisibleRange();
       const key = range ? Math.ceil(range.from) + ':' + Math.floor(range.to) : 'full';
       if (lastRange === key) return;
@@ -191,7 +202,7 @@
       if (firstRender && panel.contains(doc.activeElement)) panel.scrollIntoView({block:'nearest'});
     }
     function schedule() {
-      if (!scheduled && !panel.hidden) scheduled = root.requestAnimationFrame(draw);
+      if (!scheduled && showingOverlay()) scheduled = root.requestAnimationFrame(draw);
     }
     function render() {
       lastRange = null;
@@ -234,7 +245,7 @@
     }
     $('cc-form').onsubmit = async event => {
       event.preventDefault();
-      if (entries.length >= 2 || panel.hidden) return;
+      if (entries.length >= 2 || !showingOverlay()) return;
       const selected = peers.find(i => i.sym === pick.value);
       if (!selected && !cn) return;
       const item = selected ? { type:selected.kind, market:selected.market, code:selected.sym, name:selected.name } :
@@ -251,7 +262,7 @@
       $('cc-feedback').textContent = '';
       render();
       try {
-        Object.assign(item, await load(api, root.LPPLChartReadOnly, item));
+        Object.assign(item, await read(item));
       } catch (error) {
         item.error = error.message === '对照行情身份不匹配。' ? error.message : '行情不可用，移除后可重试';
       }
@@ -260,17 +271,18 @@
     function visibility() {
       const disabled = !bars.length || !['d','w','m'].includes(frequency);
       toggle.disabled = disabled;
-      toggle.title = disabled ? '对比支持有行情的日、周、月线' : '同一时间段比较涨跌幅';
+      toggle.title = disabled ? '对比和分屏支持有行情的日、周、月线' : '对比涨跌幅或切换分屏';
       panel.hidden = !open || disabled;
       toggle.setAttribute('aria-expanded', String(!panel.hidden));
-      if (!panel.hidden) render();
+      grid?.show(!panel.hidden);
+      if (showingOverlay()) render();
     }
     toggle.onclick = () => {
       open = !open;
       visibility();
       if (!panel.hidden) {
         panel.scrollIntoView({block:'nearest'});
-        ($('cc-form').hidden ? $('cc-close') : pick).focus({ preventScroll:true });
+        (!showingOverlay() || $('cc-form').hidden ? $('cc-close') : pick).focus({ preventScroll:true });
       }
     };
     $('cc-close').onclick = () => { open = false; visibility(); toggle.focus(); };
@@ -280,6 +292,7 @@
       cutoff = context.asof || '';
       if (playhead && (!cutoff || playhead < cutoff)) cutoff = playhead;
       frequency = event.intraday ? 'minutes' : event.frequency || 'd';
+      grid?.update(bars, frequency, cutoff);
       if (event.replay && !panel.hidden && bars.length) {
         // Preserve keyboard focus in the legend while the replay advances.
         lastRange = null;
@@ -289,7 +302,7 @@
       visibility();
     });
     const removeCursor = adapter.on('crosshair', event => {
-      if (panel.hidden || plot.hidden || !chart) return;
+      if (!showingOverlay() || plot.hidden || !chart) return;
       const values = points.get(event?.date);
       if (values) chart.setCrosshairPosition(values[0], event.date, series[0]);
       else chart.clearCrosshairPosition();
@@ -298,6 +311,7 @@
     axis.subscribeVisibleLogicalRangeChange(schedule);
     return { destroy() {
       disposed = true;
+      grid?.destroy();
       removeBars(); removeCursor();
       axis.unsubscribeVisibleLogicalRangeChange(schedule);
       if (scheduled) root.cancelAnimationFrame(scheduled);

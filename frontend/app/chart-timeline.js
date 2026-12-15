@@ -115,6 +115,11 @@
       freq = frequency;
       const supported = Object.hasOwn(labels, freq);
       bars = supported && Array.isArray(rows) ? rows : [];
+      const quick = document.getElementById('strategy-open');
+      if (quick) {
+        quick.hidden = freq !== 'd';
+        quick.disabled = bars.length < 2;
+      }
       trigger.hidden = !supported;
       trigger.disabled = bars.length < 2;
       trigger.title = trigger.disabled ? '至少需要两根可用 K 线' : '逐根查看当时已有的行情';
@@ -175,15 +180,15 @@
       const actual = bars[start - 1].date;
       position(start, actual !== target ? '已定位到 ' + target + ' 前最近一根，截止 ' + actual + '。' : '');
     }
-    trigger.addEventListener('click', () => {
-      if (active()) return stop();
+    function open(atEnd) {
       if (bars.length < 2) return;
       trigger.setAttribute('aria-expanded', 'true');
       caption.nodeValue = '回放中';
       panel.hidden = false;
-      position(bars.length - Math.min(distances[freq], Math.ceil(bars.length / 3)));
+      position(atEnd ? bars.length : bars.length - Math.min(distances[freq], Math.ceil(bars.length / 3)));
       panel.focus({preventScroll:true});
-    });
+    }
+    trigger.addEventListener('click', () => active() ? stop() : open(false));
     $('exit').addEventListener('click', stop);
     prev.addEventListener('click', () => step(-1));
     next.addEventListener('click', () => step(1));
@@ -224,7 +229,7 @@
       else step(event.key === 'ArrowRight' ? 1 : -1);
     });
     setBars([], 'd');
-    return {setBars, stop, active};
+    return {setBars, stop, active, pause, step, seekDate:value => { if (active()) { date.value=value; jump(); } }, openEnd:() => { if (!active()) open(true); }};
   }
   const api = {aggregate, attach};
   if (typeof module === 'object' && module.exports) module.exports = api;

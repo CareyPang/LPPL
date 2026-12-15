@@ -1,0 +1,80 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {simulate, session, settings} = require('../app/chart-paper.js');
+const cfg = {capital:1000,fee:0,slip:0,minimum:0,tax:0,lot:1};
+const days = [1,2,3,4].map(n => '2025-04-0'+n);
+const bars = [[8,9],[10,12],[11,8],[8,7]].map(([open,close],i) => ({date:days[i],open,close}));
+const buy = {side:'buy',day:days[0],pct:100};
+const sell = {side:'sell',day:days[1],pct:50};
+const near = (a,b) => assert.ok(Math.abs(a-b)<1e-9, a+' != '+b);
+
+test('a pending close decision never sees the overnight gap', () => {
+  const p = simulate(bars.slice(0,1),[buy],cfg);
+  assert.equal(p.pending,buy);
+  assert.equal(p.qty,0);
+  assert.equal(p.hold,null);
+  const r = simulate(bars.slice(0,2),[buy],cfg);
+  assert.equal(r.qty,100);
+  assert.equal(r.trades[0].price,10);
+  assert.equal(r.total,1200);
+  near(r.performance,r.hold);
+});
+test('a flat-to-flat round includes partial fills, close drawdown and a same-cost passive yardstick', () => {
+  const r = simulate(bars,[buy,sell,{...sell,day:days[2],pct:100}],cfg);
+  assert.equal(r.trades[1].pnl,50);
+  assert.equal(r.trades[2].pnl,-100);
+  assert.equal(r.qty,0);
+  assert.equal(r.realized,-50);
+  assert.equal(r.total,950);
+  near(r.maxDD,1-950/1200);
+  near(r.passiveDD,1-700/1200);
+  near(r.hold,-.30);
+  assert.equal(r.closed,1);
+  assert.equal(r.wins,0);
+});
+test('lot size, sell-only tax, minimum commission and adverse slippage on both sides',()=>{
+  const r = simulate(bars,[buy,{...sell,pct:100}],{...cfg,lot:10,slip:100,fee:5,minimum:5,tax:10});
+  assert.equal(r.trades[0].qty,90);
+  near(r.trades[0].cash,86);
+  near(r.trades[1].fee,5+90*10.89*.001);
+  near(r.slippage,18.9);
+  near(r.cash,86+90*10.89*.999-5);
+  assert.equal(r.wins,1);
+  assert.equal(r.closed,1);
+});
+test('missing open cancels and never fills at the close or a further session',()=>{
+  const r = simulate([bars[0],{...bars[1],open:null},bars[2]],[buy],cfg);
+  assert.equal(r.qty,0);
+  assert.equal(r.hold,null);
+  assert.match(r.trades[0].error,/缺开盘价/);
+  assert.equal(r.pending,null);
+});
+test('cash limits, uniqueness, empty sale and unsigned sizes are enforced',()=>{
+  assert.throws(()=>settings({...cfg,fee:-1}));
+  assert.throws(()=>settings({...cfg,lot:2.5}));
+  assert.throws(()=>simulate(bars,[buy,buy],cfg));
+  assert.throws(()=>simulate(bars,[{...buy,pct:125}],cfg));
+  assert.throws(()=>simulate(bars.slice().reverse(),[],cfg));
+  const r=simulate(bars,[buy],{...cfg,lot:1000});
+  assert.equal(r.qty,0);
+  assert.equal(r.fees,0);
+  assert.throws(()=>{const s=session(cfg);s.update(bars);s.order('sell',100);});
+});
+test('cancel, rewind, replace an action and reset before the first decision',()=>{
+  const s=session(cfg);
+  s.update(bars.slice(0,1));s.order('buy',100);
+  assert.throws(()=>s.order('buy',100));
+  assert.equal(s.cancel().pending,null);
+  s.order('buy',100,'history only');
+  s.update(bars.slice(0,2));
+  s.order('sell',100);
+  assert.equal(s.update(bars).book.closed,1);
+  const {book,rewind}=s.update(bars.slice(0,2));
+  assert.ok(rewind);
+  assert.equal(book.qty,100);
+  assert.equal(book.pending,null);
+  assert.equal(book.trades[0].note,'history only');
+  assert.equal(s.update(bars).book.qty,100);
+  assert.equal(s.update(bars.slice(0,1)).book.trades.length,0);
+  assert.equal(s.update(bars).book.qty,0);
+});

@@ -28,7 +28,7 @@
   // Only for this open document. Never share minute data across assets or replays.
   var minuteCache = new Map(), periodViews = new Map();
   var selectedPeriod = 'd';
-  var timeline = null, replayView = null, displayBars = [], savedDrawing = false;
+  var paper = null, timeline = null, replayView = null, displayBars = [], savedDrawing = false;
   var labelForPeriod = { d:'日线', w:'周线', m:'月线', '30':'30 分钟', '60':'60 分钟' };
   function isMinute(freq) { return freq === '30' || freq === '60'; }
   function playing() { return timeline && timeline.active(); }
@@ -291,7 +291,31 @@
     renderCalendarNotice(current);
   }
 
+  // Only look up a dated result on explicit request. No latest-result fallback.
+  async function paperArchive(day) {
+    var requestContext = Object.assign({}, context, {asof:day});
+    var result = await Reader.historical(LPPL, requestContext);
+    if (result.asof !== day || !result.raw || result.raw.asof !== day) throw new Error('日期不符');
+    var data = context.assetType === 'index' ? Core.assembleIndexData(context.code, result) :
+      Core.assembleStockData(context.code, result.raw,
+        Object.assign({}, result.market, {price:result.bars, asof:day, cutoff:day}), null);
+    var rows = [];
+    var evidenceNames = {dev:'开发样本', cal:'校准样本', test:'检验样本', cal_fragile:'校准不稳定',
+      research_candidate:'研究候选', descriptive:'描述统计'};
+    scales.forEach(function (scale) {
+      var ev = evidenceFor(data, scale);
+      if (!ev.show) return;
+      intervalRows(data,scale).forEach(function (band) {
+        if (band.q20_date && band.q80_date && Core.bandEvidencePolicy(ev.code,band).showDates) {
+          rows.push((scaleLabels[scale] || scale) + ' · ' + dateRange(band) + ' · ' + (evidenceNames[ev.code] || ev.label));
+        }
+      });
+    });
+    return {day:day, rows:rows, id:result.raw.prediction_id || '', first:result.raw.first_visible_at || ''};
+  }
+
   function replayFrame(count) {
+    if (paper && count === null) paper.render(null, displayBars, selectedPeriod);
     if (count === null) {
       delete page.dataset.playhead;
       delete page.dataset.replaying;
@@ -325,6 +349,7 @@
     page.dataset.playhead = prefix[count-1].date;
     // Deliberately supply price only. No asof primitive, decisions, future markers or events.
     chart.setData({bars:prefix, frequency:selectedPeriod, replay:true});
+    if (paper) paper.render(count, displayBars, selectedPeriod);
     if (drawing) drawing.setDrawingsVisible(false);
     var span = view && view.to > view.from ? view.to - view.from : 80;
     if (start) span = Math.min(span, 120);
@@ -1036,6 +1061,10 @@
     chart = LPPLChart.mount(el('chart-host'), { height: 520 });
     if (root.ChartStudio) root.ChartStudio.attach(chart, publishDisplay);
     timeline = root.ChartTimeline.attach({onChange:replayFrame});
+    if (root.ChartPaper) paper = root.ChartPaper.attach({timeline:timeline, context:context, archive:paperArchive,
+      zoom:function (range) { chart.setVisibleRange(range); },
+      marks:function (fills) { chart.setPaperFills(fills); },
+      getSymbol:function () { return current && current.symbol || context.code; }});
     if (root.ChartCompare) root.ChartCompare.attach({adapter:chart, api:LPPL, context:context});
     if (root.ChartLab) root.ChartLab.attach(chart);
     chart.setScale(context.scale);
