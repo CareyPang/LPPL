@@ -11,7 +11,8 @@
 '.odw-bg{position:fixed;inset:0;z-index:80;background:rgba(19,23,34,.35);opacity:0;pointer-events:none;transition:opacity .18s}' +
 '.odw-bg.on{opacity:1;pointer-events:auto}' +
 '.odw{position:fixed;top:0;right:0;bottom:0;z-index:81;width:min(400px,100vw);background:#fff;color:#131722;box-shadow:-12px 0 40px rgba(19,23,34,.16);transform:translateX(104%);transition:transform .2s;display:flex;flex-direction:column;font:14px/1.45 "Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}' +
-'.odw.on{transform:none}' +
+'.odw[hidden]{display:none}.odw.on{transform:none}' +
+'.odw .odw-x{width:44px;height:44px}.odw-v button[data-v]{min-height:44px;font-size:14px}.odw :focus-visible{outline:3px solid #075ca8;outline-offset:2px}' +
 '.odw-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #e6e9ef}' +
 '.odw-h b{font-size:16px}.odw-h .n{color:#6a6d78;font-size:12px}' +
 '.odw-x{margin-left:auto;width:32px;height:32px;border:1px solid #e0e3eb;border-radius:999px;background:#fff;color:#4c525e;cursor:pointer;font:16px/1 system-ui}' +
@@ -190,17 +191,24 @@
       });
     });
   }
+  var watchOpener = null;
   function open() {
+    if (!isOpen()) watchOpener = document.activeElement;
     cache = {}; /* 每次打开重新取价，避免一直显示首次打开时的旧数据 */
     quotePromise = null;
     box.hidden = false;
-    requestAnimationFrame(function () { box.classList.add('on'); bg.classList.add('on'); });
+    box.inert = false;
     render();
-    var x = box.querySelector('.odw-x'); if (x) x.focus();
+    var x = box.querySelector('.odw-x'); if (x) x.focus({preventScroll:true});
+    box.classList.add('on'); bg.classList.add('on');
     document.dispatchEvent(new CustomEvent('odw-open'));
   }
   function close() {
     box.classList.remove('on'); bg.classList.remove('on');
+    box.inert = true;
+    if (watchOpener && watchOpener.isConnected) watchOpener.focus({preventScroll:true});
+    watchOpener = null;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches) box.hidden = true;
     setTimeout(function () { if (!box.classList.contains('on')) box.hidden = true; }, 220);
   }
   function isOpen() { return box.classList.contains('on'); }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#f3f7fa">
   <title>标的诊断与回测 · 临界点</title>
   <style>
     :root { color-scheme: light; font-family: Inter, "Noto Sans SC", "Microsoft YaHei", sans-serif; color: #172033; background: #f4f6fa; }
@@ -106,6 +106,7 @@
   <link rel="stylesheet" href="app/aftershock.css">
   <link rel="stylesheet" href="app/global-events.css">
   <link rel="stylesheet" href="app/decision-panel.css">
+  <link rel="stylesheet" href="app/chart-reading.css">
   <script src="app/lppl-data.js"></script>
   <script src="app/trading-days.js"></script>
   <script src="app/top-clusters.js"></script>
@@ -128,9 +129,13 @@
     </section>
     <div class="chart-content">
       <header class="page-heading">
-      <div>
-        <p class="eyebrow">研究工作站 <span aria-hidden="true">/</span> 行情与时间区间</p>
-        <h1 id="asset-name">加载中…</h1>
+        <div class="asset-title">
+          <h1 id="asset-name">加载中…</h1>
+          <nav class="header-links" aria-label="图表链接">
+            <a id="return-link" href="stock.html"><span aria-hidden="true">←</span> 返回</a>
+            <a id="index-replay" href="index.html" hidden>完整诊断</a>
+          </nav>
+        </div>
         <div class="asset-line">
           <span id="asset-code" class="asset-code"></span>
           <span id="asset-exchange"></span><span id="asset-type"></span><span id="trading-status"></span>
@@ -140,11 +145,6 @@
           <span id="model-date">模型日期 —</span>
           <span id="asof-tag" class="asof-tag" hidden></span>
         </div>
-      </div>
-      <nav class="header-links" aria-label="图表链接">
-        <a id="return-link" href="stock.html">返回标的</a>
-        <a id="index-replay" href="index.html">在图表页打开（含历史回放）</a>
-      </nav>
       </header>
 
       <section id="terminal-context" class="terminal-context" aria-label="标的诊断与历史回测" hidden>
@@ -158,7 +158,6 @@
             <button id="terminal-mode-replay" type="button" aria-pressed="false">历史回测</button>
           </div>
           <div id="terminal-rule-field" hidden><label class="terminal-asset-field" for="terminal-rule"><span>筛选口径</span><select id="terminal-rule"><option value="cycles_1_5">完整周期 ≥ 1.5</option><option value="box">box 口径</option></select></label></div>
-          <p class="terminal-control-hint">同一标的，同一份证据</p>
         </div>
         <div id="terminal-replay-controls" class="terminal-replay-controls" hidden>
           <label class="terminal-date-field" for="terminal-asof"><span>回到当时</span><input id="terminal-asof" type="date"></label>
@@ -186,6 +185,7 @@
       </section>
 
       <div class="module-status" aria-label="各模块读取状态" role="status"><span id="market-status">行情等待中</span><span id="model-status">模型等待中</span><span id="events-status" hidden>事件等待中</span></div>
+      <div class="chart-overview">
       <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden>
       </section>
       <section class="terminal-summary" aria-label="提醒与区间摘要">
@@ -193,18 +193,16 @@
         <div class="terminal-summary-window"><p class="terminal-label"><span class="terminal-window-key" aria-hidden="true"></span>顶部时间区间</p><p id="terminal-alert-window" class="terminal-summary-value">—</p></div>
         <div class="terminal-summary-explanation"><p class="terminal-label">如何解读</p><p id="terminal-alert-detail">选择标的后，查看当前区间及其依据。</p></div>
       </section>
-    <div class="chart-actions" aria-label="图表操作">
-      <button id="evidence-toggle" type="button" aria-expanded="true" aria-controls="evidence-panel">收起证据</button>
-      <button id="chart-fullscreen" type="button" aria-pressed="false">全屏图表</button>
-      <button id="share-card" type="button" disabled>下载匿名研究卡</button>
-      <button id="share-screenshot" type="button" disabled>下载带证据截图</button>
-      <label><input id="include-drawings" type="checkbox"> 包含我的标注</label>
-    </div>
-    <p id="action-feedback" class="action-feedback" role="status" aria-live="polite"></p>
     <div class="layout">
         <section id="chart-card" class="chart-card" aria-label="价格图表">
         <button id="fullscreen-exit" type="button" hidden>退出全屏 · Esc</button>
-          <div class="terminal-chart-heading"><h2>价格与研究区间</h2><span>拖动查看 · 滚轮缩放</span></div>
+          <div class="terminal-chart-heading">
+            <h2 id="price-heading">价格与研究区间</h2>
+            <div class="chart-actions" role="group" aria-label="图表操作">
+              <button id="evidence-toggle" type="button" aria-expanded="true" aria-controls="evidence-panel">收起证据</button>
+              <button id="chart-fullscreen" type="button" aria-pressed="false">全屏图表</button>
+            </div>
+          </div>
           <div id="period-selector" class="period-selector" role="group" aria-label="行情周期" hidden>
             <button class="period-button" type="button" data-period="d" aria-pressed="true">日线</button>
             <button class="period-button" type="button" data-period="60" aria-pressed="false">60分钟</button>
@@ -216,7 +214,8 @@
           </div>
           <div id="drawing-toolbar" aria-label="本机画线工具"></div>
           <p id="intraday-notice" class="calendar-notice" role="status" hidden></p>
-          <div id="chart-host" class="chart-host" tabindex="0"></div>
+          <div id="chart-host" class="chart-host" tabindex="0" role="group" aria-labelledby="asset-name price-heading" aria-describedby="chart-help"></div>
+          <p id="chart-help">拖动查看，滚轮或双指缩放。全屏后可画线。</p>
           <p id="obv-caption" class="evidence-note" hidden></p>
           <p id="price-mode-note" class="evidence-note"></p>
           <div id="micro-analysis" class="micro-analysis" hidden>
@@ -230,10 +229,19 @@
           </div>
           <div id="loading" class="loading" role="status">正在加载标的与图表数据…</div>
           <p id="calendar-notice" class="calendar-notice" role="status" hidden>日历未覆盖：未来区间超出已发布交易日历范围。</p>
+          <div class="chart-actions chart-exports" role="group" aria-label="下载研究资料">
+            <button id="share-card" type="button" disabled>下载匿名研究卡</button>
+            <button id="share-screenshot" type="button" disabled>下载带证据截图</button>
+            <label><input id="include-drawings" type="checkbox"> 截图包含我的标注</label>
+          </div>
+          <p id="action-feedback" class="action-feedback" role="status" aria-live="polite"></p>
         </section>
 
         <aside id="evidence-panel" class="evidence-side" aria-label="区间与证据">
-        <button id="evidence-close" type="button">关闭证据</button>
+          <button id="evidence-close" type="button" aria-label="关闭证据" title="关闭证据">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="m6 6 12 12m0-12L6 18"/></svg>
+            <span>关闭证据</span>
+          </button>
           <section class="evidence-card" aria-labelledby="evidence-title">
             <h2 id="evidence-title">区间与证据</h2>
             <p id="evidence-state" class="evidence-state">等待数据</p>
@@ -255,6 +263,7 @@
             </dl>
           </section>
         </aside>
+      </div>
       </div>
       <section id="decision-panel-host" class="decision-panel-host" aria-label="底部条件与综合判断"></section>
       <details id="long-horizon-card" class="long-horizon" hidden>

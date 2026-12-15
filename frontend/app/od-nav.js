@@ -237,7 +237,7 @@
   '.odn-side-nav{display:block;flex:0 0 auto}' +
   '.odn-side-group{margin:4px 0 2px}' +
   '.odn-side-main{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:inherit;text-decoration:none;font-weight:650;white-space:nowrap}' +
-  '.odn-side-main i{width:14px;height:14px;flex:none;border:1.5px solid currentColor;border-radius:4px;font-style:normal}' +
+  '.odn-side-main svg{width:17px;height:17px;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}' +
   '.odn-side-main:hover,.odn-side-main[aria-current=page]{background:#2a2a2a;color:#fff}' +
   '.odn-side-sub{display:grid;gap:1px;padding:1px 0 5px 26px}' +
   '.odn-side-link{display:block;min-width:0;padding:3px 7px;border-radius:6px;color:#b2b5be;text-decoration:none;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -357,9 +357,18 @@
     sidebarLinks.push({ a: a, mainKey: mainKey, ids: def.ids || [], key: def.key || '', page: def.page || '' });
     return a;
   }
+  // Each task has a different outline. Keep the text label as the accessible name.
+  var taskIcons = {
+    home: 'M3 10 12 3l9 7v10h-6v-7H9v7H3Z',
+    stock: 'M5 3v4m0 8v4M3 7h4v8H3Zm9 2v3m0 6v3m-2-9h4v6h-4Zm9-9v2m0 7v4m-2-11h4v7h-4Z',
+    market: 'M2 12h5l3-8 4 16 3-8h5',
+    alert: 'M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4Zm5 11q2 2 4 0',
+    tools: 'M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2M11 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
+  };
   MAIN.forEach(function (m) {
     var group = el('div', 'odn-side-group');
-    var mainLink = el('a', 'odn-side-main', '<i aria-hidden="true"></i>' + esc(m.t));
+    var icon = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + taskIcons[m.k] + '"/></svg>';
+    var mainLink = el('a', 'odn-side-main', icon + esc(m.t));
     mainLink.href = m.h;
     mainLink.dataset.navMain = m.k;
     if (isMain(m)) mainLink.setAttribute('aria-current', 'page');
@@ -626,7 +635,15 @@
   right.appendChild(srch);
   var qi = srch.querySelector('input');
   srch.addEventListener('submit', function (e) { e.preventDefault(); openSearch(''); });
-  qi.addEventListener('focus', function () { openSearch(''); });
+  // Tabbing through the toolbar must not open a dialog or steal focus.
+  qi.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.key === 'Enter' || e.key.length === 1) {
+      e.preventDefault();
+      e.stopPropagation();
+      openSearch(e.key.length === 1 ? e.key.trim() : '');
+    }
+  });
   qi.addEventListener('click', function () { openSearch(''); });
   function appendIndexChartLink() {
     if (section !== 'terminal' || !/(?:^|\/)index\.html$/.test(location.pathname)) return;
@@ -748,7 +765,7 @@
     if (!modal.classList.contains('on')) return;
     modal.classList.remove('on');
     mi.blur(); /* 不能把焦点留在隐藏的输入框里，否则全局“直接打字呼出搜索”会失效 */
-    if (lastFocus && lastFocus.focus && lastFocus !== qi && lastFocus !== mi) lastFocus.focus();
+    if (lastFocus && lastFocus.focus && lastFocus !== mi && lastFocus.isConnected) lastFocus.focus();
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
   mi.addEventListener('input', function () { mSel = 0; drawModal(); });

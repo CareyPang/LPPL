@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>临界点 · A 股泡沫监测</title>
 <meta name="description" content="基于 LPPLS（对数周期幂律）模型，每个交易日收盘后更新 A 股主要指数的顶部区间。">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f3f7fa">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="临界点">
 <meta property="og:title" content="临界点 · A 股泡沫监测">
@@ -10,6 +10,7 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5fd6'/%3E%3Cpath d='M5 22c4 0 5-4 8-4s4 3 7 0 4-10 8-11' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app/home-tv.css">
+<link rel="stylesheet" href="app/home-observatory.css">
 <script src="app/chart-page-core.js"></script>
 <script src="app/decision-state.js"></script>
 <script src="app/bottom-action.js"></script>
@@ -23,15 +24,21 @@
 </head>
 <body class="vs-home home-tv">
 <script src="app/od-nav.js" data-section="home" data-theme="light"></script>
-<main class="hm">
+<main class="hm" id="home-content">
 <section class="hm-hero" aria-labelledby="hm-title">
+ <img class="hm-coast" src="assets/observatory-coast.webp" width="2172" height="724" alt="" fetchpriority="high">
  <div class="hero-copy">
-  <p class="hm-eyebrow" id="hm-date">收盘数据读取中…</p>
-  <h1 id="hm-title">A 股泡沫监测</h1>
+  <div class="hm-head">
+   <p class="hm-eyebrow" id="hm-date">收盘数据读取中…</p>
+   <h1 id="hm-title">A 股泡沫监测</h1>
+  </div>
   <p class="hm-answer" id="hm-answer" aria-live="polite"><i aria-hidden="true"></i><span>最新结论读取中…</span></p>
   <div class="hm-new" id="hm-new" role="alert" hidden></div>
-  <p class="hm-sub">基于 LPPLS（对数周期幂律）模型，每个交易日收盘后更新主要指数的顶部区间。</p>
-  <form class="hsrch" id="hsrch" role="search" aria-label="搜索标的"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hs-i" type="text" autocomplete="off" spellcheck="false" placeholder="搜索指数、股票代码或拼音" aria-label="搜索标的"><kbd aria-hidden="true">Ctrl K</kbd></form>
+  <p class="hm-sub">LPPLS 多尺度分析，每个交易日收盘后更新。</p>
+  <button class="hsrch" id="hs-i" type="button" aria-haspopup="dialog" aria-label="搜索标的">
+   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+   <span>搜索指数、股票代码或拼音</span><kbd aria-hidden="true">Ctrl K</kbd>
+  </button>
  </div>
  <div class="hm-acts"><a class="btn pri" href="chart.html?kind=index&from=home.html&code=sh000001">上证指数图表<span aria-hidden="true">→</span></a><a class="btn sec" href="#now">当前顶部区间</a></div>
 </section>
@@ -39,7 +46,7 @@
 <section class="hm-card hm-now" id="now" aria-labelledby="hm-now-t" data-ai-context="当前顶部区间">
  <header><h2 id="hm-now-t">当前顶部区间</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="顶部聚类在 2000–2018 开发段有信号，2019 年以后的校准段与测试段未通过，所以只显示聚类和时间区间，不给概率。"></span></header>
  <p class="hm-d" id="hm-now-sum" aria-live="polite">读取中…</p>
- <div class="hm-now-wrap" id="hm-now-calm" hidden><table class="hm-now-t hm-now-calm"><thead><tr><th scope="col">指数</th><th scope="col">收盘</th><th scope="col">当日</th><th scope="col">52 周回撤</th><th scope="col">底分</th></tr></thead><tbody id="hm-now-calm-rows"></tbody></table><p class="hm-now-note" id="hm-now-calm-note"></p></div>
+ <div class="hm-now-wrap" id="hm-now-calm" hidden><table class="hm-now-t hm-now-calm" role="table" aria-labelledby="hm-now-t" aria-describedby="hm-now-calm-note"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">指数</th><th role="columnheader" scope="col">收盘</th><th role="columnheader" scope="col">当日</th><th role="columnheader" scope="col">52 周回撤</th><th role="columnheader" scope="col">底分</th></tr></thead><tbody id="hm-now-calm-rows" role="rowgroup"></tbody></table><p class="hm-now-note" id="hm-now-calm-note"></p></div>
  <details class="hm-now-detail" id="hm-now-detail" open><summary>各指数两档的拟合数量</summary>
  <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">6–12 月档</th><th scope="col">12–24 月档</th></tr></thead><tbody id="hm-now-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
  <p class="hm-now-note">有聚类时显示模型指向的未来时间区间（多个合格拟合的临界时间集中的时段），不是精确见顶日期。“0 / 25 合格”指 25 个拟合窗口里 0 个合格。没有聚类只表示目前没有这种加速结构，不代表不会下跌。<a href="backtest.html#view=bench">这套方法过去准不准 ›</a></p>
@@ -330,9 +337,11 @@ function recent(asof){
 }
 /* ---------- 首屏搜索框：交给全站搜索弹窗（od-nav.js） ---------- */
 (function(){
- const f=$('hsrch'),i=$('hs-i');if(!f)return;
- const open=()=>{if(window.OdNav&&OdNav.openSearch){const v=i.value;i.value='';i.blur();OdNav.openSearch(v||'');}else location.href='stock.html'};
- i.addEventListener('focus',open);i.addEventListener('click',open);f.addEventListener('submit',e=>{e.preventDefault();open()});
+ const trigger=$('hs-i');
+ trigger.addEventListener('click',()=>{
+   if(window.OdNav&&OdNav.openSearch){OdNav.openSearch('');}
+   else location.href='stock.html';
+ });
 })();
 mine();loadIdx();
 })();
