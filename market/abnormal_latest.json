@@ -1,20 +1,31 @@
 {
   "asof": "2026-12-15",
-  "generated": "2026-12-15T07:54:54.581501+00:00",
+  "generated": "2026-12-15T08:40:27.044931+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 126,
-    "available_count": 126,
-    "missing": 0,
-    "missing_codes": [],
+    "candidate_count": 132,
+    "available_count": 132,
+    "missing": 2,
+    "missing_codes": [
+      {
+        "code": "301661",
+        "name": "猎奇智能",
+        "error": "部分区间缺少足够个股日线或对应基准日期"
+      },
+      {
+        "code": "920092",
+        "name": "汉鑫科技",
+        "error": "部分区间缺少足够个股日线或对应基准日期"
+      }
+    ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 126,
-    "available_count": 126,
-    "near": 38,
-    "triggered": 18,
+    "candidate_count": 132,
+    "available_count": 132,
+    "near": 41,
+    "triggered": 20,
     "stale_bar": 0
   },
   "rules": {
@@ -75,7 +86,9 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 21.567503392454544,
       "dev_10d": 21.317674059764656,
@@ -112,7 +125,9 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": -22.861732851728323,
       "dev_10d": -24.22888464468881,
@@ -149,7 +164,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 20.191122836506437,
       "dev_10d": 82.70284685798094,
@@ -187,7 +203,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zb",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 21.64921005738394,
       "dev_10d": 49.4943122364028,
@@ -224,7 +241,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 26.12850291869322,
       "dev_10d": 24.402694302679627,
@@ -261,8 +279,7 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt",
-        "hot_ths"
+        "limit_pools_dt"
       ],
       "dev_3d": -22.38570663579178,
       "dev_10d": -6.006811890919394,
@@ -285,6 +302,81 @@
         "window": "3d",
         "direction": "down",
         "threshold_pct": -20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "002855",
+      "name": "捷荣技术",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-15",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": -26.632787459603,
+      "dev_10d": 2.9522894443800185,
+      "dev_30d": 8.226157542972212,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "300258",
+      "name": "精锻科技",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-15",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_eastmoney",
+        "dragon_tiger"
+      ],
+      "dev_3d": 40.214910523088605,
+      "dev_10d": 42.616018637991985,
+      "dev_30d": 36.68518589849784,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 30.0,
         "remaining_pp": 0.0
       },
       "remaining_pp": 0.0,
@@ -336,7 +428,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 20.688529886029826,
       "dev_10d": 20.204468741166917,
@@ -374,7 +467,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zb",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 20.87968878686617,
       "dev_10d": 17.002972087052317,
@@ -411,7 +505,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": -20.260086714760675,
       "dev_10d": -6.860631157713804,
@@ -449,7 +544,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 33.90281560031556,
       "dev_10d": 35.84732158860212,
@@ -487,7 +583,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zb",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 24.369179412416855,
       "dev_10d": 43.06999529847616,
@@ -524,7 +621,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": -23.425755828255888,
       "dev_10d": -3.3438487221962414,
@@ -637,7 +735,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zb",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 33.80352260800945,
       "dev_10d": 63.280171830148014,
@@ -750,7 +849,9 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 19.975669267110916,
       "dev_10d": 17.33513177935002,
@@ -787,7 +888,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 19.398207305384666,
       "dev_10d": 31.198847953079422,
@@ -861,7 +963,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": -18.52895223028789,
       "dev_10d": -4.720691014788181,
@@ -972,7 +1075,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 17.73852038213324,
       "dev_10d": 15.014627206259222,
@@ -1009,7 +1113,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 17.054218373614496,
       "dev_10d": 3.974514252704131,
@@ -1046,7 +1151,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "dragon_tiger"
       ],
       "dev_3d": -16.58552469884456,
       "dev_10d": 12.394961701033337,
@@ -1083,7 +1189,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 16.315229302959523,
       "dev_10d": 26.085235379913605,
@@ -1120,7 +1227,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 16.290033645428338,
       "dev_10d": 14.380767434995,
@@ -1194,7 +1302,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 16.028335711272554,
       "dev_10d": 9.693219740443626,
@@ -1305,7 +1414,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "hot_eastmoney"
       ],
       "dev_3d": 15.542971289363994,
       "dev_10d": 10.476472530372616,
@@ -1343,7 +1453,9 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 15.358047368051906,
       "dev_10d": 11.796523703768559,
@@ -1447,6 +1559,43 @@
       "triggered": false
     },
     {
+      "code": "301391",
+      "name": "卡莱特",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-15",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": -25.154346668839246,
+      "dev_10d": -10.23300688044938,
+      "dev_30d": 86.9479953345575,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -30.0,
+        "remaining_pp": 4.845653331160754
+      },
+      "remaining_pp": 4.845653331160754,
+      "near": true,
+      "triggered": false
+    },
+    {
       "code": "605488",
       "name": "福莱新材",
       "board": "沪主板",
@@ -1455,7 +1604,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 15.142624178833808,
       "dev_10d": 0.3782449437802815,
@@ -1492,7 +1642,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
+        "hot_ths",
+        "hot_eastmoney"
       ],
       "dev_3d": 14.62567057453974,
       "dev_10d": 5.48074855433085,
@@ -1677,7 +1828,8 @@
       "last_bar_date": "2026-12-15",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt"
+        "limit_pools_zt",
+        "dragon_tiger"
       ],
       "dev_3d": 23.613215171871982,
       "dev_10d": 13.204443260658705,
@@ -1816,118 +1968,6 @@
       "remaining_pp": 6.965791101624479,
       "near": false,
       "triggered": false
-    },
-    {
-      "code": "601579",
-      "name": "会稽山",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-15",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_dt",
-        "hot_ths"
-      ],
-      "dev_3d": -12.895087861410437,
-      "dev_10d": 25.431458091779103,
-      "dev_30d": 17.723152125632115,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 7.1049121385895635
-      },
-      "remaining_pp": 7.1049121385895635,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "002146",
-      "name": "荣盛发展",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-15",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_dt"
-      ],
-      "dev_3d": -12.828288035674806,
-      "dev_10d": -13.702568855215114,
-      "dev_30d": -23.56185804525174,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 7.171711964325194
-      },
-      "remaining_pp": 7.171711964325194,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "600223",
-      "name": "福瑞达",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-15",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 12.75434341436621,
-      "dev_10d": 10.362501386896172,
-      "dev_30d": 13.613358150245116,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 7.245656585633791
-      },
-      "remaining_pp": 7.245656585633791,
-      "near": false,
-      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1935,7 +1975,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-15",
-    "file": "versions/abnormal/2026-12-15/20261215T075454Z_ec6ce424.json.gz",
-    "sha256": "ec6ce4241d31522d745b889b25a1573d532a3673abbf3b38772a90324ac31094"
+    "file": "versions/abnormal/2026-12-15/20261215T084027Z_54dc4567.json.gz",
+    "sha256": "54dc456792a21003b9cb0cb531298406b3cf61d51dcaab00716bbc734e0e2fb0"
   }
 }
