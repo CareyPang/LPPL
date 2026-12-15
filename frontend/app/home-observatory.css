@@ -13,14 +13,6 @@ body.home-tv {
 }
 .home-tv .hm :is(a,button,summary),.home-tv .hm-card{scroll-margin-top:108px}
 .home-tv .hm [hidden]{display:none!important}
-.home-tv .odn-sidebar-light :is(.odn-side-link,.odn-side-replay a small,.odn-side-watch-empty,.odn-side-watch-title,.odn-side-help a){color:var(--mut)}
-.home-tv .odn-sidebar-light .odn-side-main{min-height:38px;font-size:.9375rem}
-.home-tv .odn-sidebar-light .odn-side-link{font-size:.8125rem;line-height:1.45;padding-block:4px}
-.home-tv .odn-sidebar-light :is(.odn-side-link,.odn-side-main):is(:hover,[aria-current]){background:#e7f1fa;color:var(--blue)}
-.home-tv .odn-sidebar-light .odn-side-brand{color:var(--ink);font-size:1.125rem}
-.home-tv :is(.odn-side-brand,.odn-brand) i{background:var(--blue)}
-.home-tv .odn-side-help a{font-size:.75rem}
-.home-tv .odn-main a{min-height:44px}
 
 .hm .hm-hero {
   isolation:isolate;position:relative;display:grid;align-items:center;
@@ -187,3 +179,38 @@ body.home-tv {
   .hm .hm-now-t tr{transition:background-color 140ms ease}
 }
 @keyframes hm-dawn{from{opacity:.62}to{opacity:1}}
+
+/* A saved symbol has two separate timestamps for price and model. */
+.hm .hm-mine {scroll-margin-top:108px}
+.hm .hm-mine header {align-items:center;gap:8px 14px}
+.hm .hm-mine .mine-actions {margin-left:auto;display:flex;gap:14px;align-items:center}
+.hm .hm-mine .more {display:inline-flex;align-items:center;min-height:44px}
+.hm .watch-view :is(.hm-tools,.radar-bar,.pf,.ph .d){display:none}
+.hm .watch-view .pwl{overflow-y:auto;max-height:29rem;overscroll-behavior:contain}
+.hm .wl {grid-template-columns:repeat(auto-fill,minmax(min(218px,100%),1fr));gap:12px}
+.hm .wi {border-radius:14px;padding:16px;background:#fff;min-width:0;overflow-wrap:anywhere;color:var(--ink);font-variant-numeric:tabular-nums}
+.hm .wi:hover {border-color:var(--blue);background:#f9fcff}
+.hm .wi .t b {font-size:1rem}
+.hm .wi .t em {background:var(--soft);color:var(--blue);font-size:.75rem;font-weight:600;border-radius:7px;padding:3px 7px;flex:none}
+.hm .wi .p {font-size:1.25rem;font-weight:650;margin-top:10px}
+.hm .wi .s {margin:12px 0 0;border-top:1px solid var(--line2);padding-top:10px;color:var(--ink);font-size:.875rem;line-height:1.5}
+.hm .wi :is(.wi-code,.wi-time,.s small){display:block;font-size:.8125rem;color:var(--mut);margin-top:2px}
+.hm .wi .p small {font-size:.875rem}
+.hm .wempty{font-size:.9375rem;line-height:1.7;background:var(--page);padding:16px;border-radius:12px}
+.hm .wempty a{text-decoration:underline;text-underline-offset:3px}
+@media (max-width:600px){
+ .hm .hm-mine .mine-actions {width:100%;margin-left:0}
+ .hm .hm-mine header p{font-size:.8125rem}
+}
+@container hm (max-width:505px){
+ .hm .wi {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:6px;padding:12px}
+ .hm .wi .p,.hm .wi .wi-time {grid-column:2;text-align:right;margin-top:0}
+ .hm .wi .p {grid-row:1;font-size:1rem}
+ .hm .wi .wi-code {grid-column:1;grid-row:2}
+ .hm .wi .s {grid-column:1/-1}
+ .hm .wi .t {flex-wrap:wrap}
+}
+@container hm (max-width:20rem){
+ .hm .wi {display:block}
+ .hm .wi .p,.hm .wi .wi-time{text-align:left;margin-top:4px}
+}

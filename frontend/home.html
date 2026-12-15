@@ -10,6 +10,7 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5fd6'/%3E%3Cpath d='M5 22c4 0 5-4 8-4s4 3 7 0 4-10 8-11' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app/home-tv.css">
+<link rel="stylesheet" href="app/observatory-ui.css">
 <link rel="stylesheet" href="app/home-observatory.css">
 <script src="app/chart-page-core.js"></script>
 <script src="app/decision-state.js"></script>
@@ -119,7 +120,9 @@
 </section>
 
 <section id="mine" class="hm-mine" aria-labelledby="h-mine"><div class="hm-card">
- <header><h2 id="h-mine">我的自选</h2><p>仅保存在本机浏览器。</p><a class="more" href="research-workspace.html">打开我的研究 →</a></header>
+ <header><h2 id="h-mine">我的自选</h2><p id="mine-count">仅保存在本机浏览器</p>
+  <div class="mine-actions"><button type="button" id="manage-watch" class="obs-link" aria-haspopup="dialog">管理自选</button><a class="more" href="research-workspace.html">我的研究 →</a></div>
+ </header>
  <div id="wl"><p class="wempty">读取中…</p></div>
 </div></section>
 </main>
@@ -264,7 +267,7 @@ function loadKoreanStocks() {
 /* ---------- 实时价：腾讯行情（不复权，只用于显示，不参与模型）；取不到时显示日更收盘 ---------- */
 let QT={},qTimer=0,qReq=0;
 const stockSym=c=>{c=String(c||'');if(/^(?:sh|sz|bj)\d{6}$/i.test(c))return c.toLowerCase();if(!/^\d{6}$/.test(c))return null;if(/^92/.test(c))return 'bj'+c;if(/^[69]/.test(c))return 'sh'+c;if(/^[03]/.test(c))return 'sz'+c;if(/^[48]/.test(c))return 'bj'+c;return null};
-const qHtml=q=>{const v=Number.isFinite(q.pct)?q.pct:null;return `${q.price.toFixed(2)} <small class="${v==null?'':v>=0?'up':'dn'}" style="font-size:12px;font-weight:500">${v==null?'—':(v>=0?'+':'')+v.toFixed(2)+'%'}</small>`};
+const qHtml=q=>{const v=Number.isFinite(q.pct)?q.pct:null;return `${q.price.toFixed(2)} <small class="${v==null||v===0?'':v>0?'up':'dn'}" style="font-size:12px;font-weight:500">${v==null?'—':(v>=0?'+':'')+v.toFixed(2)+'%'}</small>`};
 function updateModelLag(row,date){const model=row.querySelector('.model-date'),asof=row.dataset.modelAsof;if(!model||!asof)return;const lag=weekdayGap(asof,date||row.dataset.closeDate);model.textContent='模型截至 '+shortDate(asof);if(lag>1){const badge=document.createElement('small');badge.className='lag';badge.textContent='落后 '+lag+' 个交易日';model.appendChild(badge)}}
 function paintQuotes(){
  rows.querySelectorAll('a.row[data-sym]').forEach(a=>{
@@ -288,22 +291,58 @@ function refreshQuotes(){
 function startQuotes(){clearInterval(qTimer);refreshQuotes();qTimer=setInterval(refreshQuotes,60000)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&qTimer)refreshQuotes()});
 addEventListener('lppl-watch',()=>{if(qTimer)refreshQuotes()});
-/* ---------- 我的自选：指数用已读取的数据，个股只列代码；有实时价时优先显示 ---------- */
-function mine(){mine0();const p=$('pwl');if(p)p.innerHTML=$('wl').innerHTML}
-function mine0(){
- const W=window.IndexWatchlist,box=$('wl');
- if(!W||!W.available()){box.innerHTML='<p class="wempty">浏览器未开放本地存储，无法读取自选。</p>';return}
- const I=W.read(),St=W.stocks();
- if(!I.length&&!St.length){box.innerHTML='<p class="wempty">还没有自选。在<a href="index.html">终端</a>点「☆ 加自选」添加指数，在<a href="stock.html">个股</a>页点「加入自选」添加股票。</p>';return}
- const R=IDXROWS||[];
- const iHtml=I.map(sym=>{
-  const r=R.find(x=>x.sym===sym),nm=(LPPL.SYMS.find(x=>x.sym===sym)||{}).name||sym,q=QT[sym];
-  if(!r||r.error)return `<a class="wi" href="chart.html?kind=index&from=home.html&code=${sym}"><div class="t"><b>${E(nm)}</b><small>${sym}</small><em>指数</em></div>${q?`<div class="p">${qHtml(q)}</div>`:''}<div class="s">${r?'数据未加载':'读取中…'}</div></a>`;
-  const ch=r.last.close/r.prev.close-1;
-  return `<a class="wi" href="chart.html?kind=index&from=home.html&code=${sym}"><div class="t"><b>${E(r.name)}</b><small>${sym}</small><em>指数</em></div><div class="p">${q?qHtml(q):`${r.last.close.toFixed(2)} <small class="${ch>=0?'up':'dn'}" style="font-size:12px;font-weight:500">${pct(ch)}</small>`}</div><div class="s${r.windowText?' on':''}" title="${E(r.statusTitle || r.status)}">${E(r.status)}</div></a>`}).join('');
- const sHtml=St.map(c=>{const q=QT[stockSym(c)];return `<a class="wi" href="stock.html?code=${c}"><div class="t"><b>${c}</b><em>个股</em></div>${q?`<div class="p">${qHtml(q)}</div>`:''}<div class="s">打开个股页查看已发布结果</div></a>`}).join('');
- box.innerHTML='<div class="wl">'+iHtml+sHtml+'</div>';
+/* Homepage and the drawer use the same archived identity. Quotes keep their own timestamp. */
+let watchRows=new Map();
+document.addEventListener('odw-list',event=>{
+ watchRows=new Map(event.detail.map(item=>[item.key,item]));
+ mine();
+});
+function mine(){
+ const W=window.IndexWatchlist;
+ const ok=W&&W.available(), indexes=ok?W.read():[], stocks=ok?W.stocks():[];
+ const count=indexes.length+stocks.length;
+ $('mine-count').textContent=ok?count+' 个 · 仅保存在本机浏览器':'本地存储不可用';
+ let html='';
+ if(!ok)html='<p class="wempty">请在浏览器设置中允许本站使用本地存储。</p>';
+ else if(!count)html='<p class="wempty">还没有自选。打开<a href="index.html?code=sh000001">指数终端</a>或<a href="stock.html">个股页</a>，点「加自选」即可保存。</p>';
+ else {
+  const rows=new Map((IDXROWS||[]).filter(r=>!r.error).map(r=>[r.sym,r]));
+  function watchCard(key,isIndex){
+   const archive=watchRows.get(key)||{},r=isIndex&&rows.get(key);
+   const name=r?.name||archive.name||(isIndex&&LPPL.SYMS.find(x=>x.sym===key)?.name)||key;
+   const q=QT[isIndex?key:stockSym(key)];
+   const live=q&&Number.isFinite(q.price)&&q.price>0;
+   const asof=r?.asof||archive.asof;
+   let price='—', time='暂无报价';
+   if(live){
+    price=qHtml(q);
+    const stamp=LPPL.quoteTimeLabel?.(q.time,q.tz);
+    time=stamp&&stamp.time!=='—'?'报价 '+stamp.time:'报价时间未知';
+   }else if(isIndex&&r?.last&&Number.isFinite(r.last.close)){
+    const ch=r.prev?.close>0?r.last.close/r.prev.close-1:null;
+    price=r.last.close.toFixed(2)+(ch==null?'':' <small class="'+(ch>0?'up':ch<0?'dn':'')+'">'+pct(ch)+'</small>');
+    time='收盘 '+(r.last.date||asof||'日期未知');
+   }else if(isIndex&&archive.px){
+    const cls=archive.cls==='up'?'up':archive.cls==='dn'?'dn':'';
+    price=E(archive.px)+' <small class="'+cls+'">'+E(archive.chg)+'</small>';
+    time=archive.period||'';
+   }
+   const status=r?.status||archive.status||'查看详情';
+   const url=isIndex?'chart.html?kind=index&from=home.html&code='+encodeURIComponent(key):'stock.html?code='+encodeURIComponent(key);
+   return '<a class="wi" href="'+url+'"><div class="t"><b>'+E(name)+'</b><em>'+(isIndex?'指数':'个股')+'</em></div>'+
+     '<small class="wi-code">'+E(key.toUpperCase())+'</small><div class="p">'+price+'</div>'+
+     '<small class="wi-time">'+E(time)+'</small><div class="s">'+E(status)+(asof?'<small>模型截至 '+E(asof)+'</small>':'')+'</div></a>';
+  }
+  html='<div class="wl">'+indexes.map(sym=>watchCard(sym,true)).join('')+stocks.map(code=>watchCard(code,false)).join('')+'</div>';
+ }
+ for(const box of [$('wl'),$('pwl')]){
+  if(box.innerHTML===html)continue;
+  const focused=box.contains(document.activeElement)?document.activeElement.href:null;
+  box.innerHTML=html;
+  if(focused)Array.from(box.querySelectorAll('a')).find(a=>a.href===focused)?.focus({preventScroll:true});
+ }
 }
+$('manage-watch').onclick=()=>document.querySelector('.odn-star').click();
 addEventListener('storage',mine);addEventListener('lppl-watch',mine);
 /* Market tabs preserve list context and do not mix exchange calendars. */
 const marketButtons=Array.from(document.querySelectorAll('#market-tabs button'));
@@ -315,7 +354,9 @@ syncMarketTabs();
 document.querySelectorAll('.pseg button').forEach(b=>b.onclick=()=>{
  const m=b.dataset.v==='mine';
  document.querySelectorAll('.pseg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
- rows.hidden=m;$('pwl').hidden=!m;loadKoreanStocks();if(m)mine();
+ rows.hidden=m;$('pwl').hidden=!m;
+ $('index-overview').classList.toggle('watch-view',m);
+ loadKoreanStocks();if(m)mine();
 });
 document.querySelectorAll('#spark-range button').forEach(b=>b.onclick=()=>{
  sparkRange=Number(b.dataset.sparkRange);

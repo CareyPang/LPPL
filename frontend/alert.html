@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>预警 · 临界点</title>
+<title>预警中心 · 临界点</title>
 <meta name="description" content="A 股主要指数当前的顶部时间区间、新出现的顶部聚类、底分状态、未来两周已公告事件和 ETF 期权隐含波动范围。">
 <meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="app/home-tv.css">
@@ -12,6 +12,8 @@
 .al-todo{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.7}.al-todo li{padding:8px 0;border-top:1px solid var(--line)}.al-todo b{font-weight:600}.al-todo span{color:var(--mut)}
 @media(max-width:640px){.hm{padding:8px 14px}.al-card{padding:14px}.al-head h1{font-size:22px}}
 </style>
+<link rel="stylesheet" href="app/observatory-ui.css">
+<link rel="stylesheet" href="app/alert-tools-reading.css">
 <script src="app/chart-page-core.js"></script>
 <script src="app/decision-state.js"></script>
 <script src="app/bottom-action.js"></script>
@@ -23,16 +25,19 @@
 <script src="app/od-nav.js" data-section="alert" data-theme="light"></script>
 <main class="hm">
 <div class="al-head hero-copy">
- <h1>预警</h1>
- <p>朝前看的读数集中在这一页，每个交易日收盘后更新。各板块的可信程度不同，见标题旁的徽章。</p>
- <nav class="al-nav" aria-label="本页板块"><a href="#top">当前顶部区间</a><a href="#new">今日变化</a><a href="#bottom">底分状态</a><a href="#events">未来两周事件</a><a href="#options">期权隐含波动范围</a><a href="#rules">行情位置规则</a></nav>
+ <h1 class="obs-title">预警中心</h1>
+ <p class="obs-lead">收盘后更新。点徽章查看各项检验结果。</p>
+ <nav class="al-nav" aria-label="本页板块">
+  <a href="#top">顶部区间</a><a href="#new">今日变化</a><a href="#bottom">底分状态</a>
+  <a href="#events">两周事件</a><a href="#options">期权波动</a><a href="#rules">位置规则</a>
+ </nav>
 </div>
 
 <section class="hm-card al-card" id="top" aria-labelledby="al-top-t" data-ai-context="当前顶部区间">
  <header><h2 id="al-top-t">当前顶部区间</h2><span data-evidence-badge="dev_only" data-evidence-label="开发段有信号" data-evidence-detail="顶部聚类在 2000–2018 开发段有信号，2019 年以后的校准段与测试段未通过，所以只显示聚类和时间区间，不给概率。"></span></header>
- <p class="hm-d" id="al-now-sum" aria-live="polite">读取中…</p>
+ <p class="hm-d" id="al-now-sum" aria-live="polite" aria-atomic="true">读取中…</p>
  <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">6–12 月档</th><th scope="col">12–24 月档</th></tr></thead><tbody id="al-now-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
- <p class="hm-now-note">有聚类时显示模型指向的未来时间区间，不是精确见顶日期。没有聚类只表示目前没有这种加速结构，不代表不会下跌。<a href="backtest.html#view=bench">这套方法过去准不准 ›</a></p>
+ <p class="hm-now-note">聚类给出一段时间，无法确定见顶日。没有聚类时也可能下跌。<a href="backtest.html#view=bench">查看历史检验 ›</a></p>
 </section>
 
 <section class="hm-card al-card" id="new" aria-labelledby="al-new-t" data-ai-context="今日变化">

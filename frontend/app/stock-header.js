@@ -82,7 +82,7 @@
       var bars = currentMarket && Array.isArray(currentMarket.price) ? currentMarket.price : [];
       var last = bars.length ? bars[bars.length - 1] : null;
       var prev = bars.length > 1 ? bars[bars.length - 2] : null;
-      var price = null, change = null, label = '行情读取中…';
+      var price = null, change = null, label = '暂无未复权报价';
       if (currentQuote) {
         price = Number(currentQuote.price);
         change = currentQuote.pct != null && Number.isFinite(Number(currentQuote.pct))
@@ -98,7 +98,7 @@
       $('sh-close').textContent = price != null && Number.isFinite(price) ? price.toFixed(2) : '—';
       var chgEl = $('sh-chg');
       chgEl.textContent = change != null && Number.isFinite(change) ? (change >= 0 ? '+' : '') + (change * 100).toFixed(2) + '%' : '';
-      chgEl.className = 'm ' + (change == null ? '' : change >= 0 ? 'up' : 'dn');
+      chgEl.className = 'm ' + (change == null || change === 0 ? '' : change > 0 ? 'up' : 'dn');
       $('sh-asof').textContent = label;
       $('sh-mini').textContent = currentName + (price != null && Number.isFinite(price) ? ' ' + price.toFixed(2) : '') +
         (change != null && Number.isFinite(change) ? ' ' + (change >= 0 ? '+' : '') + (change * 100).toFixed(2) + '%' : '');
@@ -165,7 +165,8 @@
       var n = $(a.dataset.target); if (!n) return;
       e.preventDefault();
       n.style.scrollMarginTop = (navH() + tabs.getBoundingClientRect().height + 12) + 'px';
-      n.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var reduceMotion = root.matchMedia && root.matchMedia('(prefers-reduced-motion:reduce)').matches;
+      n.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'start' });
       setActive(a.dataset.target);
       if (root.history.replaceState) {
         var u = new URL(root.location.href); u.hash = 'tab=' + a.dataset.tab; root.history.replaceState(null, '', u);
@@ -217,9 +218,12 @@
       var tags = [us ? '美股' : '个股']; var b = board(code); if (b && !us) tags.push(b);
       if (d.stock_meta && d.stock_meta.st) tags.push('ST');
       $('sh-tags').innerHTML = tags.map(function (t) { return '<i>' + esc(t) + '</i>'; }).join('');
-      var chart = $('sh-chart');
-      chart.hidden = !chartSupportedSymbol(symbol);
-      if (!chart.hidden) chart.href = chartUrl(symbol);
+      [$('sh-chart'), $('stock-first-chart')].forEach(function (chart) {
+        if (!chart) return;
+        chart.hidden = !chartSupportedSymbol(symbol);
+        if (!chart.hidden) chart.href = chartUrl(symbol);
+        else chart.removeAttribute('href');
+      });
       $('sh-mem').innerHTML = '';
       loadCatalog().then(function (rows) {
         if (!rows) return;

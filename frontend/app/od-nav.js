@@ -541,13 +541,17 @@
     }
     return watchModulePromise;
   }
+  var watchRevision = 0;
   function renderSidebarWatchlist() {
+    var revision = ++watchRevision;
     loadOdWatch().then(function (watch) {
       if (!watch || typeof watch.list !== 'function') {
         watchList.innerHTML = '<div class="odn-side-watch-empty">还没有自选</div>';
         return;
       }
       return watch.list().then(function (items) {
+        if (watchRevision !== revision) return;
+        if (section === 'home') document.dispatchEvent(new CustomEvent('odw-list', {detail:items}));
         watchList.textContent = '';
         if (!items.length) {
           watchList.innerHTML = '<div class="odn-side-watch-empty">还没有自选</div>';
@@ -683,10 +687,22 @@
   } else appendIndexChartLink();
 
   /* ---------- 全局「☆ 自选」抽屉（app/od-watch.js 按需加载） ---------- */
-  var star = el('button', 'odn-star', '☆<span> 自选</span>');
+  var quickSearch = el('button', 'odn-quick-search',
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>');
+  quickSearch.type = 'button';
+  quickSearch.setAttribute('aria-label', '打开标的搜索');
+  quickSearch.setAttribute('aria-haspopup', 'dialog');
+  quickSearch.addEventListener('click', function () { openSearch(''); });
+  right.appendChild(quickSearch);
+  var star = el('button', 'odn-star',
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.85 5.81 6.4.94-4.63 4.52 1.09 6.37L12 17.63l-5.71 3.01 1.09-6.37-4.63-4.52 6.4-.94Z"/></svg><span>自选</span>');
   star.type = 'button';
   star.title = '自选：任意页面查看，按行情或模型状态';
   star.setAttribute('aria-label', '打开自选');
+  star.setAttribute('aria-haspopup', 'dialog');
+  star.setAttribute('aria-expanded', 'false');
+  document.addEventListener('odw-open', function () { star.setAttribute('aria-expanded','true'); });
+  document.addEventListener('odw-close', function () { star.setAttribute('aria-expanded','false'); });
   star.addEventListener('click', function () {
     loadOdWatch().then(function (watch) {
       if (watch) watch.toggle();
@@ -747,6 +763,7 @@
   }
   function openSearch(seed) {
     if (modal.classList.contains('on')) { if (seed) { mi.value += seed; drawModal(); } return; }
+    if (window.OdWatch && window.OdWatch.isOpen()) window.OdWatch.close();
     lastFocus = document.activeElement;
     modal.classList.add('on');
     mi.value = seed || '';
@@ -803,6 +820,13 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(''); return; }
     if (modal.classList.contains('on')) {
       if (e.key === 'Escape') { closeSearch(); return; }
+      if (e.key === 'Tab') {
+        var last = modal.querySelector('.odm-f button:last-child');
+        if (e.shiftKey && e.target === mi) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && e.target === last) { e.preventDefault(); mi.focus(); }
+        return;
+      }
+      if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
       /* 弹窗刚打开、焦点还没落到输入框时继续敲的字符也要收进去 */
       if (e.target !== mi && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) { e.preventDefault(); mi.value += e.key; mi.focus(); mSel = 0; drawModal(); }
       return;

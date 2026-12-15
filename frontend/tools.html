@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>临界点 · 工具</title>
 <meta name="description" content="汇率、时差、单位、贵金属与房贷换算小工具：本地计算，不上传数据，不调用模型。">
-<meta name="theme-color" content="#1f5fd6">
+<meta name="theme-color" content="#f3f7fa">
 <style>
 :root {
   --ink: #131722; --ink-2: #4C525E; --ink-3: #6A6D78; --line: #E3E9F4;
@@ -91,17 +91,22 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
 </style>
 <link rel="stylesheet" href="app/visual-suite.css">
+<link rel="stylesheet" href="app/observatory-ui.css">
+<link rel="stylesheet" href="app/alert-tools-reading.css">
 </head>
 <body class="vs-tools">
 <script src="app/od-nav.js" data-section="tools"></script>
-<div class="wrap">
-  <header class="hero">
-    <div>
-      <h1>金融小工具</h1>
-      <p>换算和计算都在你的浏览器里完成：不上传输入，不调用模型，不触发 LPPLS 拟合。</p>
-    </div>
-    <div class="pills"><span class="pill"><i></i>本地计算</span><span class="pill">手动输入 · 示例值可改</span></div>
+<main class="wrap">
+  <header class="tools-heading">
+    <h1 class="obs-title">金融小工具</h1>
+    <p class="obs-lead">仅在本机计算，输入值不参与 LPPLS 拟合。</p>
   </header>
+  <div class="tool-groups" role="group" aria-label="筛选工具" hidden>
+    <button type="button" data-group="all" aria-pressed="true">全部</button>
+    <button type="button" data-group="price" aria-pressed="false">汇率与金价</button>
+    <button type="button" data-group="convert" aria-pressed="false">时间与单位</button>
+    <button type="button" data-group="loan" aria-pressed="false">房贷</button>
+  </div>
 
   <section class="grid" id="tools" aria-label="工具列表">
     <article class="card" data-ai-context="汇率换算" style="--tint:linear-gradient(135deg,#E8F1FF,#fff 72%)">
@@ -110,7 +115,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">金额 × 汇率，支持银行“每 100 外币”牌价与交叉汇率</p>
       <span class="tag">示例汇率 · 可修改</span>
       <div class="peek mini-row"><div class="box"><b class="m">100</b><small>USD</small></div><span class="sw">⇄</span><div class="box"><b class="m" id="pk-fx">—</b><small>CNY</small></div></div>
-      <button class="open" data-tool="fx">打开工具</button>
+      <button type="button" class="open" data-tool="fx" data-category="price" aria-haspopup="dialog">换算汇率<span aria-hidden="true">→</span></button>
     </article>
 
     <article class="card" data-ai-context="时差与交易时钟" style="--tint:linear-gradient(135deg,#E6F3FF,#fff 72%)">
@@ -119,7 +124,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">按真实时区规则换算，夏令时跳过和重复的时刻会提示</p>
       <span class="status" id="pk-ashare"><i></i>A 股 —</span>
       <div class="peek clocks" id="pk-clocks"></div>
-      <button class="open" data-tool="tz">打开工具</button>
+      <button type="button" class="open" data-tool="tz" data-category="convert" aria-haspopup="dialog">换算时差<span aria-hidden="true">→</span></button>
     </article>
 
     <article class="card" data-ai-context="单位换算" style="--tint:linear-gradient(135deg,#EEF1FA,#fff 72%)">
@@ -128,7 +133,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">克、千克、金衡盎司、香港金衡两、市两，以及温度</p>
       <span class="tag">固定换算系数</span>
       <div class="peek mini-row"><div class="box"><b class="m">100</b><small>金衡盎司</small></div><span class="sw">⇄</span><div class="box"><b class="m" id="pk-unit">—</b><small>克</small></div></div>
-      <button class="open" data-tool="unit">打开工具</button>
+      <button type="button" class="open" data-tool="unit" data-category="convert" aria-haspopup="dialog">换算单位<span aria-hidden="true">→</span></button>
     </article>
 
     <article class="card" data-ai-context="金银价格换算" style="--tint:linear-gradient(135deg,#FFF5E0,#fff 72%)">
@@ -137,7 +142,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">美元/盎司按汇率换成人民币/克，可算国内价升贴水</p>
       <span class="tag">示例价格 · 不是行情</span>
       <div class="peek kv"><span>示例 2,000 美元/盎司 × 7.20</span><b id="pk-metal">—</b></div>
-      <button class="open" data-tool="metal">打开工具</button>
+      <button type="button" class="open" data-tool="metal" data-category="price" aria-haspopup="dialog">换算金银价格<span aria-hidden="true">→</span></button>
     </article>
 
     <article class="card" data-ai-context="金价汇率情景" style="--tint:linear-gradient(135deg,#FFF2E4,#fff 72%)">
@@ -146,7 +151,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">美元金价不变，比较两个汇率下人民币金价差多少</p>
       <span class="tag">情景计算</span>
       <div class="peek kv"><span>汇率 7.00 → 7.20</span><b id="pk-scen">—</b></div>
-      <button class="open" data-tool="scen">打开工具</button>
+      <button type="button" class="open" data-tool="scen" data-category="price" aria-haspopup="dialog">比较两种汇率<span aria-hidden="true">→</span></button>
     </article>
 
     <article class="card" data-ai-context="房贷计算器" style="--tint:linear-gradient(135deg,#E9F7F0,#fff 72%)">
@@ -155,7 +160,7 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       <p class="sub">等额本息、等额本金，固定利率，列出每月明细</p>
       <span class="tag">固定利率假设</span>
       <div class="peek kv"><span>100 万 · 30 年 · 3.0%</span><b id="pk-loan">—</b></div>
-      <button class="open" data-tool="loan">打开工具</button>
+      <button type="button" class="open" data-tool="loan" data-category="loan" aria-haspopup="dialog">计算月供<span aria-hidden="true">→</span></button>
     </article>
   </section>
 
@@ -163,15 +168,19 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
     <div class="panel">
       <h3>使用说明</h3>
       <ul>
-        <li>所有数字都是你输入的值算出来的，示例值只是为了演示，不是当前行情。</li>
-        <li>每个结果下方写明公式、单位和舍入规则；显示保留的位数不影响内部计算精度。</li>
+        <li>价格、金额和汇率仅为示例。打开工具后，改为自己的数值即可查看结果。</li>
+        <li>结果下方列出公式和适用条件。计算时保留完整精度，显示时再舍入。</li>
       </ul>
     </div>
   </section>
-</div>
+</main>
 
 <dialog id="dlg" aria-labelledby="dlg-title">
-  <div class="dlg-h"><h2 id="dlg-title"></h2><button class="x" type="button" aria-label="关闭">×</button></div>
+  <div class="dlg-h">
+    <h2 id="dlg-title"></h2>
+    <button class="reset" type="button">重置</button>
+    <button class="x" type="button" aria-label="关闭">×</button>
+  </div>
   <div class="dlg-b" id="dlg-body"></div>
 </dialog>
 
@@ -228,7 +237,11 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
       '<label>基准 → A（如 EUR→USD）<input id="f-ca" type="number" value="1.08" step="any"></label>' +
       '<label>基准 → B（如 EUR→CNY）<input id="f-cb" type="number" value="7.776" step="any"></label></div><div id="f-x" style="margin-top:10px"></div></details>',
       run: function () {
-        var names = ($('f-names').value || 'A/B').split('/'), a = names[0] || 'A', b = names[1] || 'B';
+        // Currency labels remain plain text when included in formatted results.
+        var names = ($('f-names').value || 'A/B').split('/').map(function (s) {
+          return s.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        });
+        var a = names[0] || 'A', b = names[1] || 'B';
         var r = T.fx($('f-amt').value, $('f-rate').value, $('f-per').value);
         $('f-out').innerHTML = out(r.status !== 'ready' ? err(r) :
           '<div class="big">' + fmt(r.converted, 4) + ' ' + b + '</div><div class="kv" style="margin-top:6px"><span>1 ' + a + ' =</span><b>' + fmt(r.unitRate, 6) + ' ' + b + '</b><span>1 ' + b + ' =</span><b>' + fmt(r.inverseRate, 6) + ' ' + a + '</b><span>反向：输入金额按 ' + b + ' 计</span><b>' + fmt(r.back, 4) + ' ' + a + '</b></div>') +
@@ -311,22 +324,43 @@ dialog::backdrop { background: rgba(19, 23, 34, .35); }
         if (r.status !== 'ready') { $('l-out').innerHTML = out(err(r)); return; }
         var rows = r.rows.map(function (x) { return '<tr><td>' + x.k + '</td><td>' + fmt(x.pay, 2) + '</td><td>' + fmt(x.principal, 2) + '</td><td>' + fmt(x.interest, 2) + '</td><td>' + fmt(x.balance, 2) + '</td></tr>'; }).join('');
         $('l-out').innerHTML = out('<div class="big">首月 ' + fmt(r.first, 2) + ' 元</div><div class="kv" style="margin-top:6px"><span>末月</span><b>' + fmt(r.last, 2) + '</b><span>总利息</span><b>' + fmt(r.interest, 2) + '</b><span>还款总额</span><b>' + fmt(r.total, 2) + '</b></div>') +
-          '<div class="sched"><table><thead><tr><th>期</th><th>月供</th><th>本金</th><th>利息</th><th>剩余本金</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<div class="sched" role="region" tabindex="0" aria-label="每月还款明细"><table><thead><tr><th>期</th><th>月供</th><th>本金</th><th>利息</th><th>剩余本金</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
           meta([['公式', TOOLS.loan.method() === 'annuity' ? '月供 = P·r·(1+r)^n ÷ ((1+r)^n − 1)，r = 年利率 ÷ 12' : '月供 = P ÷ n + 剩余本金 × r'], ['假设', '固定利率、按月还款、不含提前还款和费用'], ['舍入', '显示到分，内部不舍入']]);
       } }
   };
 
-  document.querySelectorAll('.open').forEach(function (btn) {
+  var groups = document.querySelector('.tool-groups');
+  var launchers = document.querySelectorAll('#tools .open');
+  groups.hidden = false;
+  groups.addEventListener('click', function (ev) {
+    var active = ev.target.closest('button[data-group]');
+    if (!active) return;
+    groups.querySelectorAll('button').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button === active));
+    });
+    launchers.forEach(function (button) {
+      button.closest('.card').hidden = active.dataset.group !== 'all' && button.dataset.category !== active.dataset.group;
+    });
+  });
+
+  function fillTool(t) {
+    body.innerHTML = t.html;
+    if (t.init) t.init();
+    body.oninput = body.onchange = t.run;
+    t.run();
+    dlg.scrollTop = 0;
+  }
+
+  launchers.forEach(function (btn) {
     btn.addEventListener('click', function () {
       var t = TOOLS[btn.dataset.tool];
       $('dlg-title').textContent = t.title;
-      body.innerHTML = t.html;
-      if (t.init) t.init();
-      body.addEventListener('input', t.run);
-      body.addEventListener('change', t.run);
-      t.run();
+      fillTool(t);
+      dlg.querySelector('.reset').onclick = function () {
+        fillTool(t);
+        body.querySelector('input,select').focus({preventScroll:true});
+      };
       dlg.showModal();
-      dlg.addEventListener('close', function once() { body.removeEventListener('input', t.run); body.removeEventListener('change', t.run); dlg.removeEventListener('close', once); });
     });
   });
 
