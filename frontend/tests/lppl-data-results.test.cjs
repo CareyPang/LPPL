@@ -31,7 +31,8 @@ function loadAdapter(fetch) {
 }
 
 test('fetch results expose unpublished, unavailable, empty, and applicable states', async () => {
-  const replies = [response(404, {}), response(503, {}), response(200, []), response(200, { rows: [1] })];
+  // 503 会自动重试两次，三次都失败才算读取失败
+  const replies = [response(404, {}), response(503, {}), response(503, {}), response(503, {}), response(200, []), response(200, { rows: [1] })];
   const LPPL = loadAdapter(async () => replies.shift());
 
   assert.equal((await LPPL.fetchResult('missing.json')).reason, 'unpublished');
