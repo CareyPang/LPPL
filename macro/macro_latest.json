@@ -1,27 +1,27 @@
 {
-  "asof": "2026-12-15",
-  "generated": "2026-12-14T22:31:22+00:00",
+  "asof": "2026-12-16",
+  "generated": "2026-12-15T16:12:30+00:00",
   "evidence": "descriptive",
   "note": "只作市场背景，不进入 LPPLS 报警或任何模型。",
   "sources": {
     "treasury": {
       "provider": "home.treasury.gov",
       "asof": "2026-12-14",
-      "fetched_at": "2026-12-14T22:31:22+00:00",
+      "fetched_at": "2026-12-15T16:12:30+00:00",
       "ok": true,
       "stale": false
     },
     "nyfed": {
       "provider": "markets.newyorkfed.org",
-      "asof": "2026-12-11",
-      "fetched_at": "2026-12-14T22:31:22+00:00",
+      "asof": "2026-12-14",
+      "fetched_at": "2026-12-15T16:12:30+00:00",
       "ok": true,
       "stale": false
     },
     "fed_h10": {
       "provider": "www.federalreserve.gov",
       "asof": "2026-11-23",
-      "fetched_at": "2026-12-14T22:31:22+00:00",
+      "fetched_at": "2026-12-15T16:12:30+00:00",
       "ok": false,
       "stale": true,
       "error": "ValueError: Federal Reserve H.10 CSV contains none of the requested series"
@@ -29,7 +29,7 @@
     "cftc": {
       "provider": "publicreporting.cftc.gov",
       "asof": "2026-12-08",
-      "fetched_at": "2026-12-14T22:31:27+00:00",
+      "fetched_at": "2026-12-15T16:12:32+00:00",
       "ok": true,
       "stale": false
     }
@@ -1621,16 +1621,11 @@
   "rates": {
     "sofr": {
       "latest": {
-        "date": "2026-12-11",
-        "rate": 4.13,
-        "volume_in_billions": 3222.0
+        "date": "2026-12-14",
+        "rate": 4.14,
+        "volume_in_billions": 3270.0
       },
       "series": [
-        {
-          "date": "2025-12-11",
-          "rate": 3.66,
-          "volume_in_billions": 3299.0
-        },
         {
           "date": "2025-12-12",
           "rate": 3.67,
@@ -2875,25 +2870,23 @@
           "date": "2026-12-11",
           "rate": 4.13,
           "volume_in_billions": 3222.0
+        },
+        {
+          "date": "2026-12-14",
+          "rate": 4.14,
+          "volume_in_billions": 3270.0
         }
       ]
     },
     "effr": {
       "latest": {
-        "date": "2026-12-11",
+        "date": "2026-12-14",
         "rate": 4.14,
-        "volume_in_billions": 95.0,
+        "volume_in_billions": 87.0,
         "target_rate_from": 4.0,
         "target_rate_to": 4.25
       },
       "series": [
-        {
-          "date": "2025-12-15",
-          "rate": 3.64,
-          "volume_in_billions": 97.0,
-          "target_rate_from": 3.5,
-          "target_rate_to": 3.75
-        },
         {
           "date": "2025-12-16",
           "rate": 3.64,
@@ -4634,6 +4627,13 @@
           "date": "2026-12-11",
           "rate": 4.14,
           "volume_in_billions": 95.0,
+          "target_rate_from": 4.0,
+          "target_rate_to": 4.25
+        },
+        {
+          "date": "2026-12-14",
+          "rate": 4.14,
+          "volume_in_billions": 87.0,
           "target_rate_from": 4.0,
           "target_rate_to": 4.25
         }
@@ -12622,8 +12622,8 @@
     "note": "CFTC 统计每周二收盘持仓，通常周五美东 15:30 发布；非商业 = 大型投机者，商业 = 套保方。COT 指数 = 本周净持仓在近 N 周最低到最高之间的位置（0–100），只作描述，不作买卖信号。"
   },
   "turning": {
-    "asof": "2026-12-14",
-    "generated": "2026-12-14T22:31:30+00:00",
+    "asof": "2026-12-15",
+    "generated": "2026-12-15T16:12:34+00:00",
     "evidence": "descriptive",
     "tested": false,
     "note": "判断标准是固定的，但没有经过历史检验；只描述现状，不是买卖依据。",
@@ -12634,20 +12634,20 @@
         "rule": "两项都成立算符合：美元指数跌破 60 日均值且 20 日内没有创 250 日新高；2 年期美债收益率比隔夜利率高出不到 0.25 个百分点（市场不再预期加息）。",
         "status": "not_met",
         "status_label": "未出现",
-        "asof": "2026-12-14",
+        "asof": "2026-12-15",
         "stale": false,
         "metrics": [
           {
             "label": "美元指数",
-            "value": "105.91"
+            "value": "105.88"
           },
           {
             "label": "60 日均值",
-            "value": "102.75"
+            "value": "102.85"
           },
           {
             "label": "近 250 日最高",
-            "value": "105.91（2026-12-14）"
+            "value": "105.92（2026-12-14）"
           },
           {
             "label": "2 年期美债收益率 − 隔夜利率",
@@ -12671,20 +12671,20 @@
         "rule": "美元兑人民币的同比升值幅度连续三个月收窄，或已不再升值。",
         "status": "met",
         "status_label": "符合",
-        "asof": "2026-12-14",
+        "asof": "2026-12-15",
         "stale": false,
         "metrics": [
           {
             "label": "美元兑人民币",
-            "value": "6.6945"
+            "value": "6.6895"
           },
           {
             "label": "同比升值",
-            "value": "4.7%"
+            "value": "4.8%"
           },
           {
             "label": "1 / 2 / 3 个月前的同比升值",
-            "value": "5.8% / 5.9% / 5.9%"
+            "value": "5.7% / 5.7% / 5.8%"
           }
         ],
         "parts": [
@@ -12704,20 +12704,20 @@
         "rule": "两项都成立算符合：央行总资产同比连续三个月加快且为正；对中央政府债权连续三个月增加。按月更新。",
         "status": "partial",
         "status_label": "部分符合",
-        "asof": "2026-10",
+        "asof": "2026-11",
         "stale": false,
         "metrics": [
           {
-            "label": "央行总资产（2026-10）",
-            "value": "51.38 万亿元"
+            "label": "央行总资产（2026-11）",
+            "value": "51.83 万亿元"
           },
           {
             "label": "总资产同比，近四个月",
-            "value": "9.3% / 7.6% / 7.1% / 9.2%"
+            "value": "7.6% / 7.1% / 9.2% / 9.6%"
           },
           {
             "label": "对中央政府债权，近四个月",
-            "value": "2.11 / 2.13 / 2.18 / 2.27 万亿元"
+            "value": "2.13 / 2.18 / 2.27 / 2.34 万亿元"
           }
         ],
         "parts": [
@@ -12737,20 +12737,20 @@
         "rule": "反过来看的一项：只有高收益债或私募信贷创 250 日最低是“局部”；投资级债和杠杆贷款也创 250 日最低是“已扩散”。",
         "status": "calm",
         "status_label": "没有压力",
-        "asof": "2026-12-14",
+        "asof": "2026-12-15",
         "stale": false,
         "metrics": [
           {
             "label": "高收益债相对国债，高于 250 日最低",
-            "value": "2.0%"
+            "value": "2.1%"
           },
           {
             "label": "私募信贷公司，高于 250 日最低",
-            "value": "5.6%"
+            "value": "4.7%"
           },
           {
             "label": "投资级债相对国债，高于 250 日最低",
-            "value": "0.4%"
+            "value": "0.3%"
           },
           {
             "label": "杠杆贷款，高于 250 日最低",
@@ -12782,8 +12782,8 @@
   },
   "version": {
     "kind": "macro",
-    "asof": "2026-12-15",
-    "file": "versions/macro/2026-12-15/20261214T223122Z_6e371556.json.gz",
-    "sha256": "6e3715562bb1bab84070fd7818bc1f7aca70dae0340d5fa628d2655ba385c039"
+    "asof": "2026-12-16",
+    "file": "versions/macro/2026-12-16/20261215T161230Z_93972e15.json.gz",
+    "sha256": "93972e15cc13b79b4b81396cd5d44cde4a18f81a0e3d15df3f8da9bde49456f6"
   }
 }
