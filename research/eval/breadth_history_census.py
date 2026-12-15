@@ -22,7 +22,13 @@ def main() -> None:
     sh = {d: 0 for d in off}
     sz = {d: 0 for d in off}
     both = only_status = only_amount = 0
-    for f in sorted((a.out / "daily").glob("*.csv")):
+    files = sorted((a.out / "daily").glob("*.csv"))
+    want = set(pd.read_csv(a.out / "roster.csv")["code"])
+    have = {f.stem for f in files}
+    if have != want:
+        raise SystemExit(f"逐股文件与 roster.csv 不一致：缺 {len(want - have)} 只，"
+                         f"多 {len(have - want)} 只；先解开 Release 附件再对账")
+    for f in files:
         d = pd.read_csv(f, usecols=["date", "amount", "tradestatus"])
         side = sh if f.name.startswith("sh.") else sz
         for day in set(d["date"]) & set(off):
