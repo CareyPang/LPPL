@@ -1,0 +1,136 @@
+/* Match the chart's native controls, keep P&L, evidence and direction distinct. */
+#combo-open[hidden]{display:none!important}
+.chart-card .studio-command-row .studio-controls #combo-open{
+  color:var(--obs-blue);background:#f1f7ff;border-color:#d5e6fa
+}
+#chart-paper{container-type:inline-size}
+#combo-box fieldset{border:0;min-width:0;margin:12px 0;padding:0}
+#combo-box legend{padding:0;font-weight:650;font-size:14px;margin:0 0 8px}
+#combo-count{font-weight:500;color:var(--obs-muted);font-size:12px;margin-left:8px}
+.combo-choices,.combo-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#combo-box .combo-choice{
+  display:grid;grid-template-columns:1fr auto;grid-template-rows:24px auto 1fr;
+  gap:4px;padding:12px;position:relative;cursor:pointer;min-width:0;align-items:start;
+  border:1px solid var(--obs-line);border-radius:12px;background:#fff;
+  transition:background-color .16s,border-color .16s
+}
+#combo-box .combo-choice:has(:checked){background:#eff6ff;border-color:var(--obs-blue)}
+#combo-box .combo-choice:has(:focus-visible){outline:2px solid var(--obs-blue);outline-offset:2px}
+#combo-box .combo-choice:has(:disabled){cursor:default;color:var(--obs-muted);background:#f6f7fa}
+#combo-box .combo-choice svg{grid-column:1;grid-row:1;fill:none;stroke:currentColor;color:var(--obs-muted);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;width:30px;height:22px}
+#combo-box .combo-choice:has(:checked) svg{color:var(--obs-blue)}
+#combo-box .combo-choice span,#combo-box .combo-choice small{display:block;grid-column:1/-1;min-width:0}
+#combo-box .combo-choice span{font-weight:650;font-size:14px}
+#combo-box .combo-choice small,#combo-report small{font-size:12px;line-height:1.45;color:var(--obs-muted);font-weight:400}
+#chart-paper #combo-box input[type=checkbox]{
+  appearance:auto;grid-column:2;grid-row:1;min-width:0;min-height:0;width:18px;height:18px;
+  margin:1px 0 0;padding:0;cursor:inherit;accent-color:var(--obs-blue)
+}
+.combo-options label{display:block;min-width:0;font-size:12px;color:var(--obs-muted)}
+#chart-paper .combo-options select{display:block;width:100%;min-width:0;padding-inline:6px;font-size:13px;margin-top:4px}
+#chart-paper .combo-options select:disabled{opacity:.6}
+#chart-paper #combo-source{background:#f4f7fb;border-radius:8px;padding:8px 10px}
+#chart-paper #combo-source[data-warning=true]{color:#805300;background:#fff6e6}
+#chart-paper #paper-form :is(#combo-retry,#combo-align){margin-left:8px;color:var(--obs-blue)}
+#chart-paper #combo-report{border-block:1px solid var(--obs-line);padding:11px 0;margin-bottom:12px}
+#combo-report header{justify-content:space-between}
+#combo-report b{font-size:14px;font-weight:650}
+#chart-paper #combo-used{color:var(--obs-ink);font-weight:550}
+#chart-paper #combo-verdict{font-weight:560;color:#164a7f}
+#chart-paper #combo-proof{font-size:12px}
+#combo-rows{display:grid;gap:5px;margin:10px 0}
+#chart-paper #combo-rows button{
+  display:grid;grid-template-columns:minmax(140px,1.65fr) repeat(4,minmax(0,1fr));
+  gap:4px 9px;white-space:normal;padding:8px 14px;align-items:center;
+  line-height:1.45;font-size:14px;text-align:left;font-variant-numeric:tabular-nums
+}
+#chart-paper #combo-rows button[aria-pressed=true]{color:#064d8d;border-color:var(--obs-blue);background:#eff6ff}
+#combo-rows span{text-align:right}
+#combo-rows small{display:block}
+@container(max-width:810px){
+ .combo-choices,.combo-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #combo-box .combo-choice{padding:10px}
+ #chart-paper #combo-rows button{padding-inline:10px;font-size:13px}
+}
+@container(max-width:530px){
+ #combo-box .combo-choice span{font-size:13px}
+ #chart-paper #combo-rows button{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 4px}
+ #combo-rows b{grid-column:1/-1;font-size:13px}
+ #combo-rows span{text-align:left;white-space:nowrap}
+ #chart-paper .combo-options select{padding:4px;font-size:12px}
+ #combo-report header b{flex:1 1 150px;font-size:13px}
+ #chart-paper #combo-edit{flex:0 0 auto}
+}
+@container(max-width:305px){
+ #chart-paper #combo-rows button{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .combo-options{grid-template-columns:1fr}
+}
+@media(max-width:490px){
+ .studio-command-row .studio-commands{width:100%;justify-content:space-between}
+ .chart-card .studio-command-row .studio-commands > button{padding-inline:5px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#combo-box .combo-choice{transition:none}}
+#chart-paper #combo-sample-status[data-warning=true]{color:#884211}
+#paper-form:has(#combo-box:not([hidden])) #paper-rule{display:none}
+#chart-paper #combo-costs summary{color:var(--obs-muted);font-size:13px}
+#chart-paper #combo-costs[open] summary{color:var(--obs-ink)}
+#chart-paper #combo-sample-label select{width:100%}
+#chart-paper #combo-sample-status:not([hidden]){border-left:3px solid var(--obs-line);padding-left:8px}
+#chart-paper:has(#combo-box:not([hidden])) .paper-options{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px
+}
+#chart-paper:has(#combo-box:not([hidden])) .paper-options:has(#combo-sample-label[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#chart-paper:has(#combo-box:not([hidden])) .paper-options :is(input,select){width:100%;box-sizing:border-box}
+#chart-paper:has(#combo-box:not([hidden])) #paper-form .paper-accent{padding-inline:36px}
+#chart-paper #combo-verdict:not(:empty){color:var(--obs-ink);font-weight:550}
+@container(max-width:765px){
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options,
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options:has(#combo-sample-label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #chart-paper .paper-options:has(#combo-sample-label[hidden]) label:first-child{grid-column:1/-1}
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options :is(input,select){padding-inline:6px;font-size:13px}
+ #chart-paper:has(#combo-box:not([hidden])) #paper-form .paper-accent{width:100%}
+ #chart-paper #combo-costs summary{line-height:1.6;padding-block:11px}
+ #chart-paper #combo-box .combo-choice{padding:8px}
+ #chart-paper #paper-fold{flex:0 0 auto}
+}
+@container(max-width:310px){
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options select{padding-inline:3px;font-size:12px}
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options input{font-size:12px;padding-inline:3px}
+}
+#combo-fills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+#combo-fills p{grid-column:1/-1;margin:0}
+#chart-paper #combo-fills button{
+ display:flex;align-items:center;text-align:left;gap:8px 15px;flex-wrap:wrap;min-width:0;
+ background:var(--obs-soft);font-variant-numeric:tabular-nums
+}
+#combo-fills b{font-size:13px;color:#a32e3c}
+#combo-fills [data-side=sell] b{color:#00674f}
+#chart-paper #combo-fills strong{margin-left:auto}
+#chart-paper #combo-rows b small{margin-top:2px;font-weight:450}
+#chart-paper #combo-changes{color:var(--obs-ink)}
+@container(max-width:640px){
+ #chart-paper #combo-fills button{display:grid;grid-template-columns:1fr auto;gap:0 4px;font-size:12px}
+ #chart-paper #combo-fills span{grid-column:1/-1;grid-row:2}
+ #chart-paper #combo-fills strong{font-size:13px}
+ #chart-paper #combo-rows b{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 6px}
+}
+@container(max-width:300px){
+ #chart-paper #combo-fills button{grid-template-columns:1fr}
+ #chart-paper #combo-fills strong{margin-left:0}
+}
+#combo-trade-list{max-height:300px;overflow:auto;font-variant-numeric:tabular-nums}
+#combo-trade-list>div{display:grid;grid-template-columns:1fr 2fr 2fr;gap:8px;align-items:baseline;padding:8px 6px;border-bottom:1px solid var(--obs-line)}
+#combo-trade-list>div:first-child{background:var(--obs-soft);position:sticky;top:0}
+#chart-paper #combo-trade-list b{font-size:13px}
+#combo-trade-list small{display:block;line-height:1.4;color:var(--obs-muted)}
+#combo-trade-list span,#combo-trade-list b:not(:first-child){text-align:right}
+@container(max-width:540px){
+ #combo-trade-list>div{grid-template-columns:80px 1fr 1fr;gap:5px;padding-inline:0}
+ #chart-paper #combo-trade-list b{font-size:12px}
+ #chart-paper:has(#combo-box:not([hidden])) #paper-day{max-width:44%;line-height:1.3}
+}
+@container(max-width:310px){
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options{grid-template-columns:1fr}
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options:has(#combo-sample-label[hidden]){grid-template-columns:1fr}
+ #chart-paper:has(#combo-box:not([hidden])) .paper-options select{font-size:13px}
+}

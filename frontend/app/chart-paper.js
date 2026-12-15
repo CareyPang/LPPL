@@ -50,13 +50,14 @@
     return {...base, qty, price, fee, slip, pnl, cash:state.cash, position:state.qty};
   }
   // bars is always a known prefix. An unfilled final decision stays pending.
-  function simulate(bars, decisions, options, {flatOnly=false} = {}) {
+  function simulate(bars, decisions, options, {flatOnly=false,decide=null} = {}) {
     const cfg = settings(options);
     function account() {
       return {cash:cfg.capital,qty:0,cost:0,realized:0,cycle:0,closed:0,wins:0,fees:0,slippage:0};
     }
     const book = account(), passive = account(), curve = [], trades = [];
     let peak = cfg.capital, maxDD = 0, passivePeak = peak, passiveDD = 0, pending = null, passiveError = '';
+    let holdingDays = 0;
     const map = new Map(decisions.map(d => [d.day,d]));
     if (map.size !== decisions.length) throw new Error('每个收盘日只允许一笔委托。');
     for (let i=0;i<bars.length;i++) {
@@ -67,7 +68,10 @@
         passiveError = result.error || '';
       }
       if (pending) trades.push(fill(book,pending,bar,cfg));
-      pending = map.get(bar.date) || null;
+      // A rule sees the inventory after this open and only this close's observation.
+      holdingDays = book.qty ? holdingDays+1 : 0;
+      pending = (decide ? decide(i,holdingDays) : map.get(bar.date)) || null;
+      if (pending && pending.day !== bar.date) throw new Error('信号日与当前交易日不符。');
       // A new release can coincide with a loss of momentum. Check the actual inventory.
       if (flatOnly && book.qty && pending?.exitIfHeld)
         pending = {...pending,side:'sell',note:'持仓中动量转弱'};
@@ -144,7 +148,7 @@
     caption.textContent = curve[0].date + ' → ' + curve.at(-1).date;
     node.append(caption,chart);
   }
-  function attach({timeline,context,archive,marks,zoom,getSymbol}) {
+  function attach({timeline,context,archive,marks,zoom,getSymbol,loadBottom,loadLong,switchSample}) {
     const $ = id => document.getElementById('paper-'+id);
     const panel = document.getElementById('chart-paper');
     const locator = document.createElement('div');
@@ -196,6 +200,11 @@
     const strategies = root.ChartStrategies;
     const menu = $('strategy'), start = $('from'), quick = document.getElementById('strategy-open');
     for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(title,id));
+    const composer = root.ChartComboEditor.attach({
+      form:$('form'),desk:$('desk'),menu,from:start,until:$('until'),getSymbol,
+      getBars:()=>data,onTrade:showTrade,load:loadBottom,loadLong,switchSample,asof:context.asof,pause:()=>timeline.pause(),
+      reset:()=>{reset();choose();},focus:()=>panel.scrollIntoView({block:'start'})
+    });
     function choose() {
       const manual = menu.value === 'manual';
       $('window').hidden = start.disabled = manual;
@@ -205,7 +214,7 @@
       $('check').hidden = !numericFile;
       $('match').checked = false;
       $('rule').textContent = strategies.defs[menu.value][1] + (manual ? '' : ' 空仓起步，收盘决定，次日开盘尽量买满或全部卖出。');
-      $('form').querySelector('button').textContent = manual ? '从这一天开始' : '运行回测';
+      $('form').querySelector('button[type="submit"]').textContent = manual ? '从这一天开始' : '运行回测';
       $('error').textContent = '';
       if (!pos) return;
       $('check').querySelector('span').textContent = '我有权在这里回测这份信号，已核对标的为 '+getSymbol()+'，按收盘日期标记。';
@@ -217,24 +226,30 @@
       if (!$('until').value) $('until').value = today();
       if (!start.value || start.value > start.max || start.value < start.min)
         start.value = data[Math.max(0,pos-750)].date;
+      composer.enter();
     }
     $('csv').onchange = () => { request++; $('match').checked=false; $('error').textContent=''; };
     menu.onchange = () => { request++; choose(); };
-    quick.onclick = () => {
+    function openStrategy(which) {
       timeline.pause();
       timeline.openEnd();
       if (!pos) return;
       fold(true);
-      if (!round) { menu.value = 'squeeze'; choose(); }
+      if (round && which==='combo' && builtins.includes(state?.strategy)) reset();
+      if (!round) { menu.value = which; choose(); }
+      else if (which==='combo' && state.strategy!=='combo')
+        message('本轮记录已保留。可先导出流水，再点重开或换策略，选择策略组合。');
       focusPanel();
-    };
+    }
+    quick.onclick = () => openStrategy('squeeze');
+    document.getElementById('combo-open').onclick = () => openStrategy('combo');
     function fold(value) {
       panel.hidden = !value;
       toggle.setAttribute('aria-expanded',String(value));
       toggle.textContent = value ? '收起模拟' : (round ? '返回模拟' : '模拟交易');
     }
     function focusPanel() {
-      panel.scrollIntoView({block:'nearest',behavior:'instant'});
+      panel.scrollIntoView({block:menu.value==='combo'?'start':'nearest',behavior:'instant'});
     }
     function message(text) { $('status').textContent = text; }
     function clearEvidence() {
@@ -263,14 +278,14 @@
     function render(count, bars, frequency) {
       toggle.hidden = frequency !== 'd';
       if (!count || frequency !== 'd') {
-        reset(); fold(false);
+        reset(); composer.clear(); fold(false);
         pos = 0; data = []; start.value = ''; menu.value = 'manual'; $('csv').value = '';
         return;
       }
       data = bars;
       pos = count;
       $('until').value = today();
-      $('day').textContent = today() + ' 收盘';
+      $('day').textContent = today() + (composer.isLong() ? ' · 冻结长历史' : ' 收盘');
       clearEvidence();
       confirming = false;
       $('reset').textContent = '重开';
@@ -343,10 +358,15 @@
         ['可用资金',money(b.cash)],['持有单位',String(b.qty)],['已实现盈亏',money(b.realized)],
         ['已平仓 / 盈利',b.closed+' / '+b.wins],['胜率',percent(b.closed ? b.wins/b.closed : null)],['费用及滑点',money(b.fees+b.slippage)]
       ];
+      if (b.strategy==='combo' && !b.trades.some(t=>!t.error))
+        for (const i of [1,2,5]) metrics[i][1]='—';
+      if (b.strategy==='combo' && b.closed<5)
+        metrics[10]=['持仓时间',b.diagnostics.unknown===b.diagnostics.days?'—':percent(b.exposure)];
       const bar = data[pos-1];
       $('current').textContent = (document.getElementById('studio-symbol').textContent || context.code) +
         '　开 '+money(bar.open)+'　高 '+money(bar.high)+'　低 '+money(bar.low)+'　收 '+money(bar.close);
       const automatic = !!b.strategy;
+      composer.paint(b);
       $('mode').textContent = strategies.defs[b.strategy || 'manual'][0];
       $('reset').textContent = automatic ? '换策略' : '重开';
       for (const key of ['pct','buy','sell']) $(key).hidden = automatic;
@@ -444,11 +464,12 @@
           signals.push(...input.signals);
           if (!signals.some(s=>s.day>=from && s.day<=until)) throw new Error('所选区间没有信号，请检查日期。');
         }
+        const selected = id==='combo' ? composer.create(api,cfg,from,until,()=>render(pos,data,'d')) : null;
         if (id !== 'manual' && until !== today()) timeline.seekDate(until);
-        round = id === 'manual' ? session(cfg) : automaticRound(id,from,signals);
+        round = selected || (id === 'manual' ? session(cfg) : automaticRound(id,from,signals));
         render(pos,data,'d');
       } catch (err) {
-        if (ticket !== request && !round) return;
+        if (!pos || ticket !== request && !round && id!=='combo') return;
         round = null;
         $('error').textContent = err.message;
         return;
@@ -494,6 +515,7 @@
     $('export').onclick = () => {
       timeline.pause();
       const file = {version:2, symbol:getSymbol(), kind:context.assetType, unit, day:today(),
+        sample:{source:composer.isLong()?'frozen:v20261104':'chart',first:data[0].date,asof:today()},
         assumptions:cfg, ledger:state};
       const url = URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
       const link = document.createElement('a');

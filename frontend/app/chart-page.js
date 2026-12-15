@@ -11,7 +11,8 @@
   if (!LPPL || !Core || !page) return;
 
   var el = function (id) { return document.getElementById(id); };
-  var context = Core.parseContext(root.location.search, LPPL.SYMS || [], LPPL.GLOBAL_SYMS || []);
+  var readOnly = Reader.readAdapter(LPPL, new URLSearchParams(root.location.search).get('code'));
+  var context = Core.parseContext(root.location.search, readOnly.SYMS || [], LPPL.GLOBAL_SYMS || []);
   var chart = null;
   var drawing = null;
   var current = null;
@@ -149,7 +150,7 @@
       return;
     }
     ruleSource.hidden = false;
-    ruleSource.textContent = (Reader.globalAsset(LPPL, context) && data.ruleLabel ? data.ruleLabel + '。' + data.ruleSource : RuleLabels.RULES.box.source) +
+    ruleSource.textContent = (Reader.globalAsset(readOnly, context) && data.ruleLabel ? data.ruleLabel + '。' + data.ruleSource : RuleLabels.RULES.box.source) +
       (Core.researchNote(data) ? ' ' + Core.researchNote(data) : '');
     var evidence = evidenceFor(data, selectedScale);
     var bands = intervalRows(data, selectedScale);
@@ -554,7 +555,7 @@
     current = data;
     if (longHorizon) longHorizon.render(data);
     if (aftershock) aftershock.render(data);
-    if (root.LPPLGlobalEvents && Reader.globalAsset(LPPL,context)) {
+    if (root.LPPLGlobalEvents && Reader.globalAsset(readOnly,context)) {
       var eventView=root.LPPLGlobalEvents.model(data,context);
       root.LPPLGlobalEvents.render(document,eventView,function(event){chart.focusDate(event.date,event.id);context.focus=event.id;updateAddress(context.scale,event.id);});
       data.eventRows=eventView.markers;data.events=eventView.markers;activeEvents=eventView.markers;
@@ -773,6 +774,7 @@
 
   el('retry-button').addEventListener('click', function () { void load(); });
   el('events-retry').addEventListener('click', function () {
+    if (readOnly!==LPPL) { void load(); return; }
     if (Reader.globalAsset(LPPL,context)) { LPPL.global.clearCache(context.code,context.asof);void load(); }
     else void loadEvents(sequence);
   });
@@ -1062,6 +1064,24 @@
     if (root.ChartStudio) root.ChartStudio.attach(chart, publishDisplay);
     timeline = root.ChartTimeline.attach({onChange:replayFrame});
     if (root.ChartPaper) paper = root.ChartPaper.attach({timeline:timeline, context:context, archive:paperArchive,
+      loadLong:function (symbol) {
+        if (!root.ChartCombo.longSymbols.includes(symbol)) return Promise.resolve({reason:'unpublished'});
+        return LPPL.fetchResult(symbol+'_bars.json');
+      },
+      switchSample:function (symbol,rows) {
+        if (!playing() || !current || symbol!==current.symbol || selectedPeriod!=='d') return false;
+        var next = root.ChartTimeline.aggregate(rows || current.bars, 'd');
+        if (next.length<2) return false;
+        displayBars=next;
+        timeline.setBars(next,'d');
+        timeline.openEnd();
+        return true;
+      },
+      loadBottom:function (symbol) {
+        if (!/^(?:(?:sh|sz|bj)\d{6}|(?:US|KR|JP)_[A-Z0-9.]{1,12})$/.test(symbol))
+          return Promise.resolve({reason:'unpublished'});
+        return LPPL.fetchResult('combo-v1/'+symbol+'.json');
+      },
       zoom:function (range) { chart.setVisibleRange(range); },
       marks:function (fills) { chart.setPaperFills(fills); },
       getSymbol:function () { return current && current.symbol || context.code; }});

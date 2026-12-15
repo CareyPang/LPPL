@@ -110,15 +110,21 @@
       onChange(null);
       if (inside) trigger.focus({preventScroll:true});
     }
+    let openedCombo=false;
     function setBars(rows, frequency) {
       hide();
       freq = frequency;
       const supported = Object.hasOwn(labels, freq);
       bars = supported && Array.isArray(rows) ? rows : [];
-      const quick = document.getElementById('strategy-open');
-      if (quick) {
+      for (const key of ['strategy-open','combo-open']) {
+        const quick = document.getElementById(key);
+        if (!quick) continue;
         quick.hidden = freq !== 'd';
         quick.disabled = bars.length < 2;
+      }
+      if (freq==='d' && bars.length>1 && ['#combo','#combo-example'].includes(root.location?.hash) && !openedCombo) {
+        openedCombo=true;
+        root.requestAnimationFrame(()=>document.getElementById('combo-open')?.click());
       }
       trigger.hidden = !supported;
       trigger.disabled = bars.length < 2;
