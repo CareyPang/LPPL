@@ -382,6 +382,7 @@
       }
       // Expose the same validated, sorted bars used for this price series.
       emit('bars', { bars: candles, volume: volume, intraday: intraday, closeOnly: closeOnly,
+        frequency: current.frequency || (intraday ? String(current.period) : 'd'), replay: !!current.replay,
         defaultRange: visibleRange || null, futureCount: currentWhitespace.length });
     }
     function setScale(next) {

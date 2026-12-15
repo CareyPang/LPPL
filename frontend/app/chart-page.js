@@ -28,6 +28,10 @@
   // Only for this open document. Never share minute data across assets or replays.
   var minuteCache = new Map(), periodViews = new Map();
   var selectedPeriod = 'd';
+  var timeline = null, replayView = null, displayBars = [], savedDrawing = false;
+  var labelForPeriod = { d:'日线', w:'周线', m:'月线', '30':'30 分钟', '60':'60 分钟' };
+  function isMinute(freq) { return freq === '30' || freq === '60'; }
+  function playing() { return timeline && timeline.active(); }
   var terminal = null;
   var longHorizon = null;
   var analysisJob = null;
@@ -217,6 +221,7 @@
       }
       row.appendChild(extra);
       row.addEventListener('click', function () {
+        if (selectedPeriod !== 'd') void selectPeriod('d');
         selectScale(selectedScale, true);
         context.focus = id;
         chart.focusBand(Object.assign({}, band, { scale: selectedScale, id: id }));
@@ -260,12 +265,74 @@
   function publishDisplay(indicators) {
     var detail = {
       code: context.stockCode || context.code, name: current && current.name || el('asset-name').textContent,
-      asof: context.asof || current && (current.modelAsOf || current.asof) || '',
-      period: selectedPeriod === 'd' ? '日线' : selectedPeriod + ' 分钟',
+      asof: playing() ? page.dataset.playhead : context.asof || current && (current.modelAsOf || current.asof) || '',
+      period: labelForPeriod[selectedPeriod], replay: !!playing(),
       indicators: indicators
     };
     root.LPPLChartContext = detail;
     document.dispatchEvent(new CustomEvent('lppl:chart-context', {detail:detail}));
+  }
+
+  function drawPrice() {
+    if (!current || isMinute(selectedPeriod) || playing()) return;
+    // A price-only replay never extends beyond the selected model archive.
+    displayBars = root.ChartTimeline.aggregate(current.bars, selectedPeriod);
+    timeline.setBars(displayBars, selectedPeriod);
+    var daily = selectedPeriod === 'd';
+    if (daily) {
+      chart.setData(chartPayload(futureBars ? Object.assign({}, current, {bars:futureBars}) : current));
+    } else {
+      // A published daily interval and a calendar week do not share a time axis.
+      chart.setData({bars:futureBars ? root.ChartTimeline.aggregate(futureBars, selectedPeriod) : displayBars,
+        frequency:selectedPeriod, assetType:current.assetType, market:current.market});
+    }
+    el('price-mode-note').textContent = daily ? dailyPriceNote(current) :
+      labelForPeriod[selectedPeriod] + '按交易日聚合，日期为该段最后一个交易日。末根可能未收完。切回日线查看模型区间和事件。';
+    renderCalendarNotice(current);
+  }
+
+  function replayFrame(count) {
+    if (count === null) {
+      delete page.dataset.playhead;
+      delete page.dataset.replaying;
+      periodState(selectedPeriod, false);
+      drawPrice();
+      if (replayView) chart.setVisibleRange(replayView);
+      replayView = null;
+      if (drawing) {
+        drawing.setDrawingsVisible(savedDrawing);
+        drawing.setEditable(!!document.fullscreenElement || fullscreenCard.classList.contains('chart-expanded'));
+      }
+      if (current) renderMarketMetadata(current);
+      return;
+    }
+    var start = !page.dataset.replaying;
+    var view = chart.getVisibleRange();
+    if (start) {
+      replayView = view;
+      page.dataset.replaying = 'true';
+      ++intradayRequest;
+      periodState(selectedPeriod, false);
+      el('intraday-notice').hidden = true;
+      if (drawing) {
+        savedDrawing = drawing.drawingsVisible();
+        drawing.setEditable(false);
+      }
+      if (root.LPPLAssistant && root.LPPLAssistant.isOpen()) root.LPPLAssistant.close();
+      toggleScales(false);
+    }
+    var prefix = displayBars.slice(0, count);
+    page.dataset.playhead = prefix[count-1].date;
+    // Deliberately supply price only. No asof primitive, decisions, future markers or events.
+    chart.setData({bars:prefix, frequency:selectedPeriod, replay:true});
+    if (drawing) drawing.setDrawingsVisible(false);
+    var span = view && view.to > view.from ? view.to - view.from : 80;
+    if (start) span = Math.min(span, 120);
+    if (count > 1) chart.setVisibleRange({from:Math.max(0, count - 1 - span), to:count - 1});
+    setText('studio-basis', labelForPeriod[selectedPeriod] + ' · 回放至 ' + page.dataset.playhead);
+    if (start && !document.fullscreenElement && !fullscreenCard.classList.contains('chart-expanded')) {
+      fullscreenCard.scrollIntoView({block:'start', behavior:'instant'});
+    }
   }
 
   function minuteData(period) {
@@ -292,27 +359,29 @@
 
   function periodState(period, loading) {
     el('period-selector').setAttribute('aria-busy', String(!!loading));
-    el('period-selector').querySelectorAll('[data-period]').forEach(function (button) {
+    fullscreenCard.querySelectorAll('button[data-period]').forEach(function (button) {
+      button.disabled = !!page.dataset.replaying;
       button.setAttribute('aria-pressed', String(button.dataset.period === selectedPeriod));
       button.classList.toggle('period-pending', !!loading && button.dataset.period === period);
     });
   }
 
   async function selectPeriod(period) {
-    if (!chart || !['d', '30', '60'].includes(period) || context.assetType !== 'stock' ||
-        context.market !== 'cn' || context.asof) return;
+    if (!chart || !Object.hasOwn(labelForPeriod, period) || (isMinute(period) &&
+        (context.assetType !== 'stock' || context.market !== 'cn' || context.asof))) return;
+    if (playing()) return;
     var run = ++intradayRequest;
     var notice = el('intraday-notice'), data;
     if (period === selectedPeriod) {
       periodState(period, false);
-      notice.hidden = period === 'd';
-      notice.textContent = period === 'd' ? '' : '分钟线不显示 LPPLS 区间。';
+      notice.hidden = !isMinute(period);
+      notice.textContent = !isMinute(period) ? '' : '分钟线不显示 LPPLS 区间。';
       return;
     }
-    if (period !== 'd') {
+    if (isMinute(period)) {
       periodState(period, true);
       notice.hidden = false;
-      notice.textContent = '正在读取 ' + period + ' 分钟行情，仍显示' + (selectedPeriod === 'd' ? '日线' : selectedPeriod + ' 分钟线') + '。';
+      notice.textContent = '正在读取 ' + period + ' 分钟行情，仍显示' + labelForPeriod[selectedPeriod] + '。';
       try {
         data = await minuteData(period);
       } catch (error) {
@@ -329,19 +398,18 @@
     periodState(period, false);
     page.dataset.period = period;
     el('scale-picker').hidden = period !== 'd';
-    el('obv-caption').hidden = period === 'd';
-    notice.hidden = period === 'd';
-    if (period === 'd') {
+    el('obv-caption').hidden = !isMinute(period);
+    notice.hidden = !isMinute(period);
+    if (!isMinute(period)) {
       activeIntradayMetadata = null;
       if (current) {
-        chart.setData(chartPayload(current));
-        renderCalendarNotice(current);
+        drawPrice();
       } else {
         chart.setData({ bars: [] });
         void load();
       }
-      el('price-mode-note').textContent = dailyPriceNote(current || {});
     } else {
+      timeline.setBars([], period);
       activeIntradayMetadata = {period:period, status:'ready', source:data.source, limits:data.limits || {}};
       el('calendar-notice').hidden = true;
       el('price-mode-note').textContent = period + ' 分钟 K 线、成交量与 OBV。';
@@ -380,9 +448,11 @@
     setMetaField('data-source', metadata.dataSource);
     var basis = ({ qfq:'前复权', hfq:'后复权', none:'未复权' })[data.adjustment] ||
       Core.modelAdjustmentLabel(data.adjustment, data.assetType);
-    var unit = selectedPeriod !== 'd' ? selectedPeriod + ' 分钟 · 不复权' :
+    if (playing()) return;
+    var unit = isMinute(selectedPeriod) ? selectedPeriod + ' 分钟 · 不复权' :
       context.assetType === 'stock' ? basis || '分析序列 · 复权口径未标注' : '';
-    setText('studio-basis', [futureBars ? '后来走势' : '', unit].filter(Boolean).join(' · '));
+    var info = ['w','m'].includes(selectedPeriod) ? '末根按已有日线合成' : '';
+    setText('studio-basis', [futureBars ? '后来走势' : '', info, unit].filter(Boolean).join(' · '));
   }
 
   function drawHeader(data) {
@@ -475,22 +545,19 @@
     page.dataset.researchRule = data.researchRule;
     var displayMode = dailyPriceMode(data);
     page.dataset.priceMode = displayMode;
-    el('price-mode-note').textContent = selectedPeriod !== 'd'
+    el('price-mode-note').textContent = isMinute(selectedPeriod)
       ? '分钟 K 线与成交量；OBV 背离为历史形态描述。'
       : dailyPriceNote(data);
     drawHeader(data);
-    if (drawing) drawing.setContext({ symbol: data.symbol || context.code, asof: context.asof || '' });
-    if (selectedPeriod === 'd') {
-      chart.setData(chartPayload(futureBars ? Object.assign({}, data, { bars: futureBars }) : data));
-      if (data.asof) chart.setAsof(data.asof);
-    }
+    if (drawing && !playing()) drawing.setContext({ symbol: data.symbol || context.code, asof: context.asof || '' });
+    drawPrice();
     renderEvidence(data, context.scale);
     renderCalendarNotice(data);
     renderAsofNotice(data);
-    if (selectedPeriod === 'd') {
+    if (!playing()) {
       if (view && chart.setVisibleRange) chart.setVisibleRange(view);
-      else applyInitialFocus(data);
-    } else if (view && chart.setVisibleRange) chart.setVisibleRange(view);
+      else if (selectedPeriod === 'd') applyInitialFocus(data);
+    }
     el('loading').hidden = true;
     el('share-card').disabled = false;
     el('share-screenshot').disabled = false;
@@ -601,7 +668,7 @@
         current.eventRows = activeEvents; current.events = activeEvents;
         present(current, true);
         var focused = findEvent(current, context.focus);
-        if (focused) chart.focusDate(focused.date, focused.id);
+        if (focused && !playing() && selectedPeriod === 'd') chart.focusDate(focused.date, focused.id);
       }
     } catch (error) {
       if (request !== sequence || run !== eventRequest) return;
@@ -667,8 +734,15 @@
     if (!el('scale-selector').hidden && !el('scale-picker').contains(event.target)) toggleScales(false);
   });
   el('period-selector').hidden = context.assetType !== 'stock' || context.market !== 'cn' || !!context.asof;
+  // Keep the original minute switch for mainland stocks. Indices and archives get daily+.
+  if (el('period-selector').hidden) {
+    el('period-selector').querySelector('[data-period="d"]').remove();
+  } else {
+    el('frequency-day').remove();
+    el('period-selector').before(el('studio-frequency'));
+  }
   page.dataset.period = selectedPeriod;
-  el('period-selector').querySelectorAll('[data-period]').forEach(function (button) {
+  page.querySelectorAll('button[data-period]').forEach(function (button) {
     button.addEventListener('click', function () { void selectPeriod(button.dataset.period); });
   });
 
@@ -738,7 +812,7 @@
   var fullscreenCard = el('chart-card');
   function fullscreenState(active) {
     el('fullscreen-exit').hidden = !active;
-    if (drawing) drawing.setEditable(active);
+    if (drawing) drawing.setEditable(active && !playing());
     el('chart-fullscreen').setAttribute('aria-pressed', String(active));
     el('chart-fullscreen').textContent = active ? '退出全屏' : '全屏图表';
     if (active) el('fullscreen-exit').focus();
@@ -763,7 +837,7 @@
     if (event.key === 'Escape' && !el('scale-selector').hidden) {
       toggleScales(false); el('scale-toggle').focus(); return;
     }
-    if (el('study-dialog').open || event.key !== 'Escape' || event.isComposing || event.keyCode === 229 ||
+    if (document.querySelector('dialog[open]') || event.key !== 'Escape' || event.isComposing || event.keyCode === 229 ||
         targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
     if (fullscreenCard.classList.contains('chart-expanded')) { void exitFullscreen(); return; }
     if (!drawer.hidden && mobile.matches) evidenceOpen(false);
@@ -782,12 +856,12 @@
     root.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
   el('share-card').addEventListener('click', function () {
-    if (!current) return;
+    if (!current || playing()) return;
     download(new Blob([Share.svg(researchCard())], { type: 'image/svg+xml;charset=utf-8' }), '-research.svg');
     el('action-feedback').textContent = '匿名研究卡已下载，含来源、截止日、模型版本和证据；不含自选、笔记或持仓。';
   });
   el('share-screenshot').addEventListener('click', async function () {
-    if (!current || !chart) return;
+    if (!current || !chart || playing()) return;
     var includeDrawings = el('include-drawings').checked;
     var restoreDrawings = drawing && drawing.drawingsVisible();
     try {
@@ -798,7 +872,7 @@
       var shot = chart.takeScreenshot(includeDrawings);
       if (includeDrawings && drawing) drawing.composeScreenshot(shot);
       var lines = Share.lines(researchCard());
-      if (root.LPPLChartContext) lines.push([selectedPeriod === 'd' ? root.LPPLChartContext.period : '', el('studio-basis').textContent,
+      if (root.LPPLChartContext) lines.push([!isMinute(selectedPeriod) ? root.LPPLChartContext.period : '', el('studio-basis').textContent,
         root.LPPLChartContext.indicators, '行情工具，不作信号'].filter(Boolean).join(' · '));
       if (futureBars) lines.push('后来走势：当前行情版本至 ' + futureBars[futureBars.length - 1].date + '；模型仍固定于 ' + context.asof);
       var width = Math.max(1280, shot.width), header = 100 + lines.length * 38;
@@ -961,6 +1035,9 @@
   try {
     chart = LPPLChart.mount(el('chart-host'), { height: 520 });
     if (root.ChartStudio) root.ChartStudio.attach(chart, publishDisplay);
+    timeline = root.ChartTimeline.attach({onChange:replayFrame});
+    if (root.ChartCompare) root.ChartCompare.attach({adapter:chart, api:LPPL, context:context});
+    if (root.ChartLab) root.ChartLab.attach(chart);
     chart.setScale(context.scale);
     drawing = root.ChartDrawing.attach(chart, { symbol: context.code, asof: context.asof });
     drawing.setEditable(!!document.fullscreenElement || fullscreenCard.classList.contains('chart-expanded'));
@@ -982,11 +1059,7 @@
         futureBars = bars;
         page.dataset.showFuture = String(!!bars);
         renderMarketMetadata(current);
-        chart.setData(chartPayload(bars ? Object.assign({}, current, { bars: bars }) : current));
-        chart.setAsof(current.asof);
-        el('price-mode-note').textContent = dailyPriceNote(Object.assign({}, current, {
-          bars: bars || current.bars,
-        }));
+        drawPrice();
       },
     });
     if (root.LPPLDecisionState && root.LPPLDecisionPanel && root.LPPLDecisionController && context.valid) {

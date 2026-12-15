@@ -43,6 +43,12 @@
       code = chartContext.code || code;
       name = textOf('#asset-name') || chartContext.name || '';
       market = day(textOf('#market-date'));
+      if (chartContext.replay) {
+        var cursor = day(chartContext.asof);
+        return {label:[name,code].filter(Boolean).join(' · '), stamp:'行情逐根回放 · ' + cursor,
+          caption:chartContext.period, replay:cursor, code:code, draft:'price-replay:' + code,
+          key:'price-replay:' + code + ':' + cursor, pending:true, priceOnly:true};
+      }
       var modelDay = day(textOf('#model-date'));
       date = modelDay || day(chartContext.asof);
       scale = textOf('#scale-current');
@@ -114,6 +120,7 @@
   function collectContext() {
     var active = scope();
     var parts = [active.label, active.stamp].filter(Boolean);
+    if (active.priceOnly) return parts.concat('逐根回放只显示行情，未附带模型结论。').join('\n');
     if (active.pending) return parts.concat('尚未读到所选日期的结果。').join('\n');
     if (active.scale) parts.push('当前尺度 ' + active.scale);
     var asof = document.querySelector('.odn-asof');

@@ -1,0 +1,48 @@
+/* Match the chart toolbar. The chart card supplies the container query. */
+#studio-timeline[hidden],#studio-replay[hidden] {display:none!important}
+#studio-replay[aria-expanded="true"] {background:var(--obs-blue,#075ca8);color:#fff}
+#studio-replay:disabled {opacity:.6;cursor:default}
+#studio-timeline {
+  margin:4px 0 8px;padding:7px 12px 8px;
+  background:var(--obs-soft,#ecf3f9);border-radius:12px;
+  color:var(--obs-ink,#112f47);font:500 .8125rem/1.4 var(--obs-font,system-ui);
+  font-variant-numeric:tabular-nums;
+}
+#studio-timeline * {box-sizing:border-box}
+#studio-timeline:focus-visible,#studio-timeline :focus-visible {
+  outline:2px solid var(--obs-blue,#075ca8);outline-offset:2px;
+}
+#studio-timeline :is(.timeline-track,.timeline-row,.timeline-step,.timeline-jump) {
+  display:flex;align-items:center;gap:6px;min-width:0;
+}
+#studio-timeline .timeline-track {justify-content:space-between;gap:10px}
+#timeline-position {font-weight:650;white-space:nowrap}
+#timeline-count {color:var(--obs-muted,#496177);font-size:.75rem;white-space:nowrap}
+#timeline-range {height:32px;min-width:0;flex:1 1 0;width:100%;margin:0;accent-color:var(--obs-blue,#075ca8);cursor:pointer}
+#studio-timeline .timeline-row {flex-wrap:wrap;justify-content:space-between;padding-block:2px}
+#studio-timeline :is(button,select,input[type=date]) {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:44px;min-height:44px;padding:6px 10px;border-radius:9px;
+  border:1px solid var(--obs-line,#d6e1e9);background:#fff;cursor:pointer;
+  color:var(--obs-ink,#112f47);font:600 .8125rem/1.1 var(--obs-font,system-ui);white-space:nowrap;
+}
+#studio-timeline input[type=date] {font-weight:500;width:142px;padding:6px}
+#studio-timeline :is(#timeline-prev,#timeline-next) {font-size:1.1rem}
+#studio-timeline #timeline-play {background:var(--obs-blue,#075ca8);color:#fff;border-color:transparent;min-width:62px}
+#studio-timeline #timeline-exit {background:transparent;color:var(--obs-blue,#075ca8);border-color:transparent}
+#studio-timeline button:not(:disabled):hover {border-color:var(--obs-blue,#075ca8)}
+#studio-timeline button:disabled {opacity:.5;cursor:default}
+#studio-timeline #timeline-message {margin:3px 0 0;font-size:.75rem;color:var(--obs-muted,#496177)}
+@container (max-width:595px) {
+  #studio-timeline {padding:6px 8px}
+  #studio-timeline .timeline-step {flex:1 1 100%;justify-content:space-between}
+  #studio-timeline #timeline-play {flex:1}
+  #studio-timeline .timeline-jump {flex:1}
+  #studio-timeline input[type=date] {flex:1;width:128px;min-width:110px}
+  #studio-timeline #timeline-exit {padding-inline:4px}
+  #studio-timeline #timeline-range {height:40px}
+}
+@container (max-width:320px) {
+  #studio-timeline .timeline-track {gap:6px;font-size:.75rem}
+  #studio-timeline .timeline-jump button {padding-inline:6px}
+}

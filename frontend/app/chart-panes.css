@@ -1,0 +1,50 @@
+/* Chart templates and readings share the existing toolbar tokens. */
+#studio-presets { flex-wrap:nowrap; min-width:0; }
+#studio-presets > button { white-space:nowrap; }
+#studio-templates { color:var(--obs-blue); }
+#studio-template-dialog {
+  box-sizing:border-box; width:min(430px,calc(100vw - 28px)); max-height:calc(100dvh - 40px);
+  margin:auto; border:1px solid var(--obs-line); border-radius:20px; padding:18px;
+  color:var(--obs-ink); background:white; box-shadow:0 18px 80px #0c203333;
+  font:400 .875rem/1.5 var(--obs-font); text-align:left; overscroll-behavior:contain;
+}
+#studio-template-dialog::backdrop { background:#122d4959; }
+#studio-template-dialog :is(header,.template-row), #template-save div {
+  display:flex; align-items:center; gap:8px; justify-content:space-between;
+}
+#studio-template-dialog h3 { margin:0; font-size:1.125rem; }
+#studio-template-dialog h4 { font-size:.9375rem; margin:14px 0 6px; }
+#studio-template-dialog button { flex:none; color:var(--obs-ink); }
+#studio-template-dialog .template-row { border-top:1px solid var(--obs-line); }
+#studio-template-dialog .template-row button:first-child {
+  flex:1; min-width:0; flex-direction:column; align-items:stretch; text-align:left;
+  padding:9px 6px; gap:3px; white-space:normal; overflow-wrap:anywhere;
+}
+#studio-template-dialog .template-row button + button { color:#9c3c38; }
+#studio-template-dialog .template-row button span:last-child, #template-saved,
+#template-save label { font-size:.8125rem; color:var(--obs-muted); font-weight:400; }
+#template-save { margin-top:18px; }
+#template-save div { margin-top:6px; }
+#template-save input {
+  flex:1; min-width:0; width:100%; min-height:44px; padding:6px 10px; box-sizing:border-box;
+  border:1px solid #acbfce; border-radius:9px; font-size:1rem; color:var(--obs-ink);
+}
+#template-save button[type=submit] { color:white; background:var(--obs-blue); padding-inline:18px; }
+#template-feedback { color:var(--obs-blue); min-height:1.5em; margin:6px 0 0; overflow-wrap:anywhere; }
+#studio-sub-values .pane-reading { display:inline-flex; flex-wrap:wrap; gap:2px 8px; }
+#studio-sub-values .pane-reading + .pane-reading { border-left:1px solid var(--obs-line); padding-left:10px; }
+#studio-sub-values[data-blank] { visibility:hidden; }
+.chart-card:not(:fullscreen,.chart-expanded) #chart-host[data-subpanes="3"] { min-height:540px; }
+@media (max-width:600px) {
+  #studio-template-dialog { padding:12px; }
+  .chart-card:not(:fullscreen,.chart-expanded) #chart-host[data-subpanes="3"] { min-height:454px; }
+  #studio-sub-values .pane-reading { font-size:.75rem; }
+}
+/* Name each pane at rest. Clear the label when inspecting its bars. */
+#chart-host [data-study-name] {position:relative;}
+#chart-host [data-study-name]::after {
+  content:attr(data-study-name);pointer-events:none;z-index:3;position:absolute;left:4px;top:3px;
+  font:600 11px/16px var(--obs-font,system-ui);font-variant-numeric:tabular-nums;
+  color:#34536b;background:rgba(255,255,255,.90);border-radius:4px;padding:0 4px;
+}
+#chart-host [data-study-name]:hover::after {opacity:0;}

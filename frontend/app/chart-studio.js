@@ -12,17 +12,46 @@
     bollPeriod:'BOLL 周期', bollStd:'标准差倍数', macdFast:'MACD 快线', macdSlow:'慢线',
     macdSignal:'信号线', rsiPeriod:'RSI 周期', kdjPeriod:'KDJ 周期', atrPeriod:'ATR 周期'
   };
-  function load() {
-    let saved;
-    try { saved = JSON.parse(root.localStorage.getItem(key)); } catch (_) {}
-    const s = saved || {};
+  const templateKey = 'lppl.chart.templates.v1';
+  function clean(raw) {
+    const s = raw || {};
     const periods = ma.filter(n => Array.isArray(s.ma) && s.ma.includes(n));
+    const filtered = Array.isArray(s.panels) ? [...new Set(s.panels.filter(id => panels.includes(id)))] : [];
+    const selected = filtered.length ? filtered : [panels.includes(s.panel) ? s.panel : 'volume'];
+    const multi = s.multi === true;
+    const minute = Array.isArray(s.minute) ? [...new Set(s.minute.filter(id => panels.includes(id) && id !== 'obv'))] : [];
     return {
       visible:Array.isArray(s.visible) ? overlays.filter(k => s.visible.includes(k)) : ['ma'],
       ma:periods.length ? periods : [5,10,20],
-      panel:panels.includes(s.panel) ? s.panel : 'volume',
+      multi, panel:selected[0], panels:selected.slice(0,multi ? 3 : 1),
+      minute:minute.length ? minute.slice(0,multi ? 2 : 1) : null,
       params:math.normalize(s.params)
     };
+  }
+  function stored(name) {
+    try { return JSON.parse(root.localStorage.getItem(name)); } catch (_) { return null; }
+  }
+  function templates() {
+    const items = stored(templateKey), result = new Map();
+    if (Array.isArray(items)) for (const item of items.slice(0,8)) {
+      const name = typeof item?.name === 'string' && item.name.trim();
+      if (!name || name.length > 24 || !Array.isArray(item.layout?.panels) ||
+          !item.layout.panels.some(id => panels.includes(id))) continue;
+      result.set(name,clean(item.layout));
+    }
+    return result;
+  }
+  function supported(source, id) {
+    return !(source.closeOnly && ['atr','kdj'].includes(id)) && !(source.intraday && id === 'obv');
+  }
+  function activePanels(state, source) {
+    const ids = source.intraday && state.minute || state.panels;
+    const usable = ids.filter(id => supported(source,id)).slice(0,source.intraday ? 2 : 3);
+    // Volume belongs to pane 1. The adapter owns minute OBV and its annotations in pane 2.
+    if (!usable.length) usable.push('volume');
+    if (usable.includes('volume')) usable.unshift(...usable.splice(usable.indexOf('volume'),1));
+    if (source.intraday) usable.splice(1,0,'nativeObv');
+    return usable;
   }
   function price(n) {
     if (!Number.isFinite(n)) return '—';
@@ -39,22 +68,40 @@
     const lib = root.LPPLLwc.LightweightCharts;
     // Reserve one axis width across price, volume and oscillator formats.
     chart.applyOptions({ rightPriceScale:{ minimumWidth:76 }, timeScale:{lockVisibleTimeRangeOnResize:true} });
-    const state = load();
+    const state = clean(stored(key));
+    const nativeObv = chart.panes()[2].getSeries()[0];
     const series = new Map();
     const controls = [...$('studio-overlays').querySelectorAll('[data-study]')];
     const picks = [...$('studio-panels').querySelectorAll('[data-panel]')];
-    let source, values, dateIndex, panel, lastIndex, specs = [], sub = [], revision = 0;
+    let source, values, dateIndex, lastIndex, specs = [], sub = [], revision = 0;
+    let layout = [], lastLayout = '', captionFrame = 0;
+    function namePanes() {
+      captionFrame = 0;
+      chart.panes().forEach((pane, index) => {
+        const node = pane.getHTMLElement();
+        if (!node) return;
+        const id = layout[index - 1];
+        if (!id || layout.length < 2) delete node.dataset.studyName;
+        else node.dataset.studyName = titles[id] || 'OBV';
+      });
+    }
     const message = text => { $('studio-feedback').textContent = text; };
     function save(text) {
       try { root.localStorage.setItem(key, JSON.stringify(state)); message(text || ''); }
       catch (_) { message('当前浏览器无法保存设置，本页仍可使用。'); }
     }
 
-    // Each series is created only when first requested. Toggling it does not rebuild
-    // the candles, annotations, interval primitives or the visible time range.
+    // Only manage our own studies. Retire moved series before adding them at their
+    // new indices so the optional third pane disappears when it becomes empty.
     function renderSeries() {
+      const panes = new Map(sub.map(([id,,,slot]) => [id,slot]));
+      for (const [id,item] of series) {
+        if (!item.slot || panes.get(id) === item.slot) continue;
+        chart.removeSeries(item.line);
+        series.delete(id);
+      }
       const active = new Set();
-      for (const [id, , color] of specs.concat(sub)) {
+      for (const [id, , color, slot = 0] of specs.concat(sub)) {
         if (id === 'volume' || id === 'nativeObv') continue;
         active.add(id);
         const hist = id === 'macdHist';
@@ -63,9 +110,9 @@
           const style = { color, priceLineVisible:false, lastValueVisible:false };
           if (!hist) Object.assign(style, { lineWidth:1, crosshairMarkerRadius:3,
             lineStyle:id === 'bollMid' ? 2 : 0 });
-          if (id === 'obv') style.priceFormat = { type:'volume' };
-          item = { line:chart.addSeries(hist ? lib.HistogramSeries : lib.LineSeries, style,
-            sub.some(f => f[0] === id) ? 1 : 0), revision:-1 };
+          if (slot) style.priceFormat = axisFormat(layout[slot-1]);
+          item = { line:chart.addSeries(hist ? lib.HistogramSeries : lib.LineSeries, style, slot),
+            slot, revision:-1, visible:true };
           series.set(id, item);
         }
         if (item.revision !== revision) {
@@ -85,40 +132,56 @@
         item.line.applyOptions({ visible:false });
         item.visible = false;
       }
-      source.volume.applyOptions({visible:panel === 'volume'});
+      const signature = layout.join(',');
+      if (signature === lastLayout) return;
+      lastLayout = signature;
+      // LWC uses the first series on each axis to format labels, even when hidden.
+      source.volume.applyOptions({visible:layout[0] === 'volume', priceFormat:axisFormat(layout[0])});
+      nativeObv.applyOptions({priceFormat:axisFormat(layout[1] || 'nativeObv')});
+      const weights = layout.length === 3 ? [52,16,16,16] : layout.length === 2 ? [62,19,19] : [78,22,0.1];
+      chart.panes().forEach((pane,i) => {
+        if (weights[i]) pane.setStretchFactor(weights[i]);
+      });
+      $('chart-host').dataset.subpanes = layout.length;
+      if (!captionFrame) captionFrame = requestAnimationFrame(namePanes);
+    }
+    function axisFormat(id) {
+      if (['volume','obv','nativeObv'].includes(id)) return { type:'volume', precision:2, minMove:1 };
+      return id === 'macd' || id === 'atr' ? {type:'price',precision:3,minMove:0.001} :
+        {type:'price',precision:2,minMove:0.01};
     }
 
     function sync() {
       if (!source) return;
       const p = state.params;
-      const supported = id => !(source.closeOnly && ['atr','kdj'].includes(id)) &&
-        !(source.intraday && id === 'obv');
-      panel = supported(state.panel) ? state.panel : 'volume';
+      layout = activePanels(state,source);
       specs = [];
       if (state.visible.includes('ma')) state.ma.forEach(n => specs.push(['ma'+n,'MA'+n,palette[ma.indexOf(n)]]));
       if (state.visible.includes('ema')) specs.push(['ema12','EMA12','#007274'],['ema26','EMA26','#ad4262']);
       if (state.visible.includes('boll')) specs.push(['bollUpper','上轨','#5867b0'],['bollMid','中轨','#82512d'],['bollLower','下轨','#5867b0']);
-      sub = {
+      const studies = {
         volume:[['volume','成交量','#345976']],
         macd:[['macdHist','MACD','#345976'],['macdDif','DIF',palette[0]],['macdDea','DEA',palette[1]]],
         rsi:[['rsi','RSI '+p.rsiPeriod,palette[2]]],
         kdj:[['k','K',palette[0]],['d','D',palette[1]],['j','J',palette[2]]],
         atr:[['atr','ATR '+p.atrPeriod,palette[0]]],
-        obv:[['obv','OBV',palette[2]]]
-      }[panel];
-      if (source.intraday) sub.push(['nativeObv','OBV','#7c3aed']);
+        obv:[['obv','OBV',palette[2]]],
+        nativeObv:[['nativeObv','OBV','#7c3aed']]
+      };
+      sub = layout.flatMap((id,i) => studies[id].map(field => [...field,i+1]));
+      multi.setAttribute('aria-pressed',String(state.multi));
+      multi.textContent = state.multi ? '多副图 '+layout.length+'/3' : '多副图';
       controls.forEach(b => b.setAttribute('aria-pressed', String(state.visible.includes(b.dataset.study))));
       picks.forEach(b => {
         const id = b.dataset.panel;
-        b.setAttribute('aria-pressed', String(panel === id));
-        b.disabled = !supported(id);
+        b.setAttribute('aria-pressed', String(layout.includes(id) || source.intraday && id === 'obv'));
+        b.disabled = !supported(source,id);
         b.title = b.disabled ? (id === 'obv' ? '分钟线已单列 OBV' : '仅有收盘价，缺少最高价和最低价') : titles[id];
       });
       renderSeries();
       lastIndex = null;
       read(source.bars.length - 1);
-      const names = state.visible.map(id => id.toUpperCase()).concat(titles[panel]);
-      if (source.intraday) names.push('OBV');
+      const names = state.visible.map(id => id.toUpperCase()).concat(layout.map(id => titles[id] || 'OBV'));
       publish(names.join('、'));
     }
     function token(text, color) {
@@ -158,15 +221,25 @@
         return token(title + ' ' + fmt(value), color);
       }
       $('studio-values').replaceChildren(...specs.map(entry));
-      const extra = [];
-      if (sub.every(([id]) => id === 'volume' ? bar.volume == null : id !== 'nativeObv' && values[id][i] == null)) {
-        extra.push(token(panel === 'volume' || panel === 'obv' ? '缺少成交量' : '有效 K 线不足'));
-      }
-      $('studio-sub-values').replaceChildren(...sub.map(entry), ...extra);
+      const readings = layout.map((id,index) => {
+        const group = token('');
+        group.className = 'pane-reading';
+        const lines = sub.filter(item => item[3] === index + 1);
+        group.append(...lines.map(entry));
+        const missing = lines.every(([k]) => k === 'volume' ? bar.volume == null :
+          k === 'nativeObv' ? bar.obv == null : values[k][i] == null);
+        if (missing) group.append(token(['volume','obv','nativeObv'].includes(id) ? '缺少成交量' : '有效 K 线不足'));
+        return group;
+      });
+      $('studio-sub-values').replaceChildren(...readings);
     }
     adapter.on('beforeBars', () => {
       // Release old timestamps before mixing daily strings and intraday UTC timestamps.
-      for (const item of series.values()) item.line.setData([]);
+      for (const item of series.values()) if (item.revision >= 0) {
+        item.line.setData([]);
+        item.revision = -1;
+      }
+      lastLayout = '';
     });
     adapter.on('bars', next => {
       source = next;
@@ -194,8 +267,23 @@
       save();
     }));
     picks.forEach(button => button.addEventListener('click', () => {
-      if (panel === button.dataset.panel && panel === state.panel) return;
-      state.panel = button.dataset.panel;
+      if (!source) return;
+      const id = button.dataset.panel;
+      let chosen = layout.filter(k => k !== 'nativeObv');
+      if (!state.multi) chosen = [id];
+      else if (chosen.includes(id)) {
+        if (chosen.length === 1) return message('请至少保留一个可选副图。');
+        chosen = chosen.filter(k => k !== id);
+      } else {
+        if (layout.length >= 3) return message('最多同时显示三个副图，请先取消一个。');
+        chosen.push(id);
+      }
+      if (source.intraday) state.minute = chosen;
+      else {
+        state.panels = chosen;
+        state.panel = chosen[0];
+        state.minute = null;
+      }
       sync();
       save();
     }));
@@ -216,6 +304,118 @@
       if (range === 'reset' && source.defaultRange) adapter.setVisibleRange(source.defaultRange);
       else if (range === 'all' || range === 'reset') chart.timeScale().fitContent();
       else adapter.setVisibleRange({ from:Math.max(0,n-Number(range)), to:n - 1 + Math.min(source.futureCount,4) });
+    });
+
+    const dock = $('studio-presets') || document.createElement('div');
+    if (!dock.isConnected) {
+      dock.id = 'studio-presets';
+      $('studio-panels').closest('.studio-bar').before(dock);
+    }
+    dock.classList.add('studio-controls');
+    dock.innerHTML = `
+      <button type="button" id="studio-multi" aria-pressed="false" title="选择最多三个副图">多副图</button>
+      <button type="button" id="studio-templates" aria-haspopup="dialog">指标模板</button>
+      <dialog id="studio-template-dialog" aria-labelledby="template-heading">
+        <header><h3 id="template-heading">指标模板</h3>
+          <button type="button" id="template-close" aria-label="关闭指标模板">×</button></header>
+        <div id="template-presets"></div>
+        <h4>我的模板</h4>
+        <div id="template-saved"></div>
+        <form id="template-save">
+          <label for="studio-template-name">保存当前组合和指标参数到本机</label>
+          <div><input id="studio-template-name" placeholder="模板名称" maxlength="24" required>
+            <button type="submit">保存</button></div>
+        </form>
+        <p id="template-feedback" role="status"></p>
+      </dialog>`;
+    const multi = $('studio-multi'), modal = $('studio-template-dialog');
+    const input = $('studio-template-name'), feedback = $('template-feedback');
+    multi.addEventListener('click', () => {
+      state.multi = !state.multi;
+      if (!state.multi) {
+        state.panels = [state.panels[0]];
+        if (state.minute) state.minute = [state.minute[0]];
+      }
+      sync();
+      save(state.multi ? '点选副图可添加或移除，分钟图保留独立 OBV。' : '已切回单选。');
+    });
+    function storeTemplates(items) {
+      try {
+        root.localStorage.setItem(templateKey, JSON.stringify([...items].map(([name,layout]) => ({name,layout}))));
+        return true;
+      } catch (_) {
+        feedback.textContent = '浏览器无法保存修改，请检查本机存储。';
+        return false;
+      }
+    }
+    function templateRow(name, layout, removable) {
+      const row = document.createElement('div'), load = document.createElement('button');
+      row.className = 'template-row';
+      load.type = 'button';
+      load.append(token(name),token(layout.visible.map(k=>k.toUpperCase()).concat(
+        activePanels(layout,source || {}).map(k => titles[k] || 'OBV')).join(' · ')));
+      load.addEventListener('click', () => {
+        const recalculate = Object.keys(fields).some(k => layout.params[k] !== state.params[k]);
+        Object.assign(state, clean(layout));
+        if (recalculate && source) {
+          revision++;
+          values = math.calculate(source.bars,state.params);
+        }
+        sync();
+        modal.close();
+        save('已应用「'+name+'」。');
+      });
+      row.append(load);
+      if (removable) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '删除';
+        remove.setAttribute('aria-label','删除模板 '+name);
+        remove.addEventListener('click', () => {
+          if (remove.textContent === '删除') {
+            remove.textContent = '确认删除';
+            remove.setAttribute('aria-label','确认删除模板 '+name);
+            return;
+          }
+          const saved = templates();
+          saved.delete(name);
+          if (storeTemplates(saved)) {
+            renderTemplates();
+            feedback.textContent = '已删除「'+name+'」。';
+            input.focus();
+          }
+        });
+        row.append(remove);
+      }
+      return row;
+    }
+    function renderTemplates() {
+      const saved = templates();
+      $('template-presets').replaceChildren(
+        templateRow('基础看盘',clean()),
+        templateRow('量价对照',clean({visible:['ema'],multi:true,panels:['volume','macd','rsi']})),
+        templateRow('波动观察',clean({visible:['boll'],multi:true,panels:['rsi','atr']})));
+      $('template-saved').replaceChildren(...[...saved].map(([n,l]) => templateRow(n,l,true)));
+      if (!saved.size) $('template-saved').textContent = '可保存 8 个自定义模板。';
+    }
+    $('studio-templates').addEventListener('click', () => {
+      renderTemplates();
+      input.value = '';
+      feedback.textContent = '';
+      modal.showModal();
+    });
+    $('template-close').addEventListener('click', () => modal.close());
+    $('template-save').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = input.value.trim(), saved = templates();
+      if (!name || name.length > 24) { feedback.textContent = '请输入 1–24 字名称。'; return; }
+      if (saved.has(name)) { feedback.textContent = '名称已使用，请换一个。'; return; }
+      if (saved.size >= 8) { feedback.textContent = '已达 8 个模板，请先删除一个。'; return; }
+      saved.set(name,clean(state));
+      if (!storeTemplates(saved)) return;
+      input.value = '';
+      renderTemplates();
+      feedback.textContent = '已保存「'+name+'」。';
     });
 
     const form = $('study-form'), dialog = $('study-dialog');
