@@ -9,13 +9,13 @@
  "currency": "USD",
  "timezone": "America/New_York",
  "exchange": "纽约证券交易所",
- "asof": "2026-12-11",
- "generated_at": "2026-12-12T11:59:19.207917+00:00",
+ "asof": "2026-12-14",
+ "generated_at": "2026-12-15T16:13:34.403331+00:00",
  "first_visible_at": null,
  "model_version": "global_sparse27_v1_production_v2_box",
- "fit_code_version": "398847379488afcd896d40a86ff50fcf9cd84d18bc6bf2a344bf4067dc01e1bd",
- "source_sha": "60cbe66d29fda27c97fa2841b385c00cb6c6fdc6",
- "data_version": "7654d00661af16658c8051e7c4a74a708b8a94add73802a9a18564742b89a139",
+ "fit_code_version": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
+ "source_sha": "b41e950b034e50de59ec717db643519088e8a632",
+ "data_version": "1eb91fd4f5380960cb2b8fb66d528f6d2ac60804364c994aed049a1ac720ecc8",
  "source": "Yahoo Finance",
  "source_meta": {
   "id": "US_SPX",
@@ -25,17 +25,17 @@
   "currency": "USD",
   "timezone": "America/New_York",
   "exchange": "SNP",
-  "fetched_at": "2026-12-12T11:57:45.896788+00:00",
+  "fetched_at": "2026-12-15T16:11:20.019671+00:00",
   "source": "Yahoo Finance v8 chart",
-  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?period1=946684800&period2=1797076665&interval=1d&events=div%2Csplit",
-  "raw_sha256": "db72081d4bb1a2273752f212843a65184a51007a8bea0794e832162d78f5bb12",
-  "normalized_sha256": "7654d00661af16658c8051e7c4a74a708b8a94add73802a9a18564742b89a139",
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?period1=946684800&period2=1797351079&interval=1d&events=div%2Csplit",
+  "raw_sha256": "dc45fea79bb9405f2e565f77bf0ba49467f45f52d743905da1d90d87848d1760",
+  "normalized_sha256": "1eb91fd4f5380960cb2b8fb66d528f6d2ac60804364c994aed049a1ac720ecc8",
   "adjustment": "none",
   "volume_unit": "vendor_native",
   "history_vintage": "current_download_reconstruction",
   "normalizer_version": "global_yahoo_v3_raw_ohlcv",
-  "metadata_file": "db72081d4bb1a2273752f212843a65184a51007a8bea0794e832162d78f5bb12-286f8f3cc8b396d9284c64a13f76801f5294dda234e18b1b0a4876b41f8c8a4d.metadata.json",
-  "dropped_unclosed_bars": 0,
+  "metadata_file": "dc45fea79bb9405f2e565f77bf0ba49467f45f52d743905da1d90d87848d1760-6e1b209eeb9ef63d49a956c44be7840d08db26a8c3dbe6b248bb27d3363bf4ca.metadata.json",
+  "dropped_unclosed_bars": 1,
   "provider_currency": "USD",
   "dropped_non_session_rows": 0,
   "dropped_non_session_dates": [],
@@ -43,7 +43,7 @@
   "missing_sessions_last_250_dates": [],
   "cross_check": {
    "provider": "fredgraph_csv",
-   "overlap": 250,
+   "overlap": 249,
    "max_rel_diff": 3.5476478465611655e-08,
    "missing_in_yahoo": 0,
    "missing_in_yahoo_dates": [],
@@ -54,8 +54,8 @@
   },
   "publication_decision": "owner_approved_2026-11-24",
   "asset_type": "index",
-  "source_asof": "2026-12-11",
-  "model_asof": "2026-12-11",
+  "source_asof": "2026-12-14",
+  "model_asof": "2026-12-14",
   "public_redistribution": "NOT_ESTABLISHED"
  },
  "evidence": "research_candidate",
@@ -63,9 +63,9 @@
   "research_candidate": "国际市场稀疏窗口研究样本"
  },
  "params": {
-  "source_sha": "60cbe66d29fda27c97fa2841b385c00cb6c6fdc6",
+  "source_sha": "b41e950b034e50de59ec717db643519088e8a632",
   "math_hashes": {
-   "research/pipeline/daily.py": "2f4a78720220302f9aeab1163683142166774549f6a234281d322b7c1f2c4aa8",
+   "research/pipeline/daily.py": "7e3561e73f977010c976c93f62d62cb06eabbc635b2c765406d8fad8247e158d",
    "research/features/lppls_scan.py": "1d4084ffd19230c267e7b9970c29fed5633f025d73f0c9fedf188ec9883cdaa4",
    "research/features/lppls_rules.py": "39af041f6e4d36e74e2ace01154f4a292769af69e1901190f870cc0ec32a8fa0",
    "research/lppls/core.py": "b1962fb4d19aad477c0ae4c542b06a3cb5eb7e1be2351ab7aebc247850a1a231",
@@ -132,7 +132,7 @@
    "LPPLS_WINDOWS": "full",
    "ALLOW_INSIDE": true
   },
-  "hash": "398847379488afcd896d40a86ff50fcf9cd84d18bc6bf2a344bf4067dc01e1bd",
+  "hash": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
   "optimizer": "g3",
   "window_count": 27
  },
@@ -6966,7 +6966,8 @@
    "2026-12-08",
    "2026-12-09",
    "2026-12-10",
-   "2026-12-11"
+   "2026-12-11",
+   "2026-12-14"
   ],
   "source": "Yahoo Finance",
   "adjustment": "none",
@@ -13749,7 +13750,8 @@
    7235.2900390625,
    7239.39013671875,
    7206.080078125,
-   7035.72998046875
+   7035.72998046875,
+   7081.4599609375
   ],
   "high": [
    1478.0,
@@ -20528,7 +20530,8 @@
    7270.10009765625,
    7287.509765625,
    7266.1298828125,
-   7124.740234375
+   7124.740234375,
+   7126.60009765625
   ],
   "low": [
    1438.3599853515625,
@@ -27307,7 +27310,8 @@
    7204.89013671875,
    7157.31005859375,
    7038.669921875,
-   7029.1298828125
+   7029.1298828125,
+   6983.68994140625
   ],
   "close": [
    1455.219970703125,
@@ -34086,7 +34090,8 @@
    7257.080078125,
    7258.06982421875,
    7046.56982421875,
-   7066.169921875
+   7066.169921875,
+   6984.580078125
   ],
   "volume": [
    931800000.0,
@@ -40865,7 +40870,8 @@
    4994790000.0,
    5412050000.0,
    5421020000.0,
-   6409710000.0
+   6409710000.0,
+   5560250000.0
   ],
   "ohlc_missing_dates": [],
   "ohlc_missing_count": 0,
@@ -41100,9 +41106,9 @@
    "completed": 27,
    "standalone_pass": {
     "B_negative": 14,
-    "m_0_1_to_0_9": 19,
-    "omega_6_to_13": 11,
-    "ahead_0_to_90": 2
+    "m_0_1_to_0_9": 18,
+    "omega_6_to_13": 12,
+    "ahead_0_to_90": 8
    },
    "sequential_pass": {
     "B_negative": 14,
@@ -41112,38 +41118,38 @@
    },
    "box_qualified": 0,
    "cycles_1_5_qualified": 0,
-   "tc_inside_sample": 25,
+   "tc_inside_sample": 19,
    "ahead_over_90": 0,
    "note": "单项失败可重叠；累计数按B、m、omega、ahead顺序，不表示各指标独立。"
   },
   "fit_input_hashes": {
-   "10": "1d43bdd72b294b54e99f939effa5d7a49a6dce3a7506a92e6eb8f894ff3a4d9c",
-   "18": "2c3d0ec409b0598535ed1830b14d194843a5d0e282858cd5d8841b845b6de798",
-   "14": "98a4b0405504ba5f4cbc2a689375dab67ff29934b30bf32e3e5a6cd8edfedfc7",
-   "21": "bd2cb80361ffd236ac83994c0a92c80db10f98815122df76839e71bb0dcbd316",
-   "42": "7614b6a135a625624ca898dc4cebc4e5703cd9424130a546d2794ba7ec696090",
-   "52": "885d9bdaf8918140bccaa378b40537b0fcc8fefb8b7dc671ccaace6ac8b43c0e",
-   "30": "8520f08e3a5814332b4bc0dfcf63136b49154e86d9fc6aa62d62e515164990db",
-   "63": "c4bc25828d191eb0f37be860f9ab9be88c61b848f40b3d9b0192dace2179eebb",
-   "64": "359ca7a0d346acb50b81572822b6281d2d33a4e5aba24f456855ac57d947c773",
-   "84": "f243c1ba47bbdd3429305d0bb074641bb78415fce59077be56f691e76e547753",
-   "105": "c56c9bba7a4ffa9b72a9d910842ff5e6cf457c9ad45ac0bb76aff9c4229f559a",
-   "126": "28a38ac5a7d200ec2bd878cd07a83710c7319cf5603e471a16fbd6a679b43c97",
-   "210": "a2eacedc8f2568ffb3e6f52e32240f076c9ae7b07a4693ce163e5f0209611d7f",
-   "127": "31dedfaf0954eddc80f4ced29038f0e291f41fcc6836d49a277fb821939bae54",
-   "252": "075fbd8904f4a9fd3f6ce5a72eedd44f6a07e8e7220777681836e45522a3adae",
-   "168": "f6c7d585960473359e8377796d9094a5711e8666172013ad88fdda912b4e19df",
-   "253": "ba38aa704291f92ae27ac154210258111ba44f39906336faf8564589ce9fc089",
-   "315": "0ffb86191856b72308f40991e783bb07b23615c4a63feb7b96ad6941ecf87aa0",
-   "441": "1c91a1cafda00a935b272b828da1667017d4c5780fda9f5faab5e714257d52f5",
-   "378": "4156f554312039b2d6e1b5dc022ee50cd8ce5e3b418ce82529ad273ec405bad2",
-   "504": "ec577e2ed01bd2e5a88c42cfaf4468554bfb216f854e7fa50b8cc8559fb0b07a",
-   "756": "3a28ff85a1dd9f5e2998c65bb9de2a353101eca6de8a5f553e59527af89c16fc",
-   "525": "7de94ec57d6ef8519119683fbc64be7cc386e20b83bf53d53860dd24005c0215",
-   "630": "7781d00695f96c9298964e149d8ebb7d9f0097c122db8bf13d9dc54104229a69",
-   "1008": "d3215ba587c2a3411aa6f5fc391153a70d21fe4572c4d0c2d81d6564a4e903ea",
-   "1500": "1b9105f4c065ffe7654a75062dd383860a75e0649d3d769aaadf4f7ad5fd2d4d",
-   "1260": "ddda23a19b30a5406ca0b09ae0ca31959afa657926beee192c710d71e6eb0082"
+   "21": "beda999736d84c7cddd6049d4fb91b7598c6863ac5f5430f63018f1567569e5d",
+   "14": "08b3a11eb09e298dbfe75ea46cb97a92917f78d1f7a7af37cbb61b70db3ff9ef",
+   "18": "129b5a22cf97754b93b8a8b7d27b3badd884c21fc31a0454dfa7dfa8cd352b7d",
+   "10": "6d4f9c0a053c0ac44978afeaf1256220b8e21bfb9342a691e96745f53f7d38c4",
+   "42": "b61400894b9e0f51469ef876577b3dbc16e276fe1086d8e85f591184d6b50e6f",
+   "52": "8dc8bc8949f285e787ff9c59d3fa5240cde8c2f8e5648f4b66629496967d1ea9",
+   "30": "8b3fb145920ab25486c94673796aded6826cddfdba72e6c6c1052a01917d22af",
+   "63": "f674b7a343bc95293be8d189aae104a4e7c192863dbf5c9d89319ca7f674b604",
+   "64": "62e5a004ed841f69ee871aab7ddbb6443b0ee2c7a5c4919082f949051ace57f5",
+   "84": "4f4f60114a6d28087e2e55f20deb59c652e397a29092388316338658880e299f",
+   "126": "baa3932b9ab2b34b765d1170a5bc95fbd311084e7e6420d516374d02d93e4cd5",
+   "105": "7b101f02d1c1c2b69b82f5335fbea3e14718f8d9f44bd7e8f722ad78e41eafd6",
+   "168": "4052d91da710ca92b4ab38260ad60c52e7c26485dbeb54ef6fa7cf6161ae5b43",
+   "210": "9e8cb9d86a3a47b3b6a9f7e35d4c828727d85bb8a0378cafb53db57bf0834603",
+   "127": "7ce7788bc86a16084f0c5cce343c18dc959f0288ed646b312731b489863685ef",
+   "252": "d9cca95d508eea3b9543ba16aff32ae5dfa0cd9181d2878abfacee2951741d4f",
+   "253": "04c0001d830307b00f8844440d911513a9f4e108f0abf94978fa596f51adab49",
+   "441": "2ea19e6dc0ca7e490ca1b9fb79e0323570aae397df32c9aa4ba79e55c65458aa",
+   "378": "a5c997148eda9bf2c40a65850ffda2f3fd85cdc8599819cf526886f1d2271b76",
+   "315": "48c3d382cd37e26a8fcd9b2191cc0d6a087f50868cef2266fb009aaebbe6e326",
+   "504": "90200785dd8411e0c1cb7f52f55629f2e6a563816436c8227cb5d3c237468912",
+   "525": "1e79cd7431b3b53287a1516a5f544e9e9be1d34e0db57c5b31310e9477219bba",
+   "756": "f058f0ed44908e8b8bdb60ec2a315397de1beed9be8d8c8838af303d4db311ed",
+   "630": "03ae31a1e635a5b7bec0154a26c95a750e5bc9bd57c6265905af71641a8fb782",
+   "1008": "f7931288e90bfa9a3292eaba6f4c3b5edbc0ebfd5ea15b371c1a5db869d64c98",
+   "1500": "36297ba874964a166c3bfe52680b5b91380c57e6fb1da848396d024d41a4006c",
+   "1260": "41befa95445fcc405bccdd54ae6c81f023780ba6c4e298ad4d4533cc81764b9a"
   },
   "future_calendar_verified": true,
   "stage_top_score": null,
@@ -41156,6 +41162,6 @@
   "failed": 0,
   "pending": 0
  },
- "record_version": "0b6fb8d39ee3561ba4e9a45e56f79ffc6611f36068d82009960de0d91efc5ecd",
- "archive_path": "global/archive/US_SPX/2026-12-11/0b6fb8d39ee3561ba4e9a45e56f79ffc6611f36068d82009960de0d91efc5ecd.json"
+ "record_version": "256d73836332673f9261c95451dff5bd02b5e33cfaafd77e2a0c6cc30432f7da",
+ "archive_path": "global/archive/US_SPX/2026-12-14/256d73836332673f9261c95451dff5bd02b5e33cfaafd77e2a0c6cc30432f7da.json"
 }
