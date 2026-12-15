@@ -56,7 +56,7 @@ def main() -> None:
             "rows": len(fut), "first": fut["date"].min(),
             "last": fut["date"].max(), "days": fut["date"].nunique(),
             "sha256": sha(a.out / "futures_basis.csv"),
-            "source": "中金所日统计（~/amr/fut，2026-11-18 抓取）；现指为同日收盘",
+            "source": "中金所日统计（2026-11-18 及之前为当日抓取，之后为 2026-12-15 补抓）；现指为同日收盘",
             "expiry_rule": "第三个周五，非交易日顺延到下一交易日；晚于日历末日的留空",
             "source_published_at": "unknown",
         },

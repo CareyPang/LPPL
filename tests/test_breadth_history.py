@@ -76,3 +76,19 @@ def test_equal_prices_are_not_breakouts():
     x = np.exp(np.cumsum(np.log1p(np.r_[0.0, [0.01, -0.01 / 1.01] * 15])))
     r = _roll(x, 20)
     assert not r["NL"].any()
+
+
+def test_touch_low_and_ratio_columns():
+    f = _frame(30)
+    # sz.000002 一路下跌；让最后一天收在前一天的价位：触及前低但没有跌破
+    last = f[(f["code"] == "sz.000002")].index[-1]
+    f.loc[last, "close"] = f.loc[last, "preclose"]
+    day, _ = compute(f)
+    end = day.iloc[-1]
+    assert end["NL20_adj_n"] == 0
+    assert end["nl60_strict_n"] == 0 and end["nl60_touch_n"] == 0  # 不足 60 根
+    full, _ = compute(_frame(70))
+    assert (full["nl60_touch_n"] >= full["nl60_strict_n"]).all()
+    assert full["nl60_strict_n"].equals(full["NL60_adj_n"])
+    assert full["ratio_net_adv"].abs().max() <= 1000
+    assert full["mcl_warm"].sum() == 0

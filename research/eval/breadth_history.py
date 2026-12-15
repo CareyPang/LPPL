@@ -18,6 +18,7 @@ import pandas as pd
 ALGO = "breadth-history-v1"
 WINDOWS = (20, 60, 250)
 TIE = 1e-9
+MCL_WARMUP = 300  # 前 300 个交易日 EMA 受初值影响，mcl_warm=0
 COLS = ["date", "code", "open", "high", "low", "close", "preclose",
         "volume", "amount", "tradestatus", "isST"]
 PREFIX = ("sh.60", "sh.68", "sz.00", "sz.30")
@@ -102,8 +103,10 @@ def _roll(x: np.ndarray, k: int) -> dict[str, np.ndarray]:
     lo = s.shift(1).rolling(k - 1, min_periods=k - 1).min().to_numpy()
     ok = ~np.isnan(ma)
     # 相对容差：均值和连乘价格有浮点尾差，价格相等不算突破
+    # NLT：触及前低也算（<=），与严格口径 NL（<）并列
     return {"ok": ok, "P": ok & (x > ma * (1 + TIE)),
-            "NH": ok & (x > hi * (1 + TIE)), "NL": ok & (x < lo * (1 - TIE))}
+            "NH": ok & (x > hi * (1 + TIE)), "NL": ok & (x < lo * (1 - TIE)),
+            "NLT": ok & (x <= lo * (1 + TIE))}
 
 
 def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -121,7 +124,7 @@ def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     flags: dict[str, np.ndarray] = {}
     for basis, col in (("adj", "adj"), ("raw", "close")):
         for k in WINDOWS:
-            for name in ("ok", "P", "NH", "NL"):
+            for name in ("ok", "P", "NH", "NL", "NLT"):
                 flags[f"{name}{k}_{basis}"] = np.zeros(len(v), dtype=bool)
         pos = 0
         for _, x in v.groupby("code", sort=False)[col]:
@@ -130,7 +133,7 @@ def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             for k in WINDOWS:
                 if n >= k:
                     r = _roll(arr, k)
-                    for name in ("ok", "P", "NH", "NL"):
+                    for name in ("ok", "P", "NH", "NL", "NLT"):
                         flags[f"{name}{k}_{basis}"][pos:pos + n] = r[name]
             pos += n
     for key, val in flags.items():
@@ -180,6 +183,12 @@ def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     out["mcl"] = out["ema_010"] - out["ema_005"]
     out["mcl_prev"] = out["mcl"].shift(1)
     out["ema_records"] = np.arange(1, len(out) + 1)
+    # 比例口径：净上涨家数除以涨跌家数之和再乘 1000，不随上市只数增长而放大
+    ratio = (net / (out["adv"] + out["dec"]).astype(float) * 1000.0)
+    out["ratio_net_adv"] = ratio
+    out["ratio_mcl"] = (ratio.ewm(alpha=0.10, adjust=False).mean()
+                        - ratio.ewm(alpha=0.05, adjust=False).mean())
+    out["mcl_warm"] = (out["ema_records"] > MCL_WARMUP).astype(int)
     for basis in ("adj", "raw"):
         for k in WINDOWS:
             valid = day[f"ok{k}_{basis}"]
@@ -187,6 +196,9 @@ def compute(long: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
             out[f"missing{k}_{basis}"] = out["eligible_n"] - valid
             for name in ("P", "NH", "NL"):
                 out[f"{name}{k}_{basis}_n"] = day[f"{name}{k}_{basis}"]
+    out["nl60_strict_n"] = day["NL60_adj"]
+    out["nl60_touch_n"] = day["NLT60_adj"]
+    out["nl60_touch_raw_n"] = day["NLT60_raw"]
     ints = [c for c in out.columns if c.endswith("_n") or c.startswith(
         ("valid", "missing")) or c in ("adv", "dec", "flat")]
     out[ints] = out[ints].astype("Int64")

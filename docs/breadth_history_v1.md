@@ -16,8 +16,9 @@
 | `chain_breaks.csv` | 前收与上一有效日收盘不相等的记录（除权除息等） |
 | `gaps.csv` | 首末行之间缺行的股票 |
 | `verification.json` | 名册、日历、家数、缺档、截断重算、EMA 初值与末值、源文件哈希、失败记录 |
-| `futures_basis.csv` | 股指期货各合约收盘、结算、现指、到期日、基差，2014-01-02 至 2026-11-18 |
-| `margin_total.csv` | 融资余额，沪深合计，2010-03-31 至 2026-11-17 |
+| `futures_basis.csv` | 股指期货各合约收盘、结算、现指、到期日、基差，2014-01-02 至 2026-12-14 |
+| `census_reconcile.csv` | 每年最后一个交易日：逐股文件只数对比沪深交易所官网 A 股挂牌只数 |
+| `margin_total.csv` | 融资余额，沪深合计，2010-03-31 至 2026-12-14 |
 
 逐股逐日文件 `daily/<code>.csv`（5487 只，约 1.1 GB）放在 GitHub Release 附件里，
 字段：date、code、open、high、low、close、preclose、volume、amount、tradestatus、isST、source。
@@ -64,6 +65,22 @@ k = 20、60、250。序列从 2013-10-08 起算，没有预热段：250 日各�
 2025-11-12：本序列 `mcl` 为 9.69（前一日 117.16），没有跨零；`~/amr/breadth_full.csv`
 同日为 6.19。两者范围不同（那份 2021-08 起含北交所）。清单提到的“跨零案例”在这个口径下没有复现。
 
+## 60 日新低的两种口径和比例口径 MCL
+
+- `nl60_strict_n`：收盘低于此前 59 根的最低收盘（`<`），与 `NL60_adj_n` 相同。
+- `nl60_touch_n`、`nl60_touch_raw_n`：等于前低也算（`<=`）。全样本平均每天比严格口径多 16 只，最多 165 只。
+- `ratio_net_adv` = (上涨 − 下跌) ÷ (上涨 + 下跌) × 1000；`ratio_mcl` 是它的 10% EMA 减 5% EMA。
+- `mcl_warm`：EMA 递推满 300 个交易日后为 1（2014-12-24 起）。之前的 `mcl`、`ratio_mcl` 受初值影响，值仍保留。
+- 只在这份研究存档里并列，没有接入每日任务。
+
+## 在册只数对账
+
+`census_reconcile.csv`，官方只数 2026-12-15 抓取。
+
+- 上交所（主板 A 股 + 科创板）：2021–2026 六个年末全部一致。官网接口 2021 年之前不返回数据，没有对。
+- 深交所（主板 A 股 + 中小板 + 创业板）：2013–2018 文件多 3 只，2019–2024 多 1 只，2025 一致，2026-12-14 少 2 只。差的是哪几只没有逐只查。
+- 停牌与零成交逐行对：停牌且零成交 340,762 行；停牌却有成交 6 行；在交易却零成交 1 行。
+
 ## 核对结果
 
 - 名册：按 baostock 证券资料应有 5486 只，全部有文件；另有 1 只（sz.301661）是通达信段新出现的。
@@ -82,7 +99,7 @@ k = 20、60、250。序列从 2013-10-08 起算，没有预热段：250 日各�
 - 交易所在册数、停复牌公告：没有对。
 - 2005–2013 预热段：baostock 2026-12-14 返回“黑名单用户”，没有下成，见 `verification.json` 的 failures。
 - 融资余额只有沪深合计，没有分交易所原始值。
-- 期货表到 2026-11-18；到期日按第三个周五顺延，没有对交易所公告。
+- 到期日按第三个周五顺延，没有对交易所公告。
 - `r8_pit_ingest.py` 不在本仓库，没有跑。
 
 ## 重算
@@ -90,6 +107,7 @@ k = 20、60、250。序列从 2013-10-08 起算，没有预热段：250 日各�
 ```bash
 python -m research.eval.breadth_history --src ~/work/breadth_bao --out ~/work/breadth_hist/v1
 python -m research.eval.breadth_history_aux --amr ~/amr --out ~/work/breadth_hist/v1
+python -m research.eval.breadth_history_census --out ~/work/breadth_hist/v1 --official official_counts.json
 ```
 
 ## Release 附件
