@@ -108,6 +108,7 @@
   <link rel="stylesheet" href="app/decision-panel.css">
   <link rel="stylesheet" href="app/observatory-ui.css">
   <link rel="stylesheet" href="app/chart-reading.css">
+  <link rel="stylesheet" href="app/chart-studio.css">
   <script src="app/lppl-data.js"></script>
   <script src="app/trading-days.js"></script>
   <script src="app/top-clusters.js"></script>
@@ -134,6 +135,8 @@
           <h1 id="asset-name">加载中…</h1>
           <nav class="header-links" aria-label="图表链接">
             <a id="return-link" href="stock.html"><span aria-hidden="true">←</span> 返回</a>
+            <a id="studio-jump" href="#chart-card">看图 ↓</a>
+            <a id="studio-workspace" hidden>工作区</a>
             <a id="index-replay" href="index.html" hidden>完整诊断</a>
           </nav>
         </div>
@@ -195,28 +198,71 @@
         <div class="terminal-summary-explanation"><p class="terminal-label">如何解读</p><p id="terminal-alert-detail">选择标的后，查看当前区间及其依据。</p></div>
       </section>
     <div class="layout">
-        <section id="chart-card" class="chart-card" aria-label="价格图表">
+        <section id="chart-card" tabindex="-1" class="chart-card" aria-label="价格图表">
         <button id="fullscreen-exit" type="button" hidden>退出全屏 · Esc</button>
           <div class="terminal-chart-heading">
-            <h2 id="price-heading">价格与研究区间</h2>
+            <h2 id="price-heading"><span id="studio-symbol">价格与研究区间</span><span id="studio-price"></span><span id="studio-change"></span><span id="studio-basis"></span></h2>
             <div class="chart-actions" role="group" aria-label="图表操作">
               <button id="evidence-toggle" type="button" aria-expanded="true" aria-controls="evidence-panel">收起证据</button>
               <button id="chart-fullscreen" type="button" aria-pressed="false">全屏图表</button>
             </div>
           </div>
+          <div class="studio-bar">
           <div id="period-selector" class="period-selector" role="group" aria-label="行情周期" hidden>
             <button class="period-button" type="button" data-period="d" aria-pressed="true">日线</button>
             <button class="period-button" type="button" data-period="60" aria-pressed="false">60分钟</button>
             <button class="period-button" type="button" data-period="30" aria-pressed="false">30分钟</button>
           </div>
           <div id="scale-picker" class="scale-picker">
-            <button id="scale-toggle" class="scale-toggle" type="button" aria-expanded="false" aria-controls="scale-selector">时间尺度：<span id="scale-current"></span></button>
+            <button id="scale-toggle" class="scale-toggle" type="button" aria-expanded="false" aria-controls="scale-selector">区间尺度 <span id="scale-current"></span></button>
             <div id="scale-selector" class="scale-selector" role="group" aria-label="时间尺度" hidden></div>
+          </div>
+          <div class="studio-controls" id="studio-overlays" role="group" aria-label="主图叠加">
+            <button type="button" data-study="ma" aria-pressed="false" title="简单移动平均线">MA</button>
+            <button type="button" data-study="ema" aria-pressed="false" title="指数移动平均线">EMA</button>
+            <button type="button" data-study="boll" aria-pressed="false" title="布林带">BOLL</button>
+            <button type="button" id="studio-settings" aria-haspopup="dialog" aria-label="指标设置" title="指标设置">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.65" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+            </button>
+          </div>
+            <div id="studio-panels" class="studio-controls" role="group" aria-label="副图指标">
+              <button type="button" data-panel="volume" aria-pressed="true">成交量</button>
+              <button type="button" data-panel="macd" aria-pressed="false">MACD</button>
+              <button type="button" data-panel="rsi" aria-pressed="false">RSI</button>
+              <button type="button" data-panel="kdj" aria-pressed="false">KDJ</button>
+              <button type="button" data-panel="atr" aria-pressed="false">ATR</button>
+              <button type="button" data-panel="obv" aria-pressed="false">OBV</button>
+            </div>
           </div>
           <div id="drawing-toolbar" aria-label="本机画线工具"></div>
           <p id="intraday-notice" class="calendar-notice" role="status" hidden></p>
+          <div class="studio-quotes" data-ai-exclude>
+            <div id="studio-ohlc"></div>
+            <div id="studio-values"></div>
+          </div>
           <div id="chart-host" class="chart-host" tabindex="0" role="group" aria-labelledby="asset-name price-heading" aria-describedby="chart-help"></div>
-          <p id="chart-help">拖动查看，滚轮或双指缩放。全屏后可画线。</p>
+          <div class="studio-bottom">
+            <div id="studio-sub-values" data-ai-exclude></div>
+            <div id="studio-ranges" class="studio-controls" role="group" aria-label="图表可见范围">
+              <button type="button" data-range="20">20 根</button>
+              <button type="button" data-range="60">60 根</button>
+              <button type="button" data-range="120">120 根</button>
+              <button type="button" data-range="all">全部</button>
+              <button type="button" data-range="reset" title="复位图表范围">复位</button>
+            </div>
+          </div>
+          <p id="chart-help">行情工具，不作信号。拖动查看，滚轮或双指缩放，全屏可画线。</p>
+          <p id="studio-feedback" role="status"></p>
+          <dialog id="study-dialog" aria-labelledby="study-title">
+            <form id="study-form">
+              <header><h3 id="study-title">指标设置</h3><button type="button" id="study-close" aria-label="取消并关闭设置">×</button></header>
+              <fieldset><legend>MA 均线周期</legend><div id="study-ma"></div></fieldset>
+              <div id="study-fields"></div>
+              <p>参数按 K 线根数计算。保存后可在本机切换标的时沿用。数据不足显示「—」。</p>
+              <p id="study-error" role="alert"></p>
+              <footer><button type="button" id="study-reset">恢复默认值</button><button type="submit">保存设置</button></footer>
+            </form>
+          </dialog>
           <p id="obv-caption" class="evidence-note" hidden></p>
           <p id="price-mode-note" class="evidence-note"></p>
           <div id="micro-analysis" class="micro-analysis" hidden>
@@ -306,6 +352,9 @@
   <script src="app/global-analysis.js"></script>
   <script src="app/aftershock.js"></script>
   <script src="app/global-events.js"></script>
+  <script src="app/chart-tools.js"></script>
+  <script src="app/chart-indicators.js"></script>
+  <script src="app/chart-studio.js"></script>
   <script src="app/chart-page.js"></script>
 </body>
 </html>

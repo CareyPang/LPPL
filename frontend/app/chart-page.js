@@ -25,6 +25,8 @@
   var eventRequest = 0;
   var intradayRequest = 0;
   var activeIntradayMetadata = null;
+  // Only for this open document. Never share minute data across assets or replays.
+  var minuteCache = new Map(), periodViews = new Map();
   var selectedPeriod = 'd';
   var terminal = null;
   var longHorizon = null;
@@ -255,63 +257,103 @@
     el('scale-toggle').setAttribute('aria-expanded', String(open));
   }
 
-  async function selectPeriod(period) {
-    if (!['d', '30', '60'].includes(period) || context.assetType !== 'stock' || context.market !== 'cn' || context.asof) return;
-    selectedPeriod = period;
-    page.dataset.period = period;
-    Array.from(el('period-selector').querySelectorAll('[data-period]')).forEach(function (button) {
-      button.setAttribute('aria-pressed', String(button.dataset.period === period));
+  function publishDisplay(indicators) {
+    var detail = {
+      code: context.stockCode || context.code, name: current && current.name || el('asset-name').textContent,
+      asof: context.asof || current && (current.modelAsOf || current.asof) || '',
+      period: selectedPeriod === 'd' ? '日线' : selectedPeriod + ' 分钟',
+      indicators: indicators
+    };
+    root.LPPLChartContext = detail;
+    document.dispatchEvent(new CustomEvent('lppl:chart-context', {detail:detail}));
+  }
+
+  function minuteData(period) {
+    var key = context.stockCode + ':' + period;
+    var cached = minuteCache.get(key);
+    if (cached && Date.now() < cached.expires) return cached.promise;
+    var entry = { expires:Infinity };
+    entry.promise = Reader.timed(function () { return LPPL.stock.kline(context.stockCode, period); }, '分钟行情')
+      .then(function (data) {
+        if (!data || data.schema !== 'kline_obv.v1' ||
+            (data.code && String(data.code).replace(/^(sh|sz|bj)/i, '') !== context.stockCode) ||
+            (data.period && String(data.period) !== period) || !LPPLChart.toIntradayCandles(data.bars).length) {
+          throw new Error('分钟行情与所选标的或周期不符，或没有可用的 K 线');
+        }
+        entry.expires = Date.now() + 60000;
+        return data;
+      }).catch(function (error) {
+        minuteCache.delete(key);
+        throw error;
+      });
+    minuteCache.set(key, entry);
+    return entry.promise;
+  }
+
+  function periodState(period, loading) {
+    el('period-selector').setAttribute('aria-busy', String(!!loading));
+    el('period-selector').querySelectorAll('[data-period]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.period === selectedPeriod));
+      button.classList.toggle('period-pending', !!loading && button.dataset.period === period);
     });
+  }
+
+  async function selectPeriod(period) {
+    if (!chart || !['d', '30', '60'].includes(period) || context.assetType !== 'stock' ||
+        context.market !== 'cn' || context.asof) return;
+    var run = ++intradayRequest;
+    var notice = el('intraday-notice'), data;
+    if (period === selectedPeriod) {
+      periodState(period, false);
+      notice.hidden = period === 'd';
+      notice.textContent = period === 'd' ? '' : '分钟线不显示 LPPLS 区间。';
+      return;
+    }
+    if (period !== 'd') {
+      periodState(period, true);
+      notice.hidden = false;
+      notice.textContent = '正在读取 ' + period + ' 分钟行情，仍显示' + (selectedPeriod === 'd' ? '日线' : selectedPeriod + ' 分钟线') + '。';
+      try {
+        data = await minuteData(period);
+      } catch (error) {
+        if (run !== intradayRequest) return;
+        periodState(period, false);
+        notice.textContent = period + ' 分钟行情读取失败，已保留原图。再点该周期重试。' + (error.message || '');
+        return;
+      }
+      if (run !== intradayRequest) return;
+    }
+    var previous = chart.getVisibleRange();
+    if (previous) periodViews.set(selectedPeriod, previous);
+    selectedPeriod = period;
+    periodState(period, false);
+    page.dataset.period = period;
     el('scale-picker').hidden = period !== 'd';
-    el('obv-caption').hidden = true;
+    el('obv-caption').hidden = period === 'd';
+    notice.hidden = period === 'd';
     if (period === 'd') {
-      intradayRequest += 1;
       activeIntradayMetadata = null;
-      el('intraday-notice').hidden = true;
-      renderMarketMetadata(current || {});
-      if (current && chart) {
+      if (current) {
         chart.setData(chartPayload(current));
-        if (current.asof) chart.setAsof(current.asof);
         renderCalendarNotice(current);
       } else {
-        if (chart) chart.setData({ bars: [] });
+        chart.setData({ bars: [] });
         void load();
       }
       el('price-mode-note').textContent = dailyPriceNote(current || {});
-      return;
-    }
-
-    var run = ++intradayRequest;
-    activeIntradayMetadata = { period: period, status: 'loading' };
-    renderMarketMetadata(current || {});
-    el('calendar-notice').hidden = true;
-    el('intraday-notice').hidden = false;
-    el('intraday-notice').textContent = '分钟线不显示 LPPLS 区间；分钟行情读取中…';
-    if (chart) chart.setIntraday({ schema: 'kline_obv.v1', bars: [], divergences: [] });
-    el('price-mode-note').textContent = period + ' 分钟 K 线、成交量与 OBV。';
-    try {
-      var data = await LPPL.stock.kline(context.stockCode, period);
-      if (run !== intradayRequest || selectedPeriod !== period) return;
-      if (!data || data.schema !== 'kline_obv.v1') throw new Error('Worker 返回的分钟线格式无效');
-      activeIntradayMetadata = {
-        period: period, status: 'ready', source: data.source, limits: data.limits || {},
-      };
-      renderMarketMetadata(current || {});
+    } else {
+      activeIntradayMetadata = {period:period, status:'ready', source:data.source, limits:data.limits || {}};
+      el('calendar-notice').hidden = true;
+      el('price-mode-note').textContent = period + ' 分钟 K 线、成交量与 OBV。';
       chart.setIntraday(data);
       var limits = data.limits || {};
-      el('obv-caption').textContent = 'OBV 背离为' +
-        (data.note || '历史形态描述') +
-        '；分钟线仅含最近约 ' + (limits.n_bars || (Array.isArray(data.bars) ? data.bars.length : 0)) +
+      el('obv-caption').textContent = 'OBV 背离为' + (data.note || '历史形态描述') +
+        '；分钟线仅含最近约 ' + (limits.n_bars || data.bars.length) +
         ' 根（' + (limits.first || '—') + '–' + (limits.last || '—') + '）';
-      el('obv-caption').hidden = false;
-      el('intraday-notice').textContent = '分钟线不显示 LPPLS 区间。';
-    } catch (error) {
-      if (run !== intradayRequest || selectedPeriod !== period) return;
-      activeIntradayMetadata = { period: period, status: 'error' };
-      renderMarketMetadata(current || {});
-      el('intraday-notice').textContent = '分钟线不显示 LPPLS 区间；分钟行情读取失败：' +
-        (error && error.message || '未知错误');
+      notice.textContent = '分钟线不显示 LPPLS 区间。';
     }
+    renderMarketMetadata(current || {});
+    if (periodViews.has(period)) chart.setVisibleRange(periodViews.get(period));
   }
 
   function setText(id, value) {
@@ -336,10 +378,23 @@
     var metadata = Core.marketMetadata(data, selectedPeriod, activeIntradayMetadata);
     setMetaField('market-date', metadata.marketDate);
     setMetaField('data-source', metadata.dataSource);
+    var basis = ({ qfq:'前复权', hfq:'后复权', none:'未复权' })[data.adjustment] ||
+      Core.modelAdjustmentLabel(data.adjustment, data.assetType);
+    var unit = selectedPeriod !== 'd' ? selectedPeriod + ' 分钟 · 不复权' :
+      context.assetType === 'stock' ? basis || '分析序列 · 复权口径未标注' : '';
+    setText('studio-basis', [futureBars ? '后来走势' : '', unit].filter(Boolean).join(' · '));
   }
 
   function drawHeader(data) {
     setText('asset-name', data.name);
+    setText('studio-symbol', data.name);
+    var workspace = el('studio-workspace');
+    var supported = context.market === 'cn' && (context.assetType === 'index'
+      ? /^(sh000001|sh000016|sh000300|sh000905|sh000688|sz399001|sz399006)$/.test(context.code)
+      : /^(60|68|00|30|43|83|87|92)\d{4}$/.test(context.stockCode));
+    workspace.hidden = !supported;
+    if (supported) workspace.href = 'research-workspace.html?kind=' + context.assetType +
+      '&code=' + encodeURIComponent(context.stockCode || context.code) + (context.asof ? '&asof=' + context.asof : '');
     setText('asset-code', data.displayCode || data.symbol);
     setOptionalText('asset-exchange', data.exchange);
     setOptionalText('asset-type', Core.assetTypeLine(data));
@@ -471,7 +526,8 @@
         activeMarket = Reader.stockMarketFromArchive(saved, context);
         moduleState('market-status', '行情更新失败；显示原档 ' + activeMarket.asof);
         presentStock();
-        el('error-message').textContent = '更新行情未成功：' + error.message + '。已保留 ' + activeMarket.asof + ' 的真实行情原档。';
+        el('error-message').textContent = '更新行情未成功：' + (error.message === 'Failed to fetch' ? '暂时无法连接行情服务' : error.message) +
+          '。已保留 ' + activeMarket.asof + ' 的真实行情原档。';
         el('error-panel').hidden = false; el('retry-button').hidden = false;
         return;
       } catch (_) { /* Preserve the original quote failure if no archive exists. */ }
@@ -582,6 +638,11 @@
     } catch (_) { return false; }
   }
 
+  el('studio-jump').addEventListener('click', function (event) {
+    event.preventDefault();
+    el('chart-card').scrollIntoView({block:'start', behavior:'instant'});
+    el('chart-card').focus({preventScroll:true});
+  });
   el('return-link').href = context.from;
   el('return-link').addEventListener('click', function (event) {
     if (sameOriginReturn()) {
@@ -602,6 +663,9 @@
   });
   el('scale-current').textContent = scaleLabels[context.scale] || context.scale;
   el('scale-toggle').addEventListener('click', function () { toggleScales(el('scale-selector').hidden); });
+  document.addEventListener('click', function (event) {
+    if (!el('scale-selector').hidden && !el('scale-picker').contains(event.target)) toggleScales(false);
+  });
   el('period-selector').hidden = context.assetType !== 'stock' || context.market !== 'cn' || !!context.asof;
   page.dataset.period = selectedPeriod;
   el('period-selector').querySelectorAll('[data-period]').forEach(function (button) {
@@ -623,7 +687,10 @@
     var nav = document.querySelector('.odn');
     var navBottom = nav ? Math.max(0, Math.min(160, nav.getBoundingClientRect().bottom)) : 0;
     var bounds = page.getBoundingClientRect();
-    identityStrip.hidden = !current || !anchor || anchor.getBoundingClientRect().bottom > navBottom;
+    // The floating strip must never cover price readouts, drawing tools or study controls.
+    var graph = el('chart-card').getBoundingClientRect();
+    var overlaps = graph.bottom > navBottom && graph.top < root.innerHeight;
+    identityStrip.hidden = !current || !anchor || overlaps || anchor.getBoundingClientRect().bottom > navBottom;
     identityStrip.style.top = (navBottom + 8) + 'px';
     identityStrip.style.left = Math.max(12, bounds.left + 20) + 'px';
     identityStrip.style.width = Math.max(280, Math.min(780, bounds.width - 40)) + 'px';
@@ -693,7 +760,10 @@
   document.addEventListener('fullscreenchange', function () { fullscreenState(!!document.fullscreenElement); });
   document.addEventListener('keydown', function (event) {
     var targetTag = event.target && event.target.tagName;
-    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 ||
+    if (event.key === 'Escape' && !el('scale-selector').hidden) {
+      toggleScales(false); el('scale-toggle').focus(); return;
+    }
+    if (el('study-dialog').open || event.key !== 'Escape' || event.isComposing || event.keyCode === 229 ||
         targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
     if (fullscreenCard.classList.contains('chart-expanded')) { void exitFullscreen(); return; }
     if (!drawer.hidden && mobile.matches) evidenceOpen(false);
@@ -728,6 +798,8 @@
       var shot = chart.takeScreenshot(includeDrawings);
       if (includeDrawings && drawing) drawing.composeScreenshot(shot);
       var lines = Share.lines(researchCard());
+      if (root.LPPLChartContext) lines.push([selectedPeriod === 'd' ? root.LPPLChartContext.period : '', el('studio-basis').textContent,
+        root.LPPLChartContext.indicators, '行情工具，不作信号'].filter(Boolean).join(' · '));
       if (futureBars) lines.push('后来走势：当前行情版本至 ' + futureBars[futureBars.length - 1].date + '；模型仍固定于 ' + context.asof);
       var width = Math.max(1280, shot.width), header = 100 + lines.length * 38;
       var canvas = document.createElement('canvas'); canvas.width = width; canvas.height = header + shot.height;
@@ -841,7 +913,7 @@
     draw(dailyStats, null);
     status.textContent = '30 分钟线读取中…';
     try {
-      var data = await LPPL.stock.kline(context.stockCode, '30');
+      var data = await minuteData('30');
       if (run !== microRun) return;
       if (!data || data.schema !== 'kline_obv.v1') throw new Error('分钟线格式无效');
       draw(dailyStats, Micro.intraday(data.bars));
@@ -888,6 +960,7 @@
 
   try {
     chart = LPPLChart.mount(el('chart-host'), { height: 520 });
+    if (root.ChartStudio) root.ChartStudio.attach(chart, publishDisplay);
     chart.setScale(context.scale);
     drawing = root.ChartDrawing.attach(chart, { symbol: context.code, asof: context.asof });
     drawing.setEditable(!!document.fullscreenElement || fullscreenCard.classList.contains('chart-expanded'));
@@ -908,6 +981,7 @@
         if (!current) return;
         futureBars = bars;
         page.dataset.showFuture = String(!!bars);
+        renderMarketMetadata(current);
         chart.setData(chartPayload(bars ? Object.assign({}, current, { bars: bars }) : current));
         chart.setAsof(current.asof);
         el('price-mode-note').textContent = dailyPriceNote(Object.assign({}, current, {

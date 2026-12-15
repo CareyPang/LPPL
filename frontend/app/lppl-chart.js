@@ -314,6 +314,7 @@
       if (markers.length && lib.createSeriesMarkers) markerPlugin = lib.createSeriesMarkers(price, markers);
     }
     function setData(payload) {
+      emit('beforeBars');
       detachOverlays();
       current = payload || {};
       var intraday = current.schema === 'kline_obv.v1';
@@ -379,6 +380,9 @@
         if (visibleRange) chart.timeScale().setVisibleLogicalRange(visibleRange);
         else chart.timeScale().fitContent();
       }
+      // Expose the same validated, sorted bars used for this price series.
+      emit('bars', { bars: candles, volume: volume, intraday: intraday, closeOnly: closeOnly,
+        defaultRange: visibleRange || null, futureCount: currentWhitespace.length });
     }
     function setScale(next) {
       scale = next;
