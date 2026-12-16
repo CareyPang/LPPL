@@ -9,6 +9,7 @@ import argparse
 import gzip
 import json
 import math
+import os
 import re
 import time
 from collections import Counter
@@ -20,7 +21,9 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from .constituent_download import download
 from .market_base import UA
+from .trading_calendar import cn_sessions
 
 TICK_URL = "https://stock.gtimg.cn/data/index.php"
 QT_URL = "https://qt.gtimg.cn/q="
@@ -196,9 +199,7 @@ def summarize(day: str, code: str, rows: list[dict]) -> dict:
 
 
 def csi300() -> list[str]:
-    response = requests.get(CSI300_URL, headers={"User-Agent": UA}, timeout=30)
-    response.raise_for_status()
-    frame = pd.read_excel(BytesIO(response.content), dtype=str)
+    frame = pd.read_excel(BytesIO(download(CSI300_URL, UA)), dtype=str)
     codes = [str(v).strip().zfill(6) for v in frame.iloc[:, 4].tolist() if re.fullmatch(r"\d{1,6}", str(v).strip())]
     codes = list(dict.fromkeys(codes))
     if len(codes) < 250:
@@ -254,6 +255,22 @@ def merge_history(history: pd.DataFrame | None, summaries: list[dict]) -> pd.Dat
     return merged.sort_values(["date", "code"]).reset_index(drop=True)
 
 
+def archive_window(day: str, now: pd.Timestamp | None = None) -> str | None:
+    """A live intraday source rolls over before the close-based calendar does."""
+    current = pd.Timestamp.now(tz="Asia/Shanghai") if now is None else pd.Timestamp(now)
+    local = (current.tz_localize("Asia/Shanghai") if current.tzinfo is None
+             else current.tz_convert("Asia/Shanghai"))
+    today = local.tz_localize(None).normalize()
+    sessions = cn_sessions(today - pd.Timedelta(days=31), today)
+    minutes = local.hour * 60 + local.minute
+    if today in sessions and 9 * 60 + 15 <= minutes < 15 * 60 + 30:
+        return f"{local:%Y-%m-%d %H:%M} 盘中不采集。分笔已换日，不能回填 {day}"
+    closed = sessions if minutes >= 15 * 60 + 30 else sessions[sessions < today]
+    if closed.empty or str(closed[-1].date()) != day:
+        return f"分笔源与目标日 {day} 不匹配，保留旧档"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", required=True, help="最近一个已收盘交易日 YYYY-MM-DD")
@@ -264,6 +281,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pause", type=float, default=1.5)
     parser.add_argument("--budget-minutes", type=float, default=270)
     args = parser.parse_args(argv)
+    if not 1 <= args.limit <= 300:
+        parser.error("--limit must be between 1 and 300")
+    if reason := archive_window(args.date):
+        print(f"::warning::{reason}")
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(summary).open("a", encoding="utf-8") as handle:
+                handle.write(f"### 本轮跳过，未写入行情\n\n{reason}\n")
+        return 0
     codes = [c for c in args.codes.split(",") if c] if args.codes else csi300()
     codes = codes[: args.limit]
     args.out.mkdir(parents=True, exist_ok=True)
@@ -275,7 +300,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.date}: 已全部存过，不重取")
             return 0
     result = collect(codes, args.date, args.out, args.pause, args.budget_minutes * 60)
-    merge_history(history, result["summaries"]).to_csv(args.out / "tick_daily.csv", index=False)
+    if result["collected"]:
+        merge_history(history, result["summaries"]).to_csv(args.out / "tick_daily.csv", index=False)
     print(f"{args.date}: 取到 {result['collected']} / {result['requested']}，缺 {len(result['missing'])}")
     return 0 if result["collected"] else 1  # 一只都没取到算失败，不发布
 
