@@ -68,7 +68,9 @@ if (process.env.LPPL_PLAYWRIGHT_MODULE) test('studies, logical range and late pe
     await settle();
     const n = JSON.parse(fs.readFileSync(fixture('stock_600519_market.json'),'utf8')).price.length;
     await page.click('#strategy-open');
-    assert.equal(await page.inputValue('#paper-strategy'), 'squeeze');
+    assert.equal(await page.inputValue('#paper-strategy'), '');
+    assert.equal(await page.isDisabled('#paper-form button[type=submit]'),true);
+    assert.match(await page.innerText('#paper-method'),/未登记检验/);
     await page.selectOption('#paper-strategy','numericFile');
     await page.fill('#paper-form input[name=capital]','1000000');
     await page.setInputFiles('#paper-csv',{name:'test.csv',mimeType:'text/csv',

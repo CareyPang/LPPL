@@ -83,6 +83,17 @@ body:has(#chart-page[data-replaying]) :is(.ai-btn,.ai-switch,.odn-mobile-toggle,
   #chart-page[data-replaying] .chart-card { border-radius:12px; }
 }
 /* Keep the price pane in view even on narrow phones. */
+.chart-card #study-strip {padding-top:6px; border-top:1px solid var(--obs-line); justify-content:flex-start;}
+.chart-card #study-strip #studio-overlays {flex:1; margin-left:0;}
+.chart-card #study-strip #studio-overlays button {flex:1; min-height:44px}
+.chart-card .study-opener {margin-left:auto;}
+.chart-card .study-opener #studio-settings {display:flex;align-items:center;gap:6px;padding-inline:8px;}
+@container (max-width:340px) {
+  .chart-card .studio-commands :is(#studio-compare,#studio-replay) {white-space:nowrap}
+  .chart-card .studio-commands :is(#studio-compare,#studio-replay) svg {display:none}
+  .chart-card #price-heading #studio-symbol {display:none}
+  .chart-card .studio-bar #chart-log-toggle {padding-inline:5px;min-height:44px;}
+}
 @media (min-width:316px) and (max-width:360px) {
   .chart-page .terminal-control-row {grid-template-columns:minmax(0,1fr) auto}
   .chart-page .terminal-mode button {padding-inline:3px;font-size:.75rem}

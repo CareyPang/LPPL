@@ -95,6 +95,15 @@
     let mode = 0, visible = false, active = 0, frequency = 'd', cutoff = '';
     let mainDays = [], mainByDay = new Map(), frame = 0, syncing = false, driver = null, cursorDay = '';
     const slots = [], panes = [];
+    // Only level charts share the preference. Percent-return overlays
+    // and oscillator panes may contain zero or negative values.
+    let logPrice=!!root.ChartScale?.isLog();
+    const modes=lib.PriceScaleMode || {Normal:0,Logarithmic:1};
+    const priceMode=()=>logPrice?modes.Logarithmic:modes.Normal;
+    const removeLog=adapter.on('logPrice', on=>{
+      logPrice=on;
+      for (const pane of panes) pane.chart?.priceScale('right').applyOptions({mode:priceMode()});
+    });
     const mainAxis = adapter.drawingTarget().chart.timeScale();
     const itemOf = s => ({ code:s.sym, name:s.name, market:s.market, type:s.kind });
     const keyOf = s => s && identity(s.type, s.code);
@@ -157,7 +166,7 @@
         autoSize:true, layout:{ attributionLogo:true, textColor:'#496177', fontSize:11 },
         grid:{ vertLines:{color:'#f2f6f9'}, horzLines:{color:'#e6eef5'} },
         crosshair:{mode:lib.CrosshairMode.Normal},
-        timeScale:{borderColor:'#dde7ef'}, rightPriceScale:{borderColor:'#dde7ef'},
+        timeScale:{borderColor:'#dde7ef'}, rightPriceScale:{borderColor:'#dde7ef',mode:priceMode()},
         handleScroll:{vertTouchDrag:false}
       });
       chart.subscribeCrosshairMove(event => cursor(pane, typeof event.time === 'string' ? event.time : ''));
@@ -382,6 +391,7 @@
         visible = false;
         layout();
         removeCursor();
+        removeLog();
         mainAxis.unsubscribeVisibleLogicalRangeChange(schedule);
         if (frame) root.cancelAnimationFrame(frame);
         main.before(primary);

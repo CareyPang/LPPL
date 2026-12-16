@@ -532,6 +532,7 @@
       setLogScale: function (on) {
         var modes = lib.PriceScaleMode || { Normal: 0, Logarithmic: 1 };
         price.priceScale().applyOptions({ mode: on ? modes.Logarithmic : modes.Normal });
+        emit('logPrice',!!on);
       },
       destroy: function () {
         current = null;

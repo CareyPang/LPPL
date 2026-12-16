@@ -52,7 +52,10 @@ if(supported) test('daily combination, price sample swap, B/S, evidence and loss
     assert.match(await page.innerText('#combo-verdict'),/买入日相同/);
     assert.equal(await page.locator('#paper-log li').count(),2);
     assert.equal(await page.getAttribute('#paper-guidance','data-action'),'wait');
+    assert.match(await page.innerText('#paper-method'),/未登记检验/);
+    assert.match(await page.innerText('#paper-legend'),/模拟成交 · 未登记检验/);
     await page.click('#paper-rounds summary');
+    await page.waitForSelector('#paper-rounds[open] article button');
     const details=await page.innerText('#paper-rounds');
     assert.match(details,/持有 53 日/);
     assert.match(details,/最大浮盈 57\.15%/);
@@ -96,6 +99,7 @@ if(supported) test('daily combination, price sample swap, B/S, evidence and loss
     assert.equal(await page.inputValue('#paper-until'),'2026-10-30');
     await page.click('#timeline-exit');
     assert.equal(await page.isVisible('#chart-paper'),false);
+    assert.equal(await page.isVisible('#paper-legend'),false);
 
     // A genuine absence cannot disable the three independent conditions.
     mode='offline';

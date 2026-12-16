@@ -270,6 +270,35 @@
     const series = new Map();
     const controls = [...$('studio-overlays').querySelectorAll('[data-study]')];
     const picks = [...$('studio-panels').querySelectorAll('[data-panel]')];
+    // The controls are moved, never cloned. Keep one set of selections,
+    // listeners and keyboard focus targets even when the phone rotates.
+    (function arrangeStudyControls() {
+      const overlays=$('studio-overlays'), panels=$('studio-panels'), settings=$('studio-settings');
+      const bar=overlays.parentElement, card=$('chart-card');
+      const strip=document.createElement('div'), opener=document.createElement('div');
+      strip.id='study-strip'; strip.className='studio-bar';
+      opener.className='studio-controls study-opener';
+      let compact=false;
+      function placeStudies(width) {
+        if (compact===(width<600)) return;
+        compact=width<600;
+        const active=document.activeElement;
+        const restore=[overlays,panels,opener].some(el=>el.contains(active));
+        if (compact) {
+          opener.append(settings);
+          bar.append(opener);
+          strip.append(overlays,panels);
+          $('chart-grid').after(strip);
+        } else {
+          overlays.append(settings);
+          bar.append(overlays,panels);
+          strip.remove();opener.remove();
+        }
+        if (restore) active.focus({preventScroll:true});
+      }
+      placeStudies(card.clientWidth);
+      if (root.ResizeObserver) new root.ResizeObserver(entries=>placeStudies(entries[0].contentRect.width)).observe(card);
+    })();
     let source, values, dateIndex, lastIndex, specs = [], sub = [], revision = 0;
     let layout = [], lastLayout = null, captionFrame = 0;
     function namePanes() {

@@ -23,18 +23,18 @@
     if (held) {
       if (sale==null) return unavailable(timed?'请填已持有的交易日数。买入当天算第 1 日。':
         '退出条件缺数据，不能据此判断继续持有。需核对「'+threshold+'」。');
-      if (sale) return {key:'sell',title:'卖出条件已触发',
+      if (sale) return {key:'sell',title:'模拟卖出条件已触发',
         reason:external+threshold+'。按规则在下一交易日开盘模拟卖出。'+(matched?'已有仓位时，先按退出规则处理。':'')};
-      return {key:'hold',title:a.external?'文件未提示卖出':'按规则继续持有',
+      return {key:'hold',title:a.external?'文件未提示卖出':'模拟规则继续持有',
         reason:external+(timed?'已持有 '+days+' 日，还差 '+(duration-days)+' 个交易日达到退出条件。':
         '还没有触发「'+threshold+'」。触发后按下一交易日开盘模拟卖出。')+(matched?'已持有时不重复买入。':'')};
     }
     if (unknown.length) return unavailable('还缺 '+unknown.map(t=>t.label).join('、')+' 的有效数据。');
-    if (waiting.length) return {key:'wait',title:a.external?'文件未提示买入':'先等买入条件',
+    if (waiting.length) return {key:'wait',title:a.external?'文件未提示买入':'模拟买入条件未齐',
       reason:external+'还差 '+waiting.map(t=>t.label).join('、')+'。'+(sale===true?'当前已触发退出条件。':'')};
     if (sale===true && !timed) return {key:'mixed',title:'买卖条件同时出现',
       reason:'按原规则，空仓会模拟买入，持有会卖出。动量或价格同时转弱，先核对冲突。'};
-    return {key:'buy',title:'买入条件已触发',reason:external+'下一交易日开盘模拟买入，尚未成交。退出条件为「'+threshold+'」。'};
+    return {key:'buy',title:'模拟买入条件已触发',reason:external+'下一交易日开盘模拟买入，尚未成交。退出条件为「'+threshold+'」。'};
   }
 
   function cnStock(symbol) {
@@ -155,7 +155,7 @@
       if (a?.span>1 && !held) facts.push('技术条件各看最近 '+a.span+' 日');
       if (context.assetType==='index') facts.push('指数按点位模拟，不能直接买卖');
       if (a?.tests.some(t=>t.key==='lppl')) facts.push('区间为历史重算，首次公开时间未知');
-      if (b.closed<5) facts.push('仅平仓 '+b.closed+' 轮，样本很少');
+      if (b.closed<5 && b.strategy!=='combo') facts.push('仅平仓 '+b.closed+' 轮，样本很少');
       get('evidence').textContent=facts.join('。')+'。';
       get('rotate').hidden=!held||!cnStock(symbol)||context.assetType!=='stock';
       if (!get('rotate').hidden) {
@@ -213,7 +213,7 @@
       journal.querySelector('summary').textContent='逐轮复盘 · '+b.closed+' 轮已平仓'+(b.qty?'，1 轮持有中':'');
       journal.querySelector('p').textContent='持仓时间占比 '+rate(b.exposure)+'。点击日期回到当时做决定的收盘日。';
       journal.querySelector('.plan-key').textContent='从空仓到清仓计一轮。浮盈浮亏按买入成交价与持有期间最高、最低价计算，清仓日只看开盘。峰值与净收益差包含费用。多次加仓或缺高低价时省略极值。去掉条件会改变整条持仓路径。';
-      if (!journal.open) journal.querySelector('div').replaceChildren();
+      if (!journal.open) {rendered=null;journal.querySelector('div').replaceChildren();}
       drawJournal();
     }
     return {paint,reset};

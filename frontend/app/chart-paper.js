@@ -218,6 +218,11 @@
     locator.innerHTML = '<span role="status"></span><button type="button" id="paper-earlier" aria-label="上一笔">←</button>'+
       '<button type="button" id="paper-later" aria-label="下一笔">→</button><button type="button" id="paper-back">回统计</button>';
     document.getElementById('chart-grid').before(locator);
+    const legend=document.createElement('div');
+    legend.id='paper-legend';
+    legend.dataset.aiExclude='';
+    legend.hidden=true;
+    locator.before(legend);
     const toggle = document.createElement('button');
     toggle.id = 'paper-toggle';
     toggle.type = 'button';
@@ -234,6 +239,7 @@
     const fields = [['capital','起始资金',1,1e12],['fee','单边佣金 bp',0,500],['slip','单边滑点 bp',0,500],
       ['tax','卖出附加 bp',0,500],['minimum','最低佣金',0,1e5],['lot','每手单位',1,1e4]];
     panel.innerHTML = '<header><h3>模拟交易</h3><span id="paper-day"></span><button id="paper-fold" type="button">收起</button></header>' +
+      '<div id="paper-method" hidden></div>'+
       '<p class="paper-desc">'+(index ? '指数按点位模拟，不能直接成交。' : '采用图上价格序列，复权价可能与成交价不同。')+
       '仅在本页练习。退出回放会清空本轮记录。</p>'+
       '<form id="paper-form"><div class="paper-row paper-options">'+
@@ -265,6 +271,15 @@
     const strategies = root.ChartStrategies;
     const menu = $('strategy'), start = $('from'), quick = document.getElementById('strategy-open');
     for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(title,id));
+    const prompt = new Option('请选择模拟策略','');
+    prompt.disabled=true;
+    menu.add(prompt,0);
+    const method=$('method');
+    const badge=root.CPEvidenceBadge;
+    const label='模拟 · 未登记检验';
+    if (badge?.html) method.innerHTML=badge.html('none',{label,detail:'探索性回测只展示所选历史样本。未完成交易有效性的事前登记和独立检验。'});
+    else method.textContent=label;
+    method.append(' B/S 是模拟成交，未纳入正式预警。');
     const composer = root.ChartComboEditor.attach({
       form:$('form'),desk:$('desk'),menu,from:start,until:$('until'),getSymbol,
       getBars:()=>data,onTrade:showTrade,load:loadBottom,loadLong,switchSample,asof:context.asof,pause:()=>timeline.pause(),
@@ -274,13 +289,16 @@
       seek:day=>{timeline.pause();timeline.seekDate(day);focusPanel();}});
     function choose() {
       const manual = menu.value === 'manual';
+      const empty = menu.value === '';
+      method.hidden=manual;
       $('window').hidden = start.disabled = manual;
       $('cutoff').hidden = $('until').disabled = manual;
       const numericFile = menu.value === 'numericFile';
       $('upload').hidden = !numericFile && menu.value !== 'csv';
       $('check').hidden = !numericFile;
       $('match').checked = false;
-      $('rule').textContent = strategies.defs[menu.value][1] + (manual ? '' : ' 空仓起步，收盘决定，次日开盘尽量买满或全部卖出。');
+      $('rule').textContent = empty ? '先选择策略。运行后可以比较相同时间和费用下的模拟交易与一直持有。' :
+        strategies.defs[menu.value][1] + (manual ? '' : ' 空仓起步，收盘决定，下一根日线开盘尽量买满或全部卖出。');
       $('form').querySelector('button[type="submit"]').textContent = manual ? '从这一天开始' : '运行回测';
       $('error').textContent = '';
       if (!pos) return;
@@ -294,6 +312,7 @@
       if (!start.value || start.value > start.max || start.value < start.min)
         start.value = data[Math.max(0,pos-750)].date;
       composer.enter();
+      if (empty) $('form').querySelector('button[type="submit"]').disabled=true;
     }
     $('csv').onchange = () => { request++; $('match').checked=false; $('error').textContent=''; };
     menu.onchange = () => { request++; choose(); };
@@ -308,7 +327,7 @@
         message('本轮记录已保留。可先导出流水，再点重开或换策略，选择策略组合。');
       focusPanel();
     }
-    quick.onclick = () => openStrategy('squeeze');
+    quick.onclick = () => openStrategy('');
     document.getElementById('combo-open').onclick = () => openStrategy('combo');
     function fold(value) {
       panel.hidden = !value;
@@ -330,6 +349,8 @@
       guidance.reset();
       round = state = null;
       marks([]);
+      legend.hidden=true;
+      legend.textContent='';
       locator.hidden = true;
       locator.querySelector('span').textContent = '';
       $('race').open = false; $('ranking').replaceChildren();
@@ -381,7 +402,10 @@
         button.type = 'button';
         button.setAttribute('aria-pressed',String(current===id));
         name.textContent = strategies.defs[id][0];
-        const text = book.warnings[0] || '收益 '+percent(book.performance)+' · 回撤 '+percent(book.maxDD)+' · 平仓 '+book.closed+' 轮';
+        const text = book.trades.some(t=>!t.error) ?
+          '收益 '+percent(book.performance)+' · 回撤 '+percent(book.maxDD)+' · 平仓 '+book.closed+' 轮'+
+          (book.hold==null?'':' · 较持有 '+((book.performance-book.hold)*100).toFixed(2)+' 个百分点') :
+          book.warnings[0] || '没有成交，暂不比较收益。';
         button.append(name,document.createTextNode(text));
         button.onclick = () => {
           timeline.pause();
@@ -426,10 +450,10 @@
         ['可用资金',money(b.cash)],['持有单位',String(b.qty)],['已实现盈亏',money(b.realized)],
         ['已平仓 / 盈利',b.closed+' / '+b.wins],['胜率',percent(b.closed ? b.wins/b.closed : null)],['费用及滑点',money(b.fees+b.slippage)]
       ];
-      if (b.strategy==='combo' && !b.trades.some(t=>!t.error))
+      if (b.strategy && !b.trades.some(t=>!t.error))
         for (const i of [1,2,5]) metrics[i][1]='—';
-      if (b.strategy==='combo' && b.closed<5)
-        metrics[10]=['持仓时间',b.diagnostics.unknown===b.diagnostics.days?'—':percent(b.exposure)];
+      if (b.strategy && b.closed<5)
+        metrics[10]=['持仓时间',!b.curve.length || b.diagnostics?.unknown===b.curve.length?'—':percent(b.exposure)];
       const bar = data[pos-1];
       const market=metadata?.();
       const basis=index ? '' : ' · '+(market?.basis || '复权口径未标注')+(market?.adjusted?'分析序列，不能作成交报价':'');
@@ -438,10 +462,14 @@
       const automatic = !!b.strategy;
       composer.paint(b);
       guidance.paint(b,today(),cfg,!end,composer.isLong());
+      method.hidden=!automatic;
       $('mode').textContent = strategies.defs[b.strategy || 'manual'][0];
       $('reset').textContent = automatic ? '换策略' : '重开';
       for (const key of ['pct','buy','sell']) $(key).hidden = automatic;
       const filled = b.trades.filter(t=>!t.error && t.qty>0);
+      legend.hidden=!filled.length;
+      legend.textContent=filled.length ? 'B 买入 · S 卖出　'+(automatic?'模拟成交 · 未登记检验':'手动模拟成交')+
+        (b.frozen?' · 截止 '+b.cutoff:'') : '';
       marks(filled);
       $('show').disabled = !filled.length;
       $('race').hidden = !builtins.includes(b.strategy);
@@ -515,6 +543,7 @@
     $('form').onsubmit = async e => {
       e.preventDefault();
       timeline.pause();
+      if (!menu.value) { $('error').textContent='请先选择模拟策略。';return; }
       const id = menu.value, from = start.value, ticket = ++request;
       const signals = [], until = $('until').value;
       $('error').textContent = '';
@@ -587,6 +616,7 @@
     $('export').onclick = () => {
       timeline.pause();
       const file = {version:2, symbol:getSymbol(), kind:context.assetType, unit, day:today(),
+        scope:'local_simulation',evidence:state.strategy?'not_preregistered':'manual',
         sample:{source:composer.isLong()?'frozen:v20261104':'chart',first:data[0].date,asof:today()},
         assumptions:cfg, ledger:state};
       const url = URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
