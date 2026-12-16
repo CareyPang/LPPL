@@ -381,6 +381,7 @@
   <script src="app/price-position.js"></script>
   <script src="app/holding-situation-stats.js"></script>
   <script src="app/holding-situation.js"></script>
+  <script src="app/chart-scale.js"></script>
   <script src="app/stock-view.js"></script>
   <script src="app/stock-watchlist.js"></script>
   <script src="app/watchlist.js"></script>
@@ -473,6 +474,7 @@
             <summary>图层</summary>
             <div class="cmenu-pop">
               <button type="button" id="stock-fco-toggle" class="sac-fco-btn" aria-pressed="true" title="叠加红柱（泡沫结构）与绿柱（底分），低强度自动降噪">红柱 / 绿柱</button>
+              <button type="button" id="stock-log-toggle" class="sac-fco-btn" aria-pressed="false" title="纵轴按涨跌幅等距：同样的百分比涨跌在图上一样高。K 线图和下方后复权历史图一起切换">对数坐标</button>
             </div>
           </details>
         </div>
@@ -858,8 +860,11 @@
       `;
     }
 
+    let historyPlot = null;
     function drawHistory(d, history) {
       const canvas = $('plot');
+      historyPlot = null;
+      wireHistoryPlot();
       const context = canvas.getContext('2d');
       const priceHistory = d.price_history || {};
       const dates = priceHistory.dates || [];
@@ -886,7 +891,8 @@
         + 6;
       const low = Math.min(...closes);
       const high = Math.max(...closes);
-      const y = (value) => height - 8 - (value - low) / (high - low || 1) * (height - 16);
+      const y = window.ChartScale.scaler(low, high, 8, height - 8, window.ChartScale.isLog()).y;
+      historyPlot = { d, history, dates, x0: Date.parse(dates[0]), x1: Date.parse(dates.at(-1)), width };
       context.strokeStyle = '#EEF1F6';
       for (let index = 1; index < 4; index += 1) {
         context.beginPath();
@@ -958,11 +964,44 @@
         }
       });
       context.stroke();
+      /* 光标日期：和上方 K 线图共用同一天 */
+      const at = window.ChartScale.indexAtOrBefore(dates, window.ChartScale.cursor() || '');
+      if (at >= 0 && window.ChartScale.cursor() <= dates[dates.length - 1]) {
+        const cx = x(dates[at]), cy = y(closes[at]);
+        context.save();
+        context.strokeStyle = '#9AA1AD'; context.lineWidth = 1; context.setLineDash([4, 4]);
+        context.beginPath(); context.moveTo(cx, 0); context.lineTo(cx, height); context.stroke();
+        context.setLineDash([]);
+        context.fillStyle = '#131722'; context.beginPath(); context.arc(cx, cy, 3, 0, Math.PI * 2); context.fill();
+        const label = `${dates[at]}  后复权收 ${Number(closes[at]).toFixed(2)}`;
+        context.font = '11px sans-serif';
+        const labelWidth = context.measureText(label).width;
+        context.textAlign = cx + labelWidth + 10 > width ? 'right' : 'left';
+        context.fillText(label, cx + (context.textAlign === 'right' ? -6 : 6), 28);
+        context.restore();
+      }
       $('history-note').textContent = history
         ? `${history.evidence === 'descriptive'
           ? `n=${frames.length}；历史分位。`
           : '历史回测结果已加载。'}${hidden ? ' 情景数值按证据规则隐藏。' : ' 情景带仅作未校准参考。'}`
         : '这只股票还没有计算历史回放，所以图上没有过去的顶部区间；这不代表过去没有出现过。点页面上方的“生成104周回放”可以计算，每晚也会自动分批计算一部分股票。下图只是后复权收盘。';
+    }
+
+    let historyWired = false;
+    function wireHistoryPlot() {
+      if (historyWired) return;
+      historyWired = true;
+      const redrawHistory = () => { if (historyPlot && $('plot').clientWidth) drawHistory(historyPlot.d, historyPlot.history); };
+      window.ChartScale.onCursor(redrawHistory);
+      window.addEventListener('lppl:chart-log', redrawHistory);
+      $('plot').addEventListener('pointermove', (event) => {
+        if (!historyPlot) return;
+        const plot = historyPlot, rect = $('plot').getBoundingClientRect();
+        const share = Math.max(0, Math.min(1, (event.clientX - rect.left - 6) / Math.max(1, plot.width - 12)));
+        const day = new Date(plot.x0 + share * (plot.x1 - plot.x0)).toISOString().slice(0, 10);
+        const at = window.ChartScale.indexAtOrBefore(plot.dates, day);
+        if (at >= 0) window.ChartScale.setCursor(plot.dates[at], 'history');
+      });
     }
 
     const dnum = (value) =>
@@ -1837,7 +1876,10 @@
       },
       onHistoryChange: frame => {
         stockDecisionFrame = frame;
-        if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, frame);
+        if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, frame);        /* 回放期间历史图是隐藏的，不重画；回到最新后补画一次，带上当前光标和坐标模式 */
+        if (!frame && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+          if (historyPlot && $('plot').clientWidth) drawHistory(historyPlot.d, historyPlot.history);
+        });
       },
       onScaleSelected: scale => {
         stockDecisionScale = scale;

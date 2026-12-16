@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'stock-view.js'), 'utf8');
+const chartScaleSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'chart-scale.js'), 'utf8');
 const tradingDaysSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'trading-days.js'), 'utf8');
 const scaleBarSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'scale-bar.js'), 'utf8');
 const topClustersSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'top-clusters.js'), 'utf8');
@@ -140,6 +141,7 @@ function setupView({ search = '', hash = '' } = {}) {
   vm.runInNewContext(scaleBarSource, { window, URLSearchParams });
   vm.runInNewContext(topClustersSource, { window });
   vm.runInNewContext(alertLedgerSource, { window });
+  vm.runInNewContext(chartScaleSource, { window });
   vm.runInNewContext(source, { window, URLSearchParams, URL });
   const view = window.StockView.mount({
     document: doc,
@@ -922,6 +924,7 @@ test('replay bars take the locked state as of each frame, not from the finished 
 
 test('job progress is an elapsed-time estimate and never claims completion', () => {
   const window = {};
+  vm.runInNewContext(chartScaleSource, { window });
   vm.runInNewContext(source, { window, URLSearchParams, URL });
   const P = window.StockView.jobProgress, t0 = Date.parse('2026-11-29T09:56:29Z');
   assert.equal(P('history', 'idle', '2026-11-29T09:56:29Z', t0), null);
