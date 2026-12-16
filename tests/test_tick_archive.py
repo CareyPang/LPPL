@@ -11,6 +11,32 @@ def _rows(sides, volume=10.0, amount=1000.0):
              "amount": amount, "side": s} for i, s in enumerate(sides)]
 
 
+@pytest.mark.parametrize(
+    ("when", "day", "ok"),
+    [
+        ("2026-12-15 04:02+00:00", "2026-12-14", False),
+        ("2026-12-15 09:14", "2026-12-14", True),
+        ("2026-12-15 09:15", "2026-12-14", False),
+        ("2026-12-15 15:29", "2026-12-15", False),
+        ("2026-12-15 15:30", "2026-12-15", True),
+        ("2026-12-15 19:40", "2026-12-14", False),
+        ("2026-12-12 17:00", "2026-12-11", True),
+    ],
+)
+def test_archive_window(when, day, ok):
+    assert (ta.archive_window(day, pd.Timestamp(when)) is None) == ok
+
+
+def test_delayed_intraday_archive_does_not_fetch_or_publish(tmp_path, monkeypatch):
+    monkeypatch.setattr(ta, "archive_window", lambda day: "盘中")
+    monkeypatch.setattr(ta, "csi300", lambda: pytest.fail("must not request the roster"))
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert ta.main(["--date", "2026-12-14", "--out", str(tmp_path)]) == 0
+    assert "盘中" in summary.read_text(encoding="utf-8")
+    assert not (tmp_path / "tick_daily.csv").exists()
+
+
 def test_symbol_of_routes_exchange_and_rejects_others():
     assert ta.symbol_of("600519") == "sh600519"
     assert ta.symbol_of("sz002025") == "sz002025"

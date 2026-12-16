@@ -112,5 +112,18 @@ jobs:
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "growth: 发布成长监控 ${snapshot_date}"
-          git push origin HEAD:stock-results
-          gh workflow run pages.yml --ref main
+          for attempt in 1 2 3; do
+            if git push origin HEAD:stock-results; then
+              gh workflow run pages.yml --ref main
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]]; then
+              echo "::error::growth publish failed after 3 attempts"
+              exit 1
+            fi
+            git fetch --no-tags origin stock-results
+            # Only replay our own change. Never force-push or resolve a content conflict here.
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              rebase origin/stock-results
+          done

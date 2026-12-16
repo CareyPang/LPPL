@@ -11,12 +11,13 @@ import json
 import os
 import re
 import unicodedata
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
-import requests
 
+from research.data.constituent_download import download
 from scripts.make_universe import make_universe
 
 from . import catalog
@@ -34,9 +35,9 @@ def parse(content: bytes, key: str) -> tuple[str, dict[str, str]]:
     if set(frame.iloc[:, 1].str.strip()) != {key[2:]}:
         raise ValueError(f"{key} 成分文件里的指数代码不是 {key[2:]}")
     dates = set(frame.iloc[:, 0].str.strip())
-    if len(dates) != 1 or not re.fullmatch(r"\d{8}", next(iter(dates))):
+    if len(dates) != 1 or not re.fullmatch(r"[0-9]{8}", str(next(iter(dates)))):
         raise ValueError(f"{key} 成分文件日期不唯一或格式不对")
-    day = next(iter(dates))
+    day = datetime.strptime(next(iter(dates)), "%Y%m%d").date().isoformat()
     if frame.iloc[:, 4:6].isna().any().any():
         raise ValueError(f"{key} 成分文件里有空的代码或名称")
     members = {
@@ -50,13 +51,11 @@ def parse(content: bytes, key: str) -> tuple[str, dict[str, str]]:
         for code, name in members.items()
     ):
         raise ValueError(f"{key} 成分文件里有无效代码、空名称或名称含 HTML 字符")
-    return f"{day[:4]}-{day[4:6]}-{day[6:]}", members
+    return day, members
 
 
 def fetch(key: str) -> tuple[str, dict[str, str]]:
-    response = requests.get(URL.format(code=key[2:]), headers={"User-Agent": UA}, timeout=30)
-    response.raise_for_status()
-    return parse(response.content, key)
+    return parse(download(URL.format(code=key[2:]), UA), key)
 
 
 def refresh(fetched: dict[str, tuple[str, dict[str, str]]]) -> dict[str, dict[str, list[str]]]:
@@ -66,6 +65,9 @@ def refresh(fetched: dict[str, tuple[str, dict[str, str]]]) -> dict[str, dict[st
     current = json.loads(path.read_text(encoding="utf-8"))
     changes = {}
     for key in SIZES:
+        previous = current["source_date"].get(key)
+        if previous and fetched[key][0] < previous:
+            raise ValueError(f"{key} 成分日期倒退：{fetched[key][0]} < {previous}，保留原名单")
         old, new = set(current["indices"].get(key, [])), set(fetched[key][1])
         if old != new:
             changes[key] = {"added": sorted(new - old), "removed": sorted(old - new)}

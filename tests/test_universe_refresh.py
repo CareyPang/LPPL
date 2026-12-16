@@ -57,6 +57,32 @@ def test_refresh_without_changes_writes_nothing(data):
     assert {p.name: p.read_bytes() for p in data.iterdir()} == before
 
 
+def test_refresh_rejects_regression_in_one_file_before_writes(data):
+    before = {p.name: p.read_bytes() for p in data.iterdir()}
+    fetched = _fetched(data)
+    _, codes = fetched["sh000905"]
+    fetched["sh000905"] = ("2001-01-01", codes)
+    with pytest.raises(ValueError, match="日期倒退"):
+        universe_refresh.refresh(fetched)
+    assert before == {p.name: p.read_bytes() for p in data.iterdir()}
+
+
+def test_no_partial_write_on_late_timeout(data, monkeypatch):
+    before = {p.name: p.read_bytes() for p in data.iterdir()}
+    fetched = _fetched(data)
+
+    def fail_last(key):
+        if key == "sh000905":
+            raise TimeoutError("timed out")
+        return fetched[key]
+
+    monkeypatch.setattr(universe_refresh, "fetch", fail_last)
+    monkeypatch.setattr("sys.argv", ["universe_refresh"])
+    with pytest.raises(TimeoutError):
+        universe_refresh.main()
+    assert before == {p.name: p.read_bytes() for p in data.iterdir()}
+
+
 def test_refresh_moves_a_stock_between_indices_and_rebuilds_outputs(data):
     fetched = _fetched(data)
     out300 = sorted(fetched["sh000300"][1])[0]
