@@ -150,7 +150,7 @@
         // Three values distinguish a negative test, unavailable inputs and a match.
         flags[key]=hit ? hit.date+' '+hit.hit : q.some(v=>v.hit===null) || q.length<config.span ? null : false;
       }
-      if (i>=size) features.push({day:d,flags,low:low===null ? null : bar.close<low,fade:point ? fades.has(d) : null});
+      if (i>=size) features.push({day:d,flags,high,volume,floor:low,low:low===null ? null : bar.close<low,fade:point ? fades.has(d) : null});
     }
     const masks={};
     if (archive && active.length && !historyCheck(archive,active,from)) {
@@ -176,6 +176,8 @@
     for (const k of cfg.keys) {hits[k]=0;missing[k]=0;}
     let heldDays=0, entries=0, unknown=0, matches=0, missingExit=0;
     const triggers=[];
+    let assessment=null;
+    function status(k,i) {return k==='lppl' ? mask[i] : features[i].flags[k];}
     function decide(i,age) {
       const f=features[i], day=f.day;
       const record=use && mask[i];
@@ -190,9 +192,22 @@
       }
       if (incomplete) unknown++;
       if (pass) matches++;
+      const duration=cfg.exit.startsWith('hold') ? Number(cfg.exit.slice(4)) : null;
+      const sell=cfg.exit==='low10' ? f.low : cfg.exit==='fade' ? f.fade : age>=duration;
+      if (i===bars.length-1) {
+        const tests=cfg.keys.map(key=>{
+          const value=status(key,i);
+          const label=key==='volume' ? '成交量 ≥ '+cfg.factor+' 倍' : names[key];
+          const detail=value ? key==='lppl' ? value.day+' 首报 · 第 '+value.age+' 日（+'+value.a+' 至 +'+value.b+'）' : value :
+            key==='volume' && f.volume!=null ? '当日 '+f.volume.toFixed(2)+' 倍' :
+            key==='breakout' && f.high!=null ? '需收盘高于 '+f.high.toFixed(2) : '';
+          return {key,label,met:value==null?null:!!value,detail};
+        });
+        assessment={day,tests,exit:{label:exits[cfg.exit]+(cfg.exit==='low10' && f.floor!=null ? ' '+f.floor.toFixed(2) : ''),
+          met:duration && !age ? null : sell,duration},span:cfg.span};
+      }
       if (age) {
         heldDays++;
-        const sell=cfg.exit==='low10' ? f.low : cfg.exit==='fade' ? f.fade : age>=Number(cfg.exit.slice(4));
         if (sell==null) missingExit++;
         return sell ? {day,side:'sell',pct:100,note:exits[cfg.exit]} : null;
       }
@@ -201,32 +216,20 @@
       const facts=cfg.keys.map(k=> k==='lppl' ?
         'LPPLS '+record.day+' 首报，第 '+record.age+' 日在 +'+record.a+'…+'+record.b+' 内' :
         names[k]+' · '+f.flags[k]);
-      triggers.push({day,report:record||null,facts});
+      const newlyMet=i ? cfg.keys.filter(k=>status(k,i-1)===false) : null;
+      const unobserved=i ? cfg.keys.filter(k=>status(k,i-1)==null) : cfg.keys;
+      triggers.push({day,report:record||null,facts,newlyMet,unobserved});
       return {day,side:'buy',pct:100,note:facts.join(' / ')};
     }
     const ledger=paper.simulate(bars,[],options,{flatOnly:true,decide});
-    return {...ledger,exposure:bars.length ? heldDays/bars.length : null,
+    return {...ledger,assessment,exposure:bars.length ? heldDays/bars.length : null,
       diagnostics:{days:bars.length,hits,missing,unknown,matches,entries,missingExit},triggers};
   }
   function attribution(before,after) {
     // Pair actual buys, not rows on the same calendar day when already invested.
     // A return is non-additive and belongs to one completed round only.
     function rounds(state) {
-      const map=new Map();
-      let current;
-      for (const t of state.trades) {
-        if (t.error) continue;
-        if (t.side==='buy') {
-          current={decision:t.decision,entry:t.day,price:t.price,quantity:t.qty,
-            basis:t.qty*t.price+t.fee,exit:null,performance:null};
-          map.set(t.day,current);
-        } else if (current && !t.position) {
-          current.exit=t.day;
-          current.performance=t.pnl/current.basis;
-          current=null;
-        }
-      }
-      return map;
+      return new Map(state.rounds.map(r=>[r.entry,{...r}]));
     }
     const a=rounds(before),b=rounds(after);
     const days=[...new Set([...a.keys(),...b.keys()])].sort();
@@ -276,6 +279,14 @@
       if (row.id==='with-lppl') entryReview=attribution(book,alt);
       return {...row,...measure(alt),entryDelta:entryDelta(book,alt)};
     }) : [];
+    // Removing a condition can shift earlier fills and leave the account
+    // invested on this date. Compare actual entries, not a logical shortcut.
+    const omitted=variants.filter(row=>row.id.startsWith('without-')).map(row=>({
+      key:row.id.slice(8),lost:new Set(row.entryDelta.lost)
+    }));
+    for (const round of book.rounds) {
+      round.changedWithout=Object.fromEntries(omitted.map(v=>[v.key,v.lost.has(round.entry)]));
+    }
     return {...book,strategy:'combo',start:from,cutoff,frozen,warnings,rule,ruleVersion:version,
       points:prepared.points,variants,entryReview,coverageGap:gap,
       archive:prepared.masks.original ? {symbol,source:archive.source,source_sha256:archive.sha,

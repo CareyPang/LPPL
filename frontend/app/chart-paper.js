@@ -12,13 +12,23 @@
           v < lo || v > hi || (k === 'lot' && !Number.isInteger(v))) throw new Error('检查初始资金、费用和交易单位。');
       values[k] = v;
     }
+    if (input.guard===true) values.guard=true;
     return values;
   }
-  function fill(state, order, bar, cfg) {
+  function fill(state, order, bar, cfg, previous) {
     const buy = order.side === 'buy';
     if (!buy && order.side !== 'sell' || ![25,50,100].includes(order.pct)) throw new Error('委托无效');
     const base = {decision:order.day, day:bar.date, side:order.side, pct:order.pct, note:order.note || '', qty:0};
     if (!valid(bar.open)) return {...base, error:'缺开盘价，已取消'};
+    // Optional conservative equity execution. This is a daily proxy, not
+    // a claim that a specific exchange price limit or queue was observed.
+    if (cfg.guard) {
+      if (!valid(bar.volume)) return {...base,error:bar.volume===0?'无成交，已取消':'缺少成交量，已取消'};
+      if (!valid(bar.high) || !valid(bar.low) || bar.high<bar.open || bar.low>bar.open)
+        return {...base,error:'无法核对日内价格，已取消'};
+      if (bar.high===bar.low && (buy ? bar.open>previous : bar.open<previous))
+        return {...base,error:buy?'全天同价上涨，保守取消买入':'全天同价下跌，保守取消卖出'};
+    }
     const price = bar.open * (1 + (buy ? cfg.slip : -cfg.slip) / 10000);
     const budget = state.cash * order.pct / 100;
     const units = buy ? Math.min(budget / (1 + cfg.fee / 10000), budget - cfg.minimum) / price :
@@ -49,6 +59,55 @@
     }
     return {...base, qty, price, fee, slip, pnl, cash:state.cash, position:state.qty};
   }
+  // One round goes from zero inventory back to zero. Ignore the intraday
+  // extremes *after* a final sale at the open, even in a full-history run.
+  function campaigns(bars,trades) {
+    const fills = new Map(trades.filter(t=>!t.error && t.qty>0).map(t=>[t.day,t]));
+    const out = [];
+    let r = null;
+    function mark(high,low,day) {
+      if (!valid(high) || !valid(low) || low>high) { r.completeRange=false; return; }
+      const up = high/r.price-1, down = low/r.price-1;
+      if (r.mfe==null || up>r.mfe) {r.mfe=up;r.peakDay=day;r.toPeak=r.days+1;}
+      if (r.mae==null || down<r.mae) r.mae=down;
+    }
+    for (const b of bars) {
+      const t = fills.get(b.date);
+      if (t?.side==='buy') {
+        if (!r) {
+          r={decision:t.decision,entry:t.day,price:t.price,quantity:0,basis:0,realized:0,
+            exit:null,performance:null,days:0,mfe:null,mae:null,peakDay:null,toPeak:null,
+            giveback:null,completeRange:true,buys:0,sells:0};
+          out.push(r);
+        }
+        r.buys++;
+        r.quantity+=t.qty;
+        r.basis+=t.qty*t.price+t.fee;
+      } else if (r && t?.side==='sell') {
+        r.realized+=t.pnl;
+        r.sells++;
+        if (!t.position) {
+          mark(b.open,b.open,b.date);
+          r.exit=b.date;
+          r.performance=r.realized/r.basis;
+          r=null;
+        }
+      }
+      if (!r) continue;
+      if (b.high<Math.max(b.open,b.close) || b.low>Math.min(b.open,b.close)) r.completeRange=false;
+      mark(b.high,b.low,b.date);
+      r.days++;
+    }
+    for (const cycle of out) {
+      // A single entry anchor is not representative after adding to a position.
+      if (!cycle.completeRange || cycle.buys!==1) {
+        cycle.mfe=cycle.mae=cycle.toPeak=cycle.peakDay=null;
+      } else if (cycle.exit && cycle.mfe!=null) {
+        cycle.giveback=cycle.mfe-cycle.performance;
+      }
+    }
+    return out;
+  }
   // bars is always a known prefix. An unfilled final decision stays pending.
   function simulate(bars, decisions, options, {flatOnly=false,decide=null} = {}) {
     const cfg = settings(options);
@@ -64,10 +123,10 @@
       const bar = bars[i];
       if (!valid(bar.close) || !bar.date || i && bars[i-1].date >= bar.date) throw new Error('行情日期或收盘价无效。');
       if (i === 1) {
-        const result = fill(passive,{day:bars[0].date,side:'buy',pct:100},bar,cfg);
+        const result = fill(passive,{day:bars[0].date,side:'buy',pct:100},bar,cfg,bars[i-1].close);
         passiveError = result.error || '';
       }
-      if (pending) trades.push(fill(book,pending,bar,cfg));
+      if (pending) trades.push(fill(book,pending,bar,cfg,bars[i-1].close));
       // A rule sees the inventory after this open and only this close's observation.
       holdingDays = book.qty ? holdingDays+1 : 0;
       pending = (decide ? decide(i,holdingDays) : map.get(bar.date)) || null;
@@ -87,7 +146,9 @@
       curve.push({date:bar.date,total,hold,drawdown:1-total/peak});
     }
     const end = curve.at(-1);
-    return {...book,curve,trades,pending,maxDD,passiveDD,passiveError,
+    const rounds = campaigns(bars,trades);
+    const exposure = bars.length ? rounds.reduce((n,r)=>n+r.days,0)/bars.length : null;
+    return {...book,curve,trades,pending,maxDD,passiveDD,passiveError,rounds,exposure,holdingDays,
       total:end?.total ?? cfg.capital, performance:end ? end.total/cfg.capital-1 : 0,
       hold:end?.hold != null ? end.hold/cfg.capital-1 : null};
   }
@@ -148,7 +209,7 @@
     caption.textContent = curve[0].date + ' → ' + curve.at(-1).date;
     node.append(caption,chart);
   }
-  function attach({timeline,context,archive,marks,zoom,getSymbol,loadBottom,loadLong,switchSample}) {
+  function attach({timeline,context,archive,marks,zoom,getSymbol,metadata,loadBottom,loadLong,switchSample}) {
     const $ = id => document.getElementById('paper-'+id);
     const panel = document.getElementById('chart-paper');
     const locator = document.createElement('div');
@@ -166,7 +227,10 @@
     document.querySelector('#studio-timeline .timeline-row').append(toggle);
     const index = context.assetType === 'index';
     const unit = index ? '模拟单位' : ({cn:'元',us:'美元',kr:'韩元',jp:'日元'})[context.market] || '计价单位';
-    const defaults = index ? [100000,3,5,0,0,1] : [100000,3,5,0,0,context.market === 'cn' ? 100 : 1];
+    const cnCode = /^\d{6}$/.test(context.code) ? (/^6/.test(context.code)?'sh':'sz')+context.code : context.code;
+    const domestic = !index && context.market==='cn' && root.ChartDecision.cnStock(cnCode);
+    const defaults = domestic ? [100000,3,5,5,5,/^sh68/.test(cnCode)?200:100] :
+      [100000,3,5,0,0,!index && context.market==='cn' ? 100 : 1];
     const fields = [['capital','起始资金',1,1e12],['fee','单边佣金 bp',0,500],['slip','单边滑点 bp',0,500],
       ['tax','卖出附加 bp',0,500],['minimum','最低佣金',0,1e5],['lot','每手单位',1,1e4]];
     panel.innerHTML = '<header><h3>模拟交易</h3><span id="paper-day"></span><button id="paper-fold" type="button">收起</button></header>' +
@@ -181,7 +245,8 @@
       '<label id="paper-check" hidden><input id="paper-match" type="checkbox"><span></span></label>'+
       '<div class="paper-fields">'+fields.map(([id,label,min,max],i) =>
         '<label>'+label+'<input type="number" required min="'+min+'" max="'+max+'" name="'+id+'" step="'+(id==='lot'?'1':'any')+'" value="'+defaults[i]+'"></label>').join('')+
-      '</div><p>费用均为可调假设，1 bp = 0.01%。仅做多，无杠杆。不模拟涨跌停、分红或停牌排队。</p>'+
+      '</div>'+(domestic ? '<label id="paper-guard"><input type="checkbox" checked>保守成交 · 缺量、无量或全天同价逆向受阻时取消该笔委托</label>':'')+
+      '<p>费用均为可调假设，1 bp = 0.01%。仅做多，无杠杆。不模拟分红、真实涨跌停排队或历史费率变更。</p>'+
       '<p id="paper-error" role="alert"></p><button class="paper-accent" type="submit">从这一天开始</button></form>'+
       '<div id="paper-desk" hidden><div class="paper-row"><strong id="paper-mode"></strong><button type="button" id="paper-show">看图上 B/S ↑</button></div><div id="paper-current"></div><div class="paper-metrics" id="paper-metrics"></div>'+
       '<div class="paper-row"><select aria-label="可用资金或持仓比例" id="paper-pct"><option value="25">25%</option><option selected value="50">50%</option><option value="100">100%</option></select>'+
@@ -205,6 +270,8 @@
       getBars:()=>data,onTrade:showTrade,load:loadBottom,loadLong,switchSample,asof:context.asof,pause:()=>timeline.pause(),
       reset:()=>{reset();choose();},focus:()=>panel.scrollIntoView({block:'start'})
     });
+    const guidance=root.ChartDecision.attach({desk:$('desk'),context,getSymbol,metadata,
+      seek:day=>{timeline.pause();timeline.seekDate(day);focusPanel();}});
     function choose() {
       const manual = menu.value === 'manual';
       $('window').hidden = start.disabled = manual;
@@ -260,6 +327,7 @@
     }
     function reset() {
       clearEvidence();
+      guidance.reset();
       round = state = null;
       marks([]);
       locator.hidden = true;
@@ -363,10 +431,13 @@
       if (b.strategy==='combo' && b.closed<5)
         metrics[10]=['持仓时间',b.diagnostics.unknown===b.diagnostics.days?'—':percent(b.exposure)];
       const bar = data[pos-1];
-      $('current').textContent = (document.getElementById('studio-symbol').textContent || context.code) +
+      const market=metadata?.();
+      const basis=index ? '' : ' · '+(market?.basis || '复权口径未标注')+(market?.adjusted?'分析序列，不能作成交报价':'');
+      $('current').textContent = (document.getElementById('studio-symbol').textContent || context.code) + basis +
         '　开 '+money(bar.open)+'　高 '+money(bar.high)+'　低 '+money(bar.low)+'　收 '+money(bar.close);
       const automatic = !!b.strategy;
       composer.paint(b);
+      guidance.paint(b,today(),cfg,!end,composer.isLong());
       $('mode').textContent = strategies.defs[b.strategy || 'manual'][0];
       $('reset').textContent = automatic ? '换策略' : '重开';
       for (const key of ['pct','buy','sell']) $(key).hidden = automatic;
@@ -388,13 +459,14 @@
       $('buy').disabled = end || !b.cash || !!b.pending;
       $('cancel').hidden = automatic || !b.pending;
       $('pct').disabled = end || !!b.pending;
-      const pending = b.pending ? '待下一根开盘' + (b.pending.side==='buy'?'买入可用资金的':'卖出持仓的') + b.pending.pct+'%。' : '';
+      const pending = b.frozen ? '已停在共同截止日，未执行此后的委托。' : b.pending ? '模拟账户待下一根开盘' + (b.pending.side==='buy'?'买入可用资金的':'卖出持仓的') + b.pending.pct+'%。' : '';
       if (automatic) {
         const errors = b.trades.filter(t=>t.error);
         message([...(b.warnings||[]),pending,errors.length ? errors.length+' 笔未成交，最近原因是'+errors.at(-1).error+'。' : '',filled.length ? filled.length+' 笔成交 · B 买入，S 卖出。' : '',
           ['csv','numericFile'].includes(b.strategy)?'外部信号的生成时点未经核验。':''].join(' '));
       } else message(info + (pending || (end ? '已到末根，按收盘价计入持仓。' : '收盘决定，下一根开盘执行。回退将撤销该日及后续决定。')));
       $('basis').textContent = (b.curve[0]?.date || b.start)+' 起 · '+money(cfg.capital)+' · 佣金 '+cfg.fee+' bp（最低 '+cfg.minimum+'） · 滑点 '+cfg.slip+' bp · 卖出附加 '+cfg.tax+' bp · 每手 '+cfg.lot+
+        (cfg.guard ? ' · 保守成交' : '')+
         (b.passiveError ? ' · 持有对照未成交，'+b.passiveError : '');
       $('log').replaceChildren(...b.trades.slice().reverse().map(t => {
         const row = document.createElement('li');
@@ -447,7 +519,7 @@
       const signals = [], until = $('until').value;
       $('error').textContent = '';
       try {
-        cfg = settings(Object.fromEntries(new FormData(e.currentTarget)));
+        cfg = settings({...Object.fromEntries(new FormData(e.currentTarget)),guard:!!$('guard')?.querySelector('input').checked});
         if (id !== 'manual' && (until<from || !data.some(b=>b.date>=from && b.date<=until)))
           throw new Error('所选起止日期内没有可用的交易日。');
         if (id === 'csv' || id === 'numericFile') {
@@ -526,7 +598,7 @@
     };
     return {render};
   }
-  const api = {simulate,session,settings,attach};
+  const api = {simulate,session,settings,attach,campaigns};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ChartPaper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

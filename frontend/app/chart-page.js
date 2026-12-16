@@ -355,7 +355,8 @@
     var span = view && view.to > view.from ? view.to - view.from : 80;
     if (start) span = Math.min(span, 120);
     if (count > 1) chart.setVisibleRange({from:Math.max(0, count - 1 - span), to:count - 1});
-    setText('studio-basis', labelForPeriod[selectedPeriod] + ' · 回放至 ' + page.dataset.playhead);
+    setText('studio-basis', labelForPeriod[selectedPeriod] + ' · 回放至 ' + page.dataset.playhead +
+      (context.assetType==='stock' ? ' · '+(Core.modelAdjustmentLabel(current.adjustment,'stock') || '复权口径未标注') : ''));
     if (start && !document.fullscreenElement && !fullscreenCard.classList.contains('chart-expanded')) {
       fullscreenCard.scrollIntoView({block:'start', behavior:'instant'});
     }
@@ -593,6 +594,8 @@
   function presentStock() {
     if (!activeMarket) return;
     var data = Core.assembleStockData(context.code, activeModel, activeMarket, null, modelError);
+    if (!data.modelAdjustment && context.market==='cn' && Reader.stockAdjustment)
+      data.modelAdjustment=Reader.stockAdjustment(data.raw);
     if (data.modelStatus !== 'error') data.modelStatus = modelStatus;
     else moduleState('model-status', '模型读取失败；行情仍可用');
     data.eventRows = activeEvents;
@@ -1084,6 +1087,9 @@
       },
       zoom:function (range) { chart.setVisibleRange(range); },
       marks:function (fills) { chart.setPaperFills(fills); },
+      metadata:function () { return {stale:!!(current && current.stale),
+        basis:current && Core.modelAdjustmentLabel(current.adjustment,context.assetType),
+        adjusted:!!current && current.adjustment!=='none'}; },
       getSymbol:function () { return current && current.symbol || context.code; }});
     if (root.ChartCompare) root.ChartCompare.attach({adapter:chart, api:LPPL, context:context});
     if (root.ChartLab) root.ChartLab.attach(chart);

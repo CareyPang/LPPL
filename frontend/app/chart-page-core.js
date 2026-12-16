@@ -348,6 +348,8 @@
   }
 
   function modelAdjustmentLabel(value, assetType) {
+    if (value === 'hfq') return '后复权';
+    if (value === 'qfq') return '前复权';
     if (value === 'none') return assetType === 'index' ? '不复权' : '未复权';
     if (value === 'provider_adjclose_ratio_OHLC') return '按调整收盘价比例复权';
     if (value === 'provider_index_level_unmodified') return '不复权';

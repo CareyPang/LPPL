@@ -57,6 +57,49 @@
 #chart-paper #paper-log button{flex:none}
 #chart-paper #paper-check{display:flex;align-items:center;gap:9px;min-height:44px}
 #chart-paper #paper-match{width:20px;height:20px;flex:none;cursor:pointer}
+#paper-guard {display:flex;align-items:center;gap:9px;min-height:44px}
+#chart-paper #paper-guard input {width:20px;min-width:20px;flex:none}
+#paper-guidance {
+  --paper-tone:#095eaa;
+  background:linear-gradient(112deg,#f2f8ff,#f8fbff);
+  border:1px solid #d1e4f9;border-radius:14px;
+  padding:14px 16px;margin:12px 0;container-type:inline-size;
+}
+#paper-guidance:is([data-action="unknown"],[data-action="mixed"]) {--paper-tone:#864c06;border-color:#ecd9b8;background:#fff9ef}
+#paper-guidance[data-action="sell"] {--paper-tone:#694092;background:#f8f5ff;border-color:#e3d8f5}
+#paper-guidance .plan-top,#plan-conditions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#paper-guidance .plan-top {justify-content:space-between;color:var(--obs-muted);font-weight:550}
+#paper-guidance [role=group] {display:flex;gap:3px;padding:3px;border-radius:12px;background:#e4edf6}
+#paper-guidance [role=group] button {background:transparent;border:none;flex:1 0 auto;padding:4px 16px;min-height:44px;color:#415971}
+#paper-guidance [role=group] button[aria-pressed=true] {background:#fff;color:#065799;box-shadow:0 1px 5px #1a436317}
+#plan-summary {margin-top:6px}
+#plan-summary strong {display:block;color:var(--paper-tone);font-size:clamp(1.125rem,2vw,1.375rem);line-height:1.35;font-weight:650;letter-spacing:-.01em}
+#paper-guidance #plan-summary p {margin:5px 0;color:var(--obs-ink);font-size:.9375rem}
+#plan-conditions {list-style:none;padding:0;margin:10px 0 4px}
+#plan-conditions li {border:1px solid #d1dfeb;border-radius:8px;padding:5px 9px;background:white;color:#455b70;line-height:1.55}
+#plan-conditions li[data-met=true] {color:#07579a;border-color:#a8cbed}
+#plan-conditions li[data-met=null] {color:#845017;border-style:dashed}
+#paper-guidance #plan-evidence {font-size:.8125rem;margin:6px 0 0;color:#465a6e}
+#plan-rotate {border-top:1px solid #cfdfee;margin:10px 0 0}
+#plan-rotate summary,#paper-rounds summary {cursor:pointer;min-height:44px;align-content:center}
+#plan-rotate output {display:block;font-size:.925rem;font-weight:600;color:var(--paper-tone)}
+#plan-rotate .plan-fields {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:10px}
+#plan-age {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#chart-paper #plan-days {width:160px}
+#paper-rounds>div {overflow:auto;max-height:min(55vh,530px);overscroll-behavior:contain}
+#paper-rounds article {padding:10px 0;border-top:1px solid var(--obs-line)}
+#chart-paper #paper-rounds button {color:#085995;text-align:left}
+#paper-rounds article p {margin:4px 0;line-height:1.7}
+#chart-paper :is(button,summary,input,select):focus-visible {outline:2px solid #0b67b3;outline-offset:2px}
+@container (max-width:600px) {#plan-rotate .plan-fields {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:450px) {
+  #paper-guidance {padding:12px}
+  #paper-guidance [role=group] {width:100%}
+  #paper-guidance .plan-top {font-size:12px}
+  #plan-summary {margin-top:12px}
+  #plan-conditions {gap:5px}
+  #chart-paper #plan-rotate input,#chart-paper #plan-days {font-size:16px}
+}
 #paper-locator[hidden]{display:none}
 #paper-locator{display:flex;align-items:center;flex-wrap:wrap;gap:5px;background:var(--obs-soft);border-radius:12px;padding:5px 8px;font-weight:500;line-height:1.5;font-variant-numeric:tabular-nums}
 #paper-locator span{flex:1 1 220px;font-size:13px}

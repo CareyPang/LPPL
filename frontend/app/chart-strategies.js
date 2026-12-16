@@ -83,6 +83,34 @@
     if (id==='ema' || id==='breakout') return trend(bars,id);
     throw new Error('策略不可用。');
   }
+  // Read the last decision before inventory filtering, so both hypothetical
+  // positions use exactly the same event as the backtest.
+  function assess(id,bars,signals,points) {
+    const day=bars.at(-1).date;
+    const signal=signals.at(-1)?.day===day ? signals.at(-1) : null;
+    let label, exit, detail='', entryReady=true, exitReady=true, external=false;
+    if (id==='ema') {
+      label='20 日 EMA 上穿 60 日 EMA';
+      exit='20 日 EMA 下穿 60 日 EMA';
+      entryReady=exitReady=bars.length>=61;
+    } else if (id==='squeeze') {
+      label='首次释放且动量为正';
+      exit='动量减弱或非正';
+      const point=points.at(-1);
+      entryReady=exitReady=point?.day===day;
+      if (entryReady) detail=(point.compressed?'挤压中':point.released?'释放':'未新释放')+' · 动量 '+point.value.toFixed(2);
+    } else if (id==='breakout') {
+      const prior=bars.slice(-21,-1);
+      entryReady=prior.length===20 && prior.every(hasHigh);
+      exitReady=prior.length===20 && prior.slice(-10).every(hasLow);
+      label='收盘高于前 20 日高点'+(entryReady?' '+Math.max(...prior.map(b=>b.high)).toFixed(2):'');
+      exit='收盘跌破前 10 日低点'+(exitReady?' '+Math.min(...prior.slice(-10).map(b=>b.low)).toFixed(2):'');
+    } else {
+      label='文件标记买入';exit='文件标记卖出';external=true;
+    }
+    return {day,external,tests:[{key:id,label,detail,met:entryReady ? signal?.side==='buy' : null}],
+      exit:{label:exit,met:exitReady ? signal?.side==='sell'||!!signal?.exitIfHeld : null}};
+  }
   function run(paper,id,bars,start,options,imported) {
     const active=bars.filter(b=>b.date>=start);
     const calc=(id==='csv' || id==='numericFile') ? {signals:imported||[],points:[]} : study(id,bars);
@@ -97,7 +125,8 @@
       warnings.push('突破需要此前 20 根连续高价。');
     if (!active.length) warnings.push('还没走到策略起点。');
     if (active.length && !ledger.trades.length && !ledger.pending && !warnings.length) warnings.push('区间内没有可执行的入场信号。');
-    return {...ledger,points:calc.points.filter(p=>p.day>=start),warnings,strategy:id,start};
+    const assessment=active.length ? assess(id,bars,signals,calc.points) : null;
+    return {...ledger,assessment,points:calc.points.filter(p=>p.day>=start),warnings,strategy:id,start};
   }
   const api={defs,study,regressionEnd,run};
   if (typeof module==='object' && module.exports) module.exports=api;

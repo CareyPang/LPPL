@@ -134,7 +134,7 @@ a { color: var(--ink-2); text-decoration: none; }
 .recompute-notice summary{width:max-content;max-width:100%;cursor:pointer;color:var(--warn);font-size:12px;font-weight:600}
 .recompute-notice p{margin:6px 0 0;color:var(--ink-2);overflow-wrap:anywhere}
 .scenario-note{grid-column:1/-1;margin:0;padding:10px 16px;border-bottom:1px solid #f1dfb8;background:#fff5e0;color:var(--warn);font-weight:600}
-@media (max-width:640px){.bt-views-note{display:none}}
+@media (max-width:640px){.bt-views-note{display:none}.bt-views{gap:1px;padding-inline:6px}.bt-views a{font-size:13px;padding-inline:5px;white-space:nowrap}}
 @media (max-width:640px){.recompute-notice{margin:8px 12px;padding:8px}}
 .strategy-view{max-width:1100px;margin:0 auto;padding:16px}
 .bench-view{width:100%;max-width:1100px;min-width:0;margin:0 auto;padding:16px}
@@ -253,6 +253,7 @@ body.backtest-page .bench-view .scroll-x::-webkit-scrollbar-track{background:var
 <nav class="bt-views" aria-label="回测视图" data-ai-fallback>
   <a href="#view=bench" data-view="bench" aria-current="location">三段验证</a>
   <a href="#view=strategy" data-view="strategy">策略与冷却期</a>
+  <a id="bt-combo" hidden>组合回测 ↗</a>
   <span class="bt-views-note" data-evidence-badge="dev_only" data-evidence-label="历史回测口径" data-evidence-detail="严格 Point-in-Time：每帧只用截止日当天及以前数据，通过与未通过样本外检验均原样呈现。"></span>
 </nav>
 <p class="bt-plain" id="bt-plain">这一页是历史检验，回答“这套方法过去准不准”。结论：顶部聚类在 2000–2018 年有信号，2019 年以后的两段检验没有通过，所以本站只显示聚类和时间区间，不给概率。想看现在有没有顶部聚类、指向未来哪段时间，请看<a href="home.html#now">首页的“当前顶部区间”</a>。</p>
@@ -423,6 +424,9 @@ body.backtest-page .bench-view .scroll-x::-webkit-scrollbar-track{background:var
   const st = { sym: 'sh000001', preset: 0, H: null, tmin: 0, tmax: 1, va: 0, vb: 1, hover: null, G: null, alertScale: '6-12m', ledgerMode: 'top', alertId: null, alertFrame: null, overview: null };
   $('cluster-footnote').textContent = CPTopClusters.NOTE;
   const q = new URLSearchParams(location.search);
+  if (!location.hash && ['bench','strategy'].includes(q.get('view'))) {
+    history.replaceState(null,'',location.pathname+location.search+'#view='+q.get('view'));
+  }
   const requestedSym = q.get('sym') || q.get('code');
   if (requestedSym) {
     const query = requestedSym.trim().toUpperCase();
@@ -841,7 +845,20 @@ body.backtest-page .bench-view .scroll-x::-webkit-scrollbar-track{background:var
   const zoomAt = (f, k) => { const c = st.va + (st.vb - st.va) * f, span = (st.vb - st.va) * k; setView(c - span * f, c + span * (1 - f)); };
 
   /* ---------- 加载 ---------- */
+  function linkCombo() {
+    const link=$('bt-combo');
+    const back=new URLSearchParams({code:st.sym,view:location.hash.includes('view=strategy')?'strategy':'bench'});
+    const params=new URLSearchParams({kind:'index',code:st.sym,from:'backtest.html?'+back});
+    if (q.get('asof') && (!requestedSym || requestedSym===st.sym)) {
+      params.set('asof',q.get('asof'));back.set('asof',q.get('asof'));
+      params.set('from','backtest.html?'+back);
+    }
+    link.href='chart.html?'+params+'#combo';
+    link.hidden=false;
+  }
+  window.addEventListener('hashchange',linkCombo);
   async function load() {
+    linkCombo();
     mark(); $('tip').hidden = true; st.hover = null; st.alertId = null; st.alertFrame = null;
     renderRecomputeNotice(null);
     const ld = $('ld'); ld.hidden = false; ld.className = 'ld'; ld.textContent = '数据加载中…';

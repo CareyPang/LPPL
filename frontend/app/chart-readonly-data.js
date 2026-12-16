@@ -72,6 +72,12 @@
       ? String(symbol).replace(/^(sh|sz|bj)/i, '') === context.stockCode
       : String(symbol).toLowerCase() === context.code.toLowerCase();
   }
+  // The older domestic archive omitted price_history.adjustment. Resolve only
+  // the exact HFQ producer identity from research/pipeline/stock.py.
+  function stockAdjustment(raw) {
+    return raw?.price_history?.adjustment || raw?.adjust ||
+      (/^vintage_\d{8}_(?:tencent_sina|sina)_hfq_[a-f0-9]{8,64}$/i.test(raw?.data_version||'')?'hfq':'');
+  }
   function stockMarketFromArchive(raw, context) {
     raw = raw && (raw.raw || raw);
     if (!raw || context.assetType !== 'stock' || context.market !== 'cn' ||
@@ -85,7 +91,7 @@
     var ph = raw.price_history || {};
     return { symbol: raw.symbol, name: raw.name || context.name, price: bars,
       asof: bars[bars.length - 1].date, source: ph.source || raw.source || '已发布模型行情原档',
-      adjustment: ph.adjustment || raw.adjust || '', volume_unit: ph.volume_unit || '',
+      adjustment: stockAdjustment(raw), volume_unit: ph.volume_unit || '',
       currency: raw.currency || 'CNY', exchange: raw.exchange || context.exchange || '',
       stale: true, stale_reason: '行情更新接口暂未读到，保留已发布原档。',
       price_note: '已发布原档行情；本次未取得更新，缺失 OHLC 不补造。',
@@ -243,5 +249,5 @@
   }
   return { readAdapter:readAdapter, timed: timed, historical: historical, currentResult: currentResult, globalAsset: globalAsset, sameSymbol: sameSymbol, exactResult: exactResult, historyFrame: historyFrame,
     packedFrame: packedFrame, eventsFor: eventsFor, cutoffBars: cutoffBars,
-    barsFrom: barsFrom, marketFromPublished: marketFromPublished, stockMarketFromArchive: stockMarketFromArchive };
+    stockAdjustment: stockAdjustment, barsFrom: barsFrom, marketFromPublished: marketFromPublished, stockMarketFromArchive: stockMarketFromArchive };
 });

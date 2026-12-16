@@ -51,6 +51,14 @@ if(supported) test('daily combination, price sample swap, B/S, evidence and loss
     assert.match(await page.innerText('#combo-fills'),/2024-09-26/);
     assert.match(await page.innerText('#combo-verdict'),/买入日相同/);
     assert.equal(await page.locator('#paper-log li').count(),2);
+    assert.equal(await page.getAttribute('#paper-guidance','data-action'),'wait');
+    await page.click('#paper-rounds summary');
+    const details=await page.innerText('#paper-rounds');
+    assert.match(details,/持有 53 日/);
+    assert.match(details,/最大浮盈 57\.15%/);
+    assert.match(details,/2024-05-13 首报/);
+    assert.match(details,/去掉LPPLS 底部区间，买入日不变/);
+    await page.click('#paper-rounds summary');
     await page.click('#combo-review summary');
     assert.match(await page.innerText('#combo-trade-list'),/2024-09-26/);
     assert.match(await page.innerText('#combo-trade-list'),/2024-12-17/);
@@ -72,7 +80,15 @@ if(supported) test('daily combination, price sample swap, B/S, evidence and loss
     for(const [day,count] of [['2024-09-25',0],['2024-09-26',1],['2024-12-17',2],['2024-09-24',0]]){
       await page.fill('#timeline-date',day);await page.click('#timeline-go');
       assert.equal(await page.locator('#paper-log li').count(),count);
-      if(day==='2024-09-25') assert.match(await page.innerText('#combo-fills'),/尚未成交/);
+      if(day==='2024-09-25') {
+        assert.match(await page.innerText('#combo-fills'),/尚未成交/);
+        assert.equal(await page.getAttribute('#paper-guidance','data-action'),'buy');
+        await page.click('#plan-held');
+        assert.equal(await page.getAttribute('#paper-guidance','data-action'),'hold');
+        assert.equal(await page.isVisible('#plan-rotate'),false);
+        await page.click('#plan-flat');
+        assert.doesNotMatch(await page.innerText('#paper-desk'),/2024-12-17/);
+      }
       if(day<'2024-12-17') assert.doesNotMatch(await page.innerText('#combo-report'),/2024-12-17/);
     }
     await page.click('#combo-edit');

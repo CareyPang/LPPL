@@ -49,6 +49,10 @@ if (process.env.LPPL_PLAYWRIGHT_MODULE) test('offline stock directory, reading o
   await page.waitForSelector('#market-plot');
   await page.waitForSelector('#stock-first-chart');
   assert.equal(await page.getAttribute('#stock-first-chart','href'),await page.getAttribute('#sh-chart','href'));
+  const comboHref=new URL(await page.getAttribute('#stock-combo-chart','href'),page.url());
+  assert.equal(comboHref.searchParams.get('kind'),'stock');
+  assert.equal(comboHref.hash,'#combo');
+  assert.equal(comboHref.searchParams.get('code'),new URL(await page.getAttribute('#sh-chart','href'),page.url()).searchParams.get('code'));
   assert.equal(await page.isVisible('#stock-stance'),false);
   assert.equal(await page.locator('#stock-conclusion-lines .stock-conclusion-row').count(),3);
   await page.click('.stock-context summary');

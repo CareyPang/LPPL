@@ -136,6 +136,7 @@
   var SUB_MAX = 7; /* 子页签最多 7 项，其余收进「更多 ▾」 */
   var HELP = [
     { t: '用户指南', h: 'guide.html' },
+    { t: '组合回测示例', h: 'chart.html?kind=index&code=sz399006&from=home.html#combo-example' },
     { t: '三段验证', h: 'backtest.html#view=bench', key: 'bench' },
     { t: '策略与冷却期', h: 'backtest.html#view=strategy', key: 'strategy' },
     { t: '研究仪表盘', h: 'lab/dashboard.html' },

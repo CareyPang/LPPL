@@ -218,11 +218,16 @@
       var tags = [us ? '美股' : '个股']; var b = board(code); if (b && !us) tags.push(b);
       if (d.stock_meta && d.stock_meta.st) tags.push('ST');
       $('sh-tags').innerHTML = tags.map(function (t) { return '<i>' + esc(t) + '</i>'; }).join('');
-      [$('sh-chart'), $('stock-first-chart')].forEach(function (chart) {
+      [$('sh-chart'), $('stock-first-chart'), $('stock-combo-chart')].forEach(function (chart) {
         if (!chart) return;
         chart.hidden = !chartSupportedSymbol(symbol);
-        if (!chart.hidden) chart.href = chartUrl(symbol);
-        else chart.removeAttribute('href');
+        if (chart.hidden) { chart.removeAttribute('href'); return; }
+        chart.href = chartUrl(symbol);
+        if (chart.id==='stock-combo-chart') {
+          var params = new URLSearchParams(root.location.search || '');
+          var asof = params.get('asof');
+          chart.href += '&kind=stock'+(asof?'&asof='+encodeURIComponent(asof):'')+'#combo';
+        }
       });
       $('sh-mem').innerHTML = '';
       loadCatalog().then(function (rows) {
