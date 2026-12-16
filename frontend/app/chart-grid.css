@@ -1,0 +1,68 @@
+/* Keep the existing chart canvas and its overlays intact in every layout. */
+#chart-grid,#chart-grid .cg-main,#chart-grid .cg-peer { min-width:0; }
+#chart-grid:not([data-layout]) .cg-main { display:contents; }
+#chart-grid:not([data-layout]) :is(.cg-label,.cg-reading),#chart-grid [hidden] { display:none!important; }
+#chart-grid[data-layout] {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:stretch;
+  color:var(--obs-ink); font:400 13px/1.45 var(--obs-font); font-variant-numeric:tabular-nums;
+}
+#chart-grid[data-layout] :is(.cg-main,.cg-peer) {
+  display:flex; flex-direction:column; gap:3px; padding:6px 8px;
+  border:1px solid var(--obs-line); border-radius:12px; background:#fff;
+}
+#chart-grid[data-layout] .cg-main { border-color:#afcde8; }
+#chart-grid[data-layout] #chart-host { height:clamp(330px,44vh,450px); flex:auto; }
+#chart-grid[data-layout="4"] #chart-host { height:310px; }
+#chart-grid[data-layout] #chart-host[data-subpanes="3"] { min-height:420px; }
+#chart-grid[data-layout] #chart-host[data-subpanes="2"] { min-height:380px; }
+#chart-grid :is(.cg-label,.cg-select) {
+  display:flex; align-items:center; gap:6px; min-width:0; min-height:44px; flex-wrap:wrap;
+}
+#chart-grid .cg-label strong { font-size:16px; font-weight:650; }
+#chart-grid .cg-label span { font-size:12px; color:var(--obs-blue); padding:2px 7px; background:var(--obs-soft); border-radius:6px; }
+#chart-grid .cg-peer :is(input,select,button) {
+  min-height:44px; min-width:0; box-sizing:border-box; background:white; color:var(--obs-ink);
+  font:inherit; padding:6px 9px; border:1px solid var(--obs-line); border-radius:9px;
+}
+#chart-grid .cg-peer select { flex:1 1 112px; font-weight:600; cursor:pointer; }
+#chart-grid .cg-peer input { flex:1 1 90px; width:100px; }
+#chart-grid .cg-peer button { min-width:44px; background:var(--obs-soft); color:var(--obs-blue); cursor:pointer; }
+#chart-grid .cg-select select:has(option[value="stock"]:checked) { flex:0 0 106px; }
+#chart-grid .cg-peer :focus-visible,#chart-compare #cg-layout button:focus-visible { outline:2px solid var(--obs-blue); outline-offset:1px; }
+#chart-grid :is(.cg-source,.cg-reading) { color:var(--obs-muted); font-size:12px; min-height:18px; overflow-wrap:anywhere; }
+#chart-grid .cg-reading { line-height:18px; text-wrap:balance; }
+#chart-grid .cg-symbol { font-size:13px; overflow-wrap:anywhere; }
+#chart-grid .cg-feedback { color:#8f4c08; }
+#chart-grid .cg-feedback:empty { display:none; }
+#chart-grid .cg-canvas { flex:1 1 220px; position:relative; min-height:210px; }
+#chart-grid :is(.cg-plot,.cg-cover) { position:absolute; inset:0; }
+#chart-grid .cg-cover {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  gap:10px; z-index:3; color:var(--obs-muted); background:var(--obs-page); border-radius:10px; padding:12px;
+}
+#chart-compare #cg-layout { display:inline-flex; gap:3px; background:var(--obs-page); border-radius:10px; padding:2px; }
+#chart-compare #cg-layout button {
+  padding-inline:10px; min-width:44px; border:1px solid transparent; border-radius:9px; color:var(--obs-muted);
+  background:transparent; display:flex; align-items:center; gap:5px; font-weight:600; white-space:nowrap;
+}
+#chart-compare #cg-layout button[aria-pressed=true] { background:#fff; border-color:var(--obs-line); color:var(--obs-blue); }
+#chart-compare #cg-layout button:disabled {opacity:.55; cursor:not-allowed}
+#chart-compare #cg-layout button:hover:enabled { color:var(--obs-blue); }
+#cg-layout button span { display:grid; width:16px; height:14px; grid-auto-flow:column; gap:2px; }
+#cg-layout button[data-layout="4"] span { grid-template-rows:repeat(2,1fr); }
+#cg-layout i { border:1.5px solid currentColor; border-radius:1.5px; }
+#chart-compare #cg-hint { font-size:12px; color:var(--obs-muted); margin:5px 0 0; }
+#chart-compare .cc-head { margin-bottom:6px; }
+@container (max-width:670px) {
+  #chart-grid[data-layout] { grid-template-columns:minmax(0,1fr); gap:8px; }
+  #chart-grid[data-layout] :is(.cg-main,.cg-peer) { padding:4px 6px; }
+  #chart-grid[data-layout] #chart-host { height:328px; }
+  #chart-grid .cg-peer :is(input,select) { font-size:16px; padding-inline:5px; }
+  #chart-compare #cg-layout button { padding-inline:6px; font-size:12px; }
+  #chart-compare #cc-close { order:1; }
+  #chart-compare :is(#cc-title,#cc-window) { order:2; }
+  #chart-compare #cc-title { flex-basis:40%; }
+}
+@container (max-width:380px) {
+  #chart-compare #cg-layout button span { display:none; }
+}

@@ -148,6 +148,16 @@
       '分行业：' + (t.parts || []).map(function (p) { return p.l2 + ' ' + p.share_pct.toFixed(1) + '%'; }).join('，') + '。' +
       (t.pattern ? '其中 ' + t.pattern + ' 只的最高价是对子等形态或整数（' + names.join('、') + (t.pattern > names.length ? ' 等' : '') + '）' : '');
   }
+  // Show published counts side by side, keeping every name and the original evidence in reach.
+  function sectorHtml(group, key, text) {
+    var pct = group.share_pct.toFixed(1);
+    return '<li><details class="digits-sector"><summary>' +
+      '<span>' + esc(key === 'tech' ? '科技股' : group.l2) + '</span>' +
+      '<span class="digits-count">' + esc(group.spike) + ' / ' + esc(group.n) + ' 只</span>' +
+      '<meter aria-hidden="true" max="100" value="' + pct + '"></meter>' +
+      '<b>' + pct + '%</b></summary>' +
+      '<p class="note">' + esc(text) + '</p>' + spikeNamesHtml(group, key) + '</details></li>';
+  }
   function dayHighHtml(data) {
     var h = data && data.day_high;
     if (!h) return '';
@@ -155,23 +165,28 @@
     var up = Math.round((sp.up || 0.03) * 100), back = Math.round((sp.back || 0.03) * 100), line = Math.round((sp.alert || 0.3) * 100);
     var alerts = h.alerts || [], items = h.items || [], past = h.history || [];
     var html = '<section class="digits-dayhigh"><h3>当日最高价对子（不要求新高）</h3>';
+    html += '<dl class="digits-totals">' +
+      [['全市场', h.stocks], ['形态或整数', h.pattern], ['其中冲高回落', h.both]].map(function (item) {
+        return '<div><dt>' + item[0] + '</dt><dd>' +
+          (Number.isFinite(item[1]) ? item[1].toLocaleString('zh-CN') + '<small> 只</small>' : '—') + '</dd></div>';
+      }).join('') + '</dl><p class="note">' + esc(h.asof) + ' · 冲高回落指最高价比前收盘高 ' +
+      up + '% 以上，收盘比最高价低 ' + back + '% 以上。</p>';
     var tech = h.tech_alert, techPast = h.tech_history || [];
     if (tech) alerts = alerts.filter(function (a) { return (tech.l1 || []).indexOf(a.l1) < 0; });
     if (tech) {
-      html += '<div class="digits-alert digits-tech" role="status"><strong>科技股集体冲高回落警告（' + esc(h.asof) + '）</strong><ul><li>' +
-        esc(techLine(tech)) + spikeNamesHtml(tech, 'tech') + '</li></ul><p class="note">' + esc(ev.tech_spike || '') + '。只作记录。</p></div>';
+      html += '<div class="digits-alert digits-tech"><strong>科技股集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
+        sectorHtml(tech, 'tech', techLine(tech)) + '</ul><p class="note">' + esc(ev.tech_spike || '') + '。只作记录。</p></div>';
     }
     if (alerts.length) {
-      html += '<div class="digits-alert" role="status"><strong>' + (tech ? '其他' : '') + '行业集体冲高回落警告（' + esc(h.asof) + '）</strong><ul>' +
-        alerts.map(function (a) { return '<li>' + esc(spikeLine(a)) + spikeNamesHtml(a, a.l2) + '</li>'; }).join('') +
+      html += '<div class="digits-alert"><strong>' + (tech ? '其他' : '') + '行业集体冲高回落警告（' + esc(h.asof) + '）</strong>' +
+        '<p class="note">冲高回落只数 / 行业总数 · 展开查看详情</p><ul>' +
+        alerts.map(function (a) { return sectorHtml(a, a.l2, spikeLine(a)); }).join('') +
         '</ul><p class="note">' + esc(ev.industry_spike || '') + '。幅度不大，是提示不是结论。</p></div>';
     } else if (!tech) {
       html += '<p class="note">' + esc(h.asof) + ' 没有行业达到集体冲高回落警告线（行业内冲高回落的股票占比 ≥ ' + line + '%）。</p>';
     }
-    html += '<p class="note">' + esc(h.asof) + ' 全市场 ' + h.stocks + ' 只里，最高价是对子等形态或整数的 ' + h.pattern + ' 只，其中冲高回落的 ' + h.both +
-      ' 只。冲高回落：最高价比前收盘高 ' + up + '% 以上，收盘比最高价低 ' + back + '% 以上。</p>';
     if (items.length) {
-      html += '<details class="digits-history"><summary>名单（' + items.length + ' 只，冲高回落的排在前面）</summary><div class="table-scroll"><table><thead><tr>' +
+      html += '<details class="digits-history"><summary>名单（' + items.length + ' 只，冲高回落的排在前面）</summary><div class="table-scroll"><table class="digits-day-table" role="table"><thead><tr>' +
         '<th>股票（点一行，在表上方看 K 线）</th><th>行业</th><th class="r">最高价</th><th>数字</th><th class="r">最高比前收盘</th><th class="r">收盘比最高</th><th>冲高回落</th></tr></thead><tbody>' +
         items.map(function (e, i) {
           return '<tr class="digits-row" data-digits-day="' + i + '" tabindex="0" aria-expanded="false"><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) + '</small></td><td>' + esc(e.l2 || '—') +
@@ -228,7 +243,7 @@
     if (!rows.length) return '<p class="note">这一类目前没有记录。</p>';
     var shown = rows.slice(0, 1500);
     var top = side === 'top';
-    return '<div class="table-scroll"><table class="digits-table"><thead><tr><th>日期</th><th>股票（点一行，在表上方看 K 线）</th><th>行业</th><th class="r">' +
+    return '<div class="table-scroll"><table class="digits-table" role="table"><thead><tr><th>日期</th><th>股票</th><th>行业</th><th class="r">' +
       (top ? '最高价' : '最低价') + '</th><th>形态</th><th>标记</th><th>状态</th><th class="r">最新收盘</th><th class="r">距该价</th></tr></thead><tbody>' +
       shown.map(function (e, i) {
         return '<tr class="digits-row" data-digits-key="' + esc(e.code + ' ' + e.name) + '" data-digits-id="' + esc(e.code + '|' + e.date) + '" data-digits-i="' + i + '" tabindex="0" aria-expanded="false"><td>' + esc(md(e.date)) + '</td><td><a href="stock.html?code=' + esc(e.code) + '">' + esc(e.name) + '</a> <small>' + esc(e.code) +
@@ -309,23 +324,28 @@
       return '<button class="chip" type="button" data-digits-filter="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] +
         ' <small>' + (c[f[0]] || 0) + '</small></button>';
     }).join('');
-    return (side === 'top' ? alertHtml(data) + dayHighHtml(data) : '') + industryHtml(data, side) + conceptRankHtml(data, side) +
+    return (top ? alertHtml(data) + dayHighHtml(data) : '') +
+      '<h3 class="digits-list-title">' + (top ? '对子顶' : '对子底') + '名单</h3>' +
+      '<p class="note">点击行展开日 K 线，点击股票名称进入个股页。</p>' +
       '<div class="chips digits-filters" role="group" aria-label="状态">' + chips +
       '<input class="digits-find" type="search" data-digits-find placeholder="名称或代码" aria-label="在名单里查找股票"></div>' +
       '<div class="chips digits-filters" role="group" aria-label="只看">' + toggles + '</div>' + keepText(data, side) +
       '<div data-digits-table>' + tableHtml(data, side, filter, m, find) + '</div>' +
-      (side === 'top' ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
+      industryHtml(data, side) + conceptRankHtml(data, side) +
+      (top ? historyHtml(data) + conceptHtml(data) : '') + '<p class="note">' + esc(ruleText(data, side)) +
       ' 五种形态：对子（小数两位相同）、豹子（小数两位相同且等于整数个位）、拖拉机（整数个位和小数两位连续递增）、AABB、ABAB。</p>';
   }
 
   function mount(body, tabs, data, loadBars) {
     var side = 'top', filter = defaultFilter(data, side), find = '', cache = {}, marks = { record: false, cci: false };
     var nav = null;
-    function closeChart() {
+    function closeChart(restore) {
+      var opener = restore && nav && nav.ctx.el(nav.i);
       var old = body.querySelector('.digits-detail');
       if (old) old.remove();
       body.querySelectorAll('[aria-expanded="true"][data-digits-i], [aria-expanded="true"][data-digits-day]').forEach(function (r) { r.setAttribute('aria-expanded', 'false'); });
       nav = null;
+      if (opener && opener.isConnected) opener.focus({ preventScroll: false });
     }
     // ctx: { key, list, place(row), el(i) }；同一份名单里用 ← → 换股票
     function showAt(ctx, i) {
@@ -342,7 +362,7 @@
       row.querySelectorAll('[data-digits-step]').forEach(function (b) {
         b.addEventListener('click', function () { move(Number(b.dataset.digitsStep), true); });
       });
-      row.querySelector('[data-digits-close]').addEventListener('click', closeChart);
+      row.querySelector('[data-digits-close]').addEventListener('click', function () { closeChart(true); });
       row.scrollIntoView({ block: 'nearest' });
       var out = row.querySelector('[data-digits-chart-box]');
       if (!loadBars) { out.innerHTML = '<p class="note">这里取不到日线。</p>'; return; }
@@ -409,10 +429,13 @@
     }
     document.addEventListener('keydown', function (ev) {
       if (!nav || !body.isConnected || !body.getClientRects().length || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (!body.contains(ev.target) && ev.target !== document.body) return;
+      var detail = body.querySelector('.digits-detail');
+      if (!detail || !detail.getClientRects().length) return;
       var t = ev.target, tag = t && t.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { if (nav.ctx.list.length < 2) return; ev.preventDefault(); move(ev.key === 'ArrowLeft' ? -1 : 1); }
-      else if (ev.key === 'Escape') closeChart();
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { if (nav.ctx.list.length < 2) return; ev.preventDefault(); move(ev.key === 'ArrowLeft' ? -1 : 1, true); }
+      else if (ev.key === 'Escape') closeChart(true);
     });
     function drawTable() {
       if (nav && nav.key === 'table') closeChart();
@@ -426,11 +449,29 @@
       bindDay();
       var box = body.querySelector('[data-digits-find]');
       if (box) { box.value = find; box.addEventListener('input', function () { find = box.value; drawTable(); }); }
-      body.querySelectorAll('[data-digits-filter]').forEach(function (b) {
-        b.addEventListener('click', function () { filter = b.dataset.digitsFilter; draw(); });
+      var filters = body.querySelectorAll('[data-digits-filter]');
+      filters.forEach(function (b) {
+        b.addEventListener('click', function () {
+          filter = b.dataset.digitsFilter;
+          filters.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          drawTable();
+        });
       });
       body.querySelectorAll('[data-digits-mark]').forEach(function (b) {
-        b.addEventListener('click', function () { marks[b.dataset.digitsMark] = !marks[b.dataset.digitsMark]; draw(); });
+        b.addEventListener('click', function () {
+          var key = b.dataset.digitsMark;
+          marks[key] = !marks[key];
+          b.setAttribute('aria-pressed', String(marks[key]));
+          drawTable();
+        });
+      });
+    }
+    var jump = tabs.parentElement && tabs.parentElement.querySelector('[data-digits-jump]');
+    if (jump) {
+      jump.hidden = false;
+      jump.addEventListener('click', function () {
+        body.querySelector('[data-digits-find]').focus({ preventScroll: true });
+        body.querySelector('.digits-list-title').scrollIntoView({ block: 'start' });
       });
     }
     tabs.querySelectorAll('[data-digits-side]').forEach(function (b) {

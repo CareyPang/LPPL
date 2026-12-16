@@ -15,4 +15,143 @@
 @media(min-width:1200px){body.research-workspace-page.odn-sidebar-page{padding-left:208px}}
 .skip-link:not(:focus):not(:focus-visible){visibility:visible;transform:translateY(-200%)}
 .skip-link:focus,.skip-link:focus-visible{top:12px;transform:none;visibility:visible}
-@media (min-width:801px) and (max-width:1199px){.workspace-grid{grid-template-columns:1fr}.detail-panel{position:static}}
+/* Workspace layout follows the space left beside the navigation and optional assistant. */
+body.research-workspace-page {
+  --paper:var(--obs-page); --ink:var(--obs-ink); --line:var(--obs-line);
+  --quiet:var(--obs-muted); --muted:var(--obs-muted); --font:var(--obs-font);
+  --blue:var(--obs-blue); --blue-soft:var(--obs-soft); --radius:var(--obs-radius);
+  font-variant-numeric:tabular-nums;
+}
+/* The workspace restores absolute reading positions on chart return. Browser
+   anchoring would offset them again as the saved records and sidebar load. */
+html:has(.research-workspace-page){scroll-padding-top:56px;scroll-behavior:auto;overflow-anchor:none}
+@media(min-width:1200px){body.research-workspace-page.odn-sidebar-page.ai-open{padding-left:548px}}
+#workspace {container:research / inline-size;padding:24px clamp(14px,2.25vw,32px) 40px}
+#workspace :focus-visible,dialog :focus-visible{outline-color:var(--blue)}
+#workspace .button{border-radius:11px;font-size:14px;font-weight:600}
+#workspace .button-primary:hover,dialog .button-primary:hover{background:#064a88;border-color:#064a88}
+.page-heading{gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.page-heading .obs-title{margin:0}
+.heading-actions{gap:8px;flex-direction:row;flex-wrap:wrap}
+.workspace-stats{padding:13px 0;margin:0 0 18px;gap:8px 0;flex-wrap:wrap}
+.workspace-stats>div{padding-inline:18px}
+.workspace-stats .stat-label,.workspace-stats>p{font-size:13px;max-width:none}
+.workspace-stats strong{font-size:19px}
+.workspace-stats>div>span:last-child{display:none}
+.resume-section{margin-bottom:16px;gap:15px}
+.resume-item{padding:8px 12px;background:#fff}
+.workspace-invite{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:16px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:var(--radius)}
+.workspace-invite>div{flex:1 1 250px}
+.workspace-invite p{margin:4px 0 0;color:var(--muted)}
+.workspace-grid{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);gap:18px}
+.section-head{padding:14px 18px 10px}
+.section-head h2{font-size:18px;margin:0}
+.text-button,#close-detail{font-size:13px}
+.group-strip{padding:0 18px 12px;gap:3px}
+.group-strip button{padding-inline:10px}
+.group-strip button[aria-pressed=true]{box-shadow:inset 0 -2px var(--blue)}
+.list-tools{padding-inline:18px}
+.filter-control select,.search-field input{font-size:13px}
+.filter-control select{padding-right:8px}
+.list-scope{margin:10px 18px 12px}
+.list-columns,.watch-row{grid-template-columns:minmax(100px,1fr) minmax(84px,.7fr) minmax(126px,1.45fr) 44px;padding-inline:18px;gap:10px}
+.list-columns{font-size:12px;background:var(--paper)}
+.watch-row{cursor:pointer;padding-block:12px;min-height:76px}
+.watch-row.is-selected,.watch-row:hover{background:var(--blue-soft)}
+.watch-row .asset-select strong{font-size:15px}
+.watch-row .row-date,.list-columns span:nth-child(2){display:block}
+.row-date small{overflow-wrap:anywhere;white-space:normal}
+.watch-row .state-pill{display:inline;color:var(--muted);background:transparent;font-size:13px;padding:0}
+.watch-row .state-pill.window{color:var(--blue);font-weight:600}
+.watch-row .state-pill.warning{color:var(--amber)}
+.list-footer{padding:12px 18px}
+.compare-panel{margin-top:18px}
+.compare-panel .section-head{padding-block:18px 10px}
+.compare-panel .section-description{margin-inline:18px}
+.compare-content{padding-inline:18px}
+.detail-panel{top:62px;padding:16px 20px}
+.detail-top{margin-top:-6px}
+.detail-top .section-kicker{letter-spacing:0;font-size:13px}
+.detail-identity{position:static;padding:0;margin:0 0 14px;border:0}
+.detail-identity h2{font-size:24px;line-height:1.3;margin:0}
+.detail-identity .asset-id{margin:4px 0 0;font-size:13px}
+.snapshot-controls{display:flex;gap:10px;align-items:center;min-width:0;margin-bottom:12px;font-size:13px}
+.snapshot-controls label{flex:none;color:var(--muted)}
+.snapshot-controls select{background:#fff;min-width:0;flex:1;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:6px 8px}
+.snapshot-controls select:disabled{background:var(--paper);color:var(--muted);opacity:1}
+.is-replay .snapshot-controls select{border-color:var(--blue)}
+.is-replay #detail-kind{color:var(--blue)}
+.detail-actions{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-bottom:14px}
+.detail-actions .button{padding-inline:8px}
+@container research (min-width:794px) {
+  .detail-actions{position:sticky;top:62px;z-index:4;background:#fff;box-shadow:0 -10px #fff,0 8px #fff}
+  #detail-summary :focus-visible,.note-editor :focus-visible{scroll-margin-top:60px}
+}
+.context-note:empty{display:none}
+.context-note{margin:-4px 0 14px}
+.summary-banner{margin-bottom:12px;padding:12px 14px}
+.summary-banner.neutral{background:var(--paper)}
+.evidence-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.evidence-line h3{margin:0;font-size:13px}
+.evidence-line .cp-evb{font-size:12px;min-height:26px}
+.evidence-line .cp-evb-pop{max-width:calc(100vw - 100px)}
+.summary-facts{grid-template-columns:1fr}
+.summary-facts dt,.summary-facts dd,.record-caption,.record-details summary{font-size:13px}
+.coverage-list span.completed{background:var(--blue-soft)}
+.detail-group{margin-bottom:4px}
+.note-editor{margin-top:12px}
+#research-personal .personal-intro h2,.portable-panel .section-head h2{font-size:21px}
+@container research (max-width:1040px){
+  .workspace-grid{gap:14px;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr)}
+  .list-tools .search-field{flex-basis:100%}
+  .filter-control{min-width:0;flex:1}
+  .filter-control select{width:100%}
+  .workspace-stats>div{padding-inline:10px}
+  .workspace-stats .stat-label{margin-right:0}
+}
+@container research (max-width:793px){
+  .workspace-grid{display:flex;flex-direction:column;align-items:stretch}
+  .workspace-left{display:contents}
+  .watch-panel{order:1}
+  .detail-panel{order:2;position:static}
+  .compare-panel{order:3;margin-top:0}
+  .page-heading{display:block}
+  .heading-actions{margin-top:12px}
+}
+@container research (max-width:540px){
+  .workspace-stats>div{display:block;flex:1;min-width:0}
+  .workspace-stats>p{width:100%;padding:0;margin:0;font-size:12px}
+  .workspace-stats .stat-label{display:block;margin:0 0 4px;font-size:12px}
+  .heading-actions{gap:6px}
+  .heading-actions .button{flex:1;gap:3px;padding-inline:5px;white-space:nowrap}
+  .heading-actions #open-discovery{flex:1.25}
+  .list-columns{display:none}
+  .watch-row{grid-template-columns:minmax(0,1fr) 44px;gap:4px 8px;border-top:1px solid var(--line);border-bottom:none}
+  .watch-row .asset-select,.watch-row .row-date,.watch-row .row-state{grid-column:1;grid-row:auto;margin:0}
+  .watch-row .asset-select{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;min-height:30px}
+  .watch-row .row-date:before{content:"分析截至 "}
+  .watch-row .row-date small{display:none}
+  .watch-row .compare-check{grid-column:2;grid-row:1 / span 3}
+  .detail-panel{padding:14px 16px}
+  .snapshot-controls{gap:7px}
+  .filter-control select{padding-inline:6px}
+}
+@media(max-width:760px){
+  html:has(.research-workspace-page){scroll-padding-top:108px}
+  /* Use a single assistant button. Keep the five workspace navigation links. */
+  body.research-workspace-page .odn-mobile-toggle{display:none!important}
+  body.research-workspace-page .odn .odn-mobile-toggle + .odn-r{margin-left:auto}
+  body.research-workspace-page .odn .ai-btn{display:inline-flex!important;min-height:44px;color:var(--blue);background:transparent}
+  #workspace{padding-block:16px 32px}
+  #workspace :is(.search-field input,textarea),dialog input{font-size:16px}
+}
+@media(max-width:350px){
+  body.research-workspace-page .odn .ai-btn svg{display:none}
+  .workspace-stats>div{padding-inline:4px}
+  .workspace-stats .stat-label{min-height:2.8em}
+}
+@container research (max-width:1040px) {
+  .is-replay #chart-action{max-width:96px;line-height:1.35}
+  .is-replay #open-full-chart{padding-block:6px}
+}
+@media(prefers-reduced-motion:reduce){.research-workspace-page .cp-evb-pop{transition:none}}

@@ -72,6 +72,12 @@
       ? String(symbol).replace(/^(sh|sz|bj)/i, '') === context.stockCode
       : String(symbol).toLowerCase() === context.code.toLowerCase();
   }
+  // The older domestic archive omitted price_history.adjustment. Resolve only
+  // the exact HFQ producer identity from research/pipeline/stock.py.
+  function stockAdjustment(raw) {
+    return raw?.price_history?.adjustment || raw?.adjust ||
+      (/^vintage_\d{8}_(?:tencent_sina|sina)_hfq_[a-f0-9]{8,64}$/i.test(raw?.data_version||'')?'hfq':'');
+  }
   function stockMarketFromArchive(raw, context) {
     raw = raw && (raw.raw || raw);
     if (!raw || context.assetType !== 'stock' || context.market !== 'cn' ||
@@ -85,17 +91,37 @@
     var ph = raw.price_history || {};
     return { symbol: raw.symbol, name: raw.name || context.name, price: bars,
       asof: bars[bars.length - 1].date, source: ph.source || raw.source || '已发布模型行情原档',
-      adjustment: ph.adjustment || raw.adjust || '', volume_unit: ph.volume_unit || '',
+      adjustment: stockAdjustment(raw), volume_unit: ph.volume_unit || '',
       currency: raw.currency || 'CNY', exchange: raw.exchange || context.exchange || '',
       stale: true, stale_reason: '行情更新接口暂未读到，保留已发布原档。',
       price_note: '已发布原档行情；本次未取得更新，缺失 OHLC 不补造。',
       future_calendar: raw.future_calendar || null };
+  }
+  // Some archived chart indices predate the live analysis catalog. Resolve
+  // them only for read-only chart requests. Never extend job permissions.
+  const archivedIndex={sym:'US_SOX',code:'SOX',name:'费城半导体指数',exchange:'纳斯达克',kind:'index',market:'us',currency:'USD'};
+  function readAdapter(adapter,input) {
+    if (String(input).toUpperCase()!==archivedIndex.sym || !adapter.fetchResult ||
+        adapter.global?.isAsset?.(archivedIndex.sym)) return adapter;
+    const exact=async (symbol,date)=>{
+      if (symbol!==archivedIndex.sym || (date!=='latest' && !/^\d{4}-\d\d-\d\d$/.test(date))) throw missing('无效的指数或日期。');
+      const packet=await adapter.fetchResult('global/US_SOX_'+date+'.json');
+      const doc=packet?.data;
+      if (!doc || packet.reason || doc.symbol!==symbol || doc.asset_type!=='index' ||
+          doc.market!=='us' || doc.currency!=='USD' || doc.schema_version!=='global_terminal_v1' ||
+          (date!=='latest' && date!==doc.asof)) throw missing('未找到匹配的费城半导体指数档案。');
+      return doc;
+    };
+    return {...adapter,SYMS:[...(adapter.SYMS||[]),archivedIndex],global:{
+      isAsset:s=>s===archivedIndex.sym,latest:s=>exact(s,'latest'),result:exact
+    }};
   }
   function globalAsset(adapter, context) {
     return !!(adapter.global && typeof adapter.global.isAsset === 'function' && adapter.global.isAsset(context.code));
   }
   async function currentResult(adapter, context) {
     if (!context.valid) throw new Error('资产身份无效。');
+    if (context.assetType==='index') adapter=readAdapter(adapter,context.code);
     if (globalAsset(adapter, context)) {
       var raw = await timed(function () { return adapter.global.latest(context.code); }, '国际已发布数据');
       if (!raw || !raw.asof) throw missing('该国际标的尚无带截止日的已发布结果。');
@@ -147,6 +173,7 @@
   }
   async function historical(adapter, context) {
     if (!context.asof || !context.valid) throw new Error('历史截止日无效。');
+    if (context.assetType==='index') adapter=readAdapter(adapter,context.code);
     if (globalAsset(adapter, context)) {
       var archived;
       try { archived = await timed(function () { return adapter.global.result(context.code, context.asof); }, '国际精确历史封存'); }
@@ -220,7 +247,7 @@
       });
     return { rows: rows, excluded: excluded };
   }
-  return { timed: timed, historical: historical, currentResult: currentResult, globalAsset: globalAsset, sameSymbol: sameSymbol, exactResult: exactResult, historyFrame: historyFrame,
+  return { readAdapter:readAdapter, timed: timed, historical: historical, currentResult: currentResult, globalAsset: globalAsset, sameSymbol: sameSymbol, exactResult: exactResult, historyFrame: historyFrame,
     packedFrame: packedFrame, eventsFor: eventsFor, cutoffBars: cutoffBars,
-    barsFrom: barsFrom, marketFromPublished: marketFromPublished, stockMarketFromArchive: stockMarketFromArchive };
+    stockAdjustment: stockAdjustment, barsFrom: barsFrom, marketFromPublished: marketFromPublished, stockMarketFromArchive: stockMarketFromArchive };
 });

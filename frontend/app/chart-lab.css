@@ -1,0 +1,109 @@
+/* Separate chart timeframe, model scale and price-only playback. */
+.studio-command-row {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px;
+  margin-top:6px; padding:5px 0; border-block:1px solid var(--obs-line);
+}
+.chart-card .studio-command-row #period-selector { padding:0; gap:2px; order:-2; }
+.chart-card .studio-command-row #studio-frequency { order:-1; }
+.chart-card .studio-command-row :is(.period-button, .studio-controls > button) {
+  min-width:44px; min-height:44px; padding:6px 9px; gap:6px;
+  border:1px solid transparent; background:transparent; border-radius:9px;
+  color:var(--obs-muted); font-size:.8125rem; font-weight:600;
+}
+.chart-card .studio-command-row button[aria-pressed=true],
+.chart-card .studio-command-row button[aria-expanded=true] {
+  color:var(--obs-blue); background:var(--terminal-blue-soft); border-color:#c2dcf2;
+}
+.chart-card .studio-command-row button.period-pending { border:1px dashed var(--obs-blue); }
+.chart-card .studio-command-row button:disabled { color:#748397; cursor:default; }
+.studio-command-row #studio-presets { margin-left:auto; }
+.studio-command-row .studio-commands { gap:2px; }
+.studio-commands svg {
+  width:17px; height:17px; fill:none; stroke:currentColor;
+  stroke-linecap:round; stroke-linejoin:round; stroke-width:1.55;
+}
+.chart-card .studio-command-row #studio-replay[aria-expanded=true] { background:var(--obs-blue); color:#fff; }
+.chart-card .studio-command-row #studio-compare[aria-expanded=true] { background:var(--obs-blue); color:#fff; }
+.chart-card .studio-command-row #lab-keys svg { width:20px; height:20px; }
+.chart-card .studio-command-row + .studio-bar { padding-block:4px; }
+.chart-card #chart-compare { margin-top:8px; padding-top:10px; }
+#lab-shortcuts {
+  width:min(420px,calc(100vw - 28px)); max-height:calc(100dvh - 36px); margin:auto;
+  border:1px solid var(--obs-line); background:white; color:var(--obs-ink); border-radius:20px;
+  box-shadow:0 18px 80px #0c203333; padding:18px; font:400 .875rem/1.55 var(--obs-font);
+}
+#lab-shortcuts::backdrop {background:#122d4959}
+#lab-shortcuts header {display:flex;align-items:center;justify-content:space-between}
+#lab-shortcuts h3 {margin:0;font-size:1.125rem}
+#lab-shortcuts p {font-size:.8125rem;color:var(--obs-muted);margin:8px 0}
+#lab-shortcuts button {border:0;border-radius:12px;background:var(--obs-soft);min-width:44px;min-height:44px;font-size:20px;color:var(--obs-ink);cursor:pointer}
+#lab-shortcuts dl {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 8px;align-items:center}
+#lab-shortcuts dd {margin:0; text-align:right}
+#lab-shortcuts kbd {display:inline-block;font:600 .8125rem/1.5 var(--obs-font);min-width:27px;padding:3px 6px;text-align:center;background:var(--obs-soft);border-radius:7px;border-bottom:1px solid #b6c6d1}
+@media (hover:hover) {
+  .chart-card .studio-command-row button:enabled:hover { background:var(--obs-soft); color:var(--obs-blue); }
+}
+@container (max-width:750px) {
+  .studio-command-row { gap:2px; }
+  .chart-card .studio-command-row :is(.period-button,.studio-controls > button) {font-size:.75rem;padding-inline:6px;gap:3px}
+}
+@container (max-width:625px) {
+  .studio-command-row #studio-presets {margin-left:0;}
+  .studio-command-row .studio-commands {margin-left:auto;}
+  .studio-command-row:has(#period-selector:not([hidden]))::after {content:"";display:block;width:100%;order:-1}
+}
+@container (max-width:500px) {
+  .chart-card .studio-command-row #studio-frequency {flex:auto;justify-content:space-evenly}
+  .studio-command-row:has(#period-selector[hidden]) #studio-presets { margin-left:auto; }
+  .studio-command-row:has(#period-selector[hidden]) .studio-commands { width:100%;justify-content:space-between; }
+  .studio-command-row:has(#period-selector[hidden]) .studio-commands :is(#studio-compare,#studio-replay) {flex:1}
+  .studio-command-row #studio-frequency button { flex:1; }
+  .chart-card .studio-command-row {padding:3px 0}
+}
+@container (max-width:336px) {
+  .studio-commands svg:not(#lab-keys svg) {display:none}
+  .chart-card .studio-command-row :is(.period-button,.studio-controls > button) {padding-inline:4px}
+}
+/* Do not show today's verdict, later events, saved drawings or export actions during playback. */
+#chart-page[data-replaying] .chart-content > :not(.chart-overview,.page-heading),
+#chart-page[data-replaying] .chart-overview > :not(.layout),
+#chart-page[data-replaying] :is(.date-line,.header-links,.evidence-side,#drawing-toolbar,#scale-picker,
+  #micro-analysis,.chart-exports,#evidence-toggle,#calendar-notice,#action-feedback,#identity-strip,#price-mode-note),
+body:has(#chart-page[data-replaying]) :is(.ai-btn,.ai-switch,.odn-mobile-toggle,.odn-asof) { display:none!important; }
+#chart-page[data-replaying] .layout { grid-template-columns:minmax(0,1fr); }
+#chart-page[data-replaying] .chart-content { padding-top:8px; }
+#chart-page[data-replaying] .page-heading { display:none; }
+#chart-page[data-replaying] #studio-basis {color:var(--obs-blue);font-weight:600}
+#chart-page[data-replaying] .studio-bar { justify-content:space-between; }
+#chart-page[data-replaying] .studio-bar #studio-overlays {margin-left:0}
+.chart-card:is(:fullscreen,.chart-expanded) #chart-host { height:clamp(255px,calc(100dvh - 388px),1180px); }
+.chart-card:is(:fullscreen,.chart-expanded) #chart-host[data-subpanes="3"] { min-height:440px; }
+@media(max-width:600px) {
+  .chart-card:is(:fullscreen,.chart-expanded) #chart-host { height:max(265px,calc(100dvh - 498px)); }
+  #chart-page[data-replaying] .chart-card { border-radius:12px; }
+}
+/* Keep the price pane in view even on narrow phones. */
+.chart-card #study-strip {padding-top:6px; border-top:1px solid var(--obs-line); justify-content:flex-start;}
+.chart-card #study-strip #studio-overlays {flex:1; margin-left:0;}
+.chart-card #study-strip #studio-overlays button {flex:1; min-height:44px}
+.chart-card .study-opener {margin-left:auto;}
+.chart-card .study-opener #studio-settings {display:flex;align-items:center;gap:6px;padding-inline:8px;}
+@container (max-width:340px) {
+  .chart-card .studio-commands :is(#studio-compare,#studio-replay) {white-space:nowrap}
+  .chart-card .studio-commands :is(#studio-compare,#studio-replay) svg {display:none}
+  .chart-card #price-heading #studio-symbol {display:none}
+  .chart-card .studio-bar #chart-log-toggle {padding-inline:5px;min-height:44px;}
+}
+@media (min-width:316px) and (max-width:360px) {
+  .chart-page .terminal-control-row {grid-template-columns:minmax(0,1fr) auto}
+  .chart-page .terminal-mode button {padding-inline:3px;font-size:.75rem}
+  .chart-page #terminal-asset {font-size:.8125rem}
+}
+@container (max-width:327px) {
+  .chart-card .studio-bar #scale-toggle .scale-name {position:absolute;clip-path:inset(50%)}
+  .chart-card .studio-bar #scale-toggle {padding-inline:4px;}
+  .chart-card .studio-bar .studio-controls button {padding-inline:2px;min-width:44px;}
+  .chart-card .studio-bar #studio-panels {gap:1px;}
+  .chart-card .studio-bar #studio-panels button {flex:1 0 44px;}
+  .chart-card .studio-bar #studio-panels [data-panel="volume"] {flex-basis:47px;}
+}

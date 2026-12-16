@@ -70,10 +70,15 @@
     var list = optionRows(nt);
     if (!list.length) return '<p class="hm-empty">ETF 期权数据暂未发布。</p>';
     var p = function (v) { return num(v) ? (v * 100).toFixed(1) + '%' : '—'; };
-    return '<div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">标的</th><th scope="col">到期日</th><th scope="col">平值隐含波动率</th><th scope="col">到期前涨跌范围</th><th scope="col">认沽 ÷ 认购持仓</th><th scope="col">数据日</th></tr></thead><tbody>' +
+    var headings = ['标的', '到期日', '平值隐含波动率', '到期前涨跌范围', '认沽 ÷ 认购持仓', '数据日'];
+    return '<div class="hm-now-wrap"><table class="hm-now-t" role="table" aria-labelledby="al-options-t"><thead role="rowgroup"><tr role="row">' +
+      headings.map(function (title) { return '<th scope="col" role="columnheader">' + title + '</th>'; }).join('') + '</tr></thead><tbody role="rowgroup">' +
       list.map(function (x) {
-        return '<tr><th scope="row"><a href="index.html?code=' + esc(x.index) + '">' + esc(x.name) + '</a></th><td>' + esc(x.expire) + '</td><td>' + p(x.iv) + '</td><td>' +
-          (num(x.range) ? '±' + p(x.range) : '—') + '</td><td>' + (num(x.pc) ? x.pc.toFixed(2) : '—') + '</td><td>' + esc(x.asof) + '</td></tr>';
+        var values = [x.expire || '—', p(x.iv), num(x.range) ? '±' + p(x.range) : '—', num(x.pc) ? x.pc.toFixed(2) : '—', x.asof || '—'];
+        return '<tr role="row"><th role="rowheader" scope="row"><a href="index.html?code=' + esc(x.index) + '">' + esc(x.name) + '</a></th>' +
+          values.map(function (value, i) {
+            return '<td role="cell"><span class="option-field" aria-hidden="true">' + headings[i + 1] + '</span><span>' + esc(value) + '</span></td>';
+          }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
   }
 
@@ -82,29 +87,56 @@
     if (!doc.body || !doc.body.classList.contains('alert-page') || !L || !H || !win.HOMEDATA) return;
     var $ = function (id) { return doc.getElementById(id); };
     var rows = {}, items = null;
+    function markSection() {
+      var links = doc.querySelectorAll('.al-nav a');
+      var target = win.location.hash || '#top';
+      links.forEach(function (a) {
+        if (a.hash === target) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      });
+    }
+    markSection();
+    win.addEventListener('hashchange', markSection);
     function paint() {
       var list = (L.SYMS || []).map(function (s) { return rows[s.sym]; }).filter(Boolean);
       var now = H.nowModel(list);
       if (now) {
         var fresh = items ? H.newClusters(list, items) : [];
         $('al-now-rows').innerHTML = H.renderNow(now, fresh);
-        $('al-now-sum').textContent = now.summary;
+        var summary = $('al-now-sum');
+        var headline = now.summary, note = '';
+        if (list.length < syms.length) {
+          headline = '正在核对收盘结果，已读取 ' + list.length + ' / ' + syms.length + ' 个指数。';
+        } else if (now.asof && !now.hot.length && !now.pending.length) {
+          headline = '截至 ' + now.asof + ' 收盘，' + now.total + ' 个主要指数均未出现顶部区间。';
+          if (now.loose.length) note = now.loose.join('、') + ' 通过筛选，尚未聚成区间。';
+        }
+        if (summary.textContent !== headline + note) {
+          var lead = doc.createElement('strong');
+          lead.textContent = headline;
+          summary.replaceChildren(lead, note);
+        }
         if (items) {
-          $('al-new').innerHTML = fresh.length ? H.renderNew(fresh)
-            : '<p class="hm-d">和约两周前的已发布结果相比，没有新出现的顶部聚类。</p>';
+          var incomplete = list.length < items.length || now.pending.length || items.some(function (item) {
+            return !item.history || !Array.isArray(item.history.frames) || !item.history.frames.length;
+          });
+          $('al-new').innerHTML = H.renderNew(fresh) + (incomplete
+            ? '<p class="hm-d">部分指数的当前或历史结果未就绪，变化对照尚不完整。</p>'
+            : fresh.length ? '' : '<p class="hm-d">与约两周前的已发布结果相比，没有新出现的顶部聚类。</p>');
         }
       } else {
         $('al-now-rows').innerHTML = '<tr><td colspan="3" class="hm-empty">结果未就绪</td></tr>';
         $('al-now-sum').textContent = '当前结果未就绪。';
+        if (items) $('al-new').innerHTML = '<p class="hm-d">当前或历史结果未就绪，暂时无法对照。</p>';
       }
       $('al-bottom-rows').innerHTML = bottomHtml(list);
     }
     function take(r) { if (r && r.sym) { rows[r.sym] = r; } }
+    var syms = (L.SYMS || []).filter(function (s) { return (s.market || 'cn') === 'cn'; });
     win.HOMEDATA.all('cn', function (r) { take(r); paint(); }).then(function (all) {
       all.forEach(function (r) { if (!rows[r.sym] || rows[r.sym].historyStatus === 'loading') take(r); });
       paint();
     }, paint);
-    var syms = (L.SYMS || []).filter(function (s) { return (s.market || 'cn') === 'cn'; });
     Promise.all(syms.map(function (s) {
       return Promise.resolve(L.history ? L.history(s.sym) : null).then(function (h) { return { sym: s.sym, history: h }; }, function () { return { sym: s.sym, history: null }; });
     })).then(function (list) { items = list; paint(); });

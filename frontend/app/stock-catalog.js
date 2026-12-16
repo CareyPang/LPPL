@@ -140,7 +140,7 @@
     function draw() {
       var rows = sort(filter(all, state), state.sort, state.dir), c = counts(rows);
       el.innerHTML =
-        '<div class="cat-top"><h2>标的目录</h2><span class="cat-n m">匹配 ' + rows.length + ' / ' + total + '</span>' +
+        '<div class="cat-top"><h2>标的目录</h2><span class="cat-n m" role="status">匹配 ' + rows.length + ' / ' + total + '</span>' +
         '<span class="cat-sub">宽基 ' + c.index + ' · 行业 ' + c.industry + ' · 个股 ' + c.stock + ' · 已发布 ' + c.published + '</span>' +
         '<button type="button" class="cat-dense" aria-pressed="' + state.dense + '" title="切换行高">' + (state.dense ? '舒适' : '紧凑') + '</button></div>' +
         '<div class="cat-fs">' +
@@ -150,32 +150,37 @@
         chips('所属指数', [['member', 'all', '全部指数'], ['member', 'sh000300', '沪深300'], ['member', 'sh000016', '上证50'], ['member', 'sh000905', '中证500']]) +
         chips('结果', [['published', 'all', '全部'], ['published', 'yes', '已发布'], ['published', 'no', '未发布']]) +
         '</div>' +
-        '<div class="cat-tw"><table class="cat-t' + (state.dense ? ' dense' : '') + '"><thead><tr>' + COLS.map(function (col) {
+        '<div class="cat-tw"><table role="table" aria-label="标的列表" class="cat-t' + (state.dense ? ' dense' : '') + '"><thead role="rowgroup"><tr role="row">' + COLS.map(function (col) {
           var on = state.sort === col[0];
-          return '<th scope="col" aria-sort="' + (on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-sort="' + col[0] + '">' + col[1] + (on ? (state.dir === 'asc' ? ' ↑' : ' ↓') : '') + '</button></th>';
-        }).join('') + '<th scope="col"><span class="vh">自选</span>☆</th></tr></thead><tbody>' +
+          return '<th role="columnheader" scope="col" aria-sort="' + (on ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-sort="' + col[0] + '">' + col[1] + (on ? (state.dir === 'asc' ? ' ↑' : ' ↓') : '') + '</button></th>';
+        }).join('') + '<th role="columnheader" scope="col"><span class="vh">自选</span>☆</th></tr></thead><tbody role="rowgroup">' +
         (rows.length ? rows.map(function (r, i) {
           var watched = o.watch && r.watchKey ? !!o.watch.has(r) : false;
           var nameCell = r.href ? '<a href="' + esc(r.href) + '" data-i="' + i + '">' + esc(r.name) + '</a>' : '<span class="cat-dis" title="行业指数暂无详情页">' + esc(r.name) + '</span>';
-          return '<tr data-i="' + i + '"><td class="m">' + esc(r.code) + '</td><td>' + nameCell + '</td><td><i class="tag t-' + r.type + '">' + esc(r.typeLabel) + '</i></td>' +
-            '<td>' + (r.boardShort ? '<i class="tag">' + esc(r.boardShort) + '</i>' : '—') + '</td><td class="cat-mem">' + (r.memberNames.length ? esc(r.memberNames.join(' · ')) : '—') + '</td>' +
-            '<td>' + (r.published ? '<i class="tag pub">已发布</i>' : '<span class="cat-dim">—</span>') + '</td>' +
-            '<td>' + (r.watchKey ? '<button type="button" class="cat-w" data-w="' + i + '" aria-pressed="' + watched + '" aria-label="' + (watched ? '移出自选 ' : '加入自选 ') + esc(r.name) + '">' + (watched ? '★' : '☆') + '</button>' : '') + '</td></tr>';
+          return '<tr role="row" data-i="' + i + '"><td role="cell" class="m">' + esc(r.code) + '</td><td role="cell">' + nameCell + '</td><td role="cell"><i class="tag t-' + r.type + '">' + esc(r.typeLabel) + '</i></td>' +
+            '<td role="cell">' + (r.boardShort ? '<i class="tag">' + esc(r.boardShort) + '</i>' : '—') + '</td><td role="cell" class="cat-mem">' + (r.memberNames.length ? esc(r.memberNames.join(' · ')) : '—') + '</td>' +
+            '<td role="cell">' + (r.published ? '<i class="tag pub">已发布</i>' : '<span class="cat-dim">—</span>') + '</td>' +
+            '<td role="cell">' + (r.watchKey ? '<button type="button" class="cat-w" data-w="' + i + '" aria-pressed="' + watched + '" aria-label="' + (watched ? '移出自选 ' : '加入自选 ') + esc(r.name) + '">' + (watched ? '★' : '☆') + '</button>' : '') + '</td></tr>';
         }).join('') : '<tr><td colspan="7" class="cat-empty">没有匹配的标的。清空筛选或换个关键词。</td></tr>') +
         '</tbody></table></div>' +
-        '<p class="cat-note">目录 = 7 个宽基指数 + 10 个中证行业指数 + 300 个沪深300 成分股；“已发布”指后端已有计算结果。目录外的 A 股可在上方输入 6 位代码发起查询。</p>';
+        '<p class="cat-note">“已发布”表示已有计算结果。目录外的 A 股可在上方输入 6 位代码查询。美股观察清单显示预先算好的结果，A 股当前分析独立更新，历史回放按需启动。</p>';
       el.__rows = rows;
       if (ready) persist();
     }
+    function redrawControl(selector) {
+      draw();
+      var next = el.querySelector(selector);
+      if (next) next.focus({preventScroll:true});
+    }
     el.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-f]');
-      if (b) { state[b.dataset.f] = b.dataset.v; draw(); return; }
+      if (b) { state[b.dataset.f] = b.dataset.v; redrawControl('[data-f="' + b.dataset.f + '"][data-v="' + b.dataset.v + '"]'); return; }
       var s = e.target.closest('button[data-sort]');
-      if (s) { if (state.sort === s.dataset.sort) state.dir = state.dir === 'asc' ? 'desc' : 'asc'; else { state.sort = s.dataset.sort; state.dir = 'asc'; } draw(); return; }
+      if (s) { if (state.sort === s.dataset.sort) state.dir = state.dir === 'asc' ? 'desc' : 'asc'; else { state.sort = s.dataset.sort; state.dir = 'asc'; } redrawControl('[data-sort="' + s.dataset.sort + '"]'); return; }
       var w = e.target.closest('button[data-w]');
-      if (w) { var r = el.__rows[Number(w.dataset.w)]; if (o.watch && r) { o.watch.toggle(r); draw(); } return; }
+      if (w) { var r = el.__rows[Number(w.dataset.w)]; if (o.watch && r) { o.watch.toggle(r); redrawControl('[data-w="' + w.dataset.w + '"]'); } return; }
       var dn = e.target.closest('.cat-dense');
-      if (dn) { state.dense = !state.dense; draw(); return; }
+      if (dn) { state.dense = !state.dense; redrawControl('.cat-dense'); return; }
       var a = e.target.closest('a[data-i]');
       if (a) {
         var linkRow = el.__rows[Number(a.dataset.i)];

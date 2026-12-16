@@ -1,0 +1,43 @@
+//@version=6
+// Standalone, long/flat reference. Run on standard 1D candles inside TradingView.
+// Uses that chart's broker emulator. No exports, alerts, webhooks or live orders.
+// Slippage is ticks in this engine. Set instrument-specific properties before comparison.
+strategy("Daily lab | Release, EMA or breakout", overlay=true, initial_capital=1000000, pyramiding=0, default_qty_type=strategy.percent_of_equity, default_qty_value=99, commission_type=strategy.commission.percent, commission_value=0.03, slippage=0, process_orders_on_close=false)
+mode = input.string("Release", "Rule", options=["Release", "EMA", "Breakout"])
+firstDay = input.time(timestamp("01 Jan 2025 00:00 +0000"), "First signal day")
+if not (timeframe.isdaily and timeframe.multiplier == 1 and chart.is_standard)
+    runtime.error("Use standard daily bars")
+
+basis = ta.sma(close, 20)
+bbWidth = 2.0 * ta.stdev(close, 20, true)
+kcWidth = 1.5 * ta.sma(ta.tr(true), 20)
+midpoint = (ta.highest(high, 20) + ta.lowest(low, 20)) / 2.0
+momentum = ta.linreg(close - (basis + midpoint) / 2.0, 20, 0)
+var bool armed = false
+bool released = armed and bbWidth > kcWidth
+if barstate.isconfirmed
+    if bbWidth < kcWidth
+        armed := true
+    else if released
+        armed := false
+
+fast = ta.ema(close, 20)
+slow = ta.ema(close, 60)
+crossUp = ta.crossover(fast, slow)
+crossDown = ta.crossunder(fast, slow)
+prevHigh = ta.highest(high, 20)[1]
+prevLow = ta.lowest(low, 10)[1]
+buy = switch mode
+    "EMA" => bar_index >= 60 and crossUp
+    "Breakout" => close > prevHigh
+    => released and momentum > 0
+sell = switch mode
+    "EMA" => bar_index >= 60 and crossDown
+    "Breakout" => close < prevLow
+    => momentum <= 0 or momentum < momentum[1]
+
+if time >= firstDay and barstate.isconfirmed
+    if strategy.position_size == 0 and buy
+        strategy.entry("Long", strategy.long, comment="B")
+    else if strategy.position_size > 0 and sell
+        strategy.close("Long", comment="S")

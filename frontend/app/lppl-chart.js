@@ -262,6 +262,7 @@
     var emitters = new Map(), candles = [], candleByTime = new Map(), current = null, scale = '6-12m', closures = new Set();
     var currentBands = [], currentWhitespace = [], focusedBandId = '';
     var bandPrimitive = null, cutoffPrimitive = null, markerPlugin = null, a11y = null;
+    var eventMarkers = [], paperFills = [], fillLabels = new Map(), labelGap = 0;
     var divergenceLines = [];
     var readout = opts.readout || null, closeOnly = false;
     function emit(name, value) { (emitters.get(name) || []).forEach(function (fn) { fn(value); }); }
@@ -279,6 +280,9 @@
       if (bandPrimitive) price.detachPrimitive(bandPrimitive);
       if (cutoffPrimitive) price.detachPrimitive(cutoffPrimitive);
       if (markerPlugin) markerPlugin.detach();
+      eventMarkers = [];
+      paperFills = [];
+      fillLabels.clear();
       clearDivergenceLines();
       bandPrimitive = cutoffPrimitive = markerPlugin = null;
     }
@@ -313,7 +317,60 @@
       });
       if (markers.length && lib.createSeriesMarkers) markerPlugin = lib.createSeriesMarkers(price, markers);
     }
+    // Share one marker primitive so events and sales on the same candle stack.
+    // Never snap an execution to another trading day or a future whitespace slot.
+    function renderDailyMarkers(gap) {
+      labelGap = gap;
+      var last = { buy: -Infinity, sell: -Infinity };
+      var markers = paperFills.map(function (fill) {
+        var buy = fill.side === 'buy', compact = fill.index - last[fill.side] < gap;
+        if (!compact) last[fill.side] = fill.index;
+        return { time: fill.day, position: buy ? 'belowBar' : 'aboveBar',
+          shape: buy ? 'arrowUp' : 'arrowDown', color: buy ? '#ab2b37' : '#006c51',
+          size: compact ? 0.6 : 1, text: compact ? '' : buy ? 'B' : 'S' };
+      }).concat(eventMarkers).sort(function (a, b) {
+        return a.time < b.time ? -1 : a.time > b.time ? 1 : 0;
+      });
+      if (markerPlugin) markerPlugin.setMarkers(markers);
+      else if (markers.length && lib.createSeriesMarkers) markerPlugin = lib.createSeriesMarkers(price, markers);
+    }
+    function refreshFillSpacing() {
+      if (!paperFills.length) return;
+      // At low zoom retain every arrow and thin only crowding letters on the same side.
+      var gap = Math.ceil(12 / (chart.timeScale().options().barSpacing || 6));
+      if (gap !== labelGap) renderDailyMarkers(gap);
+    }
+    function setPaperFills(trades) {
+      if (!current || current.replay !== true || (current.frequency || 'd') !== 'd' ||
+          current.schema === 'kline_obv.v1' || closeOnly) return;
+      var byDay = new Map(), cutoff = validDate(current.asof) ? current.asof : '';
+      (Array.isArray(trades) ? trades : []).forEach(function (trade) {
+        if (!trade || trade.error || !candleByTime.has(trade.day) ||
+            !['buy', 'sell'].includes(trade.side) || !Number.isFinite(trade.qty) || trade.qty <= 0 ||
+            !Number.isFinite(trade.price) || trade.price <= 0 || !validDate(trade.decision) ||
+            trade.decision >= trade.day || (cutoff && trade.day > cutoff)) return;
+        if (!byDay.has(trade.day)) byDay.set(trade.day, []);
+        byDay.get(trade.day).push(trade);
+      });
+      if (!byDay.size && !paperFills.length) return;
+      paperFills = [];
+      fillLabels.clear();
+      labelGap = 0;
+      if (!byDay.size) { renderDailyMarkers(0); emit("paperFills"); return; }
+      candles.forEach(function (bar, index) {
+        var fills = byDay.get(bar.time);
+        if (!fills) return;
+        fillLabels.set(bar.time, fills.map(function (trade) {
+          paperFills.push({ day: bar.time, index: index, side: trade.side });
+          return '模拟 ' + (trade.side === 'buy' ? 'B 买入 ' : 'S 卖出 ') +
+            trade.qty + ' × ' + Number(trade.price.toPrecision(8));
+        }).join(' · '));
+      });
+      refreshFillSpacing();
+      emit("paperFills");
+    }
     function setData(payload) {
+      emit('beforeBars');
       detachOverlays();
       current = payload || {};
       var intraday = current.schema === 'kline_obv.v1';
@@ -356,12 +413,13 @@
       if (intraday) attachDivergences(current.divergences);
       else attachBands();
       if (!intraday && Array.isArray(current.events) && lib.createSeriesMarkers) {
-        markerPlugin = lib.createSeriesMarkers(price, current.events.filter(function (event) {
+        eventMarkers = current.events.filter(function (event) {
           return validDate(event.date) && candles.length && event.date >= candles[0].time;
         }).map(function (event) {
           return { time: mapTime(candles, event.date, closures), position: 'aboveBar',
             shape: 'circle', color: '#315cf5', text: event.label || '事件' };
-        }));
+        });
+        renderDailyMarkers(0);
       }
       chart.applyOptions({ timeScale: { timeVisible: intraday, secondsVisible: false } });
       if (!intraday && current.asof) setAsof(current.asof);
@@ -379,6 +437,10 @@
         if (visibleRange) chart.timeScale().setVisibleLogicalRange(visibleRange);
         else chart.timeScale().fitContent();
       }
+      // Expose the same validated, sorted bars used for this price series.
+      emit('bars', { bars: candles, volume: volume, intraday: intraday, closeOnly: closeOnly,
+        frequency: current.frequency || (intraday ? String(current.period) : 'd'), replay: !!current.replay,
+        defaultRange: visibleRange || null, futureCount: currentWhitespace.length });
     }
     function setScale(next) {
       scale = next;
@@ -450,13 +512,16 @@
         : closeOnly ? label + ' 收 ' + bar.close + '（OHLC 未完整提供，仅收盘线）'
         : label + ' 开 ' + bar.open + ' 高 ' + bar.high + ' 低 ' + bar.low + ' 收 ' + bar.close +
           ' 量 ' + (bar.volume == null ? '—' : bar.volume) +
-          (bar.obv == null ? '' : ' OBV ' + bar.obv);
+          (bar.obv == null ? '' : ' OBV ' + bar.obv) + (fillLabels.has(label) ? ' · ' + fillLabels.get(label) : '');
       emit('crosshair', value);
     }
     chart.subscribeCrosshairMove(crosshair);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(refreshFillSpacing);
     a11y = root.LPPLLwc.Accessibility.addAccessibilityPlugin(chart, { chartTitle: '价格、成交量与 OBV' });
     return {
       setData: setData, setIntraday: setData, setScale: setScale, setAsof: setAsof,
+      setPaperFills: setPaperFills,
+      paperFillLabel: function (day) { return fillLabels.get(day) || ''; },
       focusBand: focusBand, focusDate: focusDate, on: on,
       drawingTarget: function () { return { chart: chart, series: price }; },
       // Keep the user's reading position when independent modules arrive.
@@ -467,8 +532,11 @@
       setLogScale: function (on) {
         var modes = lib.PriceScaleMode || { Normal: 0, Logarithmic: 1 };
         price.priceScale().applyOptions({ mode: on ? modes.Logarithmic : modes.Normal });
+        emit('logPrice',!!on);
       },
       destroy: function () {
+        current = null;
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(refreshFillSpacing);
         chart.unsubscribeCrosshairMove(crosshair);
         detachOverlays();
         if (a11y) a11y.detach();

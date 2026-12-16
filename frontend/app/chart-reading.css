@@ -1,0 +1,122 @@
+/* Keep the chart's price palette. These accents are for navigation and research. */
+:root {
+  --terminal-ink: #112f47;
+  --terminal-muted: #475f75;
+  --terminal-line: #d6e1e9;
+  --terminal-surface: #f3f7fa;
+  --terminal-blue: #075ca8;
+  --terminal-blue-soft: #eaf4ff;
+}
+.chart-page {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.page-heading { display: block; margin-bottom: 16px; }
+.asset-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.asset-title h1 { overflow-wrap: anywhere; font-size: clamp(1.6875rem, 2.7vw, 2.125rem); letter-spacing: -.02em; }
+.header-links { margin: 0; }
+.header-links a[hidden] { display: none; }
+.header-links a { font-size: .875rem; gap: 4px; }
+.asset-line, .date-line {
+  margin-top: 4px;
+  gap: 2px 16px;
+  color: var(--terminal-muted);
+  font-size: .875rem;
+  line-height: 1.55;
+}
+.asset-code { font-weight: 650; color: var(--terminal-ink); }
+.date-line { align-items: center; }
+.date-line > span { overflow-wrap: anywhere; }
+.terminal-control-row { gap: 8px 20px; padding: 10px 14px; }
+.terminal-mode button { font-size: .9375rem; text-wrap: balance; }
+.terminal-mode button[aria-pressed="true"] {
+  background: var(--terminal-blue);
+  color: white;
+  box-shadow: none;
+  border-color: var(--terminal-blue);
+}
+.terminal-context .terminal-mode button[aria-pressed="true"]:hover {
+  background: #074984;
+  color: white;
+}
+.terminal-asset-field, .terminal-date-field, .terminal-date-actions button, .terminal-future-toggle,
+.terminal-replay-status, .module-status, .terminal-label, .chart-actions :is(button,label),
+.chart-drawing-toolbar button, .scale-button, .period-button, #evidence-close {
+  font-size: .875rem;
+}
+.terminal-asset-field select, .terminal-date-field input { font-size: 1rem; }
+.terminal-date-field input { width: 11rem; }
+.terminal-asset-field select { width: min(17rem, 100%); padding-inline-end: 8px; }
+.module-status { color: var(--terminal-muted); margin-block: 10px; line-height: 1.5; }
+.chart-overview { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; reading-flow: grid-rows; }
+.chart-overview > .layout, .chart-overview > .stock-conclusion { margin: 0; }
+/* Indices have no three-line stock verdict. Keep the noninteractive stance
+   notes after the price plot, without moving the verdict for individual stocks. */
+.chart-overview > .stock-conclusion:has(> #stock-conclusion-lines[hidden]):not(:has(a,button,input,select)) { order: 1; }
+.terminal-summary-window { background: var(--terminal-blue-soft); }
+.terminal-summary .terminal-label { margin-bottom: 4px; }
+.terminal-summary .terminal-summary-value { font-size: 1.125rem; text-wrap: balance; }
+#terminal-alert-detail { color: var(--terminal-ink); font-size: .875rem; line-height: 1.6; }
+.terminal-chart-heading { align-items: center; margin-bottom: 8px; }
+.terminal-chart-heading h2, .evidence-card h2, .meta-card h2 { font-size: 1rem; }
+.chart-card .chart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+.chart-actions button { color: var(--terminal-blue); padding-inline: 12px; font-weight: 600; }
+.chart-card .chart-exports { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--terminal-line); }
+.chart-card:is(:fullscreen,.chart-expanded) .chart-actions { display: none; }
+.chart-card .scale-toggle, .chart-drawing-toolbar button { min-height: 44px; }
+.chart-card .scale-selector, .chart-drawing-tools { padding: 6px; margin-inline: -6px; }
+.evidence-help { display: inline-flex; align-items: center; min-height: 44px; }
+.evidence-help, .evidence-note, .meta-card dl, .context-foot,
+.terminal-history-list a > small, .chart-drawing-caption, .chart-drawing-status, #chart-help {
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.evidence-note, .context-foot, .chart-drawing-caption, .chart-drawing-status, .meta-card dt, #chart-help {
+  color: var(--terminal-muted);
+}
+#chart-help { margin: 8px 0 0; }
+.chart-page :is(a, button, summary, input, select, #chart-host) {
+  scroll-margin-block: 9rem;
+}
+.chart-page :is(a, button, summary, input, select, #chart-host):focus-visible {
+  outline: 3px solid var(--terminal-blue);
+  outline-offset: 2px;
+}
+/* Keep the panel's own close action beside its title on wider screens. */
+#evidence-close { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+@media (width > 600px) {
+  .evidence-side { position: relative; }
+  .evidence-card h2 { padding-inline-end: 38px; overflow-wrap: anywhere; }
+  #evidence-close {
+    position: absolute; top: 5px; right: 5px; width: 44px; height: 44px;
+    margin: 0; padding: 0; border-color: transparent; border-radius: 50%;
+    color: var(--terminal-muted); background: transparent;
+  }
+  #evidence-close span { display: none; }
+}
+@media (max-width: 600px) {
+  .page-heading { margin-bottom: 10px; }
+  .header-links a { padding-inline: 9px; }
+  .asset-line, .date-line, .module-status, .terminal-summary .terminal-label { font-size: .8125rem; gap: 3px 10px; }
+  .terminal-control-row { padding: 8px 10px; }
+  .terminal-asset-field select { width: auto; }
+  .terminal-mode button { padding-inline: 6px; }
+  .terminal-summary .terminal-summary-value { font-size: 1rem; }
+  .terminal-date-actions button { padding-inline: 3px; }
+  .chart-overview { gap: 8px; }
+  .terminal-chart-heading { gap: 6px; }
+  .chart-card .chart-actions button { font-size: .8125rem; padding-inline: 9px; }
+  .chart-exports button { flex: 1 1 auto; }
+  .chart-exports label { margin: 0; }
+  .chart-identity-strip { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (forced-colors: active) {
+  .chart-page button[aria-pressed="true"] { border: 2px solid Highlight; text-decoration: underline; }
+  .chart-page :is(a, button, summary, input, select, #chart-host):focus-visible { outline-color: Highlight; }
+}

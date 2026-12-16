@@ -442,12 +442,20 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 #s-top-risk .top-risk-method p { line-height: 1.6; }
 @media (max-width: 760px) { #s-top-risk .top-risk-common-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
+<link rel="stylesheet" href="app/observatory-ui.css">
+<link rel="stylesheet" href="app/market-reading.css">
 </head>
 <body>
-<span class="asof m" id="asof" data-od-asof>加载中…</span>
+<!-- The market timestamp belongs to the summary and must stay visible on mobile. -->
 <script src="app/od-nav.js" data-section="market"></script>
 
 <main>
+  <header class="obs-heading">
+    <div><h1 class="obs-title">市场复盘</h1>
+      <span class="obs-lead" role="status" id="asof">正在读取市场日期…</span>
+    </div>
+    <a class="obs-link" href="#s-fresh">数据状态 <span aria-hidden="true">↓</span></a>
+  </header>
   <div class="sec wide stale" id="market-error-banner" role="status" hidden></div>
   <div class="sec wide stale" id="stale-banner" role="status" hidden></div>
   <section class="sec wide" id="s-summary" aria-labelledby="h-summary">
@@ -576,9 +584,15 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     <div class="sec-h">
       <h2 id="h-digits">盘口数字</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-digits"></span>
     </div>
+    <div class="digits-head">
     <div class="chips digits-tabs" id="digits-tabs" role="group" aria-label="对子顶或对子底">
       <button class="chip" type="button" data-digits-side="top" aria-pressed="true">对子顶</button>
       <button class="chip" type="button" data-digits-side="bottom" aria-pressed="false">对子底</button>
+    </div>
+    <button type="button" class="chip digits-jump" data-digits-jump hidden>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
+      查找股票
+    </button>
     </div>
     <div id="digits-body"><p class="note">盘口数字加载中。</p></div>
   </section>

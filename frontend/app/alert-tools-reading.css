@@ -1,0 +1,151 @@
+/* Both pages use the same section controls. Links navigate, buttons filter in place. */
+body.alert-page, body.vs-tools {
+  --ink:var(--obs-ink); --mut:var(--obs-muted); --ink-2:var(--obs-ink); --ink-3:var(--obs-muted);
+  --blue:var(--obs-blue); --soft:var(--obs-soft); --line:var(--obs-line);
+  --up:var(--obs-up); --dn:var(--obs-dn); --f-u:var(--obs-font);
+  color:var(--ink); background:var(--obs-page); font-family:var(--obs-font);
+  font-variant-numeric:tabular-nums;
+}
+.alert-page .hm, .vs-tools .wrap {
+  max-width:1240px; padding:24px 32px 52px; container-type:inline-size;
+}
+.alert-page .al-head, .vs-tools .tools-heading { display:block; margin:0; padding:0; }
+.alert-page .al-nav, .vs-tools .tool-groups {
+  margin:16px 0 0; display:flex; flex-wrap:wrap; gap:4px; padding:4px;
+  width:fit-content; max-width:100%; background:white; border:1px solid var(--line); border-radius:15px;
+}
+.alert-page .al-nav a, .tool-groups button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  padding:6px 16px; border:0; border-radius:11px; background:transparent;
+  color:var(--mut); font:600 .875rem/1.4 var(--obs-font); cursor:pointer; text-align:center;
+}
+.alert-page .al-nav a:hover, .tool-groups button:hover, .vs-tools .dlg-h button:hover { background:var(--soft); }
+.alert-page .al-nav a[aria-current], .tool-groups button[aria-pressed=true] { background:var(--blue); color:white; }
+:is(.alert-page .hm,.vs-tools .wrap,.vs-tools dialog) :focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+:is(.alert-page .hm,.vs-tools .wrap) :is(section,a,button) { scroll-margin-top:112px; }
+
+/* Put the primary observation before its explanation. Retain all evidence and dates. */
+.alert-page .al-card { margin-top:16px; border-radius:var(--obs-radius); padding:20px 22px; }
+.alert-page .al-card header { justify-content:space-between; margin-bottom:12px; }
+.alert-page .al-card h2 { color:var(--ink); font-size:1.125rem; letter-spacing:-.01em; }
+.alert-page .hm-d, .alert-page .hm-empty { font-size:.875rem; color:var(--mut); line-height:1.65; margin:0; }
+.alert-page #al-now-sum strong { display:block; color:var(--ink); font-size:1rem; font-weight:600; }
+.alert-page .hm-now-wrap { margin-top:12px; }
+.alert-page .hm-now-t :is(th,td) { vertical-align:middle; padding:9px 12px; }
+.alert-page .hm-now-t thead th { background:var(--obs-page); font-size:.8125rem; }
+.alert-page .hm-now-t thead th:first-child { border-radius:9px 0 0 9px; }
+.alert-page .hm-now-t thead th:last-child { border-radius:0 9px 9px 0; }
+.alert-page .hm-now-t tbody tr:first-child > * { border-top:none; }
+.alert-page .hm-now-t tbody th { padding-block:0; white-space:normal; }
+.alert-page .hm-now-t tbody th a { display:inline-flex; align-items:center; min-height:44px; color:var(--blue); }
+.alert-page .hm-now-t tbody th a:hover, .alert-page .hm-now-note a:hover { text-decoration:underline; }
+.alert-page .hm-now-t tbody th a:after { content:""; width:5px; height:5px; margin-left:6px; border:solid currentColor; border-width:1px 1px 0 0; transform:rotate(45deg); }
+.alert-page .hm-now-t td small { font-size:.8125rem; line-height:1.5; }
+.alert-page #top .hm-now-t { table-layout:fixed; }
+.alert-page #top th:first-child { width:27%; }
+.alert-page #bottom td:last-child, .alert-page #bottom thead th:last-child,
+.alert-page :is(#events,#options) .hm-now-t :is(td,th:not(:first-child)) { text-align:right; }
+.alert-page #events tbody th { padding-block:10px; font-weight:500; }
+.alert-page .hm-now-note { font-size:.8125rem; line-height:1.7; }
+.alert-page .hm-now-note a { white-space:normal; }
+.alert-page .hm-now-t td.hot b, .alert-page .hm-new-row :is(b,small) { color:#884000; }
+.alert-page .hm-new-row, .alert-page .hm-now-t td.new { background:#fff6e5; border-color:#c37008; color:#713a04; }
+.alert-page .hm-now-t td.new em { background:#884000; }
+.alert-page .al-todo li { display:grid; grid-template-columns:5em 1fr; gap:8px; padding:12px 0; }
+.alert-page .al-todo li:last-child { padding-bottom:0; }
+.alert-page .option-field { display:none; }
+
+/* Small illustrations leave the first useful values visible alongside tool names. */
+.vs-tools .tool-groups[hidden], .vs-tools .card[hidden] { display:none; }
+.vs-tools .grid { margin-top:16px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.vs-tools .card {
+  padding:18px; border-radius:var(--obs-radius); border-color:var(--line); box-shadow:none;
+  display:grid; grid-template-columns:minmax(0,1fr) 88px; grid-template-rows:auto auto auto 1fr auto;
+  gap:6px 10px; align-content:start;
+}
+.vs-tools .card .visual-media { grid-column:2; grid-row:1/3; margin:0; border:0; border-radius:11px; height:80px; }
+.vs-tools .card .visual-media img { object-fit:cover; }
+.vs-tools .card h2 { font-size:1.125rem; grid-column:1; margin:0; }
+.vs-tools .card .sub { margin:0; min-height:0; font-size:.875rem; color:var(--mut); line-height:1.55; }
+.vs-tools .card :is(.tag,.status,.peek,.open) { grid-column:1/-1; }
+.vs-tools .card :is(.tag,.status) { font-size:.8125rem; margin-top:4px; background:none; border:0; padding:0; color:var(--mut); flex-wrap:wrap; }
+.vs-tools .card .peek { border-top:1px solid var(--line); padding-top:12px; margin-top:8px; align-self:end; min-height:72px; }
+.vs-tools .mini-row .box { background:var(--obs-page); border:0; padding:9px; }
+.vs-tools .mini-row .box b { overflow:visible; overflow-wrap:anywhere; font-size:.9375rem; }
+.vs-tools .mini-row .box small { white-space:normal; }
+.vs-tools .card .clocks { grid-template-columns:repeat(auto-fit,minmax(3.5rem,1fr)); }
+.vs-tools .peek :is(small,em) { font-size:.75rem; }
+.vs-tools .peek b, .vs-tools .result b { color:var(--ink); font-family:var(--obs-font); }
+.vs-tools .kv b { font-size:1.125rem; }
+.vs-tools .card .open { margin-top:10px; font-size:.9375rem; color:var(--blue); background:var(--soft); border-radius:11px; display:flex; justify-content:space-between; align-items:center; }
+.vs-tools .card .open:hover,.vs-tools .card .open:focus-visible { background:var(--blue); color:#fff; }
+.vs-tools .card .open span { font-size:1.25rem; line-height:1; }
+.vs-tools .notes { display:block; margin-top:16px; }
+.vs-tools .panel { border-color:var(--line); padding:18px; }
+.vs-tools .panel ul { color:var(--mut); line-height:1.7; }
+
+/* Keep close/reset reachable while reading a long monthly schedule. */
+.vs-tools dialog { color:var(--ink); max-height:calc(100dvh - 32px); overscroll-behavior:contain; }
+.vs-tools .dlg-h { position:sticky; z-index:2; top:0; gap:8px; padding:10px 14px; background:white; }
+.vs-tools .dlg-h button { min-height:44px; padding:6px 10px; border:0; background:transparent; color:var(--blue); border-radius:10px; cursor:pointer; }
+.vs-tools .dlg-h .reset { margin-left:auto; flex:none; }
+.vs-tools .dlg-h .x { margin:0; color:var(--ink); }
+.vs-tools .dlg-b { grid-template-columns:minmax(0,1fr); }
+.vs-tools .dlg-b > div { min-width:0; overflow-wrap:anywhere; }
+.vs-tools .seg button:focus-visible { outline-offset:-4px; outline-color:currentColor; }
+.vs-tools .form label { font-size:.875rem; min-width:0; }
+.vs-tools .form :is(input,select) { min-width:0; color:var(--ink); font:inherit; font-size:1rem; border-color:#97adbf; }
+.vs-tools .form > span:empty { display:none; }
+.vs-tools #dlg-body:has(#u-v) .form label:first-child { grid-column:1/-1; }
+.vs-tools details summary { min-height:44px; padding-block:10px; color:var(--blue); }
+.vs-tools .result { background:var(--soft); border-color:var(--line); }
+.vs-tools .result .big { font-family:var(--obs-font); font-size:1.375rem; line-height:1.4; word-break:normal; }
+.vs-tools .result .kv { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:baseline; }
+.vs-tools .result .kv b { text-align:right; font-size:.9375rem; }
+.vs-tools .meta { margin-top:12px; font-size:.8125rem; line-height:1.65; }
+.vs-tools .sched { margin-top:12px; }
+.vs-tools .sched table { font:inherit; font-size:.8125rem; }
+.vs-tools .sched :is(th,td) { white-space:nowrap; padding:7px 6px; }
+.vs-tools .sched :is(th,td):first-child { position:sticky; left:0; background:var(--obs-page); }
+.vs-tools .sched thead th:first-child { z-index:1; }
+
+@media (max-width:760px) {
+  .alert-page .hm, .vs-tools .wrap { padding:18px 16px 36px; }
+}
+@media (min-width:761px) {
+  :is(.alert-page .hm,.vs-tools .wrap) :is(section,a,button) { scroll-margin-top:68px; }
+}
+@container (max-width:62rem) {
+  .vs-tools .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container (max-width:43rem) {
+  .vs-tools .grid { grid-template-columns:1fr; }
+  .alert-page .al-nav, .vs-tools .tool-groups { margin-top:12px; display:grid; width:100%; }
+  .alert-page .al-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .vs-tools .tool-groups { grid-template-columns:1fr 1.6fr 1.6fr 1fr; }
+  .alert-page .al-nav a, .tool-groups button { padding-inline:2px; }
+  .alert-page .al-card { padding:16px 14px; }
+  .alert-page .hm-now-t :is(th,td) { padding-inline:5px; overflow-wrap:anywhere; }
+  .alert-page .hm-now-t tbody th a:after { display:none; }
+  .alert-page #options :is(.hm-now-t,tbody) { display:block; }
+  .alert-page #options thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .alert-page #options tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:10px 0; border-top:1px solid var(--line); }
+  .alert-page #options tbody tr > * { padding:0; border:0; }
+  .alert-page #options tbody th a { font-size:1rem; }
+  .alert-page #options .hm-now-t tbody td { display:flex; gap:4px; flex-direction:column; }
+  .alert-page #options .hm-now-t tbody tr td:nth-child(even) { text-align:left; }
+  .alert-page #options tbody td:last-child { grid-column:2; grid-row:1; }
+  .alert-page #options tbody th:first-child { grid-column:1; grid-row:1; }
+  .alert-page #options .option-field { display:block; font-size:.8125rem; color:var(--mut); }
+}
+@container (max-width:21rem) {
+  .vs-tools .tool-groups, .alert-page .al-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .vs-tools .card { grid-template-columns:minmax(0,1fr) 64px; padding:14px; }
+  .vs-tools .card .visual-media { height:60px; }
+  .vs-tools .card .sub { grid-column:1/-1; }
+  .vs-tools .card .mini-row { flex-direction:column; align-items:stretch; gap:3px; }
+  .vs-tools .mini-row .sw { display:none; }
+  .alert-page .al-card { padding:14px 10px; }
+  .alert-page .hm-now-t :is(td,th) { font-size:.8125rem; }
+  .alert-page .al-todo li { grid-template-columns:1fr; }
+}

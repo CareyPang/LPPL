@@ -12,8 +12,6 @@
 <meta property="og:title" content="临界点 · 标的">
 <meta property="og:description" content="输入指数、股票代码、名称或拼音首字母，查看标的相关行情与已发布结构，支持本地自选。">
 <meta name="twitter:card" content="summary">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #F6F8FB;
@@ -387,6 +385,8 @@
   <script src="app/watchlist.js"></script>
   <script src="app/stock-catalog.js"></script>
   <script src="app/stock-header.js"></script>
+  <link rel="stylesheet" href="app/observatory-ui.css">
+  <link rel="stylesheet" href="app/stock-reading.css">
 </head>
 <body>
   <span class="asof" id="asof" data-od-asof>—</span>
@@ -396,12 +396,12 @@
     <section class="hero">
       <div class="eyebrow">标的 · 指数 / 行业 / 个股</div>
       <h1>查标的</h1>
-      <p class="lead">输入指数、股票代码、名称或拼音首字母，先查看日线行情和已有分析；也可查看美股观察清单的预计算结果。A 股当前分析在后台独立更新，历史回放由你按需启动。</p>
+      <p class="lead">输入指数、股票代码、名称或拼音首字母，查看日线行情和已有分析。</p>
       <form class="search" id="search">
         <label for="code">标的代码或名称</label>
         <input id="code" inputmode="text" autocomplete="off" role="combobox" aria-autocomplete="list"
           aria-controls="code-suggestions" aria-expanded="false"
-          placeholder="输入代码、名称或拼音首字母，例如 600519、茅台、gzmt" required>
+          placeholder="代码、名称或拼音首字母" required>
         <button type="submit">查看标的</button>
         <ul class="stock-suggestions" id="code-suggestions" role="listbox" aria-label="股票搜索建议" hidden></ul>
       </form>
@@ -409,10 +409,10 @@
         <button type="button" class="watch-toggle" id="watch-toggle" aria-pressed="false" disabled>加入自选</button>
         <span class="muted">仅保存在此浏览器，最多 50 只</span>
       </div>
-      <section class="watch-section" id="watch-section" hidden aria-label="本地自选股票">
-        <div class="watch-head"><h2>本地自选</h2><span class="muted">只读已发布结果</span></div>
+      <details class="watch-section" id="watch-section" hidden>
+        <summary>本地自选 <span class="muted">只读已发布结果</span></summary>
         <ul class="watch-list" id="watch-list"></ul>
-      </section>
+      </details>
       <div class="name-hint" id="name-hint" aria-live="polite"></div>
       <p id="query-status" class="status" role="status"></p>
       <div id="job-progress" class="job-progress" hidden></div>
@@ -431,8 +431,18 @@
     </section>
 
     <section id="stock-first" class="card stock-first" hidden aria-label="当前结论">
-      <h2 class="stock-first-name" id="stock-first-name"></h2>
-      <p class="note stock-first-quote" id="stock-first-quote" hidden></p>
+      <div class="stock-identity">
+        <div>
+          <h1 class="stock-first-name" id="stock-first-name"></h1>
+          <p class="note stock-first-quote" id="stock-first-quote" hidden></p>
+        </div>
+        <nav class="stock-links" aria-label="个股快捷操作">
+          <a href="stock.html">标的目录</a>
+          <a class="stock-proof-link" href="#stock-proof">数据与证据</a>
+          <a class="stock-chart-link" id="stock-first-chart" hidden>完整图表</a>
+          <a class="stock-proof-link" id="stock-combo-chart" hidden>组合回测</a>
+        </nav>
+      </div>
       <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
     </section>
 
@@ -534,7 +544,7 @@
 
     <section id="results" hidden data-ai-context="模型结果">
       <div id="sym-head"></div>
-      <div class="stock-head">
+      <div class="stock-head" id="stock-proof" tabindex="-1">
         <h2 id="stock-name">—</h2>
         <span class="code" id="stock-code"></span>
         <span class="ev-pill" id="stock-evidence">证据状态未知</span>
@@ -1502,6 +1512,17 @@
            ? Object.assign({situation: window.HoldingSituation
                ? window.HoldingSituation.stance(window.HoldingSituation.view(stockDecisionMarket?.price, null, stockDecisionCurrent?.price_history)) : null},
              window.PricePosition.stance(window.PricePosition.view(stockDecisionMarket?.price, null))) : null});
+      // Keep the three-line conclusion visible. Preserve the reader's disclosure
+      // state across data/scale changes without modifying the shared renderer.
+      const stance = $('stock-stance');
+      if (stance && !stance.parentElement.matches('details')) {
+        const details = document.createElement('details');
+        details.className = 'stock-context';
+        const label = document.createElement('summary');
+        label.textContent = '空仓与持有分别看什么';
+        stance.before(details);
+        details.append(label, stance);
+      }
       const summary = $('summary');
       if (summary) {
         const card = document.createElement('section'); card.className = 'sum-card top';
