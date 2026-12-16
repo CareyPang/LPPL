@@ -1094,6 +1094,14 @@
     if (root.ChartCompare) root.ChartCompare.attach({adapter:chart, api:LPPL, context:context});
     if (root.ChartLab) root.ChartLab.attach(chart);
     chart.setScale(context.scale);
+    if (root.ChartScale && chart.setLogScale && el('chart-log-toggle')) {
+      var logToggle = el('chart-log-toggle');
+      var applyLog = function (on) { chart.setLogScale(on); logToggle.setAttribute('aria-pressed', String(on)); };
+      applyLog(root.ChartScale.isLog());
+      logToggle.addEventListener('click', function () {
+        applyLog(root.ChartScale.setLog(logToggle.getAttribute('aria-pressed') !== 'true'));
+      });
+    }
     drawing = root.ChartDrawing.attach(chart, { symbol: context.code, asof: context.asof });
     drawing.setEditable(!!document.fullscreenElement || fullscreenCard.classList.contains('chart-expanded'));
     if (root.LPPLLongHorizon) longHorizon = root.LPPLLongHorizon.attach({ document: document, context: context, badge: root.CPEvidenceBadge });

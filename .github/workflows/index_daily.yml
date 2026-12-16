@@ -23,6 +23,7 @@ on:
       - .github/workflows/index_daily.yml
       - research/pipeline/daily.py
       - research/pipeline/index_daily.py
+      - scripts/guard_index_publish.py
       - research/features/aftershock.py
       - scripts/build_site.sh
       - research/data/freshness.py
@@ -167,7 +168,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin stock-results
+          cp scripts/guard_index_publish.py "$RUNNER_TEMP/guard_index_publish.py"
+          git fetch --no-tags origin stock-results main
+          git show origin/main:forward_log/ledger.jsonl > "$RUNNER_TEMP/seals.jsonl"
           git switch -c index-publish origin/stock-results
           mkdir -p index
           published=()
@@ -182,7 +185,7 @@ jobs:
             fi
             if [[ -n "$source" && -f "$source" ]]; then
               target="index/${sym}_latest.json"
-              cp "$source" "$target"
+              python "$RUNNER_TEMP/guard_index_publish.py" "$source" "$target" "$RUNNER_TEMP/seals.jsonl" "$sym" "$ASOF"
               published+=("$target")
               published_symbols+=("$sym")
             else

@@ -5,7 +5,7 @@ name: tick_archive_daily
 
 on:
   schedule:
-    - cron: "40 7 * * 1-5"   # 北京时间 15:40
+    - cron: "40 7,11 * * 1-5"   # 北京时间 15:40 与 19:40，后一次只补缺，盘中不回填
   workflow_dispatch:
     inputs:
       limit:
@@ -35,12 +35,14 @@ jobs:
           git fetch --no-tags origin stock-results
           git show origin/stock-results:ticks/tick_daily.csv > out/ticks/previous.csv 2>/dev/null || rm -f out/ticks/previous.csv
       - name: Collect (single thread, rate limited)
+        env:
+          TICK_LIMIT: ${{ inputs.limit || '300' }}
         run: |
           set -euo pipefail
           day="$(python -m research.data.trading_date)"
           echo "DAY=$day" >> "$GITHUB_ENV"
           python -m research.data.tick_archive --date "$day" --out out/ticks \
-            --history out/ticks/previous.csv --limit "${{ inputs.limit || '300' }}"
+            --history out/ticks/previous.csv --limit "$TICK_LIMIT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

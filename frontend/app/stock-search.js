@@ -33,8 +33,23 @@
     return forms;
   }
 
+  /* 输入规范化：全角转半角，去掉代码里的空格，识别 sh600519 / 600519.SH / SH.600519 / 920002.BJ。
+     返回 { q, code, full }：q 用于匹配；code 是 6 位代码（不是代码时为空）；full 是带市场前缀的写法。 */
+  function normalize(query) {
+    var raw = String(query == null ? '' : query);
+    if (raw.normalize) raw = raw.normalize('NFKC');
+    raw = raw.trim();
+    var compact = raw.replace(/\s+/g, '');
+    var m = /^(?:(sh|sz|bj)\.?)?(\d{6})(?:\.(sh|sz|bj|ss))?$/i.exec(compact);
+    if (!m) return { q: raw, code: '', full: '' };
+    var market = (m[1] || m[3] || '').toLowerCase();
+    if (market === 'ss') market = 'sh';
+    return { q: m[2], code: m[2], full: market ? market + m[2] : '' };
+  }
+
   function match(rows, query, limit) {
-    var q = String(query == null ? '' : query).trim().replace(/\.(SH|SZ)$/i, '').toLowerCase();
+    var norm = normalize(query);
+    var q = norm.q.toLowerCase();
     if (!q) return [];
     var maximum = limit == null ? 10 : Math.max(0, Math.floor(Number(limit) || 0));
     if (!maximum) return [];
@@ -53,15 +68,17 @@
       var row = rowRecord(raw, fields);
       if (!row || !row.code) return;
       var codes = codeForms(row);
+      if (norm.full && row.kind === 'index' && codes[0] !== norm.full) return;
       var name = row.name.toLowerCase();
       var py = row.py.toLowerCase();
-      var rank = codes.some(function (code) { return code === q; }) ? 0
+      var rank = norm.full && codes.indexOf(norm.full) >= 0 ? -1
+        : codes.some(function (code) { return code === q; }) ? 0
         : codes.some(function (code) { return code.indexOf(q) === 0; }) ? 1
           : name.indexOf(q) === 0 ? 2
             : py.indexOf(q) === 0 ? 3
               : name.indexOf(q) >= 0 ? 4
-                : py.indexOf(q) >= 0 ? 5 : -1;
-      if (rank >= 0) ranked.push({ row: row, index: index, rank: rank });
+                : py.indexOf(q) >= 0 ? 5 : null;
+      if (rank !== null) ranked.push({ row: row, index: index, rank: rank });
     });
     ranked.sort(function (left, right) {
       return left.rank - right.rank || left.index - right.index;
@@ -83,12 +100,12 @@
   }
 
   function codeFallback(rows, query) {
-    var q = String(query == null ? '' : query).trim().replace(/\.(SH|SZ)$/i, '');
-    if (!/^\d{6}$/.test(q)) return null;
+    var q = normalize(query).code;
+    if (!q) return null;
     var source = Array.isArray(rows) ? rows : rows && Array.isArray(rows.rows) ? rows.rows : [];
     var hasExactCode = match(rows, q, source.length).some(function (row) { return row.code === q; });
     return hasExactCode ? null : { t: q, s: '个股 · A 股', h: 'stock.html?code=' + q };
   }
 
-  return { match: match, selectedMatch: selectedMatch, codeFallback: codeFallback };
+  return { normalize: normalize, match: match, selectedMatch: selectedMatch, codeFallback: codeFallback };
 });

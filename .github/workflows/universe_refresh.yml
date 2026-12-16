@@ -7,6 +7,9 @@ on:
   pull_request:
     paths:
       - "research/pipeline/universe_refresh.py"
+      - "research/data/constituent_download.py"
+      - "scripts/universe_handoff.sh"
+      - "tests/test_constituent_download.py"
       - "research/pipeline/catalog.py"
       - "scripts/make_universe.py"
       - "tests/test_universe_refresh.py"
@@ -43,14 +46,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          branch=auto/universe-refresh
+          # Leave an existing human review intact, including its exact commit.
+          existing="$(gh pr list --state open --limit 100 --json headRefName,url --jq '.[] | select(.headRefName == "auto/universe-refresh" or (.headRefName | startswith("auto/universe-refresh-"))) | .url' | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            echo "::notice::Pending universe PR preserved. Compare this run before merging $existing"
+            printf '### 已有待审名单\n\n%s\n\n本次变化见下方，未覆盖待审分支。\n\n' "$existing" >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="auto/universe-refresh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C "$branch"
           git add web/mock/data/universe_current.json web/mock/data/universe_csi500.json \
                   web/mock/data/stock_names.json web/mock/data/catalog.json
           git commit -m "成分名单刷新：上证50 / 沪深300 / 中证500 最近公布成分"
-          git push --force origin "$branch"
+          git push origin "HEAD:refs/heads/$branch"
           {
             echo "中证指数公司公布的成分名单有增减，本 PR 由 universe_refresh 工作流自动生成。"
             echo
@@ -60,9 +71,4 @@ jobs:
             echo "- 沪深300 每晚计算名单（universe_csi300.json，2021-12-31 快照）不在这次改动里。"
             echo "- 工作流里已跑目录和名单的测试；自动生成的 PR 不会触发 CI，合并前请手动核对。"
           } > "$RUNNER_TEMP/body.md"
-          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
-            gh pr edit "$branch" --body-file "$RUNNER_TEMP/body.md"
-          else
-            gh pr create --base main --head "$branch" \
-              --title "成分名单刷新：上证50 / 沪深300 / 中证500" --body-file "$RUNNER_TEMP/body.md"
-          fi
+          bash scripts/universe_handoff.sh "$branch" "$RUNNER_TEMP/body.md"
