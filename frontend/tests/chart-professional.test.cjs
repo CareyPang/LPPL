@@ -13,6 +13,25 @@ const context = Core.parseContext('?code=sh000001&asof=2026-06-26', indices);
 const raw = { symbol: 'sh000001', asof: '2026-06-26', name: '上证指数',
   price_history: { dates: ['2026-06-25', '2026-06-26', '2026-06-29'], close: [10, 11, 12] }, top: {} };
 
+test('the LPPLS input is never inferred from the quote, including archived and missing models', () => {
+  const stock = { assetType:'stock', market:'cn', modelStatus:'ok', adjustment:'none' };
+  const basis = (modelAdjustment, patch) => Core.fitBasisLabel({ ...stock, modelAdjustment, ...patch });
+  assert.equal(basis('hfq'), '后复权');
+  assert.equal(basis('qfq'), '前复权');
+  assert.equal(basis(''), '复权口径未知');
+  assert.equal(basis(null, { adjustment:'hfq' }), '复权口径未知');
+  assert.equal(basis('hfq', { modelStatus:'missing' }), '暂无结果');
+  assert.equal(basis('hfq', { modelStatus:'loading' }), '读取中');
+  assert.equal(basis('hfq', { modelStatus:'error' }), '读取失败');
+  assert.equal(basis('none', { assetType:'index' }), '指数点位');
+  assert.match(basis('none'), /未复权.*核查/);
+  assert.match(basis('供应商原始价格口径，未另行复权'), /复权未核实.*核查/);
+  assert.match(basis('multiplicative back-adjusted (splits + cash dividends)'), /拆股及现金分红/);
+  assert.match(basis('provider_adjclose_ratio_OHLC'), /收盘价比例复权/);
+  assert.equal(Reader.stockAdjustment({ data_version:'untrusted_hfq_00000000' }), '');
+  assert.equal(Reader.stockAdjustment({ data_version:'vintage_20261215_tencent_sina_hfq_23826c9b', price_history:{adjustment:'none'} }), 'none');
+});
+
 test('invalid dates are rejected, and explicit stock kind disambiguates 000001', () => {
   for (const date of ['2026-02-29', 'yesterday', '2026-13-01']) {
     const value = Core.parseContext('?code=sh000001&asof=' + date, indices);
@@ -121,6 +140,40 @@ test('anonymous card allowlist excludes private data, escapes SVG and hides forb
     { code: 'descriptive', show: true }, bands, Core.bandEvidencePolicy);
   assert.equal(descriptive.intervals[0].n, 3); assert.match(descriptive.note, /历史分位/);
   assert.match(descriptive.mode, /不等同于提前发布/);
+});
+test('share never substitutes a model run, a price cutoff or an export time for first visibility', () => {
+  const source = { modelStatus:'ok', modelAsOf:'2026-11-12', marketAsOf:'2026-11-13', generatedAt:'2026-11-13T01:00:00Z' };
+  const make = data => Share.record(data, { scale:'6-12m' }, { code:'dev', show:true, label:'研究' },
+    [{ q20_date:'2026-11-16', q80_date:'2026-11-24', n:5 }], Core.bandEvidencePolicy);
+  for (const firstVisibleAt of [null, '', '  ', undefined]) {
+    const record = make({ ...source, firstVisibleAt });
+    assert.equal(record.firstVisibleAt, '');
+    assert.ok(Share.lines(record).includes('首次可见时间 未知'));
+    assert.match(Share.svg(record), /首次可见时间 未知/);
+  }
+  const known = { ...source, firstVisibleAt:'2026-11-14T02:00:00Z', predictionId:'forecast-001', modelVersion:'v202611' };
+  assert.match(Share.svg(make(known)), /首次可见时间 2026-11-14T02:00:00Z/);
+  for (const [modelStatus, label] of [['loading','模型读取中'],['missing','暂无模型结果'],['error','模型读取失败']]) {
+    const record = make({ ...known, modelStatus });
+    assert.equal(record.mode, label);
+    assert.deepEqual(record.intervals, []);
+    assert.equal(record.evidence, 'none');
+    assert.equal(record.marketAsOf, '2026-11-13');
+    assert.doesNotMatch(Share.svg(record), /当前研究结果|已发布研究结果|2026-11-14|forecast-001|v202611|模型截止|2026-11-16/);
+  }
+});
+test('anonymous export keeps minute source and time distinct from the daily model and never guesses volume units', () => {
+  const data = { marketAsOf:'2026-11-17', dataSource:'tencent_fqkline', adjustment:'none', volumeUnit:'vendor_native', assetType:'stock' };
+  const minute = { period:'30', status:'ready', limits:{ last:'2026-11-18 15:00:00' }, source:'sina' };
+  const fields = period => Share.marketFields(data, period, minute, Core);
+  assert.deepEqual(fields('d'), { source:'腾讯行情', marketAsOf:'2026-11-17', adjustment:'未复权', volumeUnit:'来源原值，单位未标注' });
+  assert.equal(fields('30').source, '新浪行情');
+  assert.equal(fields('30').marketAsOf, minute.limits.last);
+  assert.equal(fields('30').volumeUnit, '');
+  assert.match(fields('30').quoteNote, /模型和区间按日线/);
+  assert.equal(fields('60').marketAsOf, '未知');
+  assert.equal(fields('60').source, '未读取');
+  assert.equal(fields('d').source, '腾讯行情');
 });
 test('long source and ID fields are complete and wrap inside SVG and PNG content width', () => {
   const source = '来源甲'.repeat(150), id = 'prediction-'.repeat(80), version = '模型版本'.repeat(100);

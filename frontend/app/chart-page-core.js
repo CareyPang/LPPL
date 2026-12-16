@@ -352,8 +352,26 @@
     if (value === 'qfq') return '前复权';
     if (value === 'none') return assetType === 'index' ? '不复权' : '未复权';
     if (value === 'provider_adjclose_ratio_OHLC') return '按调整收盘价比例复权';
+    if (value === 'multiplicative back-adjusted (splits + cash dividends)') return '拆股及现金分红复权';
+    if (value === '供应商原始价格口径，未另行复权') return '供应商原价（复权未核实）';
     if (value === 'provider_index_level_unmodified') return '不复权';
     return /[A-Za-z].*_/.test(String(value || '')) ? '' : value || '';
+  }
+
+  // A quote series and the daily log prices used by the fit can come from different feeds.
+  // Never infer one from the other, including while waiting for the model or in a historical frame.
+  function fitBasisLabel(data) {
+    if (data.modelStatus === 'loading') return '读取中';
+    if (data.modelStatus === 'error') return '读取失败';
+    if (data.modelStatus && data.modelStatus !== 'ok') return '暂无结果';
+    if (data.assetType === 'index') return '指数点位';
+    var value = data.modelAdjustment;
+    if (value === 'none' || value === 'raw' || value === '未复权' || value === '不复权')
+      return '未复权（仅供核查）';
+    if (value === '供应商原始价格口径，未另行复权') return '复权未核实（仅供核查）';
+    if (value === 'hfq' || value === 'qfq' || value === 'provider_adjclose_ratio_OHLC' ||
+        value === 'multiplicative back-adjusted (splits + cash dividends)') return modelAdjustmentLabel(value, 'stock');
+    return '复权口径未知';
   }
 
   function modelVersionLabel(value) {
@@ -430,7 +448,9 @@
     assembleIndexData: assembleIndexData,
     assembleStockData: assembleStockData,
     marketMetadata: marketMetadata,
+    displaySource: displaySource,
     modelAdjustmentLabel: modelAdjustmentLabel,
+    fitBasisLabel: fitBasisLabel,
     modelVersionLabel: modelVersionLabel,
     volumeUnitLabel: volumeUnitLabel,
     currencyLabel: currencyLabel,

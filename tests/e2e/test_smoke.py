@@ -224,6 +224,54 @@ def test_flow_3_stock_market_chart_and_scale_controls(page: Page) -> None:
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("width", [1440, 390])
+def test_chart_exports_follow_visible_series_and_keep_model_clock(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{BASE_URL}/chart.html?code=600519&kind=stock")
+    chart = page.locator("#chart-page")
+    expect(chart).to_have_attribute("data-loaded", "true")
+    expect(chart).to_have_attribute("data-model-status", "ok")
+    expect(page.locator("#asset-code")).to_have_text("600519")
+    expect(page.locator("#asset-type")).to_have_text("A 股个股 · 人民币")
+    expect(page.locator("#first-visible")).to_have_text("未知")
+    expect(page.locator("#trading-status")).to_have_text("交易状态：未知（源未提供）")
+
+    def export_svg() -> str:
+        with page.expect_download() as download:
+            page.locator("#share-card").click()
+        text = download.value.path().read_text(encoding="utf-8")
+        assert "首次可见时间 未知" in text and "模型截止 2026-11-18" in text
+        assert "已发布研究结果" not in text
+        assert "LPPLS 日线拟合 后复权" in text
+        return text
+
+    daily = export_svg()
+    assert "行情截止 2026-11-17" in daily
+    expect(page.locator("#model-adjustment")).to_have_text("后复权")
+    expect(page.locator("#studio-basis")).to_contain_text("图上行情 未复权 ｜ LPPLS 日线拟合 后复权")
+    assert "腾讯行情" in daily and "图上行情 未复权" in daily
+    assert "vendor_native" not in daily and "tencent_fqkline" not in daily
+    page.locator('#period-selector [data-period="30"]').click()
+    expect(chart).to_have_attribute("data-period", "30")
+    minute = export_svg()
+    assert "行情截止 2026-11-18 15:00:00" in minute
+    assert "30 分钟 · 不复权" in minute and "模型和区间按日线" in minute
+    assert "腾讯行情" not in minute and "行情截止 2026-11-17" not in minute
+    page.locator('#period-selector [data-period="d"]').click()
+    expect(chart).to_have_attribute("data-period", "d")
+    restored = export_svg()
+    assert "行情截止 2026-11-17" in restored and "30 分钟" not in restored
+    with page.expect_download() as png:
+        page.locator("#share-screenshot").click()
+    payload = png.value.path().read_bytes()
+    assert payload.startswith(b"\x89PNG\r\n\x1a\n")
+    # This browser uses deviceScaleFactor=1. The bitmap must not add a desktop-width gutter.
+    chart_width = page.locator("#chart-host").evaluate("e => e.clientWidth")
+    assert abs(int.from_bytes(payload[16:20], "big") - chart_width) <= 2
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.e2e
 def test_chart_30m_obv_renders_worker_fixture(page: Page) -> None:
     page.goto(f"{BASE_URL}/chart.html?code=600519&kind=stock")
     page.wait_for_function(

@@ -11,7 +11,9 @@ const root = path.resolve(__dirname, '../..'), front = path.join(root, 'frontend
 const read = f => fs.readFileSync(path.join(fixtures, f), 'utf8');
 const indexRaw = JSON.parse(read('sh000001_latest.json'));
 const requests = [], errors = [], checks = [];
-let modelDelay = 1500, modelMissing = false, replayReady = true, closeOnlyReplay = false, modelOverride = null;
+let releaseModel;
+const modelReady = new Promise(resolve => { releaseModel = resolve; });
+let modelMissing = false, replayReady = true, closeOnlyReplay = false, modelOverride = null;
 const mime = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml' };
 const files = { '/lab/mock/data/sh000001_latest.json':'sh000001_latest.json', '/lab/mock/data/sh000001_history.json':'sh000001_history.json', '/lab/mock/data/stock/600519.json':'stock_600519.json' };
 const server = http.createServer((req, res) => {
@@ -31,7 +33,7 @@ const server = http.createServer((req, res) => {
     }
     fs.createReadStream(file).pipe(res);
   };
-  if (url.pathname === '/lab/mock/data/stock/600519.json') setTimeout(send, modelDelay); else send();
+  if (url.pathname === '/lab/mock/data/stock/600519.json') modelReady.then(send); else send();
 });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -62,12 +64,13 @@ const server = http.createServer((req, res) => {
     await page.goto(origin + '/chart.html?code=600519&kind=stock&scale=3-6m&from=research-workspace.html');
     await page.waitForFunction(() => document.querySelector('#chart-page').dataset.loaded === 'true');
     assert.equal(await page.locator('#chart-page').getAttribute('data-model-status'), 'loading');
-    assert.match(await page.locator('#asset-type').innerText(), /CNY/);
+    assert.equal(await page.locator('#asset-type').innerText(), 'A 股个股 · 人民币');
     assert.equal(await page.locator('#return-link').getAttribute('href'), 'research-workspace.html');
     const marketClose = await page.locator('#chart-page').getAttribute('data-last-close');
     await page.evaluate(() => window.__qaChart.setVisibleRange({ from:100, to:150 }));
     await page.waitForFunction(() => window.__qaChart.getVisibleRange().from === 100);
     const view = await page.evaluate(() => window.__qaChart.getVisibleRange());
+    releaseModel();
     await page.waitForFunction(() => document.querySelector('#chart-page').dataset.modelStatus === 'ok');
     assert.deepEqual(await page.evaluate(() => window.__qaChart.getVisibleRange()), view);
     assert.equal(await page.locator('#chart-page').getAttribute('data-last-close'), marketClose);
@@ -76,19 +79,31 @@ const server = http.createServer((req, res) => {
     if (output) await page.screenshot({ path:path.join(output, 'chart-desktop.png'), fullPage:true });
     const download = page.waitForEvent('download'); await page.locator('#share-card').click();
     const card = await download; const cardPath = await card.path(); const svg = fs.readFileSync(cardPath, 'utf8');
-    assert.match(svg, /贵州茅台/); assert.match(svg, /模型/); assert.match(svg, /首次可见时间/);
+    assert.match(svg, /贵州茅台/); assert.match(svg, /模型/); assert.match(svg, /首次可见时间 未知/);
+    assert.equal(await page.locator('#first-visible').textContent(), '未知');
     if (output) await card.saveAs(path.join(output, 'chart-research-card.svg'));
     const pngDownload = page.waitForEvent('download'); await page.locator('#share-screenshot').click();
     const png = await pngDownload;
     if (output) await png.saveAs(path.join(output, 'chart-with-evidence.png'));
-    assert.ok(fs.statSync(await png.path()).size > 10000);
+    const picture = fs.readFileSync(await png.path());
+    assert.ok(picture.length > 10000);
+    assert.equal(picture.readUInt32BE(16), await page.evaluate(() => window.__qaChart.takeScreenshot(false).width));
+    assert.match(svg, /来源 腾讯行情/);
+    assert.match(svg, /图上行情 未复权/);
+    assert.match(svg, /LPPLS 日线拟合 后复权/);
+    assert.match(await page.locator('#studio-basis').textContent(), /图上行情 未复权.*LPPLS 日线拟合 后复权/);
+    assert.doesNotMatch(svg, /vendor_native|tencent_fqkline|行情复权 none/);
     pass('anonymous SVG card and actual chart PNG download with evidence metadata');
     await page.locator('#evidence-close').click(); assert.equal(await page.locator('#evidence-panel').isVisible(), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'evidence-toggle');
     await page.locator('#evidence-toggle').click(); pass('desktop auxiliary evidence can close and restores focus');
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await page.locator('#identity-strip').waitFor({ state:'visible' });
-    assert.match(await page.locator('#identity-strip').innerText(), /贵州茅台[\s\S]*sh600519[\s\S]*上海证券交易所[\s\S]*CNY[\s\S]*交易状态/);
+    assert.equal(await page.locator('#identity-strip-name').innerText(), '贵州茅台');
+    assert.equal(await page.locator('#identity-strip-code').innerText(), '600519');
+    assert.equal(await page.locator('#asset-code').innerText(), '600519');
+    assert.equal(await page.locator('#trading-status').innerText(), '交易状态：未知（源未提供）');
+    assert.equal(await page.locator('#identity-strip-meta').innerText(), '上海证券交易所 · CNY · 元 · 交易状态：未知（源未提供）');
     const identityBox = await page.locator('#identity-strip').boundingBox();
     assert.ok(identityBox.x >= 0 && identityBox.x + identityBox.width <= 1440);
     if (output) await page.screenshot({ path:path.join(output, 'chart-desktop-sticky-identity.png'), fullPage:false });
@@ -98,12 +113,12 @@ const server = http.createServer((req, res) => {
 
     // These mutated fields test evidence presentation only; they are not a new
     // fit or a claim that the source published these hypothetical date bands.
-    modelDelay = 0;
     modelOverride = JSON.parse(read('stock_600519.json'));
     modelOverride.top.lppls_confidence.scale_evidence['6-12m'] = 'dev';
     modelOverride.top.lppls_confidence['6-12m'] = 0.25;
     modelOverride.top.indicators['6-12m'] = { signal_status:'signal', n_windows:20 };
     modelOverride.stock_meta.evidence = 'research_candidate';
+    modelOverride.first_visible_at = '2026-11-17T09:31:00+08:00';
     modelOverride.top.scale_windows = [{ scale:'6-12m', q20_date:'2026-11-18', q80_date:'2026-11-30', n:4 }];
     async function gateReload() {
       await page.goto(origin + '/chart.html?code=600519&kind=stock&scale=6-12m');
@@ -111,6 +126,12 @@ const server = http.createServer((req, res) => {
     }
     await gateReload();
     assert.match(await page.locator('#evidence-state').innerText(), /研究候选/);
+    assert.equal(await page.locator('#first-visible').textContent(), modelOverride.first_visible_at);
+    const knownDownload = page.waitForEvent('download');
+    await page.locator('#share-card').click();
+    const known = fs.readFileSync(await (await knownDownload).path(), 'utf8');
+    assert.ok(known.includes('首次可见时间 ' + modelOverride.first_visible_at));
+    assert.doesNotMatch(known, /首次可见时间 未知/);
     assert.match(await page.locator('#interval-list').innerText(), /2026-11-18[\s\S]*非正式提醒/);
     assert.equal(await page.evaluate(() => LPPLChart.bandsForAllScales(window.__qaChartData).length), 1);
     modelOverride.stock_meta.evidence = 'fail_i'; await gateReload();
@@ -130,17 +151,33 @@ const server = http.createServer((req, res) => {
     modelOverride = null;
     pass('candidate bands remain visible, restrictive stock/band evidence and not_computed hide numbers; descriptive keeps n gate');
 
-    modelMissing = true; modelDelay = 0;
+    modelMissing = true;
     await page.reload(); await page.waitForFunction(() => document.querySelector('#chart-page').dataset.modelStatus === 'missing');
     assert.equal(await page.locator('#chart-page').getAttribute('data-last-close'), marketClose);
     assert.match(await page.locator('#evidence-state').innerText(), /当前没有可用的已发布模型结果/);
     assert.equal(await page.locator('#interval-list button').count(), 0);
+    const noModel = page.waitForEvent('download'); await page.locator('#share-card').click();
+    const onlyPrice = fs.readFileSync(await (await noModel).path(), 'utf8');
+    assert.match(onlyPrice, /暂无模型结果/);
+    assert.match(onlyPrice, /LPPLS 日线拟合 暂无结果/);
+    assert.doesNotMatch(onlyPrice, /后复权/);
+    assert.match(onlyPrice, /首次可见时间 未知/);
+    assert.doesNotMatch(onlyPrice, /模型截止|当前研究结果|已发布研究结果|Prediction ID/);
     pass('missing model and failed events keep market candles without invented intervals');
 
+    modelMissing = false;
     const phone = await make(390), mobile = phone.page;
     await mobile.goto(origin + '/chart.html?code=600519&kind=stock');
     await mobile.waitForFunction(() => document.querySelector('#chart-page').dataset.loaded === 'true');
     await overflow(mobile); assert.equal(await mobile.locator('#evidence-panel').isVisible(), false);
+    await mobile.waitForFunction(() => document.querySelector('#chart-page').dataset.modelStatus === 'ok');
+    assert.match(await mobile.locator('#studio-basis').textContent(), /图上行情 未复权.*LPPLS 日线拟合 后复权/);
+    if (output) await mobile.screenshot({ path:path.join(output, 'chart-mobile-price.png') });
+    const phoneShot = mobile.waitForEvent('download');
+    await mobile.locator('#share-screenshot').click();
+    const narrow = await phoneShot;
+    assert.equal(fs.readFileSync(await narrow.path()).readUInt32BE(16), await mobile.evaluate(() => window.__qaChart.takeScreenshot(false).width));
+    if (output) await narrow.saveAs(path.join(output, 'chart-mobile-export.png'));
     await mobile.locator('#evidence-toggle').click();
     assert.equal(await mobile.locator('#evidence-panel').getAttribute('aria-modal'), 'true');
     if (output) await mobile.screenshot({ path:path.join(output, 'chart-mobile-evidence.png'), fullPage:true });
@@ -177,12 +214,16 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.locator('#chart-page').getAttribute('data-model-as-of'), indexRaw.asof);
     await page.locator('#scale-toggle').click(); await page.locator('[data-scale="3-6m"]').click();
     assert.equal(new URL(page.url()).searchParams.get('asof'), indexRaw.asof);
-    assert.match(await page.locator('#asof-notice').innerText(), /真实提前发布分开/);
+    assert.match(await page.locator('#asof-notice').innerText(), /只读查看此日期的封存结果。历史重放不等同于当时发布/);
     if (output) await page.screenshot({ path:path.join(output, 'chart-index-archive.png'), fullPage:true });
     pass('exact historical archive keeps cutoff and source context across scale changes');
+    await page.locator('#chart-fullscreen').click();
+    await page.locator('#fullscreen-exit').waitFor({ state:'visible' });
     await page.locator('[data-drawing-tool="horizontal-line"]').click();
     await page.locator('#chart-host').click({ position:{ x:420, y:180 } });
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('lppl.drawings.v1:sh000001') || '{"items":[]}').items.length === 1);
+    await page.locator('#fullscreen-exit').click();
+    await page.locator('#fullscreen-exit').waitFor({ state:'hidden' });
     closeOnlyReplay = true;
     await page.reload(); await page.waitForFunction(() => document.querySelector('#chart-page').dataset.loaded === 'true');
     assert.equal(await page.locator('#chart-page').getAttribute('data-price-mode'), 'close');
@@ -216,5 +257,5 @@ const server = http.createServer((req, res) => {
     pass('missing/invalid historical dates never display latest or issue POST');
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ passed:checks.length, pageErrors:errors, writes:requests.filter(r => r.method !== 'GET').length }));
-  } finally { await browser.close(); server.close(); }
+  } finally { releaseModel(); await browser.close(); server.close(); }
 })().catch(error => { console.error(error); process.exitCode=1; server.close(); });
