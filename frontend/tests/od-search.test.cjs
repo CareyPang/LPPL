@@ -84,3 +84,14 @@ test('recent list dedupes, keeps newest first and caps at RECENT_MAX', () => {
   assert.equal(hits[0].h, 'stock.html?code=100011');
   assert.equal(OdSearch.readRecent(null).length, 0);
 });
+
+test('a market prefix picks the stock or the index it names, not the other one', () => {
+  const sz = OdSearch.search({ idx, rows, query: 'sz000001' });
+  assert.equal(sz[0].t, '平安银行');
+  assert.ok(sz.every((h) => h.h !== 'index.html?code=sh000001'));
+  const sh = OdSearch.search({ idx, rows, query: 'SH000001' });
+  assert.equal(sh[0].h, 'index.html?code=sh000001');
+  const plain = OdSearch.search({ idx, rows, query: '000001' });
+  assert.ok(plain.some((h) => h.h === 'index.html?code=sh000001'));
+  assert.ok(plain.some((h) => h.t === '平安银行'));
+});

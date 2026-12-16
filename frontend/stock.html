@@ -1806,6 +1806,12 @@
           chooseStock(match, true);
           return;
         }
+        const plain = window.StockSearch.normalize(query).code;
+        if (plain) {
+          codeInput.value = plain;
+          codeForm.requestSubmit();
+          return;
+        }
         const ticker = query.replace(/^US_/i, '');
         if (/^[A-Z.]{1,6}$/i.test(ticker)) {
           codeInput.value = `US_${ticker.toUpperCase()}`;

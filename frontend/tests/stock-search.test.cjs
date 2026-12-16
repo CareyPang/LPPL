@@ -66,3 +66,25 @@ test('an unlisted six-digit A-share code retains the raw-code route', () => {
     h: 'stock.html?code=920002',
   });
 });
+
+test('code input is normalised: full-width digits, market prefix or suffix, inner spaces', () => {
+  assert.deepEqual(StockSearch.normalize('sh600519'), { q: '600519', code: '600519', full: 'sh600519' });
+  assert.deepEqual(StockSearch.normalize(' ６００５１９ '), { q: '600519', code: '600519', full: '' });
+  assert.equal(StockSearch.normalize('SH.600519').full, 'sh600519');
+  assert.equal(StockSearch.normalize('600519.ss').full, 'sh600519');
+  assert.equal(StockSearch.normalize('920002.BJ').full, 'bj920002');
+  assert.equal(StockSearch.normalize('600 519').code, '600519');
+  assert.deepEqual(StockSearch.normalize('贵州 茅台'), { q: '贵州 茅台', code: '', full: '' });
+  assert.equal(StockSearch.normalize('6005').code, '');
+  assert.equal(StockSearch.normalize(null).q, '');
+
+  for (const query of ['sh600519', 'SH600519', '６００５１９', '600519.sh', 'sh.600519', '600 519']) {
+    assert.equal(StockSearch.match(rows, query)[0].code, '600519', query);
+  }
+  assert.equal(StockSearch.match(rows, 'ｄｆｃｆ')[0].code, '300059');
+  assert.equal(StockSearch.match(rows, 'sh000300')[0].code, 'sh000300');
+  assert.equal(StockSearch.match(rows, '000300.SH')[0].code, 'sh000300');
+  assert.equal(StockSearch.codeFallback(rows, 'bj920002').h, 'stock.html?code=920002');
+  assert.equal(StockSearch.codeFallback(rows, '９２０００２.BJ').h, 'stock.html?code=920002');
+  assert.equal(StockSearch.codeFallback(rows, 'sh600519'), null);
+});
