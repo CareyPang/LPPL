@@ -270,14 +270,14 @@
     const today = () => data[pos-1].date;
     const strategies = root.ChartStrategies;
     const menu = $('strategy'), start = $('from'), quick = document.getElementById('strategy-open');
-    for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(title,id));
+    for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(['combo','squeeze','ema','breakout'].includes(id) ? title+'（未经检验）' : title,id));
     const prompt = new Option('请选择模拟策略','');
     prompt.disabled=true;
     menu.add(prompt,0);
     const method=$('method');
     const badge=root.CPEvidenceBadge;
-    const label='模拟 · 未登记检验';
-    if (badge?.html) method.innerHTML=badge.html('none',{label,detail:'探索性回测只展示所选历史样本。未完成交易有效性的事前登记和独立检验。'});
+    const label='模拟 · 未经检验';
+    if (badge?.html) method.innerHTML=badge.html('none',{label,detail:'探索性回测只展示所选历史样本。未完成交易有效性的事前登记和独立检验。2026-12-16 用各脚本默认参数在 11 个指数和 4875 只 A 股上现算：Squeeze 在 11 个指数上都没有跑赢一直持有；三套规则在个股上跑赢一直持有的都不到三成。该实测同样没有事前登记。'});
     else method.textContent=label;
     method.append(' B/S 是模拟成交，未纳入正式预警。');
     const composer = root.ChartComboEditor.attach({
@@ -468,7 +468,7 @@
       for (const key of ['pct','buy','sell']) $(key).hidden = automatic;
       const filled = b.trades.filter(t=>!t.error && t.qty>0);
       legend.hidden=!filled.length;
-      legend.textContent=filled.length ? 'B 买入 · S 卖出　'+(automatic?'模拟成交 · 未登记检验':'手动模拟成交')+
+      legend.textContent=filled.length ? 'B 买入 · S 卖出　'+(automatic?'模拟成交 · 未经检验':'手动模拟成交')+
         (b.frozen?' · 截止 '+b.cutoff:'') : '';
       marks(filled);
       $('show').disabled = !filled.length;
