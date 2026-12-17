@@ -1,8 +1,8 @@
 {
  "symbol": "US_MRVL",
  "name": "迈威尔科技",
- "asof": "2026-12-15",
- "data_version": "us_MRVL_20261215_22e9842bf8b55d57",
+ "asof": "2026-12-16",
+ "data_version": "us_MRVL_20261216_b744f02e7c397842",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "us",
@@ -62,12 +62,12 @@
    ]
   },
   "bubble": {
-   "start": "2026-06-16",
+   "start": "2026-06-17",
    "duration_days": 127,
    "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": -0.494,
-   "size_realized": -0.464,
+   "size_model": -0.511,
+   "size_realized": -0.45,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -103,7 +103,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-06-16",
+    "best_t1": "2026-06-17",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -111,7 +111,7 @@
      "w_lo": 0.333,
      "w_hi": 0.0,
      "tc_lo": 0.167,
-     "tc_hi": 0.5,
+     "tc_hi": 0.333,
      "any": 0.667,
      "tol": 0.01
     },
@@ -149,16 +149,16 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2025-04-04",
+    "best_t1": "2025-04-07",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
      "m_hi": 0.0,
      "w_lo": 0.0,
      "w_hi": 0.0,
-     "tc_lo": 0.3,
+     "tc_lo": 0.5,
      "tc_hi": 0.0,
-     "any": 0.3,
+     "any": 0.5,
      "tol": 0.01
     },
     "null_fpr": {
@@ -318,7 +318,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-15",
+   "table_asof": "2026-12-16",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -800,7 +800,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": -0.464,
+    "size_realized": -0.45,
     "duration_days": 127,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -847,12 +847,12 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": true,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.5284,
-  "elapsed_days_since_peak": 134,
+  "drawdown_from_peak": -0.4968,
+  "elapsed_days_since_peak": 135,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": false,
-  "note": "余震未消（近 15 日出现 3 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
+  "note": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
   "dashboard": {
    "verdict": "aftershock_block",
    "verdict_light": "red",
@@ -867,15 +867,15 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 3 次 · 波动比 0.63×",
+     "value_text": "大阴线 2 次 · 波动比 0.72×",
      "pct": null,
      "light": "red",
      "active": true,
-     "drawdown_from_peak": -0.5284,
-     "elapsed_days_since_peak": 134,
+     "drawdown_from_peak": -0.4968,
+     "elapsed_days_since_peak": 135,
      "dead_cat_risk": false,
      "drop_threshold": -0.045,
-     "plain_text": "余震未消（近 15 日出现 3 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
+     "plain_text": "余震未消（近 15 日出现 2 次大阴线（阈值 -4.5%）），严禁左侧重仓抄底。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -909,9 +909,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.72× · 年内分位 33%",
-     "pct": 0.3294,
-     "ratio20": 0.72,
+     "value_text": "5/20日量比 0.77× · 年内分位 46%",
+     "pct": 0.4603,
+     "ratio20": 0.77,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -936,7 +936,7 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 +2.6%",
+     "value_text": "距 20 日线 +9.1%",
      "pct": null,
      "light": "yellow",
      "passed_bottom": false,
@@ -952,7 +952,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-12-11",
    "2023-12-12",
    "2023-12-13",
    "2023-12-14",
@@ -1707,10 +1706,10 @@
    "2026-12-10",
    "2026-12-11",
    "2026-12-14",
-   "2026-12-15"
+   "2026-12-15",
+   "2026-12-16"
   ],
   "open": [
-   53.292,
    53.362,
    53.887,
    57.586,
@@ -2465,10 +2464,10 @@
    151.8,
    144.73,
    151.68,
-   150.06
+   150.06,
+   157.65
   ],
   "high": [
-   54.155,
    53.868,
    56.862,
    59.441,
@@ -3223,10 +3222,10 @@
    157.36,
    150.98,
    160.0,
-   154.78
+   154.78,
+   161.14
   ],
   "low": [
-   52.449,
    53.054,
    53.749,
    57.358,
@@ -3981,10 +3980,10 @@
    145.0,
    142.34,
    147.36,
-   149.14
+   149.14,
+   151.7
   ],
   "close": [
-   54.026,
    53.808,
    56.733,
    58.796,
@@ -4739,10 +4738,10 @@
    145.17,
    148.86,
    147.51,
-   149.16
+   149.16,
+   159.15
   ],
   "volume": [
-   13870936,
    7184322,
    12116022,
    16705475,
@@ -5497,7 +5496,8 @@
    21723881,
    18825656,
    21500491,
-   19747148
+   19747148,
+   23813556
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5551,7 +5551,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": false,
-  "n_bars": 4333,
+  "n_bars": 4334,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5581,9 +5581,8 @@
  "dip": null,
  "dip_note": "美股暂无抄底事件库",
  "fit_code_version": "2b2ae932b3f3a9106a3356f41d16aaa398ba9a9a3b04d0b34f5a7900701d2568",
- "fit_input_hash": "ed75c370c814bcc6808e39033df59d5d5357073f9513bb44556ee8f59154f121",
+ "fit_input_hash": "dd5623961d9cc6d58d65b1ee97952771a09e9d730fe11e71eabae92191131480",
  "history_input_hashes": {
-  "2023-12-12": "b785adda3ebe65b6dd0199ddaf0a9843f123a60fde061619719bd04bbe145adb",
   "2023-12-13": "d53cf0b7a139eac2df5b903f94a03f92ff4b5b7ec3002a9411f1b367fcd4773b",
   "2023-12-14": "41caad82ed94863eb01a6da4303114f00041fd7bb49a101df832e3762bb2e24f",
   "2023-12-15": "a0dfd9bd2354807a88b04a1e5a05210d1eb0ef3c54fef08912c1db10e8615090",
@@ -6337,10 +6336,11 @@
   "2026-12-10": "494828a6f6a1f15331d7ad28db1426e503f2ffcc6b00e69b0785b970b636413b",
   "2026-12-11": "9989118b3a29ac58f51cacc4ee4a856ec4d8b9eeaea6450755df47aa936f99f0",
   "2026-12-14": "01526bda9648a5ff71fa89ee7aa85d4af3c0d50e3c560dd323ff886e93eb01a4",
-  "2026-12-15": "ed75c370c814bcc6808e39033df59d5d5357073f9513bb44556ee8f59154f121"
+  "2026-12-15": "ed75c370c814bcc6808e39033df59d5d5357073f9513bb44556ee8f59154f121",
+  "2026-12-16": "dd5623961d9cc6d58d65b1ee97952771a09e9d730fe11e71eabae92191131480"
  },
  "code": "US_MRVL",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-16T22:39:41.685580+00:00"
+ "generated_at": "2026-12-17T02:47:49.243749+00:00"
 }
