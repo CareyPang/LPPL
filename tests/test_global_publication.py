@@ -473,6 +473,32 @@ def test_mismatched_asset_preserves_previous_latest_and_history(tmp_path, monkey
     assert catalog["assets"][0]["source_meta"]["cross_check"]["status"] == "mismatch"
 
 
+def test_unverified_korean_stock_is_quarantined_before_any_fit_or_archive_write(tmp_path, monkeypatch):
+    root = tmp_path / "run"
+    dest = root / "global"
+    dest.mkdir(parents=True)
+    saved = b'{"symbol":"KR_SKHYNIX","asof":"2026-11-06"}'
+    for tag in ("latest", "history"):
+        (dest / f"KR_SKHYNIX_{tag}.json").write_bytes(saved)
+    frame = pd.DataFrame({"date": pd.bdate_range("2026-11-02", periods=15), "close": 100.0})
+    info = {"id": "KR_SKHYNIX", "source": "naver", "provider": "naver",
+            "asof": "2026-11-20", "adjustment": "供应商原始价格口径，未另行复权"}
+    monkeypatch.setattr(pipeline, "method_identity", lambda: {"hash": "fixture"})
+    monkeypatch.setattr(pipeline, "fetch_snapshot", lambda *_a, **_k: (frame, info))
+    monkeypatch.setattr(pipeline, "validate_market_sessions", lambda data, *_: (data, {}))
+    monkeypatch.setattr(pipeline, "fetch_cross_check", lambda *_: pytest.fail("unverified quote"))
+    monkeypatch.setattr(pipeline.time, "sleep", lambda _: None)
+    result = pipeline.run(root, ["KR_SKHYNIX"], workers=1, budget_seconds=60)
+    current = result["assets"][0]
+    assert current["status"] == "adjustment_unverified"
+    assert current["source_asof"] == "2026-11-20" and current["asof"] == "2026-11-06"
+    assert result["counts"]["adjustment_unverified"] == 1
+    assert result["counts"]["expected"] == result["counts"]["exports_completed"] == 0
+    assert not (root / "fits").exists()
+    for tag in ("latest", "history"):
+        assert (dest / f"KR_SKHYNIX_{tag}.json").read_bytes() == saved
+
+
 def test_global_daily_workflow_schedule_assets_and_stock_results_publish():
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/global_daily.yml").read_text(encoding="utf-8")

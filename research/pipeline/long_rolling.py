@@ -19,7 +19,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '1')
 import numpy as np
 import scipy
 
-from ..data.global_terminal import ASSETS, fetch_snapshot
+from ..data.global_terminal import ASSETS, fetch_snapshot, require_stock_fit_basis
 from ..lppls import frozen_v2588 as numerical
 from .global_terminal import atomic_json, clean
 from .long_horizon import (
@@ -174,6 +174,7 @@ def run(root, source_root, *, assets=DEFAULT_ASSETS, endpoints=52, step=5, worke
     frames, metadata, grids = {}, {}, {}
     for symbol in assets:
         frame, meta = fetch_snapshot(symbol, source_root, refresh=refresh, full_history=True)
+        require_stock_fit_basis(symbol, frame, meta)
         frame = frame.copy()
         frame['date'] = frame.date.dt.strftime('%Y-%m-%d')
         if frame.date.duplicated().any() or not frame.date.is_monotonic_increasing or not np.isfinite(frame.close).all() or (frame.close <= 0).any():
