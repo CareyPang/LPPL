@@ -272,6 +272,40 @@ def test_chart_exports_follow_visible_series_and_keep_model_clock(page: Page, wi
 
 
 @pytest.mark.e2e
+@pytest.mark.parametrize("width", [1440, 390])
+def test_unadjusted_stock_archive_keeps_quotes_without_current_signal(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 900})
+    fixture = Path(__file__).resolve().parents[2] / "frontend/tests/fixtures/stock_600519_latest.json"
+    old = json.loads(fixture.read_text(encoding="utf-8"))
+    # A conflicting explicit raw-price record must outrank a legacy hfq filename.
+    old["price_history"]["adjustment"] = "none"
+    old["prediction_id"] = "unverified-archive-should-not-be-shared"
+    page.route("**/lab/mock/data/stock/600519.json*", lambda route: route.fulfill(json=old))
+    page.goto(f"{BASE_URL}/chart.html?code=600519&kind=stock")
+    chart = page.locator("#chart-page")
+    expect(chart).to_have_attribute("data-loaded", "true")
+    expect(chart).to_have_attribute("data-model-status", "unverified")
+    expect(chart).to_have_attribute("data-decision-status", "unverified")
+    expect(chart).to_have_attribute("data-bottom-score", "")
+    expect(page.locator("#model-adjustment")).to_have_text("未复权（仅供核查）")
+    expect(page.locator("#evidence-state")).to_contain_text("暂停展示模型区间")
+    expect(page.locator('#stock-conclusion-lines [data-line="basis"]')).to_be_visible()
+    expect(page.locator("#studio-basis")).to_contain_text("LPPLS 暂停")
+    expect(page.locator("#interval-list")).to_be_empty()
+    expect(page.locator("#chart-host canvas").first).to_be_visible()
+    expect(page.locator("#asset-code")).to_have_text("600519")
+    page.locator('#period-selector [data-period="30"]').click()
+    expect(chart).to_have_attribute("data-period", "30")
+    expect(chart).to_have_attribute("data-model-status", "unverified")
+    with page.expect_download() as download:
+        page.locator("#share-card").click()
+    saved = download.value.path().read_text(encoding="utf-8")
+    assert "原档复权待核实" in saved and "行情截止 2026-11-18" in saved
+    assert "当前研究结果" not in saved and old["prediction_id"] not in saved
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.e2e
 def test_chart_30m_obv_renders_worker_fixture(page: Page) -> None:
     page.goto(f"{BASE_URL}/chart.html?code=600519&kind=stock")
     page.wait_for_function(

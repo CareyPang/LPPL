@@ -43,7 +43,8 @@
     var ready = !data.modelStatus || data.modelStatus === 'ok';
     var mode = context.asof ? '历史重放，不等同于提前发布预测' : '当前研究结果';
     if (!ready) mode = (context.asof ? '历史重放 · ' : '') +
-      (data.modelStatus === 'loading' ? '模型读取中' : data.modelStatus === 'error' ? '模型读取失败' : '暂无模型结果');
+      (data.modelStatus === 'unverified' ? '原档复权待核实，仅展示行情' :
+        data.modelStatus === 'loading' ? '模型读取中' : data.modelStatus === 'error' ? '模型读取失败' : '暂无模型结果');
     // Explicit allowlist: never export notes, positions, account identifiers or return URLs.
     var intervals = ready && evidence.show ? bands.filter(function (band) { return policy(evidence.code, band).draw; })
       .map(function (band) {

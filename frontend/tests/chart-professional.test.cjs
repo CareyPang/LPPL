@@ -13,6 +13,40 @@ const context = Core.parseContext('?code=sh000001&asof=2026-06-26', indices);
 const raw = { symbol: 'sh000001', asof: '2026-06-26', name: '上证指数',
   price_history: { dates: ['2026-06-25', '2026-06-26', '2026-06-29'], close: [10, 11, 12] }, top: {} };
 
+test('unverified stock archives cannot become chart signals on a rule change or export', () => {
+  const Decision = require('../app/decision-state.js');
+  const asof = '2026-12-15', symbol = 'KR_SKHYNIX';
+  const band = { scale:'6-12m', q20_date:'2026-12-17', q80_date:'2026-12-21', n:12 };
+  const top = { scale_windows:[band], signal_status:'active' };
+  const input = { symbol, assetType:'stock', market:'kr', modelStatus:'ok', modelAsOf:asof, marketAsOf:asof,
+    modelAdjustment:'供应商原始价格口径，未另行复权', bars:[{date:asof, close:100}], top,
+    raw:{symbol,asof,top,research:{cycles_1_5:top}}, predictionId:'old-fit', modelVersion:'old' };
+  for (const rule of ['box','cycles_1_5']) {
+    const ctx = { code:symbol,assetType:'stock',market:'kr',scale:'6-12m',rule };
+    const held = Core.withRule(Core.checkStockFit(input), rule);
+    assert.equal(held.modelStatus, 'unverified');
+    assert.equal(held.ruleAvailable, false);
+    assert.deepEqual(held.top, {});
+    assert.equal(held.bars, input.bars);
+    assert.match(Core.fitBasisLabel(held), /复权未核实/);
+    const view = Decision.build({ data:held, context:ctx,
+      history:{symbol, frames:[{asof, fco_neg_intensity:0.99, bottom_factors:{valuation:1,clearing:1}}]} });
+    assert.equal(view.conclusion.status, 'unverified');
+    assert.deepEqual(view.lines.map(line => line.id), ['basis']);
+    assert.deepEqual(view.top.windows, []);
+    assert.equal(view.bottom.score, null);
+    const saved = Share.record(held, ctx, {code:'dev',show:true}, [band], Core.bandEvidencePolicy);
+    assert.deepEqual(saved.intervals, []);
+    assert.match(saved.mode, /复权待核实/);
+    assert.doesNotMatch(Share.svg(saved), /old-fit|2026-12-21|当前研究结果/);
+  }
+  assert.equal(input.top.scale_windows.length, 1);
+  for (const value of ['none','raw','',null]) assert.equal(Core.checkStockFit({...input,modelAdjustment:value}).modelStatus, 'unverified');
+  for (const value of ['hfq','qfq','provider_adjclose_ratio_OHLC','multiplicative back-adjusted (splits + cash dividends)'])
+    assert.equal(Core.checkStockFit({...input,modelAdjustment:value}).modelStatus, 'ok');
+  assert.equal(Core.checkStockFit({...input,assetType:'index'}).modelStatus, 'ok');
+});
+
 test('the LPPLS input is never inferred from the quote, including archived and missing models', () => {
   const stock = { assetType:'stock', market:'cn', modelStatus:'ok', adjustment:'none' };
   const basis = (modelAdjustment, patch) => Core.fitBasisLabel({ ...stock, modelAdjustment, ...patch });

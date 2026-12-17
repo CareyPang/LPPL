@@ -360,17 +360,31 @@
 
   // A quote series and the daily log prices used by the fit can come from different feeds.
   // Never infer one from the other, including while waiting for the model or in a historical frame.
+  function adjustedStockBasis(value) {
+    return value === 'hfq' || value === 'qfq' || value === 'provider_adjclose_ratio_OHLC' ||
+      value === 'multiplicative back-adjusted (splits + cash dividends)';
+  }
+
+  // Preserve the original archive, market bars and dates. The chart must not
+  // promote an unverified stock fit to a fresh signal when a rule is toggled.
+  function checkStockFit(data) {
+    if (data.assetType !== 'stock' || data.modelStatus !== 'ok' || adjustedStockBasis(data.modelAdjustment)) return data;
+    return Object.assign({}, data, {
+      modelStatus: 'unverified', top: {}, ruleAvailable: false,
+      modelMessage: '原档缺少有效复权依据，暂停展示模型区间和评分。行情仍可查看。'
+    });
+  }
+
   function fitBasisLabel(data) {
     if (data.modelStatus === 'loading') return '读取中';
     if (data.modelStatus === 'error') return '读取失败';
-    if (data.modelStatus && data.modelStatus !== 'ok') return '暂无结果';
+    if (data.modelStatus && data.modelStatus !== 'ok' && data.modelStatus !== 'unverified') return '暂无结果';
     if (data.assetType === 'index') return '指数点位';
     var value = data.modelAdjustment;
     if (value === 'none' || value === 'raw' || value === '未复权' || value === '不复权')
       return '未复权（仅供核查）';
     if (value === '供应商原始价格口径，未另行复权') return '复权未核实（仅供核查）';
-    if (value === 'hfq' || value === 'qfq' || value === 'provider_adjclose_ratio_OHLC' ||
-        value === 'multiplicative back-adjusted (splits + cash dividends)') return modelAdjustmentLabel(value, 'stock');
+    if (adjustedStockBasis(value)) return modelAdjustmentLabel(value, 'stock');
     return '复权口径未知';
   }
 
@@ -414,6 +428,9 @@
 
   function withRule(data, rule) {
     var raw = data.raw || {}, selected = rule === 'cycles_1_5' ? 'cycles_1_5' : 'box';
+    if (data.modelStatus === 'unverified') {
+      return Object.assign({}, data, { top: {}, researchRule: selected, ruleAvailable: false, ruleLabel: '复权待核实' });
+    }
     var research = raw.research || {}, available = selected === 'box' ? !!(raw.top || data.top) :
       !!(research.cycles_1_5 && typeof research.cycles_1_5 === 'object');
     var top = selected === 'box' ? raw.top || data.top || {} : available ? research.cycles_1_5 : {};
@@ -451,6 +468,8 @@
     displaySource: displaySource,
     modelAdjustmentLabel: modelAdjustmentLabel,
     fitBasisLabel: fitBasisLabel,
+    checkStockFit: checkStockFit,
+    adjustedStockBasis: adjustedStockBasis,
     modelVersionLabel: modelVersionLabel,
     volumeUnitLabel: volumeUnitLabel,
     currencyLabel: currencyLabel,

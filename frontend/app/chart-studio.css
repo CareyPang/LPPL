@@ -28,6 +28,11 @@
   background:white; border:1px solid var(--obs-line); border-radius:14px;
 }
 #stock-conclusion-lines .stock-conclusion-row { padding:7px 12px; }
+#stock-conclusion-lines .stock-conclusion-row[data-line="basis"] {
+  grid-column:1/-1; display:flex; align-items:baseline; gap:10px;
+}
+#stock-conclusion-lines .stock-conclusion-row[data-line="basis"] dt { flex:none; margin:0; }
+#stock-conclusion-lines .stock-conclusion-row[data-line="basis"] dd { min-width:0; }
 #stock-conclusion-lines .stock-conclusion-row dd { font-size:.875rem; }
 .chart-page .error-panel { margin:8px 0; padding:8px 12px; font-size:.8125rem; }
 .chart-page .error-panel:not([hidden]) { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }

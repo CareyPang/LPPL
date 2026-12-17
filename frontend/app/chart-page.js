@@ -133,6 +133,11 @@
     note.replaceChildren();
     ruleSource.hidden = true;
     ruleSource.textContent = '';
+    if (data.modelStatus === 'unverified') {
+      state.textContent = data.modelMessage;
+      note.textContent = '请核对原档的日线复权来源。切换图表周期不会改变拟合依据。';
+      return;
+    }
     if (data.modelStatus && data.modelStatus !== 'ok') {
       state.textContent = data.modelStatus === 'loading' ? '行情可先浏览，模型结果独立读取中…' : data.modelStatus === 'error'
         ? '模型结果读取失败：' + (data.modelMessage || '未知错误')
@@ -300,6 +305,8 @@
     var data = context.assetType === 'index' ? Core.assembleIndexData(context.code, result) :
       Core.assembleStockData(context.code, result.raw,
         Object.assign({}, result.market, {price:result.bars, asof:day, cutoff:day}), null);
+    data = checkArchiveBasis(data);
+    if (data.modelStatus === 'unverified') throw new Error(data.modelMessage);
     var rows = [];
     var evidenceNames = {dev:'开发样本', cal:'校准样本', test:'检验样本', cal_fragile:'校准不稳定',
       research_candidate:'研究候选', descriptive:'描述统计'};
@@ -475,6 +482,11 @@
     setMetaField('data-source', metadata.dataSource);
     if (playing()) return;
     var basis = Core.modelAdjustmentLabel(data.adjustment, data.assetType);
+    var stock = context.assetType === 'stock';
+    var adjustedChart = stock && !isMinute(selectedPeriod) && Core.adjustedStockBasis(data.adjustment);
+    var priceLabel = ['hfq', 'qfq'].includes(data.adjustment) ? basis + '价' : '复权价';
+    setText('studio-symbol', (data.name || data.symbol || '') + (adjustedChart ? ' · ' + priceLabel : ''));
+    if (basis === '供应商原价（复权未核实）') basis = '供应商原价';
     var unit = isMinute(selectedPeriod) ? selectedPeriod + ' 分钟 · 不复权' :
       context.assetType === 'stock' ? basis || '复权口径未标注' : '';
     var info = ['w','m'].includes(selectedPeriod) ? '末根按已有日线合成' : '';
@@ -485,7 +497,8 @@
       divider.textContent = ' ｜ ';
       var inputs = document.createElement('span');
       inputs.className = 'basis-fit';
-      inputs.textContent = 'LPPLS 日线拟合 ' + Core.fitBasisLabel(data);
+      inputs.textContent = data.modelStatus === 'unverified' ? 'LPPLS 暂停 · 复权待核实' :
+        'LPPLS 日线拟合 ' + Core.fitBasisLabel(data);
       el('studio-basis').append(divider, inputs);
     }
   }
@@ -509,7 +522,8 @@
     setText('identity-strip-code', data.displayCode || data.symbol);
     setOptionalText('identity-strip-meta', [data.exchange, data.quoteUnit, trading].filter(Boolean).join(' · '));
     updateIdentityStrip();
-    setOptionalText('model-date', data.modelStatus === 'loading' ? '模型日期 读取中' :
+    setOptionalText('model-date', data.modelStatus === 'unverified' ? '待核实原档 ' + (data.modelAsOf || '') :
+      data.modelStatus === 'loading' ? '模型日期 读取中' :
       data.modelStatus !== 'ok' ? '模型日期 未读到' : data.modelAsOf ? '模型日期 ' + data.modelAsOf : '');
     var asofTag = el('asof-tag');
     asofTag.hidden = !context.asof;
@@ -558,10 +572,15 @@
 
   function moduleState(id, text) { el(id).textContent = text; }
 
-  function present(data, preserveView) {
+  function checkArchiveBasis(data) {
     if (data.assetType === 'stock' && !data.modelAdjustment && data.market === 'cn' && Reader.stockAdjustment)
-      data.modelAdjustment = Reader.stockAdjustment(data.raw);
-    data = Core.withRule(data, context.rule);
+      data = Object.assign({}, data, { modelAdjustment: Reader.stockAdjustment(data.raw) });
+    return Core.checkStockFit(data);
+  }
+
+  function present(data, preserveView) {
+    data = Core.withRule(checkArchiveBasis(data), context.rule);
+    if (data.modelStatus === 'unverified') moduleState('model-status', '复权依据待核实，已保留行情');
     var view = preserveView && chart.getVisibleRange ? chart.getVisibleRange() : null;
     current = data;
     if (longHorizon) longHorizon.render(data);
@@ -630,8 +649,10 @@
         activeMarket = Reader.stockMarketFromArchive(saved, context);
         moduleState('market-status', '行情更新失败；显示原档 ' + activeMarket.asof);
         presentStock();
-        el('error-message').textContent = '更新行情未成功：' + (error.message === 'Failed to fetch' ? '暂时无法连接行情服务' : error.message) +
-          '。已保留 ' + activeMarket.asof + ' 的真实行情原档。';
+        var archivedBasis = Core.modelAdjustmentLabel(activeMarket.adjustment, 'stock');
+        var archiveLabel = ['后复权','前复权'].includes(archivedBasis) ? archivedBasis + '原档' : '行情原档';
+        el('error-message').textContent = '暂时无法更新行情，显示 ' + activeMarket.asof + ' ' + archiveLabel + '。';
+        el('error-message').title = error.message === 'Failed to fetch' ? '暂时无法连接行情服务' : String(error.message || '');
         el('error-panel').hidden = false; el('retry-button').hidden = false;
         return;
       } catch (_) { /* Preserve the original quote failure if no archive exists. */ }
