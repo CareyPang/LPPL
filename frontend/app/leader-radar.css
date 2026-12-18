@@ -1,0 +1,135 @@
+/* Local to the 市场 / 龙头 section. Adapt to the actual width beside the research sidebar. */
+#leader-radar {
+  container: radar / inline-size;
+  color: var(--ink, #14243c);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  --lr-rule: 1px solid var(--line, #dee5ed);
+  --lr-muted: var(--ink-3, #637087);
+  --lr-blue: var(--real, #1f5fd6);
+}
+#leader-radar :is(button, input, select) { font: inherit; padding: 7px 10px; line-height: 1.35; background: var(--surface, white); color: inherit; border: var(--lr-rule); border-radius: 7px; cursor: pointer; max-width:100%; }
+#leader-radar :is(select,input) { min-width: 0; }
+#leader-radar input { cursor: text; width: 185px; }
+#leader-radar :is(button,a):hover { color: var(--lr-blue); background: #f1f6ff; }
+#leader-radar button[aria-pressed=true] { background: #eaf2ff; color: #174eac; border-color: #9abcf4; }
+#leader-radar a { color: var(--lr-blue); text-decoration: none; }
+#leader-radar a:hover { text-decoration: underline; }
+#leader-radar :is(h2,h3,p) { margin: 0; }
+#leader-radar :is(h2,h3) { font-weight: 650; font-size: 20px; letter-spacing: -.02em; line-height: 1.35; }
+#leader-radar small, #leader-radar .lr-foot { color: var(--lr-muted); font-size: 12px; font-weight: 400; line-height: 1.55; display:block; }
+#leader-radar .lr-red { color: var(--up,#c53444); }
+#leader-radar .lr-green { color: var(--dn,#07805d); }
+.lr-top, .lr-top>div, .lr-controls, .lr-title, .lr-heads, .lr-history { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lr-top { justify-content: space-between; margin-bottom: 15px; }
+.lr-status { font-size:12px; color:var(--lr-muted); }
+.lr-status[data-late=true] { color: #a15c00; }
+#leader-radar .lr-warning { background: #fff8ec; color: #8d5202; padding: 10px 12px; margin: 12px 0; border-radius:8px; }
+.lr-over { display: grid; grid-template-columns: 1.03fr 1.17fr 1.17fr .85fr; background: #f6f9fd; border: var(--lr-rule); border-radius:12px; padding:14px 0; }
+.lr-over>div { padding: 0 16px; min-width:0; }
+.lr-over>div+div { border-left:var(--lr-rule); }
+.lr-over strong { font-size: 22px; display:inline-block; line-height:1.65; margin-right: 9px; font-weight:650; }
+.lr-over strong i { font-size: 14px; font-style: normal; }
+.lr-over b { font-size:12px; white-space:nowrap; font-weight:500; }
+.lr-controls { margin: 16px 0; }
+.lr-tabs { display:flex; gap:4px; margin-right:auto; }
+.lr-history { margin-bottom:14px; font-size:12px; }
+.lr-layout { display:grid; grid-template-columns: 41% minmax(0,1fr); gap:18px; align-items:start; }
+.lr-layout>div { border:var(--lr-rule); border-radius:11px; overflow:hidden; min-width:0; }
+.lr-left .lr-foot { padding:9px 12px; border-top:var(--lr-rule); }
+.lr-list,.lr-roster { max-height:508px; overflow-y:auto; scrollbar-width:thin; scrollbar-gutter:stable; }
+.lr-cols { display:grid; grid-template-columns: 1.4fr 1.1fr 1fr .87fr; align-items:center; text-align:right; gap:6px; line-height:1.4; }
+.lr-cols>span:first-child, .lr-stock>div:first-child { text-align:left; overflow-wrap:anywhere; }
+.lr-cols>span:first-child b { display:block; margin-bottom:3px; font-weight:600; }
+.lr-cols em { font-size:11px; font-style:normal; color:#91570b; }
+.lr-left>div.lr-cols, .lr-th { background: #f6f9fd; padding: 9px 21px 9px 13px; color: var(--lr-muted); font-size:12px; }
+#leader-radar button.lr-cols { width:100%; padding:9px 12px; border:0; border-bottom:var(--lr-rule); border-radius:0; }
+#leader-radar button.lr-cols[aria-pressed=true] { box-shadow: inset 3px 0 var(--lr-blue); }
+#leader-radar button:focus-visible { outline-offset:-2px; }
+.lr-meter { background:#e7ecf3; height:3px; display:block; margin:6px 0 4px auto; width:90%; }
+.lr-meter i { display:block; height:100%; background:currentColor; margin-left:auto; }
+.lr-phase { font-size:11px; border-radius:4px; padding:2px 6px; font-weight:550; color:#576984; background:#e9eef6; white-space:nowrap; }
+.lr-phase:is([data-phase="主升"],[data-phase="发酵"]) { color:#b12a37; background:#ffebec; }
+.lr-phase:is([data-phase="修复"],[data-phase="初期"]) { color:#215ac2; background:#e2ebff; }
+.lr-phase[data-phase="分歧"] { color:#8c5405; background:#fff0d9; }
+.lr-phase[data-phase="退潮"] { color:#057654; background:#dff6eb; }
+.lr-right { padding:16px; }
+.lr-title>span:last-child { margin-left:auto; color:var(--ink-2); font-size:12px; }
+#leader-radar .lr-why { color:var(--ink-2); margin:5px 0 12px; }
+.lr-facts { display:grid; grid-template-columns:repeat(4,1fr); font-size:12px; color:var(--lr-muted); }
+.lr-facts b { font-size:16px; color:var(--ink); font-weight:600; display:block; }
+.lr-pair { display:grid; grid-template-columns: 1.22fr 1fr; padding: 12px 0; margin:12px 0; gap:18px; border-block:var(--lr-rule); }
+.lr-track { display:flex; gap:5px; align-items:end; min-height:65px; }
+.lr-track>span { flex:1; text-align:center; font-size:11px; }
+.lr-track i { display:block; background:#a8c2ee; width:55%; max-width:35px; border-radius:2px 2px 0 0; margin:2px auto; }
+.lr-track>span:last-child i { background:var(--lr-blue); }
+#leader-radar .lr-track small { font-size:10px; white-space:nowrap; }
+.lr-ladder { display:flex; flex-wrap:wrap; gap:7px; margin-top:13px; }
+.lr-ladder span { padding:5px 9px; background:#f1f5fc; border-radius:5px; }
+.lr-ladder b { margin-left:6px; }
+.lr-heads { gap:10px 24px; margin-bottom:5px; }
+.lr-alert { display:block; padding:7px; background:#fff7e6; color:#824b00; margin:6px 0; font-size:12px; }
+.lr-stock { display:grid; grid-template-columns:1.18fr 1.24fr 1fr 1.03fr .95fr; align-items:center; gap:6px; }
+.lr-th { margin-top:12px; padding:8px; }
+.lr-stock:not(.lr-th) { padding:10px 8px; border-bottom:var(--lr-rule); }
+.lr-stock>:nth-child(n+3) { text-align:right; }
+.lr-stock>div { overflow-wrap:anywhere; }
+.lr-stock b { font-size:13px; font-weight:600; }
+.lr-roster { max-height:282px; }
+.lr-layout + .lr-foot { margin:14px 0 8px; }
+#leader-radar .lr-empty { padding:22px 12px; color:var(--lr-muted); }
+.lr-method { border-top:var(--lr-rule); padding:9px 0 0; font-size:12px; line-height:1.8; color:var(--ink-2); }
+.lr-method summary { cursor:pointer; color:var(--lr-blue); }
+#leader-radar .lr-method p { margin-top:6px; }
+@container radar (max-width:965px) {
+  .lr-over { grid-template-columns: repeat(2,1fr); row-gap:12px; }
+  .lr-over>div:nth-child(3) { border-left:0; }
+}
+@container radar (max-width:960px) {
+  .lr-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .lr-list { max-height:258px; }
+  .lr-right { scroll-margin-top:120px; }
+}
+@container radar (max-width:590px) {
+  #leader-radar .lr-over small { font-size:11px; }
+  .lr-top>div { gap:5px; }
+  .lr-over>div { padding:0 9px; }
+  .lr-over strong { font-size:18px; display:block; }
+  .lr-over b { white-space:normal; }
+  .lr-controls { gap:6px; margin:12px 0; }
+  .lr-tabs { width:100%; }
+  #leader-radar .lr-tabs button { flex:1; }
+  #leader-radar input { width:100%; }
+  #leader-radar .lr-controls :is(select,button) { font-size:12px; padding:7px 5px; }
+  .lr-cols { grid-template-columns:1.19fr 1fr .95fr .81fr; gap:3px; }
+  .lr-left>div.lr-cols, #leader-radar button.lr-cols { padding:8px 6px; font-size:12px; }
+  .lr-right { padding:12px 8px; }
+  .lr-pair { grid-template-columns:1fr; gap:10px; }
+  .lr-ladder { margin-top:6px; }
+  .lr-facts { grid-template-columns:repeat(2,1fr); gap:7px; }
+  .lr-title>span:last-child { width:100%; }
+  .lr-th { display:none; }
+  .lr-stock { grid-template-columns:1fr 1.05fr 1fr; font-size:12px; }
+  .lr-stock>div:nth-child(4) { text-align:left; grid-column:span 2; }
+  .lr-stock>div:nth-child(4)::before { content:"净额 "; }
+  .lr-stock>div:nth-child(4) small { display:inline; margin-left:5px; }
+  .lr-stock>div:nth-child(5)::before { content:"首封 "; color:var(--lr-muted); }
+  .lr-stock>div:nth-child(5) small::before { content:"末封 "; }
+  .lr-stock:not(.lr-th) { padding:10px 2px; }
+  #leader-radar .lr-stock small { font-size:11px; }
+}
+
+
+#leader-radar .lr-flowline { margin:8px 0; font-size:12px; color:var(--lr-muted); }
+.lr-movers { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:13px; }
+#leader-radar .lr-movers button { font-size:13px; text-align:left; padding:7px 10px; flex:1 1 200px; }
+#leader-radar .lr-movers small { display:inline; margin-right:10px; }
+#leader-radar .lr-movers strong { font-weight:580; margin-right:6px; }
+@container radar (max-width:590px) {
+  .lr-top>div { width:100%; }
+  .lr-top .lr-status { width:100%; }
+  #leader-radar .lr-movers button { flex:1 1 110px; padding:7px; font-size:12px; }
+  #leader-radar .lr-movers small { display:block; font-size:11px; }
+  #leader-radar .lr-movers span { display:inline-block; }
+  #leader-radar .lr-over small { text-wrap:pretty; }
+}

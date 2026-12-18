@@ -1,0 +1,43 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {framesOf,shortlist,initial,timing,money,detail,rotation,overview} = require('../app/leader-radar.js');
+
+const asof='2026-12-18';
+function group(name, net, up=2) {
+  return {name,kind:'theme',up,high:2,broken:0,stage:'发酵',down:0,flow:{net},
+    roles:[{code:'000001',roles:['高度龙'],rank:1,later:1}],heights:['000001'],prior:[],ladder:[[2,1],[1,1]]};
+}
+function make(t) {
+  return {asof,captured_at:asof+'T'+t+':00+08:00',source:'S',market:{up:{count:4},down:{count:1},broken:1},
+    groups:[group('甲',null,4),group('乙',-4,2),group('丙',7,3)],
+    stocks:{'000001':{name:'<b>银行</b>',streak:2,net:null,amount:213456789}}};
+}
+test('frame order, stale dates, playback and missing schema are separate states',()=>{
+  const a=make('09:48'), b=make('14:46');
+  assert.deepEqual(framesOf({asof,schema:1,frames:[b,{...b,asof:'x'},a,a,null]}),[a,b]);
+  assert.deepEqual(framesOf({asof,schema:2,frames:[b]}),[]);
+  assert.equal(timing(a,false,Date.parse(asof+'T02:25Z')),'更新滞后');
+  assert.equal(timing(a,true),'历史回看');
+  assert.equal(timing(b,false,Date.parse('2026-12-19T02:00Z')),'旧快照');
+});
+test('money rankings retain missing vs zero and sort real outflows first',()=>{
+  const f=make('09:48'), s=initial();
+  assert.equal(shortlist(f,s)[0].name,'甲');
+  assert.equal(shortlist(f,{...s,sort:'net'})[0].name,'丙');
+  assert.deepEqual(shortlist(f,{...s,sort:'out'}).map(g=>g.name),['乙','丙','甲']);
+  assert.equal(shortlist(f,{...s,swap:true}).length,0);
+  assert.equal(shortlist(f,{...s,query:'银行'}).length,3);
+  assert.equal(shortlist(f,{...s,query:'000002'}).length,0);
+  assert.equal(money(null),'缺数');
+  assert.equal(money(0),'0.00亿');
+});
+test('render only supplied evidence; labels stay escaped and links use six digits',()=>{
+  const f=make('09:48'), g=f.groups[0];
+  g.name='<img src=x>'; g.stage='<script>'; g.change={old_name:'甲',new_name:'乙',state:'挑战',at:f.captured_at,since:f.captured_at};
+  const html=detail(f,g,[f])+rotation(f,initial(),[g],g)+overview(f);
+  assert.doesNotMatch(html,/<img|<script|<b>银行|NaN|undefined/);
+  assert.match(html,/stock\.html\?code=000001/);
+  assert.match(html,/挑战/);
+  assert.match(html,/缺数/);
+  assert.doesNotMatch(html,/三板龙/);
+});

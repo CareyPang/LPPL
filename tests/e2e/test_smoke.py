@@ -2215,13 +2215,14 @@ def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> 
         ("今日", ["s-summary", "s-news", "s-events"]),
         ("资金", ["s-breadth", "s-board", "s-nb", "s-mg", "s-lhb", "s-lhb-seats"]),
         ("情绪", ["s-limit", "s-sentiment", "s-ladder", "s-strength", "s-themes", "s-hot"]),
+        ("龙头", ["s-leaders"]),
         ("风险", ["s-top-risk", "s-bottom", "s-abnormal", "s-range", "s-smallcap"]),
         ("盘口数字", ["s-digits"]),
         ("宏观", ["s-val", "s-macro", "s-growth"]),
     ]
     page.goto(f"{BASE_URL}/market.html")
     tabs = page.locator('.odn-sub a.odn-t[href^="#s-"]')
-    expect(tabs).to_have_count(6)
+    expect(tabs).to_have_count(len(groups))
     seen: set[str] = set()
 
     for title, expected_ids in groups:
@@ -2454,7 +2455,8 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
     def assert_subtabs_fit(viewport_width: int) -> None:
         page.set_viewport_size({"width": viewport_width, "height": 844})
         tabs = page.locator(".odn-sub a.odn-t")
-        expect(tabs).to_have_count(7)
+        expect(tabs).to_have_count(8)
+        expect(tabs.filter(has_text="龙头")).to_be_visible()
         last_bounds = tabs.last.bounding_box()
         bar_size = page.locator(".odn-sub").evaluate(
             "(el) => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth})"
@@ -2486,6 +2488,7 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
         "market.html#s-summary",
         "market.html#s-breadth",
         "market.html#s-limit",
+        "market.html#s-leaders",
         "market.html#s-top-risk",
         "market.html#s-digits",
         "market.html#s-val",
@@ -2494,6 +2497,12 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
         "(tabs) => tabs.filter((tab) => tab.getAttribute('href').startsWith('market.html#'))"
         ".map((tab) => tab.getAttribute('href'))"
     ) == expected_market_hrefs
+    nt_tabs.filter(has_text="龙头").click()
+    page.wait_for_url(f"{BASE_URL}/market.html#s-leaders")
+    expect(page.get_by_role("region", name="题材轮动与龙头", exact=True)).to_be_visible()
+    expect(page.locator(".odn-sub a.odn-t").filter(has_text="龙头")).to_have_attribute(
+        "aria-current", "location"
+    )
 
 
 @pytest.mark.e2e
@@ -2663,3 +2672,36 @@ def test_chart_stock_replay_shows_later_outcomes_separately_from_the_cutoff_view
     text = summary.inner_text()
     assert not re.search("买入|卖出|加仓|减仓|止损|止盈|胜率|命中", text)
     assert "准确率" not in text.replace("不是准确率", "")
+
+
+def test_market_leader_replay_hides_later_change(page: Page) -> None:
+    day = "2026-12-18"
+    am = day + "T09:48:00+08:00"
+    pm = day + "T14:45:00+08:00"
+    group = {
+        "kind": "theme", "name": "试验板块", "up": 1, "stage": "待观察", "high": 1,
+        "down": 0, "broken": 0, "flow": {}, "prior": [], "ladder": [[1, 1]], "heights": [],
+        "roles": [{"code": "600001", "roles": ["待辨"]}],
+    }
+    early = {
+        "asof": day, "captured_at": am, "market": {"up": {"count": 1}, "down": {"count": 0}},
+        "snapshot": "2026-12-10", "stocks": {"600001": {"name": "甲样本", "streak": 1}},
+        "groups": [group],
+    }
+    event = {"state": "挑战", "old_name": "甲样本", "new_name": "乙样本", "at": pm, "since": pm}
+    late = {**early, "captured_at": pm, "groups": [{**group, "change": event}]}
+    page.route(
+        "**/market/leaders_latest.json",
+        lambda route: route.fulfill(json={"schema": 1, "asof": day, "frames": [early, late]}),
+    )
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{BASE_URL}/market.html#s-leaders")
+    host = page.locator("#leader-radar")
+    expect(host.locator(".lr-alert")).to_contain_text("乙样本")
+    host.get_by_label("查看盘中快照").select_option("0")
+    expect(host).not_to_contain_text("乙样本")
+    expect(host).to_contain_text("历史回看")
+    expect(host).to_contain_text("缺数")
+    assert host.evaluate("x => x.scrollWidth <= x.clientWidth")
+    host.get_by_label("查看盘中快照").select_option("-1")
+    expect(host.locator(".lr-alert")).to_contain_text("乙样本")

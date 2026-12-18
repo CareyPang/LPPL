@@ -109,6 +109,7 @@
     { t: '资金', h: '#s-breadth', ids: ['s-breadth', 's-board', 's-nb', 's-mg', 's-lhb', 's-lhb-seats'] },
     { t: '宽基ETF', h: 'nt.html', page: 'nt', nested: true },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
+    { t: '龙头', h: '#s-leaders', ids: ['s-leaders'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
     { t: '宏观', h: '#s-val', ids: ['s-val', 's-macro', 's-growth'] }
@@ -133,7 +134,7 @@
     ] },
     { k: 'tools', t: '工具', h: 'tools.html', sections: ['tools'], sub: [] }
   ];
-  var SUB_MAX = 7; /* 子页签最多 7 项，其余收进「更多 ▾」 */
+  var SUB_MAX = 7; /* 常规子页签最多 7 项，市场与宽基 ETF 共用完整分组 */
   var HELP = [
     { t: '用户指南', h: 'guide.html' },
     { t: '组合回测示例', h: 'chart.html?kind=index&code=sz399006&from=home.html#combo-example' },
@@ -294,6 +295,7 @@
 '.odn-star:hover{color:#fff;background:#2a2a2a}.odn-light .odn-star{border-color:#d6dae3;color:#4c525e}.odn-light .odn-star:hover{background:#f0f3fa;color:#131722}' +
 '.odn-star b{font-weight:600;margin-left:4px;color:#2962ff}.odn-light .odn-star b{color:#1f5fd6}' +
 '@media (max-width:520px){.odn-star span{display:none}.odn-star{padding:0 10px}.odn-sub{gap:2px}.odn-sub a.odn-t{font-size:12px!important;padding:0 3px!important;margin:0 2px!important}.odn-sub .odn-sep{display:none}}' +
+'@media (max-width:800px){.odn-market-tabs{gap:2px}.odn-market-tabs a.odn-t{flex:1 0 auto;justify-content:center;padding:0 2px!important;margin:0!important}}' +
 '@media (min-width:1200px){body.odn-sidebar-page{padding-left:572px}.odn-sidebar{display:flex}.odn-l1{padding:0 16px}.odn-brand,.odn-main-row{display:none}.odn-r{width:100%;gap:10px}.odn-q{width:300px}.odn-q input,.odn-light .odn-q input{box-sizing:border-box;width:100%;background-color:#fff;border-color:#9aa3b2;color:#131722}.odn-q input:focus,.odn-light .odn-q input:focus{width:100%;background-color:#fff}.odn-q input:hover,.odn-q input:focus-visible,.odn-light .odn-q input:hover,.odn-light .odn-q input:focus-visible{border-color:#315CF5;box-shadow:0 0 0 3px rgba(49,92,245,.18)}}' +
 '@media (min-width:1200px){body.odn-sidebar-page.vs-home:not(.ai-open){padding-left:208px}}' +
 '@media (min-width:1200px){body.odn-sidebar-page.ai-closed{padding-left:208px}}' +
@@ -875,7 +877,9 @@
   var subTabs = [];
   if (subDefs || adoptSub.length || adoptTools.length) {
     var l2 = el('div', 'odn-l2');
-    var sub = el('nav', 'odn-sub');
+    var marketTabs = section === 'market' || section === 'nt';
+    var sub = el('nav', marketTabs ? 'odn-sub odn-market-tabs' : 'odn-sub');
+    var visibleLimit = marketTabs ? MARKET_SUB.length : SUB_MAX;
     sub.setAttribute('aria-label', '子页签');
     var more = null, moreSum = null, morePop = null, shown = 0;
     if (subDefs) {
@@ -884,7 +888,7 @@
         var a = el('a', 'odn-t', esc(d.t));
         a.href = d.h;
         if ((d.page && d.page === section) || (d.file && d.file === file)) a.setAttribute('aria-current', 'page');
-        if (shown < SUB_MAX) {
+        if (shown < visibleLimit) {
           if (d.page) sub.appendChild(el('span', 'odn-sep'));
           sub.appendChild(a);
           shown++;
