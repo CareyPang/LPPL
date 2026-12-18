@@ -289,3 +289,11 @@ def test_interval_net_retains_only_same_names_and_source(universe):
     )
     assert group(missing)["net_change"] is None
     assert group(frame(up, frames=[old], flows={}))["sealed_share"] == 100
+
+
+def test_strong_ladder_does_not_override_outflow(universe):
+    names = [stock(A, 3), stock(B, 2), stock(C), stock(D), stock(E)]
+    head = group(frame(names, history=[day(3)], flows={A: dict(amount=10, net=-3)}))
+    assert head["stage"] == "主升"
+    assert "净流出" in head["tension"]
+    assert group(frame(names, history=[day(3)]))["tension"] is None

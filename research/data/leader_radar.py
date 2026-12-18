@@ -399,6 +399,13 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
             (j, sum(r["streak"] == j for r in pool.values()))
             for j in set(r["streak"] for r in pool.values())
         )
+        # Keep count-based phase and conflicting capital evidence separately visible.
+        tension = None
+        if not detail and flow["net"] is not None:
+            if n >= 3 and flow["net"] < 0:
+                tension = "涨停集中，但已覆盖成分合计净流出"
+            elif stage in {"分歧", "退潮"} and flow["net"] > 0:
+                tension = "封板转弱，但已覆盖成分合计净流入"
         board.append(
             dict(
                 kind=kind,
@@ -409,6 +416,7 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
                 high=high,
                 ladder=ladder,
                 stage=stage,
+                tension=tension,
                 reason=why,
                 prior=prior,
                 flow=flow,

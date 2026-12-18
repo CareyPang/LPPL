@@ -77,7 +77,7 @@
   function rotation(f, s, rows, g) {
     const field = r => s.sort === 'net_change' ? r.net_change : r.flow.net;
     const mx = Math.max(1,...rows.map(r => Math.abs(field(r) || 0)));
-    return '<div class="lr-cols"><span>板块 / 阶段</span><span>' + (s.sort === 'net_change' ? '区间净额' : '资金净额') + '</span><span>成交占比<br>变化 · 百分点</span><span>涨 / 跌停<br>最高板</span></div>' +
+    return '<div class="lr-cols"><span>板块 / 梯队阶段</span><span>' + (s.sort === 'net_change' ? '区间净额' : '资金净额') + '</span><span>成交占比<br>变化 · 百分点</span><span>涨 / 跌停<br>最高板</span></div>' +
       '<div class="lr-list" role="group" aria-label="板块排行">' + (rows.map((r,i) =>
         '<button type="button" class="lr-cols" data-row="' + i + '" aria-pressed="' + (g === r) + '">' +
         '<span><b>' + esc(r.name) + '</b>' + stage(r) + (r.change ? ' <em>' + esc(r.change.state) + '</em>' : '') + '</span>' +
@@ -135,7 +135,8 @@
     }).join('');
     return '<div class="lr-title"><h3>' + esc(g.name) + '</h3>' + stage(g) + '<span>' + num(g.up) + ' 涨停' +
       (g.up_delta == null ? '' : ' （' + signed(g.up_delta) + '）') + ' · ' + num(g.broken) + ' 炸板 · ' +
-      num(g.down) + ' 跌停</span></div><p class="lr-why">' + esc(g.reason) + '</p>' + metrics +
+      num(g.down) + ' 跌停</span></div><p class="lr-why">' + esc(g.reason) + '</p>' +
+      (g.tension ? '<div class="lr-alert"><b>资金与梯队不一致</b>　' + esc(g.tension) + '。阶段只描述封板结构。</div>' : '') + metrics +
       '<p class="lr-flowline">涨停池成交占比 ' + percent(g.sealed_share) +
       (noFlow ? '' : '　较上次净额变化 ' + net(g.net_change)) + '</p>' +
       '<div class="lr-pair"><div><small>涨停家数 · 近几个可用收盘与本次</small><div class="lr-track">' + track +
@@ -155,7 +156,7 @@
       '<p>东财涨跌停与炸板池 · 同花顺涨停原因覆盖 ' + num(f.market.tagged) + '/' + num(f.market.up.count) +
       ' · 题材成分 ' + esc(f.snapshot || '缺失') + ' · 行业按申万一级。近五个可见收盘以本次成分重算，早于成分快照的题材历史不填。原因标签允许重叠。</p>' +
       '<p>资金来自' + esc(f.source || '缺失') + '，按有值股票汇总供应商流入、流出和净额。覆盖不足时只是已覆盖部分。成交占比是板块成交额占有成交的沪深 A 股成交额的比例，变化比较当日相邻、同源同覆盖快照。区间净额比较板块内相同覆盖股票的两次累计净额。涨停池成交占比只比较该组在封个股与全部在封个股的成交额。横线表示不可比。不能把成交占比或封单当成净流入。</p>' +
-      '<p>阶段按当下样本描述。封板家数从不足两家增至两家为初期，至少三股且有连板为发酵，上个可用收盘至少三家且当前五家以上、达到三板时标主升。封板减少或炸板集中优先标分歧，从至少三家减半，或尾盘较上个强势收盘减半且低于三板，才标退潮。收缩后回升标修复。全市场情绪单独按涨跌停、炸板和封板变化判断。</p>' +
+      '<p>阶段仅描述封板结构，资金净额独立展示。三家以上在封而净流出，或分歧退潮时净流入，均提示交叉核对。封板家数从不足两家增至两家为初期，至少三股且有连板为发酵，上个可用收盘至少三家且当前五家以上、达到三板时标主升。封板减少或炸板集中优先标分歧，从至少三家减半，或尾盘较上个强势收盘减半且低于三板，才标退潮。收缩后回升标修复。全市场情绪单独按涨跌停、炸板和封板变化判断。</p>' +
       '<p>角色只在所选板块的在封股内比较。最高连板至少二板才有高度龙，并列单列。容量龙须成交额独居第一、炸板至多一次且首封后至少再有两股首封。中军需至少三股在封，成交前二且占在封成交至少四分之一。已有三板梯队，晚于连板股封住的首板可列补涨，其他较晚封板列跟风。时间先后不能证明带动关系。</p>' +
       '<p>原容量龙炸板、新容量龙在封且累计成交超过原龙，先提示挑战。至少相隔一分钟的两次连续同源观察均满足后标换位。时点为实际采集时间，可能有延迟或漏采。仅供研究，未验证交易胜率。</p></div></details>';
   }
