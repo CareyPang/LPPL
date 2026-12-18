@@ -187,6 +187,7 @@
         frames.map((x,i) => choice(i,time(x.captured_at) + ' 回看',s.index)).join('') +
         '</select><button data-refresh type="button">刷新</button></div></div>' +
         (warn.length ? '<p class="lr-warning" role="status">' + warn.map(esc).join(' · ') + '</p>' : '') +
+        '<p class="lr-warning">角色基于在封池 V1 口径 · 仅供盘面结构观察</p>' +
         overview(f) +
         '<div class="lr-controls"><div class="lr-tabs">' +
         Object.entries(names).map(([k,l])=>mark(l,k===s.kind,'kind',k)).join('') + '</div>' +
