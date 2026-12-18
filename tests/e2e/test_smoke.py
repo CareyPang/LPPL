@@ -109,8 +109,15 @@ def test_flow_1_home_search_finds_maotai(page: Page) -> None:
     page.locator("#hs-i").click()
     expect(page.get_by_role("dialog", name="搜索标的")).to_be_visible()
     page.locator("#odm-i").fill("600519")
-    candidate = page.locator("#odm-l li[role=option]").filter(has_text="贵州茅台")
+    # The live list can supply a shortened ex-dividend name. Verify identity and destination.
+    candidate = page.locator("#odm-l li[role=option]").filter(
+        has=page.locator("code").filter(has_text=re.compile(r"^600519$"))
+    )
     expect(candidate).to_be_visible()
+    expect(candidate.locator(".t b")).to_have_text(re.compile(r"^(?:贵州茅台|XD贵州茅台?)$"))
+    expect(candidate.locator("a")).to_have_attribute(
+        "href", re.compile(r"[?&]code=600519(?:&|$)")
+    )
 
 
 @pytest.mark.e2e
@@ -2199,7 +2206,7 @@ def test_market_defaults_to_today_highlight_at_scroll_top(page: Page) -> None:
 def test_market_group_tabs_follow_anchor_ids(page: Page) -> None:
     page.goto(f"{BASE_URL}/market.html")
     tabs = page.locator('.odn-sub a.odn-t[href^="#s-"]')
-    expect(tabs).to_have_count(6)
+    expect(tabs).to_have_count(7)
     emotion_tab = tabs.filter(has_text="情绪")
     emotion_tab.click()
     expect(page.locator("#s-limit")).to_be_visible()
@@ -2674,6 +2681,7 @@ def test_chart_stock_replay_shows_later_outcomes_separately_from_the_cutoff_view
     assert "准确率" not in text.replace("不是准确率", "")
 
 
+@pytest.mark.e2e
 def test_market_leader_replay_hides_later_change(page: Page) -> None:
     day = "2026-12-18"
     am = day + "T09:48:00+08:00"
