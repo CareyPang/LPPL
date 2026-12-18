@@ -1,8 +1,8 @@
 {
  "symbol": "US_AMZN",
  "name": "亚马逊",
- "asof": "2026-12-16",
- "data_version": "us_AMZN_20261216_4e64587be58843db",
+ "asof": "2026-12-17",
+ "data_version": "us_AMZN_20261217_a06d5459ea3cc1b9",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "us",
@@ -62,12 +62,12 @@
    ]
   },
   "bubble": {
-   "start": "2026-01-23",
+   "start": "2026-01-26",
    "duration_days": 227,
    "scale": "6-12m",
    "t1_qualified_standard": false,
-   "size_model": 0.08,
-   "size_realized": 0.047,
+   "size_model": 0.083,
+   "size_realized": 0.088,
    "progress": null,
    "longest_qualified_scale": null,
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -103,7 +103,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-03-02",
+    "best_t1": "2026-04-08",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -111,7 +111,7 @@
      "w_lo": 0.0,
      "w_hi": 0.0,
      "tc_lo": 0.0,
-     "tc_hi": 0.167,
+     "tc_hi": 0.0,
      "any": 0.667,
      "tol": 0.01
     },
@@ -149,7 +149,7 @@
     "n_qualified_standard": 0,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2025-04-07",
+    "best_t1": "2025-04-08",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
@@ -318,7 +318,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-16",
+   "table_asof": "2026-12-17",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -800,7 +800,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": 0.047,
+    "size_realized": 0.088,
     "duration_days": 227,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -847,8 +847,8 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": false,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.1188,
-  "elapsed_days_since_peak": 95,
+  "drawdown_from_peak": -0.0866,
+  "elapsed_days_since_peak": 96,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": true,
@@ -867,15 +867,15 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 0 次 · 波动比 0.61×",
+     "value_text": "大阴线 0 次 · 波动比 0.81×",
      "pct": null,
-     "light": "green",
+     "light": "gray",
      "active": false,
-     "drawdown_from_peak": -0.1188,
-     "elapsed_days_since_peak": 95,
+     "drawdown_from_peak": -0.0866,
+     "elapsed_days_since_peak": 96,
      "dead_cat_risk": false,
      "drop_threshold": -0.0323,
-     "plain_text": "距高点已过 95 交易日，大阴线与波动比（0.61×）均已衰减，未再破底。",
+     "plain_text": "距年内高点回撤 -8.7%，未进入主震下跌相，无余震限制。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -909,9 +909,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.90× · 年内分位 77%",
-     "pct": 0.7738,
-     "ratio20": 0.9,
+     "value_text": "5/20日量比 0.96× · 年内分位 77%",
+     "pct": 0.7659,
+     "ratio20": 0.96,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -936,11 +936,11 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 -1.9%",
+     "value_text": "距 20 日线 +1.8%",
      "pct": null,
-     "light": "red",
+     "light": "yellow",
      "passed_bottom": false,
-     "plain_text": "价格仍在 20 日线下方运行，右侧趋势尚未扭转，不急于抢跑。",
+     "plain_text": "价格刚反抽至 20 日线上方，但 20 日线仍在下行，防反抽回落。",
      "bottom_rule": "收盘站上 20 日线且 20 日线走平/拐头向上",
      "top_rule": "跌破 20 日线且反弹无力",
      "is_proxy": false
@@ -952,7 +952,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-12-12",
    "2023-12-13",
    "2023-12-14",
    "2023-12-15",
@@ -1707,10 +1706,10 @@
    "2026-12-11",
    "2026-12-14",
    "2026-12-15",
-   "2026-12-16"
+   "2026-12-16",
+   "2026-12-17"
   ],
   "open": [
-   145.52,
    148.12,
    149.93,
    148.38,
@@ -2465,10 +2464,10 @@
    251.09,
    253.02,
    257.91,
-   249.81
+   249.81,
+   254.8
   ],
   "high": [
-   147.5,
    149.46,
    150.54,
    150.57,
@@ -3223,10 +3222,10 @@
    255.9,
    256.49,
    259.52,
-   251.8
+   251.8,
+   260.3
   ],
   "low": [
-   145.3,
    146.82,
    145.52,
    147.88,
@@ -3981,10 +3980,10 @@
    250.6,
    250.69,
    250.82,
-   245.56
+   245.56,
+   253.87
   ],
   "close": [
-   147.48,
    148.84,
    147.42,
    149.97,
@@ -4739,10 +4738,10 @@
    252.39,
    253.28,
    250.87,
-   250.29
+   250.29,
+   259.43
   ],
   "volume": [
-   44944165,
    52766160,
    58400848,
    110089317,
@@ -5497,7 +5496,8 @@
    36233613,
    38399666,
    37438339,
-   49622048
+   49622048,
+   47459966
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5551,7 +5551,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": false,
-  "n_bars": 4969,
+  "n_bars": 4970,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5581,9 +5581,8 @@
  "dip": null,
  "dip_note": "美股暂无抄底事件库",
  "fit_code_version": "2b2ae932b3f3a9106a3356f41d16aaa398ba9a9a3b04d0b34f5a7900701d2568",
- "fit_input_hash": "7ed90d63f0c9272bbe3651774afdced116ceb6cb888e714797699b7a55eb1ae5",
+ "fit_input_hash": "09766f8ca735fddd61ea4b8e424625aed20d9529cec8b4043d6c12aea3ab37d7",
  "history_input_hashes": {
-  "2023-12-13": "9a86e0229801964dc31eb0f0b5ef5a5c662cea51fb8e72f065952dc649659d9d",
   "2023-12-14": "0afa4b5caafafaab43dc59744a45b1af06450f0cb4b9045b958d86157b04852f",
   "2023-12-15": "99c3173b5eacc59f4868dcfbc4cd58d5f273227b66c14775841b491ff7c46883",
   "2023-12-18": "a4ba4ac648db624e097558d0bdf386062c32b431f7837e948dd734ea1d626aa4",
@@ -6337,10 +6336,11 @@
   "2026-12-11": "a5f31f0d61ea2e84a74e7af10b042a2b28dc44af60c777afc586af974f8ac68c",
   "2026-12-14": "bd5ab4a24f07d8d8e231af01fe6525581ad7eef5079f9fdc39581721ec6b5c3a",
   "2026-12-15": "85c26bab00a8d0c09fdcdfd5b21ba962950773ff7288a0946930c9d2e2b6939f",
-  "2026-12-16": "7ed90d63f0c9272bbe3651774afdced116ceb6cb888e714797699b7a55eb1ae5"
+  "2026-12-16": "7ed90d63f0c9272bbe3651774afdced116ceb6cb888e714797699b7a55eb1ae5",
+  "2026-12-17": "09766f8ca735fddd61ea4b8e424625aed20d9529cec8b4043d6c12aea3ab37d7"
  },
  "code": "US_AMZN",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-17T22:49:20.598610+00:00"
+ "generated_at": "2026-12-18T02:04:07.621280+00:00"
 }
