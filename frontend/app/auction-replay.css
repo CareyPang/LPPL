@@ -1,0 +1,67 @@
+#auction-replay {
+  font: .875rem/1.55 var(--f-u); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+#auction-replay [hidden] { display: none; }
+#auction-replay :is(button, select, input) {
+  font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 12px; max-width: 100%; min-height: 40px;
+}
+#auction-replay :is(button, select, summary) { cursor: pointer; }
+#auction-replay button:hover { border-color: var(--real); }
+#auction-replay #auction-import { color: white; background: var(--real); border-color: var(--real); }
+#auction-replay .aq-actions, #auction-replay .aq-actions div, #auction-replay .aq-tools {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+#auction-replay .aq-tools[hidden] { display: none; }
+#auction-replay .aq-actions { justify-content: space-between; }
+#auction-status { font-weight: 600; }
+#auction-replay .aq-strip {
+  display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 1px; margin-top: 18px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+}
+#auction-replay .aq-strip > div { background: var(--surface); padding: 12px 14px; }
+#auction-replay .aq-strip > div:nth-child(-n+2) { background: var(--surface-2); }
+#auction-replay small, #auction-replay .aq-strip span { font-size: .78rem; color: var(--ink-3); font-weight: 400; }
+#auction-replay small { display: block; }
+#auction-replay .aq-strip strong { font-size: 1.14rem; margin-right: 6px; }
+#auction-replay .aq-tools { align-items: end; margin: 18px 0 12px; }
+#auction-replay .aq-tools label { display: grid; gap: 4px; font-size: .82rem; min-width: 0; }
+#auction-count { margin-left: auto; padding: 9px 0; color: var(--ink-3); }
+#auction-list .table-scroll { max-height: min(65vh,680px); }
+#auction-list :is(td,th) { padding: 8px 12px; text-align: right; vertical-align: middle; }
+#auction-list th:first-child { text-align: left; }
+#auction-list tbody th { font-weight: 600; background: var(--surface); }
+#auction-list .aq-time { font-size: .78rem; color: var(--ink-3); white-space: nowrap; }
+#auction-list .aq-time span { display: block; }
+#auction-list .aq-gap,#auction-list .aq-time b { color: var(--warn); font-size: .8rem; }
+#auction-replay .aq-help { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 12px; }
+#auction-replay summary { font-weight: 600; color: var(--real); }
+#auction-replay dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+#auction-replay dt { font-weight: 600; }
+#auction-replay dd { margin: 0; }
+@media (max-width:1080px) {
+  #auction-replay .aq-strip { grid-template-columns: repeat(3,1fr); }
+}
+@media (max-width:760px) {
+  #auction-replay :is(button,select,input) { min-height: 44px; }
+  #auction-replay .aq-strip { grid-template-columns: repeat(2,1fr); }
+  #auction-replay .aq-strip > div { padding: 9px 10px; }
+  #auction-replay .aq-actions div, #auction-replay .aq-tools {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%;
+  }
+  #auction-replay .aq-actions button { font-size: .8rem; padding-inline: 5px; }
+  #auction-replay .aq-tools label:first-child { grid-column: 1 / -1; }
+  #auction-count { margin: 0; padding: 0; }
+  #auction-list :is(table,tbody) { display: block; min-width: 0; }
+  #auction-list thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  #auction-list tr {
+    display: grid; grid-template-columns: repeat(2,1fr); margin-bottom: 10px; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+  }
+  #auction-list :is(th,td) { background: var(--surface); padding: 8px; border: none; text-align: left; }
+  #auction-list tbody th { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; background: var(--surface-2); }
+  #auction-list [data-label]::before { content: attr(data-label); display: block; color: var(--ink-3); font-size: .78rem; }
+  #auction-list .aq-time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; border-top: 1px solid var(--line); }
+  #auction-list .aq-time b { width: 100%; }
+}
