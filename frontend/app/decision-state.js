@@ -291,6 +291,9 @@
   // 个股第一屏三行：顶部有没有区间、离前高与止跌检查、底部不评分。只转述已发布结果，不重算。
   function stockLines(top, bottom, cooling, data, invalid, modelStale, lag, modelAsOf) {
     var scale = LABELS[top.scale] || top.scale || '';
+    if (data.modelStatus === 'unverified' && invalid === data.modelMessage) {
+      return [{ id: 'basis', label: '复权', tone: 'gray', text: '日线复权依据待核实，已暂停展示模型区间和评分。' }];
+    }
     var topText, topTone = top.tone;
     if (invalid) { topText = invalid; topTone = 'gray'; }
     else if (data.modelStatus !== 'ok' || data.ruleAvailable === false || top.status === 'unavailable') {
@@ -393,6 +396,9 @@
     function result(status, tone, title, detail, next) {
       return { status: status, tone: tone, title: title, detail: detail, next: next, blockers: blockers };
     }
+    if (data.modelStatus === 'unverified' && invalid === data.modelMessage) {
+      return result('unverified', 'gray', '复权依据待核实', invalid, '可继续查看原行情和数据来源。');
+    }
     if (invalid) return result('unavailable', 'gray', '结果暂不可核对', invalid, '重新选择标的或截止日，保留已有行情。');
     if (data.modelStatus !== 'ok' || data.ruleAvailable === false) return result('model_pending', 'gray', '行情可先查看', top.detail, '等待模型结果，或切换已有封存口径。');
     if (top.status === 'active' || top.status === 'other_scale') {
@@ -443,6 +449,7 @@
     var invalid = !symbol ? '缺少资产身份。' : !cutoff ? '缺少有效的数据截止日。' : '';
     if (!sameSymbol(raw.symbol, symbol, context) || !sameSymbol(input.symbol, symbol, context)) invalid = '结果资产与当前标的不一致，已停止展示判断。';
     if (historical && (!date(context.asof) || modelAsOf !== context.asof || date(raw.asof) && raw.asof !== context.asof)) invalid = '没有该截止日的精确模型，未改用最新结果。';
+    if (!invalid && data.modelStatus === 'unverified') invalid = data.modelMessage || '原档复权依据待核实。';
     var history = options.history || null, historyMismatch = history && (!history.symbol || !sameSymbol(history.symbol, symbol, context));
     if (historyMismatch) history = null;
     var flaggedStale = input.stale === true || raw.stale === true ||
