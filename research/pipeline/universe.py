@@ -55,7 +55,7 @@ def one(args) -> dict:
         try:
             raw = tencent_raw(sym, start=start)
             if typ == "stock":
-                raw = apply_factors(raw, sina_factors(sym, "qfq"), "qfq")
+                raw = apply_factors(raw, sina_factors(sym, "qfq"), "qfq", for_fit=True)
         except Exception:  # noqa: BLE001 —— 腾讯限并发（501/空返回）时走数据层的备用来源链（东财/新浪/腾讯分段）
             raw, src = download(sym, "qfq" if typ == "stock" else "")
             raw = raw[pd.to_datetime(raw.date) >= pd.Timestamp(start)]

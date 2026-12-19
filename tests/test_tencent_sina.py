@@ -18,6 +18,24 @@ def test_apply_factors_qfq_hfq():
     assert list(h.close.round(3)) == [20.0, 40.0, 30.0]
 
 
+@pytest.mark.parametrize("kind", ["qfq", "hfq"])
+def test_missing_adjusted_segment_never_uses_raw_day(monkeypatch, kind):
+    from research.data import sources
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": {"sh600519": {"day": [["2020-01-02", 10, 10, 10, 10, 1]]}}}
+
+    monkeypatch.setattr(sources.requests, "get", lambda *_a, **_k: Reply())
+    monkeypatch.setattr(sources, "rate_limit", lambda: None)
+    with pytest.raises(sources.SourceError, match="未复权"):
+        sources.fetch_tencent("sh", "600519", False, kind)
+    assert sources.fetch_tencent("sh", "600519", False, "").close.tolist() == [10.0]
+
+
 def test_tencent_raw_falls_back_to_kline_and_pages(monkeypatch):
     monkeypatch.setattr(T, "rate_limit", lambda: None)
     monkeypatch.setattr(T, "_cooldown", {})

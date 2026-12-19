@@ -765,7 +765,7 @@ def test_predict_adds_dip_without_changing_existing_record_fields(monkeypatch):
         lambda code: (
             prices.copy(),
             "test-version",
-            {"ipo_in_range": False, "dropped_unclosed_bar": False},
+            {"adjustment": "hfq", "ipo_in_range": False, "dropped_unclosed_bar": False},
         ),
     )
     monkeypatch.setattr(stock, "_variant_windows", lambda variant, n: ())

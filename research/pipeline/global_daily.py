@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from ..data.global_events import collect_market_events
-from ..data.global_terminal import load_cached_snapshot
+from ..data.global_terminal import load_cached_snapshot, require_stock_fit_basis
 from . import global_refresh, long_rolling
 from .global_terminal import ROOT, atomic_json
 from .long_horizon import SEEDS, WINDOWS, input_identity, signature
@@ -83,6 +83,7 @@ def _verified_input(symbol, config, row, loader):
     if row.get('status') not in ('updated', 'unchanged') or row.get('source_status') != 'ready':
         raise ValueError('Current refresh did not verify a usable source and result')
     frame, metadata = loader(symbol, config['source_root'])
+    require_stock_fit_basis(symbol, frame, metadata)
     frame = frame.copy()
     frame['date'] = frame.date.dt.strftime('%Y-%m-%d')
     if (metadata.get('id') != symbol or len(frame) < config['long_window_rows']
