@@ -390,6 +390,14 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
     seats = {code: item for (code, which), item in by_list.items() if which == "multi"}
     seats.update({code: item for (code, which), item in by_list.items() if which == "single"})
     board = (market.get("hot") if market.get("asof") == asof else None) or {}
+    try:
+        hot_at = (
+            datetime.fromisoformat(str(market.get("generated_at")))
+            .astimezone(ZoneInfo("Asia/Shanghai"))
+            .strftime("%Y-%m-%d %H:%M")
+        )
+    except ValueError:
+        hot_at = None
     hot = {
         key: {str(r.get("code")): r.get("rank") for r in board.get(key) or []}
         for key in ("ths", "eastmoney")
@@ -439,6 +447,8 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
         for code, rank in ranks.items():
             if rank is not None:
                 stocks.setdefault(code, {})[f"hot_{key}"] = int(rank)
+                # 人气榜是采集那一刻的名次，不是收盘时点的，带上采集时间。
+                stocks[code]["hot_at"] = hot_at
     day = None
     if pools:
         day = {

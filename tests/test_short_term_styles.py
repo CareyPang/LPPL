@@ -253,6 +253,7 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
 
     market = {
         "asof": "2026-12-18",
+        "generated_at": "2026-12-18T08:05:00+00:00",
         "limit_pools": {
             "date": "20261218",
             "break_rate": 0.25,
@@ -301,7 +302,7 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
     a = ctx["stocks"]["000001"]
     assert a["themes"][0] == {"tag": "央企", "n": 2, "peers": ["乙"]}
     assert a["seal_ratio"] == 0.2 and a["industry_sealed"] == 2 and a["hot_ths"] == 4
-    assert ctx["stocks"]["600000"] == {"hot_ths": 9}
+    assert ctx["stocks"]["600000"] == {"hot_ths": 9, "hot_at": "2026-12-18 16:05"}
     assert ctx["stocks"]["000009"]["lhb"]["list"] == "multi"
     assert ctx["stocks"]["000009"]["lhb"]["buy"] == 7000000
     assert a["lhb"] == {

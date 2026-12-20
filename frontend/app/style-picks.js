@@ -75,7 +75,7 @@
       items.push(['换手率', finite(c.turnover) ? c.turnover.toFixed(1) + '%' : '—']);
     }
     if (finite(c.hot_ths) || finite(c.hot_eastmoney)) {
-      items.push(['人气榜名次', [finite(c.hot_ths) ? '同花顺第 ' + esc(c.hot_ths) : '', finite(c.hot_eastmoney) ? '东方财富第 ' + esc(c.hot_eastmoney) : ''].filter(Boolean).join('，')]);
+      items.push(['人气榜名次（' + (typeof c.hot_at === 'string' && c.hot_at ? '北京时间 ' + esc(c.hot_at) + ' 采集' : '采集时间未知') + '，不是收盘时点）', [finite(c.hot_ths) ? '同花顺第 ' + esc(c.hot_ths) : '', finite(c.hot_eastmoney) ? '东方财富第 ' + esc(c.hot_eastmoney) : ''].filter(Boolean).join('，')]);
     }
     let lhb = '<p class="sp-miss">' + (day && day.lhb ? '当天没有上龙虎榜。' : '当天的龙虎榜数据没有取到。') + '</p>';
     if (c.lhb) {
