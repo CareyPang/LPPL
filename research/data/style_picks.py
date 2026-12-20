@@ -390,9 +390,18 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
     seats = {code: item for (code, which), item in by_list.items() if which == "multi"}
     seats.update({code: item for (code, which), item in by_list.items() if which == "single"})
     board = (market.get("hot") if market.get("asof") == asof else None) or {}
+    sources = market.get("sources") or {}
+    fetched = next(
+        (
+            (sources.get(key) or {}).get("fetched_at")
+            for key in ("hot_ths", "hot_eastmoney")
+            if (sources.get(key) or {}).get("fetched_at")
+        ),
+        None,
+    )
     try:
         hot_at = (
-            datetime.fromisoformat(str(market.get("generated_at")))
+            datetime.fromisoformat(str(fetched or market.get("generated_at")))
             .astimezone(ZoneInfo("Asia/Shanghai"))
             .strftime("%Y-%m-%d %H:%M")
         )

@@ -253,7 +253,8 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
 
     market = {
         "asof": "2026-12-18",
-        "generated_at": "2026-12-18T08:05:00+00:00",
+        "generated_at": "2026-12-18T08:09:00+00:00",
+        "sources": {"hot_ths": {"fetched_at": "2026-12-18T08:05:00+00:00"}},
         "limit_pools": {
             "date": "20261218",
             "break_rate": 0.25,
