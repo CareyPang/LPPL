@@ -12,14 +12,16 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'stock.html'), 'utf8');
 const inline = html.slice(html.lastIndexOf('  <script>') + '  <script>'.length);
 const context = vm.createContext({ CPTopClusters: TopClusters, RuleLabels });
 const mountCall = inline.search(/\bStockView\.mount\s*\(/);
-vm.runInContext(inline.slice(0, mountCall) + '\nglobalThis.renderSummary = summaryHtml; globalThis.summaryStates = summaryStates;', context);
+vm.runInContext(inline.slice(0, mountCall) + '\nglobalThis.renderSummary = summaryHtml; globalThis.summaryStates = summaryStates; globalThis.renderRisk = riskHtml;', context);
 const render = data => context.renderSummary(data);
+const renderRisk = (data, history) => context.renderRisk(data, history);
 const summaryStates = data => context.summaryStates(data);
 
-for (const evidence of [undefined, 'none', 'dev_only', 'dev_failed', 'fail_i_iii']) {
+for (const evidence of [undefined, 'none', 'not_computed']) {
   test(`summary with ${evidence || 'missing'} evidence cannot invent zero fits or no-risk state`, () => {
     const result = render({ top: { signal_status: 'signal', lppls_confidence: { evidence },
       window: { start: '2026-12-01', end: '2026-12-10', evidence },
+      scale_windows: [{ scale: '6-12m', q20_date: '2026-12-01', q80_date: '2026-12-10' }],
       indicators: { '1-3m': { n_qualified_standard: 8, evidence } } } });
     assert.match(result, /尚无可显示结果/);
     assert.match(result, /不能解释为没有风险/);
@@ -31,9 +33,57 @@ for (const evidence of [undefined, 'none', 'dev_only', 'dev_failed', 'fail_i_iii
 
 test('not computed and unknown signal statuses are not presented as a negative model finding', () => {
   for (const signal_status of [undefined, 'not_computed', 'unknown']) {
-    const result = render({ top: { signal_status, lppls_confidence: { evidence: 'research_candidate' } } });
-    assert.match(result, /尚无可显示结果/);
-    assert.doesNotMatch(result, /不在风险窗口|没有合格拟合/);
+    for (const evidence of ['research_candidate', 'dev_only']) {
+      const result = render({ top: { signal_status, lppls_confidence: { evidence } } });
+      assert.match(result, /尚无可显示结果/);
+      assert.doesNotMatch(result, /不在风险窗口|没有合格拟合|分析已完成/);
+    }
+  }
+});
+
+test('computed intervals and clusters with dev_only, research_candidate, dev_failed, fail*, and walk_forward are shown transparently with evidence labels', () => {
+  const cases = [
+    ['dev_only', '仅开发段'],
+    ['research_candidate', '研究候选'],
+    ['dev_failed', '开发段未通过'],
+    ['fail_i_iii', '未过样本外'],
+    ['walk_forward', '滚动样本外'],
+  ];
+  for (const [evidence, label] of cases) {
+    const summary = render({
+      top: {
+        signal_status: 'signal',
+        lppls_confidence: { evidence },
+        scale_clusters: {
+          '6-12m': [{
+            rank: 'main',
+            share: 0.72,
+            n: 8,
+            n_scale: 11,
+            q20_date: '2026-12-01',
+            q80_date: '2026-12-10',
+          }],
+        },
+        indicators: { '6-12m': { signal_status: 'signal', n_windows: 20, n_qualified_standard: 11, evidence } },
+      },
+    });
+    assert.match(summary, /有顶部聚类区间/, evidence);
+    assert.match(summary, /2026-12-01 – 2026-12-10/, evidence);
+    assert.match(summary, /占 72%/, evidence);
+    assert.match(summary, new RegExp(label), evidence);
+    assert.doesNotMatch(summary, /尚无可显示结果/, evidence);
+
+    const risk = renderRisk({
+      top: {
+        signal_status: 'signal',
+        lppls_confidence: { evidence },
+        indicators: { '6-12m': { signal_status: 'signal', n_windows: 20, n_qualified_standard: 11, evidence } },
+      },
+    });
+    assert.match(risk, /<td>6–12 月<\/td>\s*<td>20<\/td>\s*<td>11<\/td>/, evidence);
+    assert.match(risk, new RegExp(label), evidence);
+    assert.match(risk, /附证据等级与历史回测参考，非确定性买卖指令/);
+    assert.doesNotMatch(risk, /个股开发段结果不代表预测|无证据、失败或仅开发段结果不显示数值/);
   }
 });
 

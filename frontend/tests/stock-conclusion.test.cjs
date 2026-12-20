@@ -37,6 +37,8 @@ test('renders the published lines and both stance columns', () => {
   assert.equal(nodes['stance-flat'].children.length, 2);
   assert.equal(nodes['stance-flat'].children[1].children[2].href, '#price-position');
   assert.equal(nodes['stance-holding'].children.length, 1);
+  assert.equal(nodes['stock-stance-note'].textContent, '以上为模型预测与结构条件推演，附历史回测参考，不构成确定性买卖指令。');
+  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /没有通过样本外检验|立即满仓买入|必涨|稳赚/);
 });
 
 test('drops the price-level row when the page has no price-position section', () => {

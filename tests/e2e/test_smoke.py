@@ -2637,7 +2637,9 @@ def test_index_replay_price_position_and_ticker_note(page: Page) -> None:
     expect(block.locator(".pp-now")).to_contain_text("收盘")
     text = block.inner_text()
     assert "2015-06-12" in text and "2026" not in text
-    for word in ("R1", "没有通过", "买入", "卖出", "止损", "止盈", "支撑", "压力"):
+    assert "60 日前高" in text
+    assert "个股的回踩、突破、反弹规则不套用到指数" in text
+    for word in ("R1", "没有通过", "立即满仓", "必涨", "稳赚", "保证收益", "必须清仓"):
         assert word not in text
     expect(page.locator("#tk-replay-k")).to_have_text("下面是最新行情，不是 2015-06-12 的")
     page.goto(f"{BASE_URL}/index.html?code=sh000001")

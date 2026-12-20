@@ -357,6 +357,78 @@
     .sac-step{padding:8px 10px;border-radius:7px;background:#FFFFFF;border:1px solid #E5EAF0;font-size:12px;color:#525B6A}
     .sac-step.on{border-color:#11845A;background:#EFFAF4;color:#0E6545;font-weight:600}
     .sac-fco-btn[aria-pressed="true"]{background:#131722;color:#FFFFFF;border-color:#131722}
+    .stock-workbench-host{min-width:0;max-width:100%}
+    .swb{display:grid;gap:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--glass);padding:16px;min-width:0;max-width:100%;color:var(--ink)}
+    .swb-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+    .swb-title-wrap{min-width:0;display:grid;gap:4px}
+    .swb-eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--ink-3)}
+    .swb-title{margin:0;font-size:18px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+    .swb-meta{font-size:12px;color:var(--ink-3);overflow-wrap:anywhere}
+    .swb-replay{margin:0;padding:8px 12px;border-radius:10px;border:1px solid #C8D8F5;background:#EEF4FF;color:#1F4E9E;font-size:12.5px;line-height:1.5}
+    .swb-light{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid #D9E2EC;background:#F6F8FB}
+    .swb-light[data-tone="red"]{border-color:#F5C2C7;background:#FFF5F5}
+    .swb-light[data-tone="amber"]{border-color:#F3D9B1;background:#FFFBF2}
+    .swb-light[data-tone="green"]{border-color:#BFE4D2;background:#F2FBF6}
+    .swb-light[data-tone="blue"]{border-color:#BFD6FB;background:#EFF5FF}
+    .swb-light-main{display:grid;gap:4px;min-width:0;flex:1 1 220px}
+    .swb-light-pill{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#FFFFFF;border:1px solid currentColor}
+    .swb-light[data-tone="red"] .swb-light-pill{color:#B4232C}
+    .swb-light[data-tone="amber"] .swb-light-pill{color:#9A5B00}
+    .swb-light[data-tone="green"] .swb-light-pill{color:#0E6545}
+    .swb-light[data-tone="blue"] .swb-light-pill{color:#1F5FD6}
+    .swb-light[data-tone="gray"] .swb-light-pill{color:#4C525E}
+    .swb-light-headline{margin:0;font-size:14.5px;font-weight:600;color:var(--ink)}
+    .swb-light-detail{margin:0;font-size:12.5px;color:var(--ink-2);line-height:1.55}
+    .swb-scores-label{margin:0 0 -6px;font-size:12px;font-weight:600;color:var(--ink-2)}
+    .swb-scores,.swb-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .swb-score{border:1px solid var(--line);border-radius:12px;background:#FAFBFD;padding:10px 12px;display:grid;gap:6px;min-width:0}
+    .swb-score-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+    .swb-score-name{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+    .swb-score-val{font-family:var(--f-m);font-variant-numeric:tabular-nums;font-size:20px;font-weight:700;color:var(--ink)}
+    .swb-score-val small{font-size:11px;font-weight:500;color:var(--ink-3);margin-left:2px}
+    .swb-bar{height:6px;border-radius:999px;background:#E6EBF3;overflow:hidden}
+    .swb-bar>span{display:block;height:100%;border-radius:999px;background:var(--cyan)}
+    .swb-score[data-metric="top"] .swb-bar>span{background:var(--up)}
+    .swb-score[data-metric="bottom"] .swb-bar>span{background:var(--down)}
+    .swb-score[data-metric="swing"] .swb-bar>span{background:var(--cyan)}
+    .swb-factors{margin:0;padding-left:16px;font-size:11.5px;color:var(--ink-3);line-height:1.5}
+    .swb-levels{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#F6F8FB}
+    .swb-lvl{min-width:0;display:grid;gap:2px}
+    .swb-lvl small{font-size:11.5px;color:var(--ink-3)}
+    .swb-lvl b{font-family:var(--f-m);font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+    .swb-lvl span{font-size:11.5px;color:var(--ink-2);overflow-wrap:anywhere}
+    .swb-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+    .swb-tabs{display:inline-flex;flex-wrap:wrap;gap:6px}
+    .swb-tab{min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--glass);color:var(--ink-2);font-size:13px;font-weight:600;cursor:pointer}
+    .swb-tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
+    .swb-cost{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+    .swb-cost input{width:110px;min-height:34px;padding:4px 8px;border:1px solid var(--line-2);border-radius:8px;font-family:var(--f-m);font-size:13px;background:var(--glass);color:var(--ink)}
+    .swb-cost-note{font-size:11.5px;color:var(--ink-3)}
+    .swb-cost-summary{margin:0;padding:8px 10px;border-radius:8px;background:#F6F8FB;border:1px dashed var(--line-2);font-size:12.5px;line-height:1.55;color:var(--ink)}
+    .swb-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .swb-card{border:1px solid var(--line);border-radius:12px;background:var(--glass);padding:12px 14px;display:grid;gap:8px;align-content:start;min-width:0}
+    .swb-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+    .swb-card-head h3{margin:0;font-size:15px;font-weight:700}
+    .swb-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:#EEF1F6;color:var(--ink-2)}
+    .swb-tag[data-tone="red"]{background:#FDEEF0;color:#B4232C}
+    .swb-tag[data-tone="amber"]{background:#FFF6E5;color:#9A5B00}
+    .swb-tag[data-tone="green"]{background:#EFFAF4;color:#0E6545}
+    .swb-tag[data-tone="blue"]{background:#EAF2FF;color:#1F5FD6}
+    .swb-card p{margin:0;font-size:13px;line-height:1.6;color:var(--ink-2);overflow-wrap:anywhere}
+    .swb-list{margin:0;padding-left:18px;display:grid;gap:4px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
+    .swb-list li b{color:var(--ink)}
+    .swb-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
+    .swb-kv>div{min-width:0;padding:6px 8px;border-radius:8px;background:#F6F8FB}
+    .swb-kv dt{font-size:11px;color:var(--ink-3)}
+    .swb-kv dd{margin:2px 0 0;font-family:var(--f-m);font-variant-numeric:tabular-nums;font-size:12.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+    .swb-check{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12.5px}
+    .swb-check li{display:flex;align-items:flex-start;gap:6px;color:var(--ink-2)}
+    .swb-check .ok{color:#0E6545;font-weight:700}
+    .swb-check .no{color:#9A5B00;font-weight:700}
+    .swb-check .na{color:var(--ink-3);font-weight:700}
+    .swb-foot{margin:0;font-size:12px;color:var(--ink-3);line-height:1.5}
+    @media (max-width: 760px){.swb-scores,.swb-levels,.swb-cards{grid-template-columns:minmax(0,1fr)}}
+    @media (max-width: 560px){.swb{padding:12px;gap:12px}.swb-kv{grid-template-columns:minmax(0,1fr)}}
   </style>
   <script src="app/lppl-data.js"></script>
   <script src="app/scen-style.js"></script>
@@ -379,6 +451,7 @@
   <script src="app/price-position.js"></script>
   <script src="app/holding-situation-stats.js"></script>
   <script src="app/holding-situation.js"></script>
+  <script src="app/stock-workbench.js"></script>
   <script src="app/chart-scale.js"></script>
   <script src="app/stock-view.js"></script>
   <script src="app/stock-watchlist.js"></script>
@@ -445,6 +518,8 @@
       </div>
       <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
     </section>
+
+    <section id="stock-workbench" class="stock-workbench-host" hidden aria-label="实战决策工作台" data-ai-context="决策工作台"></section>
 
     <section class="card" id="market-panel" hidden aria-label="独立日线行情" data-ai-anchor data-ai-context="行情">
       <div class="market-header">
@@ -594,7 +669,7 @@
     </section>
   </main>
 
-  <footer>学术研究声明：个股日线行情与 LPPLS 多尺度结构均由后端发布数据提供，仅供研究参考，不构成投资建议。</footer>
+  <footer>透明声明：个股日线行情与模型结构均附证据等级与历史回测参考，非确定性买卖指令，投资决策请自行承担风险。</footer>
   <script src="app/evidence-badge.js"></script>
 
   <script>
@@ -620,11 +695,12 @@
     const hiddenEv = (evidence) =>
       !evidence
       || evidence === 'none'
-      || evidence.startsWith('fail')
-      || evidence === 'dev_only'
-      || evidence === 'dev_failed';
-    const evLabel = (evidence) =>
-      ({
+      || evidence === 'no_evidence'
+      || evidence === 'not_computed';
+    const evLabel = (evidence) => {
+      const map = {
+        walk_forward: '滚动样本外',
+        pass: '样本外通过',
         descriptive: '描述性',
         dev: '开发段',
         cal: '校准段',
@@ -632,8 +708,15 @@
         dev_only: '仅开发段',
         dev_failed: '开发段未通过',
         none: '无证据',
+        no_evidence: '无证据',
+        not_computed: '未计算',
         research_candidate: '研究候选',
-      })[evidence] || evidence || '无证据';
+      };
+      if (!evidence) return '无证据';
+      if (map[evidence]) return map[evidence];
+      if (String(evidence).startsWith('fail')) return '未过样本外';
+      return evidence;
+    };
     const pct = (value) =>
       value == null || !Number.isFinite(Number(value))
         ? '—'
@@ -659,13 +742,13 @@
     };
 
     function drawdownHtml(dp) {
-      if (dp?.evidence !== 'descriptive') {
-        return `<p>${esc(evLabel(dp?.evidence))}：不显示数值。</p>`;
+      if (hiddenEv(dp?.evidence)) {
+        return `<p>${esc(evLabel(dp?.evidence))}：暂无已计算的历史回撤分布数据。</p>`;
       }
       const all = dp.table?.all || {};
       const n = dp.n ?? all.n;
       if (n == null) {
-        return '<p>描述性结果缺少样本数，暂不显示数值。</p>';
+        return '<p>历史回撤分布缺少样本数，暂无可展示统计。</p>';
       }
       const rows = [
         ['顶后最大回撤', all.max_dd],
@@ -722,8 +805,8 @@
       }
       if (clusters !== null && clusters !== undefined) {
         return clusters.length
-          ? { kind: 'clusters', clusters }
-          : { kind: 'empty', reason: RuleLabels.emptyReason(top, scale, false, true) };
+          ? { kind: 'clusters', clusters, fromClusters: true }
+          : { kind: 'empty', fromClusters: true, reason: RuleLabels.emptyReason(top, scale, false, true) };
       }
       if (window?.q20_date && window?.q80_date) return { kind: 'legacy', window };
       const reason = RuleLabels.emptyReason(top, scale, false, true);
@@ -845,7 +928,7 @@
         </div>
         <p class="disclaimer">${esc(globalThis.CPTopClusters?.NOTE || '占比 = 占该尺度合格拟合的比例，不是概率；区间为簇内 t_c 的 20–80% 分位，不是顶部日期；未校准，仅供参考。')}</p>
         <h3>状态</h3>
-        <p>状态：${esc(status)}。个股开发段结果不代表预测。</p>
+        <p>状态：${esc(status)}。附证据等级与历史回测参考，非确定性买卖指令。</p>
         <details class="fit-details">
           <summary>拟合明细</summary>
           <div class="scroll">
@@ -864,7 +947,7 @@
           </div>
         </details>
         <p class="disclaimer">${esc(RuleLabels.renderCaption(['box', 'standard']))}</p>
-        <p class="disclaimer">无证据、失败或仅开发段结果不显示数值；风险时间只按区间展示。</p>
+        <p class="disclaimer">已计算结果按证据等级与历史回测口径透明展示，未计算或缺失项标为“—”；风险时间按区间展示，非确定性买卖指令。</p>
         <h3>历史回撤分布</h3>
         ${drawdownHtml(drawdown)}
       `;
@@ -993,7 +1076,7 @@
       $('history-note').textContent = history
         ? `${history.evidence === 'descriptive'
           ? `n=${frames.length}；历史分位。`
-          : '历史回测结果已加载。'}${hidden ? ' 情景数值按证据规则隐藏。' : ' 情景带仅作未校准参考。'}`
+          : '历史回测结果已加载。'}${hidden ? ' 情景带缺少证据字段，暂未叠加。' : ' 情景带附证据等级与历史回测参考，非确定性买卖指令。'}`
         : '这只股票还没有计算历史回放，所以图上没有过去的顶部区间；这不代表过去没有出现过。点页面上方的“生成104周回放”可以计算，每晚也会自动分批计算一部分股票。下图只是后复权收盘。';
     }
 
@@ -1362,12 +1445,15 @@
       const top = d.top || {};
       const confidence = top.lppls_confidence || {};
       const signalEvidence = confidence.evidence || top.evidence || d.evidence || top.evidence_override;
-      const canShowStatus = ['signal', 'no_qualified_fit', 't1_not_qualified'].includes(top.signal_status)
-        && !hiddenEv(signalEvidence);
+      const validSignalStatus = ['signal', 'no_qualified_fit', 't1_not_qualified'].includes(top.signal_status);
+      const canShowStatus = validSignalStatus && !hiddenEv(signalEvidence);
       const shownViews = scales.map(scale => [scale, scaleClusterView(d, scale)])
         .filter(([, view]) => view.kind !== 'hidden');
-      const clusterScales = shownViews.filter(([, view]) => view.kind === 'clusters');
-      const allShownEmpty = shownViews.length > 0 && shownViews.every(([, view]) => view.kind === 'empty');
+      const computedViews = shownViews.filter(([, view]) => view.kind !== 'uncomputed');
+      const clusterScales = validSignalStatus ? computedViews.filter(([, view]) => view.kind === 'clusters') : [];
+      const clusterBackedViews = computedViews.filter(([, view]) => view.fromClusters);
+      const allShownEmpty = validSignalStatus && clusterBackedViews.length > 0
+        && clusterBackedViews.every(([, view]) => view.kind === 'empty');
       const clusterView = scaleClusterView(d, '6-12m');
       const hasWindow = canShowStatus && ['clusters', 'legacy'].includes(clusterView.kind);
       const topState = clusterScales.length ? ['hot', '有顶部聚类区间']
@@ -1379,7 +1465,7 @@
       const us = d.symbol?.startsWith('US_');
       const dipState = !d.dip ? ['', us ? '暂无事件库' : '暂无结果']
         : d.dip.in_structure === true ? ['on', '大涨后深跌'] : ['', '不属于大涨后深跌'];
-      return { topState, dipState, canShowStatus, hasWindow, shownViews, clusterScales, allShownEmpty };
+      return { topState, dipState, canShowStatus, hasWindow, shownViews: computedViews, clusterScales, allShownEmpty };
     }
 
     function summaryHtml(d, name) {
@@ -1489,6 +1575,56 @@
     let stockDecisionMarket = null;
     let stockDecisionFrame = null;
     let stockDecisionScale = '6-12m';
+    let stockWorkbench = null;
+    let stockWorkbenchInputs = null;
+    function renderStockWorkbench(d, raw, history, frame) {
+      const host = $('stock-workbench');
+      if (!host || !window.LPPLStockWorkbench) return;
+      const isReplay = Boolean(frame);
+      const code = String(d?.symbol || '');
+      const market = /^US_/i.test(code) ? 'us' : /^KR_/i.test(code) ? 'kr' : 'cn';
+      const allBars = Array.isArray(stockDecisionMarket?.price) ? stockDecisionMarket.price : null;
+      let cutoffIdx = null;
+      if (isReplay && allBars && frame?.asof) {
+        for (let k = allBars.length - 1; k >= 0; k -= 1) {
+          if (allBars[k] && allBars[k].date <= frame.asof) { cutoffIdx = k; break; }
+        }
+      }
+      const barsForView = isReplay && cutoffIdx == null ? null : allBars;
+      const ppView = market === 'cn' && barsForView && window.PricePosition
+        ? window.PricePosition.view(barsForView, isReplay ? cutoffIdx : null)
+        : null;
+      const hsView = market === 'cn' && barsForView && window.HoldingSituation
+        ? window.HoldingSituation.view(barsForView, isReplay ? cutoffIdx : null, isReplay ? null : d?.price_history)
+        : null;
+      const recordForWb = Object.assign({}, raw || d || {}, {
+        symbol: code,
+        name: stockName(d) || d?.name || '',
+        asof: frame?.asof || raw?.asof || d?.asof || '',
+      });
+      stockWorkbenchInputs = {
+        record: recordForWb,
+        history: history || null,
+        dip: isReplay ? null : (d?.dip || null),
+        pricePosition: ppView,
+        holdingSituation: hsView,
+        marketContext: isReplay ? null : overviewCache,
+        replay: isReplay,
+      };
+      if (!stockWorkbench) {
+        stockWorkbench = window.LPPLStockWorkbench.mount(host, () => stockWorkbenchInputs);
+      }
+      stockWorkbench.render();
+      host.hidden = false;
+      if (!isReplay && !overviewCache) {
+        loadOverviewCached().then((ov) => {
+          if (ov && stockWorkbench && stockDecisionCurrent === d && !stockDecisionFrame && stockWorkbenchInputs) {
+            stockWorkbenchInputs.marketContext = ov;
+            stockWorkbench.render();
+          }
+        });
+      }
+    }
     function renderStockActionCard(d, history, frame) {
       const host = $('stock-action-card');
       if (!host || !window.LPPLDecisionState || !window.LPPLDecisionPanel) return;
@@ -1565,6 +1701,7 @@
       host.hidden = false;
       host.dataset.tone = decision.conclusion.tone;
       stockDecisionPanel.render(decision);
+      renderStockWorkbench(d, raw, history, frame);
     }
 
     function render(d, history, market) {
@@ -1892,6 +2029,10 @@
         syncEventsFor(code);
         const host = $('stock-action-card');
         if (host) { host.hidden = true; host.replaceChildren(); }
+        const wbHost = $('stock-workbench');
+        if (wbHost) { wbHost.hidden = true; }
+        if (stockWorkbench) { stockWorkbench.destroy(); stockWorkbench = null; }
+        stockWorkbenchInputs = null;
         stockDecisionPanel = null; stockDecisionCurrent = null; stockDecisionHistory = null;
         stockDecisionMarket = null; stockDecisionFrame = null; stockDecisionScale = '6-12m';
       },
