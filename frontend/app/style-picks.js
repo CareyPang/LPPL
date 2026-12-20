@@ -52,36 +52,65 @@
       '</td><td>' + esc(r.status || '待回填') + '</td><td class="r">' + (finite(r.entry_price) ? r.entry_price.toFixed(2) : '—') +
       '</td>' + ['r1', 'r3', 'r5'].map(k => '<td class="r ' + tone(r[k]) + '">' + (finite(r[k]) ? pct(r[k]) : '—') + '</td>').join('') +
       '</tr>').join('');
-    return '<details><summary>此前选出的记录（最近 ' + rule.recent.length + ' 条，未扣成本）</summary><div class="sp-scroll"><table><thead><tr>' +
+    return '<div class="sp-scroll"><table><thead><tr>' +
       '<th>信号日</th><th>股票</th><th>状态</th><th class="r">买入价</th><th class="r">1 日</th><th class="r">3 日</th><th class="r">5 日</th>' +
-      '</tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
-  function card(rule) {
-    return '<article class="sp-card" data-rule="' + esc(rule.key) + '"><header><h4>' + esc(rule.key) + '　' + esc(rule.name) + '</h4>' +
-      verdict(rule.backtest) + '<span class="sp-count">当天 ' + rule.picks.length + ' 只</span></header>' +
+  function fwdCell(f) {
+    if (!f.picked) return '还没有记录';
+    if (f.completed < MIN_FORWARD) return '已出结果 ' + esc(f.completed) + ' 笔，不足 ' + MIN_FORWARD + ' 笔';
+    return share(f.win_rate_net) + '（' + esc(f.completed) + ' 笔，平均 <span class="' + tone(f.mean_net) + '">' + pct(f.mean_net) + '</span>）';
+  }
+  function compare(rules, active) {
+    const rows = rules.map(r => '<tr data-rule="' + esc(r.key) + '"' + (r.key === active ? ' aria-current="true"' : '') + '>' +
+      '<td><button type="button" data-pick="' + esc(r.key) + '" aria-pressed="' + (r.key === active) + '">' + esc(r.key) + '　' + esc(r.name) + '</button></td>' +
+      '<td>' + esc(r.entry) + ' → ' + esc(r.exit) + '</td>' +
+      '<td class="r ' + tone(r.backtest.excess_mean) + '">' + pct(r.backtest.excess_mean) + '</td>' +
+      '<td class="r ' + tone(r.backtest.net_mean) + '">' + pct(r.backtest.net_mean) + '</td>' +
+      '<td class="r">' + share(r.backtest.win_rate_net) + '</td>' +
+      '<td>' + verdict(r.backtest) + ' ' + esc(r.backtest.verdict) + '</td>' +
+      '<td>' + fwdCell(r.forward) + '</td>' +
+      '<td class="r">' + r.picks.length + '</td></tr>').join('');
+    return '<div class="sp-scroll"><table class="sp-compare"><thead><tr><th>风格</th><th>买入 → 卖出</th>' +
+      '<th class="r">回测：相对全市场</th><th class="r">回测：扣成本后</th><th class="r">回测胜率</th><th>检验结论</th>' +
+      '<th>留存以来胜率</th><th class="r">当天选出</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function detail(rule) {
+    return '<article class="sp-detail" data-rule="' + esc(rule.key) + '"><header><h4>' + esc(rule.key) + '　' + esc(rule.name) + '</h4>' +
+      verdict(rule.backtest) + '</header>' +
       '<p class="sp-def">' + esc(rule.signal) + '。买入：' + esc(rule.entry) + '；卖出：' + esc(rule.exit) + '。</p>' +
       '<p class="sp-src">说法来源：' + esc(rule.source) + '（不是本人原话）</p>' +
-      backtest(rule.backtest) + forward(rule.forward, rule.main) + picks(rule) + recent(rule) + '</article>';
+      backtest(rule.backtest) + forward(rule.forward, rule.main) +
+      '<div class="sp-cols"><section><h5>当天选出（' + rule.picks.length + ' 只）</h5>' + picks(rule) + '</section>' +
+      '<section><h5>此前选出的记录（最近 ' + rule.recent.length + ' 条，未扣成本）</h5>' +
+      (recent(rule) || '<p class="sp-empty">还没有此前的记录。</p>') + '</section></div></article>';
   }
-  function render(data) {
-    return '<h3>四种短线买点：按规则选出的记录</h3>' +
-      '<p class="sp-asof">截至 ' + esc(data.asof) + ' 收盘 · 规则版本 ' + esc(data.version) + '</p>' +
+  function render(data, active) {
+    const rule = data.rules.find(r => r.key === active) || data.rules[0];
+    return '<p class="sp-asof">截至 ' + esc(data.asof) + ' 收盘 · 规则版本 ' + esc(data.version) + '</p>' +
       '<p class="sp-warning" role="note">' + esc(data.note) + '</p>' +
-      '<div class="sp-grid">' + data.rules.map(card).join('') + '</div>';
+      compare(data.rules, rule ? rule.key : '') + (rule ? detail(rule) : '');
   }
   function unavailable(reason) {
-    return '<h3>四种短线买点：按规则选出的记录</h3><p class="sp-warning" role="status">' +
+    return '<p class="sp-warning" role="status">' +
       (reason === 'unpublished' ? '选股记录尚未发布。每个交易日收盘后生成第一份。' : '选股记录暂时读取不到，请稍后重新读取。') +
       '</p><p><button type="button" data-reload>重新读取</button></p>';
   }
   function mount(root, api) {
+    let data = null, active = '';
+    const draw = () => { root.innerHTML = render(data, active); };
     async function load() {
       root.innerHTML = '<p role="status">正在读取按规则选出的记录…</p>';
       let res;
       try { res = await api.fetchResult('market/style_picks_latest.json'); } catch (_) { res = null; }
-      root.innerHTML = valid(res?.data) ? render(res.data) : unavailable(res?.reason);
+      data = valid(res?.data) ? res.data : null;
+      if (data) draw(); else root.innerHTML = unavailable(res?.reason);
     }
-    root.addEventListener('click', e => { if (e.target.closest('[data-reload]')) load(); });
+    root.addEventListener('click', e => {
+      if (e.target.closest('[data-reload]')) return load();
+      const pick = e.target.closest('[data-pick]');
+      if (pick && data) { active = pick.dataset.pick; draw(); }
+    });
     load();
     return load;
   }

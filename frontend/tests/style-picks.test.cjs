@@ -38,6 +38,10 @@ test('failed rules are labelled and forward win rate waits for enough trades', (
 });
 test('empty picks, unpublished and unavailable are separate states', () => {
   assert.match(render(data([rule({picks: []})])), /当天没有符合条件的股票/);
+  const two = data([rule({key: 'A', name: '打板接力'}), rule()]);
+  assert.match(render(two, 'C'), /<article class="sp-detail" data-rule="C"/);
+  assert.match(render(two, 'zz'), /<article class="sp-detail" data-rule="A"/);
+  assert.equal((render(two).match(/data-pick=/g) || []).length, 2);
   assert.match(unavailable('unpublished'), /尚未发布/);
   assert.match(unavailable('unavailable'), /读取不到/);
 });
