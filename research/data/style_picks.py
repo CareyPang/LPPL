@@ -327,9 +327,136 @@ def _backtest(result: dict[str, Any], key: str) -> dict[str, Any]:
     }
 
 
+def _load(path: Path | None) -> dict[str, Any]:
+    if not path or not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _num(value: Any) -> float | None:
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if np.isfinite(out) else None
+
+
+def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str, Any]:
+    """当天盘后已发布的涨停原因、封板和龙虎榜数据，按股票整理；日期对不上的一律不用。
+
+    只是把数据源给出的事实摆出来，不打分：这些量和之后涨跌的关系没有检验过。
+    """
+    pools = market.get("limit_pools") or {}
+    if market.get("asof") != asof or str(pools.get("date", "")) != asof.replace("-", ""):
+        pools = {}
+    sealed = pools.get("zt_rows") or []
+    tags: dict[str, list[str]] = {}
+    by_industry: dict[str, int] = {}
+    for row in sealed:
+        for tag in dict.fromkeys(t.strip() for t in str(row.get("reason") or "").split("+")):
+            if tag:
+                tags.setdefault(tag, []).append(str(row.get("name") or row.get("code")))
+        if row.get("industry"):
+            by_industry[row["industry"]] = by_industry.get(row["industry"], 0) + 1
+    ratios = [
+        r["seal_fund"] / r["amount"]
+        for r in sealed
+        if _num(r.get("seal_fund")) is not None and (_num(r.get("amount")) or 0) > 0
+    ]
+    seats: dict[str, dict[str, Any]] = {}
+    if lhb.get("asof") == asof:
+        for seat in lhb.get("seats") or []:
+            for trade in seat.get("trades") or []:
+                amount = _num(trade.get("amount"))
+                if amount is None or trade.get("side") not in ("in", "out"):
+                    continue
+                item = seats.setdefault(
+                    str(trade.get("code")), {"buy": 0.0, "sell": 0.0, "inst_net": 0.0, "named": []}
+                )
+                sign = 1 if trade["side"] == "in" else -1
+                item["buy" if sign > 0 else "sell"] += amount
+                if seat.get("kind") == "institution":
+                    item["inst_net"] += sign * amount
+                elif seat.get("alias"):
+                    item["named"].append(
+                        {"alias": seat["alias"], "side": trade["side"], "amount": round(amount)}
+                    )
+    hot = {
+        key: {str(r.get("code")): r.get("rank") for r in (market.get("hot") or {}).get(key) or []}
+        for key in ("ths", "eastmoney")
+    }
+    stocks: dict[str, dict[str, Any]] = {}
+    for pool, rows in (("涨停", sealed), ("炸板", pools.get("zb_rows") or [])):
+        for row in rows:
+            amount, fund = _num(row.get("amount")), _num(row.get("seal_fund"))
+            own = [t.strip() for t in str(row.get("reason") or "").split("+") if t.strip()]
+            stocks[str(row.get("code"))] = {
+                "pool": pool,
+                "reason": own,
+                "themes": sorted(
+                    (
+                        {
+                            "tag": t,
+                            "n": len(tags.get(t, [])),
+                            "peers": [n for n in tags.get(t, []) if n != row.get("name")][:6],
+                        }
+                        for t in dict.fromkeys(own)
+                    ),
+                    key=lambda x: -x["n"],
+                ),
+                "industry": row.get("industry"),
+                "industry_sealed": by_industry.get(row.get("industry"), 0),
+                "days": row.get("zt_days"),
+                "boards": row.get("zt_ct"),
+                "first_seal": row.get("first_seal"),
+                "last_seal": row.get("last_seal"),
+                "break_times": row.get("break_times"),
+                "seal_fund": fund,
+                "seal_ratio": round(fund / amount, 4) if fund is not None and amount else None,
+                "amount": amount,
+                "turnover": _num(row.get("turnover")),
+            }
+    for code, item in seats.items():
+        item["named"].sort(key=lambda x: -x["amount"])
+        stocks.setdefault(code, {})["lhb"] = {
+            "buy": round(item["buy"]),
+            "sell": round(item["sell"]),
+            "net": round(item["buy"] - item["sell"]),
+            "inst_net": round(item["inst_net"]),
+            "named": item["named"][:8],
+        }
+    for key, ranks in hot.items():
+        for code, rank in ranks.items():
+            if code in stocks and rank is not None:
+                stocks[code][f"hot_{key}"] = int(rank)
+    day = None
+    if pools:
+        day = {
+            "sealed": len(sealed),
+            "broken": len(pools.get("zb_rows") or []),
+            "break_rate": _num(pools.get("break_rate")),
+            "seal_ratio_median": round(float(np.median(ratios)), 4) if ratios else None,
+            "themes": [
+                {"tag": t, "n": len(v), "names": v[:8]}
+                for t, v in sorted(tags.items(), key=lambda kv: -len(kv[1]))[:12]
+                if len(v) >= 2
+            ],
+            "lhb": lhb.get("asof") == asof,
+        }
+    return {"day": day, "stocks": stocks}
+
+
 def build(
-    picks: pd.DataFrame, ledger: pd.DataFrame, result: dict[str, Any], asof: str
+    picks: pd.DataFrame,
+    ledger: pd.DataFrame,
+    result: dict[str, Any],
+    asof: str,
+    ctx: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    ctx = ctx or {"day": None, "stocks": {}}
     rules = []
     for key, rule in RULES.items():
         chosen = picks[picks[rule["flag"]]].sort_values(["prev_streak", "amt20"], ascending=False)
@@ -340,7 +467,9 @@ def build(
                 **{k: rule[k] for k in ("name", "signal", "entry", "exit", "main", "source")},
                 "backtest": _backtest(result, key),
                 "forward": ledger_stats(ledger, key),
-                "picks": [_row(r) for r in chosen.itertuples()],
+                "picks": [
+                    {**_row(r), "context": ctx["stocks"].get(r.six)} for r in chosen.itertuples()
+                ],
                 "recent": json.loads(
                     recent.astype(object).where(recent.notna(), None).to_json(orient="records")
                 ),
@@ -354,6 +483,9 @@ def build(
         "cost": styles.COST,
         "note": "按规则选出的记录，不是买入建议。四条规则的历史检验都没有通过“可以参与”的门槛。"
         "规则只用日线，封板时间、封单和分时承接不在其中。",
+        "context_note": "涨停原因是东方财富给出的归类，不是因果证明；封单、龙虎榜等只是当天的事实，"
+        "和之后涨跌的关系没有检验过。",
+        "day": ctx["day"],
         "rules": rules,
     }
 
@@ -364,6 +496,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE)
     parser.add_argument("--previous", type=Path, help="上一份留存账本；不存在时从空账本开始")
     parser.add_argument("--out", type=Path, default=Path("out/styles"))
+    parser.add_argument(
+        "--market", type=Path, help="当天的 market_latest.json，取涨停原因和封板数据"
+    )
+    parser.add_argument("--lhb", type=Path, help="当天的 lhb_seats_latest.json，取龙虎榜席位")
     args = parser.parse_args(argv)
     bars = collect(args.asof, args.cache_dir)
     industry = pd.read_csv(IND_HISTORY, dtype=str).merge(
@@ -386,7 +522,13 @@ def main(argv: list[str] | None = None) -> int:
         ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day, today)
         print(f"补记 {day}")
     ledger = update_ledger(ledger, picks, bars, args.asof, today)
-    payload = build(picks, ledger, json.loads(RESULT.read_text(encoding="utf-8")), args.asof)
+    payload = build(
+        picks,
+        ledger,
+        json.loads(RESULT.read_text(encoding="utf-8")),
+        args.asof,
+        context(_load(args.market), _load(args.lhb), args.asof),
+    )
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "style_picks_ledger.csv", index=False)
     (args.out / "style_picks_latest.json").write_text(

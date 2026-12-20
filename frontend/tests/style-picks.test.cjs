@@ -45,3 +45,15 @@ test('empty picks, unpublished and unavailable are separate states', () => {
   assert.match(unavailable('unpublished'), /尚未发布/);
   assert.match(unavailable('unavailable'), /读取不到/);
 });
+test('picks show limit-up reasons, theme peers, seal and seat data, and say so when missing', () => {
+  const context = {pool: '涨停', reason: ['核电', '央企'], themes: [{tag: '央企', n: 2, peers: ['东信和平']}, {tag: '核电', n: 1, peers: []}],
+    industry: '电力', industry_sealed: 3, days: 2, boards: 2, first_seal: '09:37:33', last_seal: '09:40:00', break_times: 1,
+    seal_fund: 92832712, seal_ratio: 0.1332, amount: 696734752, turnover: 10.9,
+    lhb: {buy: 273692571, sell: 103508390, net: 170184181, inst_net: -5000000, named: [{alias: '章盟主', side: 'in', amount: 40876771}]}};
+  const day = {sealed: 50, broken: 17, break_rate: 0.2537, seal_ratio_median: 0.0679, lhb: true, themes: [{tag: '央企', n: 2, names: ['中广核技', '东信和平']}]};
+  const html = render({...data([rule({picks: [{...rule().picks[0], context}, {...rule().picks[0], code: '000002', context: null}]})]), day, context_note: '不是因果证明'});
+  for (const text of ['当天涨停按原因归类', '炸板率 25.4%', '另有 东信和平', '当天只有它一只', '09:37', '9283 万', '13.3%', '中位数 6.8%',
+    '净额 <span class="sp-red">1.70 亿', '章盟主 买 4088 万', '数据源没有给涨停原因', '不是因果证明']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /NaN|undefined|值得买入|建议买入/);
+  assert.match(render(data()), /涨停原因和封板数据没有取到/);
+});

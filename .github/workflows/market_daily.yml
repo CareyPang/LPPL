@@ -258,6 +258,8 @@ jobs:
             --asof "${{ steps.fetch.outputs.asof }}" \
             --cache-dir data/cache/styles \
             --previous out/previous-market/style_picks_ledger.csv \
+            --market out/market/market_latest.json \
+            --lhb out/market/lhb_seats_latest.json \
             --out out/styles
           # 留存账本只追加：已发布的记录在新账本里缺一条或被改写就不发布（这里还在 main 的检出里，模块可用）
           if ! python -m research.data.style_picks_guard out/previous-market/style_picks_ledger.csv out/styles/style_picks_ledger.csv; then

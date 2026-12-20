@@ -246,3 +246,65 @@ def test_streak_restarts_after_suspension_and_missed_sessions_are_listed():
     ledger = pd.DataFrame({"signal_date": ["2026-12-15"]})
     assert sp.missed_sessions(ledger, bars, "2026-12-18") == ["2026-12-16", "2026-12-17"]
     assert sp.missed_sessions(ledger.iloc[:0], bars, "2026-12-18") == []
+
+
+def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
+    from research.data import style_picks as sp
+
+    market = {
+        "asof": "2026-12-18",
+        "limit_pools": {
+            "date": "20261218",
+            "break_rate": 0.25,
+            "zt_rows": [
+                {
+                    "code": "000001",
+                    "name": "甲",
+                    "reason": "核电+央企",
+                    "industry": "电力",
+                    "seal_fund": 2e7,
+                    "amount": 1e8,
+                    "first_seal": "09:31:00",
+                    "break_times": 0,
+                    "zt_days": 2,
+                    "zt_ct": 2,
+                },
+                {
+                    "code": "000002",
+                    "name": "乙",
+                    "reason": "央企",
+                    "industry": "电力",
+                    "seal_fund": 1e7,
+                    "amount": 1e8,
+                },
+            ],
+            "zb_rows": [{"code": "000003", "name": "丙", "industry": "电力", "break_times": 3}],
+        },
+        "hot": {"ths": [{"code": "000001", "rank": 4}]},
+    }
+    lhb = {
+        "asof": "2026-12-18",
+        "seats": [
+            {"kind": "institution", "trades": [{"code": "000001", "side": "out", "amount": 3e6}]},
+            {
+                "kind": "dept",
+                "alias": "某游资",
+                "trades": [{"code": "000001", "side": "in", "amount": 5e6}],
+            },
+        ],
+    }
+    ctx = sp.context(market, lhb, "2026-12-18")
+    a = ctx["stocks"]["000001"]
+    assert a["themes"][0] == {"tag": "央企", "n": 2, "peers": ["乙"]}
+    assert a["seal_ratio"] == 0.2 and a["industry_sealed"] == 2 and a["hot_ths"] == 4
+    assert a["lhb"] == {
+        "buy": 5000000,
+        "sell": 3000000,
+        "net": 2000000,
+        "inst_net": -3000000,
+        "named": [{"alias": "某游资", "side": "in", "amount": 5000000}],
+    }
+    assert ctx["stocks"]["000003"]["pool"] == "炸板" and ctx["stocks"]["000003"]["reason"] == []
+    assert ctx["day"]["seal_ratio_median"] == 0.15 and ctx["day"]["themes"][0]["tag"] == "央企"
+    stale = sp.context(market, lhb, "2026-12-21")
+    assert stale == {"day": None, "stocks": {}}
