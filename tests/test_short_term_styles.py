@@ -129,3 +129,85 @@ def test_judge_requires_positive_excess_in_every_segment():
     flipped[flipped.index >= "2022-01-01"] -= 0.03
     assert m.judge(flipped, flipped)["verdict"] == "没有可分辨的超额"
     assert m.judge(good.iloc[:100], good.iloc[:100])["verdict"] == "没有可分辨的超额"
+
+
+def _bars(closes, code="000001", opens=None, name="甲"):
+    f = _frame(closes, opens=opens)
+    return pd.DataFrame(
+        {
+            "date": f.date,
+            "market": "sz",
+            "code": code,
+            "name": name,
+            "prev_close": f.preclose,
+            "open": f.open,
+            "high": f.high,
+            "low": f.low,
+            "close": f.close,
+            "volume": 1,
+            "amount": 2e9,
+        }
+    )
+
+
+def test_daily_ledger_appends_once_and_only_fills_blanks():
+    from research.data import style_picks as sp
+
+    closes = FLAT + [11.0, 12.1, 11.5, 12.0, 12.6, 12.6, 12.6, 12.6, 12.6]
+    bars = _bars(closes)
+    industry = pd.DataFrame(
+        {"code": ["000001"], "start": ["1991-01-01"], "ind": ["480101"], "l2": ["银行"]}
+    )
+    day = bars.date[72]
+    upto = bars[bars.date <= day]
+    picks = sp.select(upto, industry, day)
+    assert bool(picks.sig_c.iloc[0]) and picks.stock_name.iloc[0] == "甲"
+    empty = pd.DataFrame(columns=sp.LEDGER_COLS)
+    first = sp.update_ledger(empty, picks, upto, day)
+    assert list(first.rule) == ["C"] and pd.isna(first.status[0])
+    again = sp.update_ledger(first, picks, upto, day)
+    assert len(again) == 1
+
+    later = bars[bars.date <= bars.date[74]]
+    filled = sp.update_ledger(
+        again, sp.select(later, industry, bars.date[74]), later, bars.date[74]
+    )
+    row = filled[filled.rule == "C"].iloc[0]
+    assert row.status == "已买入" and row.entry_price == 11.5
+    assert np.isclose(row.r1, 12.6 / 11.5 - 1, atol=1e-4)
+    assert pd.isna(row.r3)
+    # 已写入的买入价和结果不会被后来的数据改写
+    changed = bars.copy()
+    changed.loc[73, "open"] = 11.0
+    kept = sp.update_ledger(
+        filled, sp.select(changed, industry, changed.date.max()), changed, changed.date.max()
+    )
+    row = kept[kept.rule == "C"].iloc[0]
+    assert row.entry_price == 11.5 and np.isclose(row.r1, 12.6 / 11.5 - 1, atol=1e-4)
+    assert np.isfinite(row.r3)
+    stats = sp.ledger_stats(kept, "C")
+    assert stats["picked"] == 1 and stats["completed"] == 1 and stats["win_rate_net"] == 1.0
+
+
+def test_open_at_limit_is_recorded_as_unbuyable():
+    from research.data import style_picks as sp
+
+    closes = FLAT + [11.0, 12.1, 11.5, 12.65, 12.65]
+    bars = _bars(closes, opens=FLAT + [10.0, 11.0, 12.1, 12.65, 12.65])
+    out = sp.outcomes(bars, "000001", bars.date[72], "C")
+    assert out == {"status": "开盘涨停买不到", "entry_date": bars.date[73]}
+
+
+def test_publish_guard_rejects_dropped_or_rewritten_rows():
+    from research.data import style_picks_guard as guard
+
+    cols = guard.KEY + guard.FROZEN
+    old = pd.DataFrame(
+        [["2026-12-18", "C", "v", "000001", "甲", "次日开盘价", "", "", "", "", "", ""]],
+        columns=cols,
+    )
+    filled = old.assign(entry_date="2026-12-21", entry_price="11.5", status="已买入", r1="0.01")
+    extra = pd.concat([filled, filled.assign(code="000002")], ignore_index=True)
+    assert guard.lost(old, extra) == []
+    assert guard.lost(filled, extra.assign(r1="0.02"))[0].startswith("改写")
+    assert guard.lost(extra, filled) == ["缺少 2026-12-18/C/v/000002"]
