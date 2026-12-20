@@ -80,7 +80,7 @@
     let lhb = '<p class="sp-miss">' + (day && day.lhb ? '当天没有上龙虎榜。' : '当天的龙虎榜数据没有取到。') + '</p>';
     if (c.lhb) {
       const named = (c.lhb.named || []).map(n => esc(n.alias) + (n.side === 'in' ? ' 买 ' : ' 卖 ') + yi(n.amount)).join('；');
-      lhb = '<p class="sp-line">龙虎榜：上榜席位买入 ' + yi(c.lhb.buy) + '，卖出 ' + yi(c.lhb.sell) + '，净额 <span class="' + tone(c.lhb.net) + '">' + yi(c.lhb.net) +
+      lhb = '<p class="sp-line">' + (c.lhb.list === 'multi' ? '龙虎榜（多日累计榜，金额是几天合计）' : '龙虎榜（当日榜）') + '：上榜席位买入 ' + yi(c.lhb.buy) + '，卖出 ' + yi(c.lhb.sell) + '，净额 <span class="' + tone(c.lhb.net) + '">' + yi(c.lhb.net) +
         '</span>；其中机构净额 <span class="' + tone(c.lhb.inst_net) + '">' + yi(c.lhb.inst_net) + '</span>。' +
         (named ? '<br>有别名的席位：' + named + '。' : '没有带别名的游资席位。') + '</p>';
     }

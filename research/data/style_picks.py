@@ -366,15 +366,17 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
         for r in sealed
         if _num(r.get("seal_fund")) is not None and (_num(r.get("amount")) or 0) > 0
     ]
-    seats: dict[str, dict[str, Any]] = {}
+    by_list: dict[tuple[str, str], dict[str, Any]] = {}
     if lhb.get("asof") == asof:
         for seat in lhb.get("seats") or []:
             for trade in seat.get("trades") or []:
                 amount = _num(trade.get("amount"))
                 if amount is None or trade.get("side") not in ("in", "out"):
                     continue
-                item = seats.setdefault(
-                    str(trade.get("code")), {"buy": 0.0, "sell": 0.0, "inst_net": 0.0, "named": []}
+                which = "multi" if trade.get("list") == "multi" else "single"
+                item = by_list.setdefault(
+                    (str(trade.get("code")), which),
+                    {"list": which, "buy": 0.0, "sell": 0.0, "inst_net": 0.0, "named": []},
                 )
                 sign = 1 if trade["side"] == "in" else -1
                 item["buy" if sign > 0 else "sell"] += amount
@@ -384,8 +386,12 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
                     item["named"].append(
                         {"alias": seat["alias"], "side": trade["side"], "amount": round(amount)}
                     )
+    # 同一只股票可能同时上当日榜和多日榜，两张榜的时间段重叠，不能相加：有当日榜就只用当日榜。
+    seats = {code: item for (code, which), item in by_list.items() if which == "multi"}
+    seats.update({code: item for (code, which), item in by_list.items() if which == "single"})
+    board = (market.get("hot") if market.get("asof") == asof else None) or {}
     hot = {
-        key: {str(r.get("code")): r.get("rank") for r in (market.get("hot") or {}).get(key) or []}
+        key: {str(r.get("code")): r.get("rank") for r in board.get(key) or []}
         for key in ("ths", "eastmoney")
     }
     stocks: dict[str, dict[str, Any]] = {}
@@ -422,6 +428,7 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
     for code, item in seats.items():
         item["named"].sort(key=lambda x: -x["amount"])
         stocks.setdefault(code, {})["lhb"] = {
+            "list": item["list"],
             "buy": round(item["buy"]),
             "sell": round(item["sell"]),
             "net": round(item["buy"] - item["sell"]),
@@ -430,8 +437,8 @@ def context(market: dict[str, Any], lhb: dict[str, Any], asof: str) -> dict[str,
         }
     for key, ranks in hot.items():
         for code, rank in ranks.items():
-            if code in stocks and rank is not None:
-                stocks[code][f"hot_{key}"] = int(rank)
+            if rank is not None:
+                stocks.setdefault(code, {})[f"hot_{key}"] = int(rank)
     day = None
     if pools:
         day = {

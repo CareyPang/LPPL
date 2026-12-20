@@ -280,7 +280,7 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
             ],
             "zb_rows": [{"code": "000003", "name": "丙", "industry": "电力", "break_times": 3}],
         },
-        "hot": {"ths": [{"code": "000001", "rank": 4}]},
+        "hot": {"ths": [{"code": "000001", "rank": 4}, {"code": "600000", "rank": 9}]},
     }
     lhb = {
         "asof": "2026-12-18",
@@ -289,7 +289,11 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
             {
                 "kind": "dept",
                 "alias": "某游资",
-                "trades": [{"code": "000001", "side": "in", "amount": 5e6}],
+                "trades": [
+                    {"code": "000001", "side": "in", "amount": 5e6},
+                    {"code": "000001", "side": "in", "amount": 9e6, "list": "multi"},
+                    {"code": "000009", "side": "in", "amount": 7e6, "list": "multi"},
+                ],
             },
         ],
     }
@@ -297,7 +301,11 @@ def test_context_groups_reasons_and_seats_and_rejects_other_dates() -> None:
     a = ctx["stocks"]["000001"]
     assert a["themes"][0] == {"tag": "央企", "n": 2, "peers": ["乙"]}
     assert a["seal_ratio"] == 0.2 and a["industry_sealed"] == 2 and a["hot_ths"] == 4
+    assert ctx["stocks"]["600000"] == {"hot_ths": 9}
+    assert ctx["stocks"]["000009"]["lhb"]["list"] == "multi"
+    assert ctx["stocks"]["000009"]["lhb"]["buy"] == 7000000
     assert a["lhb"] == {
+        "list": "single",
         "buy": 5000000,
         "sell": 3000000,
         "net": 2000000,
