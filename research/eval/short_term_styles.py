@@ -86,7 +86,7 @@ def stock_signals(frame: pd.DataFrame, order: dict[str, int]) -> pd.DataFrame:
         drop=True
     )
     n = len(f)
-    if n < 62:
+    if n < 61:
         return pd.DataFrame()
     code = f.code.iloc[0]
     dates = f.date.to_numpy()
@@ -106,7 +106,9 @@ def stock_signals(frame: pd.DataFrame, order: dict[str, int]) -> pd.DataFrame:
     stuck = is_down & (high <= down + EPS)
     streak = np.zeros(n, dtype=int)
     for i in range(n):
-        streak[i] = (streak[i - 1] + 1 if i else 1) if is_limit[i] else 0
+        # 中间隔了停牌的不算连续：只有上一行正好是上一个交易日才接着数
+        joined = i > 0 and cal[i] - cal[i - 1] == 1
+        streak[i] = (streak[i - 1] + 1 if joined else 1) if is_limit[i] else 0
     eligible = (f.isST.to_numpy() == 0) & (np.arange(n) >= 60)
 
     def gap_back(k: int) -> np.ndarray:
@@ -131,14 +133,19 @@ def stock_signals(frame: pd.DataFrame, order: dict[str, int]) -> pd.DataFrame:
     sig_c = (prev_streak >= 2) & gap_back(1) & ~is_limit & ~is_down & ~both_one_word
 
     not_limit_1, down_1 = ~_back(is_limit, 1, True), _back(is_down, 1, True)
-    one_day = (_back(streak, 2, 0) >= 2) & gap_back(2) & ~down_1 & (adj >= _back(adj, 2, np.inf))
+    one_day = (
+        (_back(streak, 2, 0) >= 2)
+        & gap_back(2)
+        & ~down_1
+        & (adj >= _back(adj, 2, np.inf) * (1 - 1e-9))
+    )
     two_day = (
         ~_back(is_limit, 2, True)
         & (_back(streak, 3, 0) >= 2)
         & gap_back(3)
         & ~down_1
         & ~_back(is_down, 2, True)
-        & (adj >= _back(adj, 3, np.inf))
+        & (adj >= _back(adj, 3, np.inf) * (1 - 1e-9))
     )
     sig_d = is_limit & not_limit_1 & (one_day | two_day)
 
