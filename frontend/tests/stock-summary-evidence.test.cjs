@@ -41,15 +41,15 @@ test('not computed and unknown signal statuses are not presented as a negative m
   }
 });
 
-test('computed intervals and clusters with dev_only, research_candidate, dev_failed, fail*, and walk_forward are shown transparently with evidence labels', () => {
+test('computed intervals and clusters with dev_only, research_candidate, historical_recompute, dev_failed, and fail* are shown transparently with plain-text failure wording beside failed numbers', () => {
   const cases = [
-    ['dev_only', '仅开发段'],
-    ['research_candidate', '研究候选'],
-    ['dev_failed', '开发段未通过'],
-    ['fail_i_iii', '未过样本外'],
-    ['walk_forward', '滚动样本外'],
+    ['dev_only', '仅开发段', false],
+    ['research_candidate', '研究候选', false],
+    ['historical_recompute', '历史重算', false],
+    ['dev_failed', '开发段未通过', true],
+    ['fail_i_iii', '未过样本外', true],
   ];
-  for (const [evidence, label] of cases) {
+  for (const [evidence, label, expectFailPlainText] of cases) {
     const summary = render({
       top: {
         signal_status: 'signal',
@@ -71,19 +71,44 @@ test('computed intervals and clusters with dev_only, research_candidate, dev_fai
     assert.match(summary, /2026-12-01 – 2026-12-10/, evidence);
     assert.match(summary, /占 72%/, evidence);
     assert.match(summary, new RegExp(label), evidence);
-    assert.doesNotMatch(summary, /尚无可显示结果/, evidence);
+    assert.doesNotMatch(summary, /尚无可显示结果|附历史回测参考/, evidence);
+    if (expectFailPlainText) {
+      assert.match(summary, /2026-12-01 – 2026-12-10（占该尺度合格拟合 72%）（检验未通过）/, evidence);
+      assert.match(summary, /占 72% · 检验未通过/, evidence);
+    }
 
     const risk = renderRisk({
       top: {
         signal_status: 'signal',
         lppls_confidence: { evidence },
+        scale_clusters: {
+          '6-12m': [{
+            rank: 'main',
+            share: 0.72,
+            n: 8,
+            n_scale: 11,
+            q20_date: '2026-12-01',
+            q80_date: '2026-12-10',
+          }],
+        },
         indicators: { '6-12m': { signal_status: 'signal', n_windows: 20, n_qualified_standard: 11, evidence } },
+        drawdown_price: {
+          evidence,
+          n: 12,
+          table: { all: { n: 12, max_dd: { q20: -0.5, q50: -0.4, q80: -0.3 } } },
+        },
       },
     });
-    assert.match(risk, /<td>6–12 月<\/td>\s*<td>20<\/td>\s*<td>11<\/td>/, evidence);
+    if (expectFailPlainText) {
+      assert.match(risk, /主簇 2026-12-01–2026-12-10（占 72%）（检验未通过）/, evidence);
+      assert.match(risk, /<td>6–12 月<\/td>\s*<td>20（检验未通过）<\/td>\s*<td>11（检验未通过）<\/td>/, evidence);
+      assert.match(risk, /<td>-50\.0%（检验未通过）<\/td>/, evidence);
+    } else {
+      assert.match(risk, /<td>6–12 月<\/td>\s*<td>20<\/td>\s*<td>11<\/td>/, evidence);
+    }
     assert.match(risk, new RegExp(label), evidence);
-    assert.match(risk, /附证据等级与历史回测参考，非确定性买卖指令/);
-    assert.doesNotMatch(risk, /个股开发段结果不代表预测|无证据、失败或仅开发段结果不显示数值/);
+    assert.match(risk, /仅供客观结构观察，不构成投资或买卖建议/);
+    assert.doesNotMatch(risk, /个股开发段结果不代表预测|无证据、失败或仅开发段结果不显示数值|附历史回测参考/);
   }
 });
 

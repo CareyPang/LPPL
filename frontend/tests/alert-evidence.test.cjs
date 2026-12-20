@@ -14,13 +14,13 @@ test('per-scale dev evidence overrides global dev_only and allows numbers', () =
   assert.equal(AlertEvidence.showsNumbers(history, '6-12m'), true);
 });
 
-test('computed evidence levels including dev_only, research_candidate, walk_forward, descriptive, and historical fail states allow numbers', () => {
+test('computed evidence levels including dev_only, research_candidate, historical_recompute, descriptive, and historical fail states allow numbers', () => {
   const legacy = { evidence: 'dev_only' };
   assert.equal(AlertEvidence.forScale(legacy, '12-24m'), 'dev_only');
   assert.equal(AlertEvidence.blocked('dev_only'), false);
   assert.equal(AlertEvidence.showsNumbers(legacy, '12-24m'), true);
 
-  for (const evidence of ['dev_only', 'research_candidate', 'walk_forward', 'descriptive', 'dev_failed', 'fail_i_iii']) {
+  for (const evidence of ['dev_only', 'research_candidate', 'historical_recompute', 'descriptive', 'dev_failed', 'fail_i_iii']) {
     const history = { evidence: 'dev_only', scale_evidence: { '6-12m': evidence } };
     assert.equal(AlertEvidence.blocked(AlertEvidence.forScale(history, '6-12m')), false, evidence);
     assert.equal(AlertEvidence.showsNumbers(history, '6-12m'), true, evidence);

@@ -519,7 +519,7 @@
       <section id="stock-conclusion" class="stock-conclusion" aria-label="当前结论" hidden></section>
     </section>
 
-    <section id="stock-workbench" class="stock-workbench-host" hidden aria-label="实战决策工作台" data-ai-context="决策工作台"></section>
+    <section id="stock-workbench" class="stock-workbench-host" hidden aria-label="个股结构观测台" data-ai-context="结构观测台"></section>
 
     <section class="card" id="market-panel" hidden aria-label="独立日线行情" data-ai-anchor data-ai-context="行情">
       <div class="market-header">
@@ -669,7 +669,7 @@
     </section>
   </main>
 
-  <footer>透明声明：个股日线行情与模型结构均附证据等级与历史回测参考，非确定性买卖指令，投资决策请自行承担风险。</footer>
+  <footer>透明声明：个股日线行情与模型结构均附证据等级与口径说明，页面不提供仓位与操作建议，不构成投资或买卖建议。</footer>
   <script src="app/evidence-badge.js"></script>
 
   <script>
@@ -697,9 +697,14 @@
       || evidence === 'none'
       || evidence === 'no_evidence'
       || evidence === 'not_computed';
+    const isFailedEv = (evidence) =>
+      evidence === 'dev_failed'
+      || String(evidence || '').startsWith('fail');
+    const failedSuffix = (evidence) => (isFailedEv(evidence) ? '（检验未通过）' : '');
     const evLabel = (evidence) => {
       const map = {
-        walk_forward: '滚动样本外',
+        historical_recompute: '历史重算',
+        walk_forward: '历史重算',
         pass: '样本外通过',
         descriptive: '描述性',
         dev: '开发段',
@@ -755,12 +760,14 @@
         ['顶后回撤时间（交易日）', all.days_to_trough],
         ['120 日内回撤', all.dd120],
       ].filter((row) => row[1]);
+      const failNote = failedSuffix(dp?.evidence);
+      const cell = (text) => (text === '—' ? '—' : `${text}${failNote}`);
       return `
         <div class="scroll">
           <table class="table">
             <thead>
               <tr>
-                <th>描述性指标（n=${n}）</th>
+                <th>描述性指标（n=${n}${failNote}）</th>
                 <th>20 分位</th>
                 <th>中位数</th>
                 <th>80 分位</th>
@@ -770,15 +777,15 @@
               ${rows.map(([key, value]) => `
                 <tr>
                   <td>${key}</td>
-                  <td>${key.includes('时间') ? nfmt(value.q20) : pct(value.q20)}</td>
-                  <td>${key.includes('时间') ? nfmt(value.q50) : pct(value.q50)}</td>
-                  <td>${key.includes('时间') ? nfmt(value.q80) : pct(value.q80)}</td>
+                  <td>${cell(key.includes('时间') ? nfmt(value.q20) : pct(value.q20))}</td>
+                  <td>${cell(key.includes('时间') ? nfmt(value.q50) : pct(value.q50))}</td>
+                  <td>${cell(key.includes('时间') ? nfmt(value.q80) : pct(value.q80))}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
-        <p class="disclaimer">n=${n}；历史分位。</p>
+        <p class="disclaimer">n=${n}；历史分位${failNote}。</p>
       `;
     }
 
@@ -805,12 +812,12 @@
       }
       if (clusters !== null && clusters !== undefined) {
         return clusters.length
-          ? { kind: 'clusters', clusters, fromClusters: true }
-          : { kind: 'empty', fromClusters: true, reason: RuleLabels.emptyReason(top, scale, false, true) };
+          ? { kind: 'clusters', clusters, fromClusters: true, evidence }
+          : { kind: 'empty', fromClusters: true, reason: RuleLabels.emptyReason(top, scale, false, true), evidence };
       }
-      if (window?.q20_date && window?.q80_date) return { kind: 'legacy', window };
+      if (window?.q20_date && window?.q80_date) return { kind: 'legacy', window, evidence };
       const reason = RuleLabels.emptyReason(top, scale, false, true);
-      return { kind: reason === 'not_computed' ? 'uncomputed' : 'empty', reason };
+      return { kind: reason === 'not_computed' ? 'uncomputed' : 'empty', reason, evidence };
     }
 
     function clusterRangeText(cluster) {
@@ -855,15 +862,16 @@
       if (view.kind === 'uncomputed' || view.kind === 'empty') {
         return (RuleLabels.reasonText(view.reason) || '已计算，没有合格拟合（不代表风险较低）') + suffix;
       }
+      const failNote = failedSuffix(view.evidence);
       if (view.kind === 'legacy') {
-        return `${view.window.q20_date} – ${view.window.q80_date}（区间，本次结果未分簇）`;
+        return `${view.window.q20_date} – ${view.window.q80_date}${failNote}（区间，本次结果未分簇）`;
       }
       if (summary) {
-        return `${view.clusters[0].q20_date} – ${view.clusters[0].q80_date}（${globalThis.CPTopClusters?.shareText(view.clusters[0]) || ''}）`;
+        return `${view.clusters[0].q20_date} – ${view.clusters[0].q80_date}${failNote}（${globalThis.CPTopClusters?.shareText(view.clusters[0]) || ''}）`;
       }
       const main = view.clusters[0];
       const details = clusterMetaText(d, history, scale, main);
-      return view.clusters.map(clusterRangeText).join('；') + (details ? `；${details}` : '');
+      return view.clusters.map(clusterRangeText).join('；') + failNote + (details ? `；${details}` : '');
     }
 
     function clusterSummaryTile(d, scale) {
@@ -877,11 +885,13 @@
         return tile(label, clusterScaleText(d, scale, true));
       }
       const main = view.clusters[0];
+      const subParts = [globalThis.CPTopClusters?.shareText(main) || ''];
+      if (isFailedEv(view.evidence)) subParts.push('检验未通过');
       return tile(
         label,
         `${main.q20_date} – ${main.q80_date}`,
         'range-value',
-        globalThis.CPTopClusters?.shareText(main) || '',
+        subParts.filter(Boolean).join(' · '),
         'range-tile',
       );
     }
@@ -907,12 +917,18 @@
           || top.evidence
           || d.evidence;
         const show = !hiddenEv(evidence);
+        const failNote = failedSuffix(evidence);
+        const fmtCount = (val) => {
+          if (!show) return '—';
+          const text = nfmt(val);
+          return text === '—' ? '—' : `${text}${failNote}`;
+        };
         const rowStatus = signalStatus[indicator.signal_status] || '—';
         return `
           <tr>
             <td>${scaleName[scale]}</td>
-            <td>${show ? nfmt(indicator.n_windows) : '—'}</td>
-            <td>${show ? nfmt(indicator.n_qualified_standard) : '—'}</td>
+            <td>${fmtCount(indicator.n_windows)}</td>
+            <td>${fmtCount(indicator.n_qualified_standard)}</td>
             <td>${esc(rowStatus)}</td>
             <td>${esc(evLabel(evidence))}</td>
           </tr>
@@ -928,7 +944,7 @@
         </div>
         <p class="disclaimer">${esc(globalThis.CPTopClusters?.NOTE || '占比 = 占该尺度合格拟合的比例，不是概率；区间为簇内 t_c 的 20–80% 分位，不是顶部日期；未校准，仅供参考。')}</p>
         <h3>状态</h3>
-        <p>状态：${esc(status)}。附证据等级与历史回测参考，非确定性买卖指令。</p>
+        <p>状态：${esc(status)}。附证据等级与口径说明，仅供客观结构观察，不构成投资或买卖建议。</p>
         <details class="fit-details">
           <summary>拟合明细</summary>
           <div class="scroll">
@@ -947,7 +963,7 @@
           </div>
         </details>
         <p class="disclaimer">${esc(RuleLabels.renderCaption(['box', 'standard']))}</p>
-        <p class="disclaimer">已计算结果按证据等级与历史回测口径透明展示，未计算或缺失项标为“—”；风险时间按区间展示，非确定性买卖指令。</p>
+        <p class="disclaimer">已计算结果按证据等级与口径透明展示，检验未通过项已在数值旁明文标注，未计算或缺失项标为“—”；风险时间按区间展示，不构成投资或买卖建议。</p>
         <h3>历史回撤分布</h3>
         ${drawdownHtml(drawdown)}
       `;
@@ -1073,10 +1089,11 @@
         context.fillText(label, cx + (context.textAlign === 'right' ? -6 : 6), 28);
         context.restore();
       }
+      const historyEv = history?.evidence || history?.evidence_levels?.scenarios || 'dev_only';
       $('history-note').textContent = history
         ? `${history.evidence === 'descriptive'
           ? `n=${frames.length}；历史分位。`
-          : '历史回测结果已加载。'}${hidden ? ' 情景带缺少证据字段，暂未叠加。' : ' 情景带附证据等级与历史回测参考，非确定性买卖指令。'}`
+          : '历史回测结果已加载。'}${hidden ? ' 情景带缺少证据字段，暂未叠加。' : ` 情景带附证据等级与口径说明${failedSuffix(historyEv)}，未校准，仅供客观结构观察。`}`
         : '这只股票还没有计算历史回放，所以图上没有过去的顶部区间；这不代表过去没有出现过。点页面上方的“生成104周回放”可以计算，每晚也会自动分批计算一部分股票。下图只是后复权收盘。';
     }
 
@@ -1480,13 +1497,14 @@
         confidence.scale_evidence?.[scale] || indicators[scale]?.evidence || confidence.evidence,
       ) && !Number.isFinite(indicators[scale]?.n_qualified_standard));
       const clusterLines = shownViews.map(([scale, view]) => {
+        const failNote = failedSuffix(view.evidence);
         if (view.kind === 'clusters') {
           return `${scaleName[scale]}${view.clusters.map(cluster =>
-            `${globalThis.CPTopClusters?.label(cluster) || '聚类'} ${esc(cluster.q20_date)} – ${esc(cluster.q80_date)}（占该尺度合格拟合 ${Math.round(Number(cluster.share) * 100)}%）`
+            `${globalThis.CPTopClusters?.label(cluster) || '聚类'} ${esc(cluster.q20_date)} – ${esc(cluster.q80_date)}（占该尺度合格拟合 ${Math.round(Number(cluster.share) * 100)}%）${failNote}`
           ).join('；')}`;
         }
         if (view.kind === 'empty') return `${scaleName[scale]} ${RuleLabels.reasonText(view.reason)}`;
-        if (view.kind === 'legacy') return `${scaleName[scale]} ${esc(view.window.q20_date)} – ${esc(view.window.q80_date)}（本次结果未分簇）`;
+        if (view.kind === 'legacy') return `${scaleName[scale]} ${esc(view.window.q20_date)} – ${esc(view.window.q80_date)}${failNote}（本次结果未分簇）`;
         return `${scaleName[scale]} ${RuleLabels.reasonText(view.reason) || '这个尺度未计算'}`;
       }).filter(Boolean).join('；');
       const topText = clusterScales.length

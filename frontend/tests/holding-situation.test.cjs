@@ -60,15 +60,21 @@ test('no situation without 250 bars or a confirmed stroke', () => {
   assert.match(HS.html(null), /不判定当前情况/);
 });
 
-test('stance text gives pressure/support/defense levels, conditional playbooks, and historical stats without guaranteed commands', () => {
+test('stance and html give objective ZG/ZD structure levels, explicit failed-rule wording, and historical stats without advisory wording', () => {
   const bars = pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16]), 260);
-  const text = HS.stance(HS.view(bars));
+  const v = HS.view(bars);
+  const text = HS.stance(v);
   assert.match(text, /近 120 日区间 .* 至 .*，收盘 .* 在区间的中部/);
-  assert.match(text, /收盘高于 18\.10（\+[\d.]+%）：突破中枢上沿压力参考/);
-  assert.match(text, /收盘跌破 12\.90（−[\d.]+%）：向下离开中枢，失守中枢下沿支撑\/防守参考/);
+  assert.match(text, /收盘高于 18\.10（\+[\d.]+%）：向上离开中枢（中枢上沿 ZG 客观结构位）/);
+  assert.match(text, /收盘跌破 12\.90（−[\d.]+%）：向下离开中枢（中枢下沿 ZD 客观结构位）（H4 跌破中枢下沿条件，检验未通过）/);
   assert.match(text, /同样情况（[\d,]+ 个股票日）之后 20 个交易日/);
-  assert.match(text, /非确定性买卖指令/);
-  assert.doesNotMatch(text, /立即满仓买入|必涨|稳赚|保证收益|无脑买入|全仓抄底/);
+  assert.match(text, /页面不提供仓位与操作建议/);
+  assert.doesNotMatch(text, /防守止损|破位防守|低吸观察|减仓|止损|止盈|加仓|附历史回测参考|高胜率|立即满仓买入|必涨|稳赚/);
+
+  const page = HS.html(v, false);
+  assert.match(page, /（H4 检验未通过）/);
+  assert.match(page, /（检验未通过）<\/td>/);
+  assert.doesNotMatch(page, /防守止损|破位防守|低吸观察|减仓|止损|止盈|加仓|附历史回测参考|高胜率/);
 });
 
 test('replay shows the structure of that day without later statistics or verdicts', () => {

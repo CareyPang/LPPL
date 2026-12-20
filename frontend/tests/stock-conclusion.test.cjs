@@ -37,8 +37,8 @@ test('renders the published lines and both stance columns', () => {
   assert.equal(nodes['stance-flat'].children.length, 2);
   assert.equal(nodes['stance-flat'].children[1].children[2].href, '#price-position');
   assert.equal(nodes['stance-holding'].children.length, 1);
-  assert.equal(nodes['stock-stance-note'].textContent, '以上为模型预测与结构条件推演，附历史回测参考，不构成确定性买卖指令。');
-  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /没有通过样本外检验|立即满仓买入|必涨|稳赚/);
+  assert.equal(nodes['stock-stance-note'].textContent, '以上为已发布的模型状态与客观结构位置，未经回测检验，不构成投资或买卖建议。');
+  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /附历史回测参考|实战条件推演|高胜率|没有通过样本外检验|立即满仓买入|必涨|稳赚/);
 });
 
 test('drops the price-level row when the page has no price-position section', () => {
@@ -61,7 +61,7 @@ test('index pages show the two columns without conclusion lines and without the 
   assert.equal(nodes['stock-conclusion'].hidden, false);
   assert.equal(nodes['stock-conclusion-lines'].hidden, true);
   assert.equal(nodes['stance-flat'].children.length, 1);
-  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /价位/);
+  assert.doesNotMatch(nodes['stock-stance-note'].textContent, /价位|附历史回测参考/);
 });
 
 test('writes the price levels into the row when the page supplies them, and keeps the link to the full table', () => {

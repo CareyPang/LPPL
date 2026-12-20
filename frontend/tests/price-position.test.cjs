@@ -60,22 +60,20 @@ test('rebound needs five finished segments before it gives a level', () => {
   assert.equal(PP.reboundState(flat(300), 299).median, null);
 });
 
-test('markup lists support/resistance/defense levels and conditional playbooks without guaranteed-return commands', () => {
+test('markup lists objective structure levels and failed historical rule conditions with plain-text failure wording', () => {
   const bars = flat(300);
   for (let i = 280; i < 300; i++) bars[i] = { ...bars[i], close: 10 + (i - 280) * 0.05, high: 10.2 + (i - 280) * 0.05 };
   const html = PP.html(PP.view(bars));
   assert.ok(html.includes('60 日前高'));
-  assert.ok(html.includes('上方压力参考'));
-  assert.ok(html.includes('下方支撑/防守参考'));
+  assert.ok(html.includes('上方最近结构位'));
+  assert.ok(html.includes('下方最近结构位'));
   assert.ok(html.includes('R1 回踩'));
-  assert.ok(html.includes('回踩低吸观察区'));
-  assert.ok(html.includes('防守止损下沿'));
-  assert.ok(html.includes('破位防守位'));
-  assert.ok(html.includes('反弹分批减仓参考'));
+  assert.ok(html.includes('检验未通过'));
   assert.ok(html.includes('不足 5 段'));
-  assert.match(html, /pp-explain[\s\S]*R1 回踩（低吸观察与防守止损）<\/b>：[\s\S]*R2 突破（突破观察与破位防守）<\/b>：[\s\S]*R3 反弹减仓（分批减仓参考）<\/b>：[\s\S]*“本股历史”<\/b>：/);
-  assert.match(html, /非确定性买卖指令/);
-  assert.doesNotMatch(html, /立即满仓买入|必涨|稳赚|保证收益|无脑买入|全仓抄底/);
+  assert.match(html, /pp-explain[\s\S]*R1 回踩（历史登记规则，检验未通过）<\/b>：[\s\S]*R2 突破（历史登记规则，检验未通过）<\/b>：[\s\S]*R3 反弹减仓（历史登记规则，检验未通过）<\/b>：[\s\S]*“本股历史”与检验状态<\/b>：/);
+  assert.match(html, /data-label="本股历史">[^<]*（检验未通过）/);
+  assert.match(html, /页面不提供仓位与操作建议/);
+  assert.doesNotMatch(html, /防守止损|低吸观察|分批减仓参考|破位防守|分批止盈|止损位|止盈位|附历史回测参考|高胜率|立即满仓买入|必涨|稳赚|保证收益/);
   assert.ok(PP.html(PP.view(flat(50))).includes('不足 120 个交易日'));
 });
 
@@ -109,20 +107,20 @@ test('index view lists levels only and never applies the stock rules', () => {
   assert.doesNotMatch(PP.html(cut, { levelsOnly: true, historical: true }), /没有通过|检验/);
 });
 
-test('stance text names nearest resistance/support levels and conditional playbooks without guaranteed-return commands', () => {
+test('stance text names nearest objective structure levels and failed historical rule conditions without advisory wording', () => {
   const bars = flat(130);
   bars[129] = { ...bars[129], high: 12.5, low: 11.5, close: 12 };
   bars[125].high = 13; bars[100].low = 9;
   const s = PP.stance(PP.view(bars));
-  assert.match(s.flat, /收盘 12\.00。\n上方压力参考：10 日前高、20 日前高、60 日前高 13\.00（\+8\.3%）。\n下方支撑\/防守参考：/);
-  assert.match(s.flat, /R1 回踩低吸观察区：收盘在 9\.90 至 .*防守止损下沿 9\.90/);
-  assert.match(s.flat, /R2 突破观察：收盘高于 60 日前高压力位 13\.00，且前一日收盘未高于当时的 60 日前高，当日不满足；破位防守位/);
-  assert.match(s.holding, /R3 反弹分批减仓参考：/);
-  assert.match(s.flat + s.holding, /测试段未过预设门槛.*非确定性买卖指令/);
-  assert.doesNotMatch(s.flat + s.holding, /立即满仓买入|必涨|稳赚|保证收益|无脑买入|全仓抄底/);
+  assert.match(s.flat, /收盘 12\.00。\n上方最近结构位：10 日前高、20 日前高、60 日前高 13\.00（\+8\.3%）。\n下方最近结构位：/);
+  assert.match(s.flat, /R1 回踩（历史登记规则，检验未通过）：收盘在 9\.90 至 .*规则下沿 9\.90/);
+  assert.match(s.flat, /R2 突破（历史登记规则，检验未通过）：收盘高于 60 日前高 13\.00，且前一日收盘未高于当时的 60 日前高，当日不满足；规则下沿/);
+  assert.match(s.holding, /R3 反弹减仓（历史登记规则，检验未通过）：/);
+  assert.match(s.flat + s.holding, /全市场检验均未通过.*页面不提供仓位与操作建议/);
+  assert.doesNotMatch(s.flat + s.holding, /防守止损|低吸观察|分批减仓参考|破位防守|分批止盈|止损位|止盈位|附历史回测参考|高胜率|立即满仓买入|必涨|稳赚|保证收益/);
   assert.equal(PP.stance(null), null);
   const v = PP.view(bars);
   const near = PP.stance({ ...v, levels: { ...v.levels, ma20: 12.004, ma60: 11.996 } });
-  assert.match(near.flat, /上方压力参考：20 日均线 12\.00/);
-  assert.match(near.flat, /下方支撑\/防守参考：60 日均线 12\.00/);
+  assert.match(near.flat, /上方最近结构位：20 日均线 12\.00/);
+  assert.match(near.flat, /下方最近结构位：60 日均线 12\.00/);
 });

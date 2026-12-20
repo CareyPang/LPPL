@@ -9,7 +9,7 @@ const WB = require('../app/stock-workbench.js');
 const PP = require('../app/price-position.js');
 const HS = require('../app/holding-situation.js');
 
-const FORBIDDEN_RE = /立即满仓买入|立刻买入|马上满仓|必涨|稳赚|保证收益|保证盈利|稳赚不赔|无脑买入|全仓抄底|100%\s*赚钱/;
+const FORBIDDEN_RE = /高胜率|附历史回测参考|止损位|止盈位|防守止损|止损|止盈|建议买入|建议卖出|建议减仓|分批减仓|逢低低吸|低吸|加仓|建仓|补仓|清仓|仓位控制|目标价|实战应对|立即满仓买入|立刻买入|马上满仓|必涨|稳赚|保证收益|保证盈利|稳赚不赔|无脑买入|全仓抄底|100%\s*赚钱/;
 
 function day(i) {
   return new Date(Date.UTC(2024, 0, 1) + i * 864e5).toISOString().slice(0, 10);
@@ -228,20 +228,20 @@ test('all three stances (flat / profit / loss) and local costPrice produce tailo
   const loss = WB.evaluate({ ...baseInputs, stance: 'loss', costPrice: 15.0 });
 
   assert.equal(flat.cards.action.stance, 'flat');
-  assert.match(flat.cards.action.headline, /空仓应对/);
+  assert.match(flat.cards.action.headline, /空仓观察/);
   assert.equal(flat.cards.action.costAnalysis, null);
 
   assert.equal(profit.cards.action.stance, 'profit');
-  assert.match(profit.cards.action.headline, /盈利持有应对/);
+  assert.match(profit.cards.action.headline, /盈利持有观察/);
   assert.ok(Math.abs(profit.cards.action.costAnalysis.pnlPct - 0.2) < 1e-9);
   assert.ok(Math.abs(profit.cards.action.costAnalysis.pnlAtDefensePct - 0.14) < 1e-9);
   assert.match(profit.cards.action.costSummary, /\+20\.0%/);
 
   assert.equal(loss.cards.action.stance, 'loss');
-  assert.match(loss.cards.action.headline, /亏损被套应对/);
+  assert.match(loss.cards.action.headline, /亏损持有观察/);
   assert.ok(Math.abs(loss.cards.action.costAnalysis.pnlPct + 0.2) < 1e-9);
   assert.ok(Math.abs(loss.cards.action.costAnalysis.toBreakevenPct - 0.25) < 1e-9);
-  assert.match(loss.cards.action.costSummary, /−20\.0%.*回到成本线需上涨 \+25\.0%/);
+  assert.match(loss.cards.action.costSummary, /−20\.0%.*回到输入成本线对应涨幅 \+25\.0%/);
 
   // Verify rendered HTML excludes ALL private cost inputs & PnL summaries from AI context and has zero forbidden commands
   const stripAiExcluded = (markup) => markup
@@ -249,17 +249,68 @@ test('all three stances (flat / profit / loss) and local costPrice produce tailo
   for (const [model, secretCost] of [[flat, null], [profit, '10.00'], [loss, '15.00']]) {
     const html = WB.renderHtml(model);
     assert.match(html, /class="swb-cost" data-ai-exclude/);
-    assert.match(html, /非确定性买卖指令/);
+    assert.match(html, /未经回测检验，页面不提供仓位与操作建议，不构成投资或买卖建议/);
     assert.match(html, /启发式多因子结构观测分（未校准，非回测胜率映射）/);
     assert.doesNotMatch(html, /高胜率/);
     assert.doesNotMatch(html, FORBIDDEN_RE);
     const aiVisible = stripAiExcluded(html);
     if (secretCost) {
       assert.match(html, /class="swb-cost-summary" data-ai-exclude/);
-      assert.doesNotMatch(aiVisible, /本地成本试算|浮盈|浮亏|回到成本线/);
+      assert.doesNotMatch(aiVisible, /本地成本算术对照|浮盈|浮亏|回到输入成本线/);
       assert.ok(!aiVisible.includes(secretCost), `private cost ${secretCost} leaked outside data-ai-exclude`);
     }
   }
+});
+
+test('all 5 resonance scenarios across all 3 stances contain zero advisory or backtest-reference wording, and fail* evidence prints plain-text failure note beside numbers', () => {
+  const scenarios = [
+    {},
+    {
+      record: {
+        symbol: 'sh600519',
+        asof: '2026-12-18',
+        top: {
+          signal_status: 'signal',
+          lppls_confidence: { evidence: 'fail_i_iii', '6-12m': 0.8, '12-24m': 0.4 },
+          scale_clusters: { '6-12m': [{ rank: 'main', share: 0.8, q20_date: '2027-01-05', q80_date: '2027-01-20' }] },
+        },
+      },
+      pricePosition: makePricePosition({ levels: { close: 15.2, h10: 15.6, ma20: 14.0, ma60: 12.8, l10: 13.8 } }),
+      holdingSituation: makeHoldingSituation({ close: 15.2, p: 0.9, position: 'upper', centre: 'above', zg: 13.5, zd: 11.8 }),
+    },
+    {
+      dip: {
+        in_structure: true,
+        state: { asof: '2026-12-18', close: 10.4, dd: -0.46, td_since_peak: 230, bounce_from_low: 0.08, ret20: 0.04, rv20: 0.25, rv20_pct5y: 0.35 },
+        regime: { p_hi_filtered: 0.12 },
+      },
+      pricePosition: makePricePosition({ levels: { close: 10.4, ma20: 10.1, ma60: 11.4, l10: 9.8, h10: 10.8, amp: 0.025 } }),
+      holdingSituation: makeHoldingSituation({ close: 10.4, high: 16, low: 9.6, p: 0.12, position: 'lower', centre: 'inside', zg: 11.8, zd: 9.9, direction: 1 }),
+      marketContext: { bottomScore: 72, hasTop: false },
+    },
+    {
+      dip: {
+        in_structure: true,
+        state: { asof: '2026-12-18', close: 9.6, dd: -0.4, td_since_peak: 30, ret20: -0.24, rv20: 0.78, rv20_pct5y: 0.95 },
+        regime: { p_hi_filtered: 0.92 },
+      },
+      pricePosition: makePricePosition({ levels: { close: 9.6, ma20: 11.2, ma60: 12.6, l10: 9.6, amp: 0.068 } }),
+      holdingSituation: makeHoldingSituation({ close: 9.6, p: 0.05, position: 'lower', centre: 'below', zg: 12, zd: 10.8, direction: -1, h4: true }),
+    },
+    {
+      pricePosition: makePricePosition({ levels: { close: 15.4, h60: 15, ma20: 14.2, ma60: 13.1, l10: 13.8 }, r2: { on: true, high: 15, floor: 14.3 } }),
+      holdingSituation: makeHoldingSituation({ close: 15.4, p: 0.65, position: 'middle', centre: 'above', zg: 14.4, zd: 13.0, direction: 1, buy3: '2026-12-12' }),
+    },
+  ];
+  for (const sc of scenarios) {
+    for (const stance of ['flat', 'profit', 'loss']) {
+      const html = WB.renderHtml(WB.evaluate({ ...sc, stance, costPrice: stance === 'profit' ? 8 : stance === 'loss' ? 18 : null }));
+      assert.doesNotMatch(html, FORBIDDEN_RE, `${stance} leaked forbidden wording`);
+    }
+  }
+  const failHtml = WB.renderHtml(WB.evaluate(scenarios[1]));
+  assert.match(failHtml, /2027-01-05 – 2027-01-20（占比 80%）（检验未通过）/);
+  assert.match(failHtml, /80\.0%（检验未通过） \/ 40\.0%（检验未通过）/);
 });
 
 test('replay mode strictly suppresses post-hoc stats, future market context, and future history frames', () => {

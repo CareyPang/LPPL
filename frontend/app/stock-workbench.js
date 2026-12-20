@@ -1,10 +1,10 @@
-/* 个股实战决策工作台（双层联动 + 诊断与条件共振信号分离）：
+/* 个股结构观测台（双层结构 + 诊断与条件共振观测分离）：
    纯函数消费页面已拉取的后端与日线结构数据，零网络请求、不修改 lppl-data.js。
-   Layer 1（中线 1–12 月大方向）：融合 LPPLS 多尺度聚类/拟合、抄底深跌与下跌类型、120 日区间位置、缠论中枢与可选大盘环境，
-     输出逃顶风险分、抄底机会分、短线结构强弱分（含逐项因子拆解）与宁缺毋滥共振触发灯。
-   Layer 2（短线 5–20 日关键位与四卡 + 持仓切换）：提炼上方参考压力、下方参考支撑/防守止损、分批减仓/观察区，
-     渲染逃顶、抄底、短线 If-Then 剧本、持仓实战应对（空仓 / 盈利持有 / 亏损被套 + 本地成本试算）。
-   严格守住两条底线：历史回放（replay=true）零未来函数/隐藏事后统计；面向公众只给条件剧本，不出确定性收益承诺或无条件买卖命令。 */
+   Layer 1（中线结构观测）：融合 LPPLS 多尺度聚类/拟合、深跌与下跌类型、120 日区间位置、缠论中枢与可选大盘环境，
+     输出未校准的启发式结构观测分（含逐项因子拆解）与多因子条件共振灯。
+   Layer 2（短线 5–20 日客观结构位与四卡 + 分视角观察）：提炼上方最近结构位、下方最近结构位与历史极值观察带，
+     渲染顶部区间、深跌止跌核对、短线结构条件对照、分视角结构观察（空仓观察 / 盈利持有观察 / 亏损持有观察 + 本地算术对照）。
+   严格守住两条底线：历史回放（replay=true）零未来函数/隐藏事后统计；面向公众只做客观结构观察，不提供目标价、止损/止盈位、仓位或买卖操作建议。 */
 (function (root, factory) {
   'use strict';
   var api = factory(root);
@@ -14,13 +14,14 @@
   'use strict';
 
   var STANCES = [
-    { id: 'flat', label: '空仓' },
-    { id: 'profit', label: '盈利持有' },
-    { id: 'loss', label: '亏损被套' },
+    { id: 'flat', label: '空仓观察' },
+    { id: 'profit', label: '盈利持有观察' },
+    { id: 'loss', label: '亏损持有观察' },
   ];
 
   var EVIDENCE_LABELS = {
-    walk_forward: '滚动样本外',
+    historical_recompute: '历史重算',
+    walk_forward: '历史重算',
     pass: '样本外通过',
     passed: '样本外通过',
     oos_passed: '样本外通过',
@@ -167,6 +168,11 @@
     if (EVIDENCE_LABELS[key]) return EVIDENCE_LABELS[key];
     if (key.indexOf('fail') === 0) return '未过样本外';
     return key;
+  }
+
+  function isFailedEv(code) {
+    var key = String(code || '').trim();
+    return key === 'dev_failed' || key.indexOf('fail') === 0;
   }
 
   function validDate(s) {
@@ -332,7 +338,7 @@
         label: '非深跌',
         dd: dd,
         speedPerDay: null,
-        detail: '距阶段高点回撤 ' + pct(dd, true) + '（浅于 −20%），不处于深跌抄底观察区。',
+        detail: '距阶段高点回撤 ' + pct(dd, true) + '（浅于 −20%），不处于深跌结构区间。',
       };
     }
 
@@ -407,7 +413,7 @@
       push('60日前低', L.l60, 2, 'low');
     }
     if (pricePosition && pricePosition.r3 && isFiniteNum(pricePosition.r3.level)) {
-      push('R3反弹减仓参考', pricePosition.r3.level, 2, 'r3');
+      push('R3历史中位反弹位（检验未通过）', pricePosition.r3.level, 2, 'r3');
     }
 
     if (close == null || !raw.length) {
@@ -463,7 +469,7 @@
     } else if (holdingSituation && holdingSituation.centre === 'inside' && isFiniteNum(holdingSituation.zd) && holdingSituation.zd < close) {
       defenseLevel = { label: '中枢下沿 ZD', price: holdingSituation.zd, gap: gap(holdingSituation.zd, close) };
     } else if (pricePosition && pricePosition.r2 && pricePosition.r2.on && isFiniteNum(pricePosition.r2.floor) && pricePosition.r2.floor < close) {
-      defenseLevel = { label: 'R2破位防守位', price: pricePosition.r2.floor, gap: gap(pricePosition.r2.floor, close) };
+      defenseLevel = { label: 'R2规则下沿（检验未通过）', price: pricePosition.r2.floor, gap: gap(pricePosition.r2.floor, close) };
     } else if (pricePosition && pricePosition.levels && isFiniteNum(pricePosition.levels.l10) && pricePosition.levels.l10 < close) {
       defenseLevel = { label: '10日前低', price: pricePosition.levels.l10, gap: gap(pricePosition.levels.l10, close) };
     } else if (nearestSupport) {
@@ -475,19 +481,19 @@
       reduceZone = {
         low: nearestResistance ? Math.min(nearestResistance.price, pricePosition.r3.level) : pricePosition.r3.level,
         high: nearestResistance ? Math.max(nearestResistance.price, pricePosition.r3.level) : pricePosition.r3.level,
-        label: '压力 / 反弹分批减仓参考区',
+        label: '上方历史极值观察带',
       };
     } else if (resistances.length >= 2) {
-      reduceZone = { low: resistances[0].price, high: resistances[1].price, label: '上方压力分批减仓参考区' };
+      reduceZone = { low: resistances[0].price, high: resistances[1].price, label: '上方历史极值观察带' };
     } else if (nearestResistance) {
-      reduceZone = { low: nearestResistance.price, high: nearestResistance.price, label: '近端压力减仓参考位' };
+      reduceZone = { low: nearestResistance.price, high: nearestResistance.price, label: '上方最近结构位' };
     }
 
     var observeZone = null;
     if (pricePosition && pricePosition.r1 && isFiniteNum(pricePosition.r1.low) && isFiniteNum(pricePosition.r1.band)) {
-      observeZone = { low: pricePosition.r1.low, high: pricePosition.r1.band, label: 'R1 回踩低吸观察区' };
+      observeZone = { low: pricePosition.r1.low, high: pricePosition.r1.band, label: 'R1 规则区间（检验未通过）' };
     } else if (nearestSupport) {
-      observeZone = { low: nearestSupport.price, high: nearestSupport.price, label: '下方支撑观察位' };
+      observeZone = { low: nearestSupport.price, high: nearestSupport.price, label: '下方最近结构位' };
     }
 
     return {
@@ -596,7 +602,7 @@
       var L = pricePosition.levels;
       if (isFiniteNum(L.h60) && L.close >= L.h60 * 0.96) {
         posPts += 12;
-        posDetail = '收盘贴近 60 日前高压力区';
+        posDetail = '收盘贴近 60 日前高结构位';
       } else if (isFiniteNum(L.ma60) && L.close >= L.ma60 * 1.15) {
         posPts += 10;
         posDetail = '收盘偏离 60 日均线超 +15%';
@@ -609,7 +615,7 @@
     var extParts = [];
     if (pricePosition && pricePosition.r3 && pricePosition.r3.fired) {
       extPts += 10;
-      extParts.push('R3 本段反弹已达历史中位数压力区');
+      extParts.push('R3 本段反弹已达历史中位数位置（规则检验未通过）');
     }
     if (dip && dip.state) {
       var runup = toNum(dip.state.runup), dd = toNum(dip.state.dd), ret60 = toNum(dip.state.ret60);
@@ -715,7 +721,7 @@
       reclaimMa = L.close >= L.ma20 || Boolean(pricePosition.r1 && pricePosition.r1.on);
       maDetail = L.close >= L.ma20
         ? '收盘站上 20 日均线 ' + px(L.ma20)
-        : (pricePosition.r1 && pricePosition.r1.on ? '触发 R1 回踩低吸观察区' : '收盘仍在 20 日均线 ' + px(L.ma20) + ' 下方');
+        : (pricePosition.r1 && pricePosition.r1.on ? '触发 R1 历史规则区间（检验未通过）' : '收盘仍在 20 日均线 ' + px(L.ma20) + ' 下方');
     }
 
     var structOk = null;
@@ -731,10 +737,10 @@
     }
 
     var checklist = [
-      { id: 'vol_cooling', label: '波动降温 / 防死猫跳', passed: volCooling, detail: volDetail },
-      { id: 'not_new_low', label: '不再创近 10 日新低', passed: notNewLow, detail: lowDetail },
-      { id: 'reclaim_ma20', label: '站稳 20 日线或触发回踩企稳', passed: reclaimMa, detail: maDetail },
-      { id: 'structure_ok', label: '短线结构止跌企稳', passed: structOk, detail: structDetail },
+      { id: 'vol_cooling', label: '短期波动降温核对', passed: volCooling, detail: volDetail },
+      { id: 'not_new_low', label: '近 10 日低点对照', passed: notNewLow, detail: lowDetail },
+      { id: 'reclaim_ma20', label: '20 日均线站位核对', passed: reclaimMa, detail: maDetail },
+      { id: 'structure_ok', label: '笔与中枢结构状态', passed: structOk, detail: structDetail },
     ];
     var passedChecks = checklist.filter(function (c) { return c.passed === true; }).length;
 
@@ -747,12 +753,12 @@
     }
     factors.push({
       id: 'stop_falling',
-      label: '止跌企稳检查（' + passedChecks + '/4 项通过）',
+      label: '止跌特征核对（' + passedChecks + '/4 项满足）',
       points: checkPts,
       maxPoints: 28,
       detail: fallType.code === 'panic_crash' && volCooling !== true
-        ? '恐慌急跌尚未降温，限制抄底评分以防死猫跳'
-        : '通过 ' + passedChecks + ' 项止跌确认条件',
+        ? '恐慌急跌尚未降温，限制深跌观测分'
+        : '满足 ' + passedChecks + ' 项客观止跌特征',
     });
     total += checkPts;
 
@@ -783,7 +789,7 @@
     var mktDetail = '未接入大盘底部环境数据';
     if (market) {
       if (market.hasTop) {
-        mktDetail = market.indexName + '处于顶部风险期，抑制个股抄底信号';
+        mktDetail = market.indexName + '处于顶部风险期，限制深跌共振特征';
       } else if ((market.bottomScore != null && market.bottomScore >= 60) || market.bottomProbeCount > 0) {
         mktPts = 22;
         mktDetail = market.indexName + '底分达标（' + (market.bottomScore != null ? Math.round(market.bottomScore) : '≥60') + '），大盘底部环境共振';
@@ -794,12 +800,12 @@
         mktDetail = market.indexName + '当前底分未达标（' + (market.bottomScore != null ? Math.round(market.bottomScore) : '0') + '），以个股自身结构为主';
       }
     }
-    factors.push({ id: 'market_bottom', label: '大盘底部环境共振', points: mktPts, maxPoints: 22, detail: mktDetail });
+    factors.push({ id: 'market_bottom', label: '大盘底部环境特征', points: mktPts, maxPoints: 22, detail: mktDetail });
     total += mktPts;
 
     if (topRisk.available && topRisk.score >= 60) {
       total = Math.min(total, 25);
-      factors.push({ id: 'top_cap', label: '顶部泡沫风险压制', points: 0, maxPoints: 0, detail: '当前逃顶风险分 ≥60，抄底机会分上限锁定为 25' });
+      factors.push({ id: 'top_cap', label: '顶部结构分压制', points: 0, maxPoints: 0, detail: '当前顶部结构观测分 ≥60，深跌止跌观测分上限锁定为 25' });
     }
 
     return {
@@ -862,12 +868,12 @@
     if (pricePosition) {
       var trigDelta = 0;
       var trigNotes = [];
-      if (pricePosition.r2 && pricePosition.r2.on) { trigDelta += 6; trigNotes.push('触发 R2 突破 60 日前高观察'); }
-      if (pricePosition.r1 && pricePosition.r1.on) { trigDelta += 4; trigNotes.push('触发 R1 回踩止跌观察'); }
-      if (pricePosition.r3 && pricePosition.r3.fired) { trigDelta -= 4; trigNotes.push('R3 反弹幅度达历史中位数压力区'); }
+      if (pricePosition.r2 && pricePosition.r2.on) { trigDelta += 6; trigNotes.push('触发 R2 突破 60 日前高条件（检验未通过）'); }
+      if (pricePosition.r1 && pricePosition.r1.on) { trigDelta += 4; trigNotes.push('触发 R1 回踩条件（检验未通过）'); }
+      if (pricePosition.r3 && pricePosition.r3.fired) { trigDelta -= 4; trigNotes.push('达到 R3 历史中位反弹幅度（检验未通过）'); }
       if (trigNotes.length) {
         score += trigDelta;
-        factors.push({ id: 'price_rules', label: '短线规则触发', points: trigDelta, maxPoints: 10, detail: trigNotes.join('；') });
+        factors.push({ id: 'price_rules', label: '历史登记规则触发状态（检验未通过）', points: trigDelta, maxPoints: 10, detail: trigNotes.join('；') });
       }
     } else if (ret20 != null) {
       var momDelta = ret20 >= 0.08 ? 10 : ret20 <= -0.08 ? -10 : Math.round(ret20 * 100);
@@ -886,27 +892,27 @@
     var L = pricePosition && pricePosition.levels ? pricePosition.levels : null;
     var close = levels.close;
 
-    // 1. 逃顶警戒（宁缺毋滥：必须有 LPPLS 顶部区间 + 至少一项结构/高位/大盘确认）
+    // 1. 高位区间共振（必须有 LPPLS 顶部区间 + 至少一项高位/结构/大盘特征）
     var topConfirmers = [];
     if (holdingSituation && holdingSituation.position === 'upper') topConfirmers.push('处于 120 日区间上沿');
-    if (holdingSituation && holdingSituation.centre === 'above') topConfirmers.push('位于中枢上方拉伸区');
-    if (pricePosition && pricePosition.r3 && pricePosition.r3.fired) topConfirmers.push('反弹幅度达 R3 历史中位数');
-    if (market && market.hasTop) topConfirmers.push('大盘同步出现顶部风险预警');
+    if (holdingSituation && holdingSituation.centre === 'above') topConfirmers.push('位于中枢上方');
+    if (pricePosition && pricePosition.r3 && pricePosition.r3.fired) topConfirmers.push('反弹幅度达 R3 历史中位数（规则检验未通过）');
+    if (market && market.hasTop) topConfirmers.push('大盘同步出现顶部风险区间');
     if (topRisk.locked) topConfirmers.push('连续 as-of 顶部区间锁定');
 
     if (topRisk.available && (topRisk.hasCluster || topRisk.hasWindow) && (topConfirmers.length >= 1 || topRisk.score >= 70)) {
       return {
         code: 'top_alert',
-        label: '逃顶警戒',
+        label: '高位区间共振',
         tone: 'red',
-        headline: '顶部多因子共振警戒：优先防范高位回撤与分批锁定利润',
-        detail: 'LPPLS 顶部区间与结构位置形成共振（' + (topConfirmers.join('、') || '逃顶风险分 ≥70') + '），建议对照下方防守位与压力减仓区严格执行风控。',
+        headline: '高位区间多因子共振：LPPLS 顶部时间区间与高位技术结构重叠',
+        detail: 'LPPLS 顶部区间与结构位置同时出现（' + (topConfirmers.join('、') || '顶部结构观测分 ≥70') + '），属于未校准的启发式结构观测，可结合下方最近结构位客观观察。',
         metConditions: ['LPPLS 顶部区间激活'].concat(topConfirmers),
         missingConditions: [],
       };
     }
 
-    // 2. 破位防守（宁缺毋滥：中枢/均线破位 + 至少一项破位弱势确认）
+    // 2. 结构下破观测（中枢/均线位于下方 + 至少两项弱势结构特征）
     var brokenStructure = Boolean(
       (holdingSituation && holdingSituation.h4)
       || (holdingSituation && holdingSituation.centre === 'below' && L && isFiniteNum(L.ma20) && isFiniteNum(L.ma60) && close != null && close < L.ma20 && close < L.ma60)
@@ -915,89 +921,89 @@
     var breakConfirmers = [];
     if (holdingSituation && holdingSituation.h4) breakConfirmers.push('收盘跌破中枢下沿 ZD');
     if (holdingSituation && holdingSituation.sell3) breakConfirmers.push('近期确认三卖弱势结构');
-    if (L && isFiniteNum(L.l10) && close != null && close <= L.l10 * 1.005) breakConfirmers.push('失守 10 日前低防守位');
-    if (swingStrength.available && swingStrength.score <= 30) breakConfirmers.push('短线结构分偏弱（' + swingStrength.score + '）');
-    if (fallType.code === 'panic_crash' && !bottomOpp.volCooling) breakConfirmers.push('恐慌急跌尚未降温');
+    if (L && isFiniteNum(L.l10) && close != null && close <= L.l10 * 1.005) breakConfirmers.push('收盘低于或贴近 10 日前低');
+    if (swingStrength.available && swingStrength.score <= 30) breakConfirmers.push('短线结构强弱分偏低（' + swingStrength.score + '）');
+    if (fallType.code === 'panic_crash' && !bottomOpp.volCooling) breakConfirmers.push('恐慌急跌波动尚未降温');
 
     if (brokenStructure && breakConfirmers.length >= 2) {
       return {
         code: 'defense_break',
-        label: '破位防守',
+        label: '结构下破观测',
         tone: 'amber',
-        headline: '关键防守结构破位：优先控仓防回撤，不盲目抄底接飞刀',
-        detail: '多项弱势条件共振（' + breakConfirmers.join('、') + '），建议等待重新站回防守位或恐慌波动降温后再评估。',
+        headline: '多项弱势结构特征重叠：收盘位于中枢与短期均线结构下方',
+        detail: '多项弱势技术特征同时出现（' + breakConfirmers.join('、') + '），属于未校准的启发式结构观测，可继续观察收盘能否重回上方最近结构位。',
         metConditions: breakConfirmers,
-        missingConditions: ['尚未重新站上 20 日均线 / 中枢防守位'],
+        missingConditions: ['收盘尚未回到 20 日均线与中枢结构上方'],
       };
     }
 
-    // 3. 抄底共振观察（宁缺毋滥：无顶部风险 + 深跌 + 止跌检查通过 ≥2 含波动降温 + 抄底分达标与低位/大盘共振）
+    // 3. 深跌企稳观测（无顶部区间 + 深跌 + 止跌特征满足 ≥2 含波动降温 + 低位或大盘底部特征）
     var deepOk = fallType.code === 'slow_bleed' || (fallType.code === 'panic_crash' && bottomOpp.volCooling);
     var marketBottomOk = Boolean(market && !market.hasTop && ((market.bottomScore != null && market.bottomScore >= 60) || market.bottomProbeCount > 0));
     var stockLowOk = Boolean(holdingSituation && holdingSituation.position === 'lower');
     var noTopBlock = !topRisk.available || topRisk.score < 45;
     if (bottomOpp.available && noTopBlock && !(market && market.hasTop) && deepOk && bottomOpp.volCooling
       && bottomOpp.passedChecks >= 2 && bottomOpp.score >= 65 && (marketBottomOk || (stockLowOk && bottomOpp.score >= 70))) {
-      var botMet = ['深跌形态：' + fallType.label, '止跌检查通过 ' + bottomOpp.passedChecks + '/4 项（波动已降温）'];
-      if (marketBottomOk) botMet.push('大盘底部环境共振');
+      var botMet = ['深跌形态：' + fallType.label, '止跌特征满足 ' + bottomOpp.passedChecks + '/4 项（波动已降温）'];
+      if (marketBottomOk) botMet.push('大盘底部环境特征共振');
       if (stockLowOk) botMet.push('股价位于近 120 日区间下沿');
       return {
         code: 'bottom_watch',
-        label: '抄底共振观察',
+        label: '深跌企稳观测',
         tone: 'green',
-        headline: '深跌止跌多因子共振：具备分批右侧观察与低吸评估条件',
-        detail: '满足深跌空间、波动降温与止跌确认（' + botMet.join('、') + '），可按下方防守止损位分批观察，跌破防守位须果断退出。',
+        headline: '深跌后多项波动降温与止跌特征同时出现',
+        detail: '满足深跌幅度、波动降温与结构特征核对（' + botMet.join('、') + '），属于未校准的启发式结构观测，不构成投资或买卖建议。',
         metConditions: botMet,
         missingConditions: [],
       };
     }
 
-    // 4. 突破转强（宁缺毋滥：无高位泡沫 + 短线强 ≥72 + 明确突破/三买/中枢上方多头排列）
+    // 4. 短线突破观测（无高位顶部区间 + 短线强弱分 ≥72 + 至少两项强趋势结构）
     var breakoutMet = [];
-    if (pricePosition && pricePosition.r2 && pricePosition.r2.on) breakoutMet.push('触发 R2 突破 60 日前高');
+    if (pricePosition && pricePosition.r2 && pricePosition.r2.on) breakoutMet.push('满足 R2 突破 60 日前高条件（检验未通过）');
     if (holdingSituation && holdingSituation.buy3) breakoutMet.push('近期确认缠论三买结构');
-    if (holdingSituation && holdingSituation.centre === 'above') breakoutMet.push('站稳最近中枢上方');
+    if (holdingSituation && holdingSituation.centre === 'above') breakoutMet.push('收盘位于最近中枢上方');
     if (L && isFiniteNum(L.ma20) && isFiniteNum(L.ma60) && close != null && close > L.ma20 && close > L.ma60 && L.ma20 >= L.ma60) {
-      breakoutMet.push('站上 20/60 日均线且均线多头');
+      breakoutMet.push('收盘位于 20/60 日均线上方且均线多头排列');
     }
     if (swingStrength.available && swingStrength.score >= 72 && (!topRisk.available || topRisk.score < 50)
       && !(market && market.hasTop) && breakoutMet.length >= 2) {
       return {
         code: 'swing_breakout',
-        label: '突破转强',
+        label: '短线突破观测',
         tone: 'blue',
-        headline: '短线多因子突破转强：顺势跟踪并严守破位防守位',
-        detail: '趋势与结构同步走强（' + breakoutMet.join('、') + '），且未触发顶部泡沫警戒；关注回踩不破防守位的右侧节奏。',
+        headline: '短线多项趋势结构同时偏强：收盘位于中枢与主要均线上方',
+        detail: '均线与中枢结构同步走强（' + breakoutMet.join('、') + '），且未出现 LPPLS 顶部区间；属于未校准的启发式结构观测。',
         metConditions: breakoutMet,
         missingConditions: [],
       };
     }
 
-    // 5. 默认：宁缺毋滥 -> 观望 / 持有跟踪
+    // 5. 默认：中性观测
     var met = [];
     var missing = [];
     if (topRisk.hasWindow) {
       met.push('LPPLS 出现顶部区间');
-      missing.push('尚缺区间高位/结构拉伸或大盘顶部确认');
+      missing.push('尚缺区间高位/结构拉伸或大盘顶部特征');
     }
     if (fallType.code === 'panic_crash' && !bottomOpp.volCooling) {
-      missing.push('恐慌急跌波动尚未降温，暂不满足抄底共振');
+      missing.push('恐慌急跌波动尚未降温，暂未满足深跌企稳特征');
     } else if (fallType.code === 'slow_bleed' && bottomOpp.passedChecks < 2) {
-      missing.push('阴跌结构尚缺右侧止跌确认（当前通过 ' + bottomOpp.passedChecks + '/4 项）');
+      missing.push('阴跌结构尚缺止跌特征确认（当前满足 ' + bottomOpp.passedChecks + '/4 项）');
     }
     if (swingStrength.available && swingStrength.score >= 55 && swingStrength.score < 72) {
-      met.push('短线结构偏强（' + swingStrength.score + ' 分）');
+      met.push('短线结构强弱分偏高（' + swingStrength.score + ' 分）');
       missing.push('未达多因子突破条件共振门槛');
     }
     if (!missing.length) {
-      missing.push('中线方向与短线结构未形成同向条件共振');
+      missing.push('中线结构与短线结构未形成同向条件共振');
     }
     return {
       code: 'neutral_wait',
-      label: '观望 / 持有跟踪',
+      label: '中性观测',
       tone: 'gray',
       headline: '观望 / 持有跟踪：当前未触发多因子条件共振',
-      detail: '日常结构诊断与关键参考位已就绪，但未触发多因子条件共振灯；建议按下方防守位与上方压力位耐心跟踪。',
+      detail: '客观结构位置与模型状态已汇总，当前未触发多因子条件共振灯；页面不提供仓位与操作建议。',
       metConditions: met,
       missingConditions: missing,
     };
@@ -1005,28 +1011,29 @@
 
   function buildTopCard(topRisk, levels, replay) {
     var def = levels.defenseLevel;
+    var failSuffix = isFailedEv(topRisk.evidenceCode) ? '（检验未通过）' : '';
     var status = topRisk.hasCluster
-      ? '有顶部聚类区间'
+      ? '有顶部聚类区间' + failSuffix
       : topRisk.hasWindow
-        ? '有顶部时间区间'
+        ? '有顶部时间区间' + failSuffix
         : topRisk.signalStatus === 'no_qualified_fit'
           ? '已计算 · 无合格顶部区间'
           : topRisk.signalStatus === 'signal'
-            ? '有合格拟合 · 未成簇'
+            ? '有合格拟合 · 未成簇' + failSuffix
             : '未计算 / 暂无数据';
     var tone = topRisk.hasCluster || topRisk.hasWindow ? 'red' : (topRisk.score != null && topRisk.score >= 50 ? 'amber' : 'gray');
     var backtestNote = replay
       ? '历史回放模式：仅展示截止日当时拟合与结构，不引入事后统计。'
-      : ('证据等级：' + topRisk.evidenceLabel + '（6–12月/12–24月窗口支持率仅作结构强度参考，非已校准必然概率；结合大盘与防守位使用）。');
+      : ('证据等级：' + topRisk.evidenceLabel + failSuffix + '（6–12月/12–24月窗口支持率仅描述拟合占比，非已校准未来概率）。');
     var summary = topRisk.intervals.length
       ? topRisk.intervals.map(function (iv) {
-        return (iv.scale === '6-12m' ? '6–12月' : '12–24月') + ' ' + iv.q20_date + ' – ' + iv.q80_date + (iv.share != null ? '（占比 ' + Math.round(iv.share * 100) + '%）' : '');
+        return (iv.scale === '6-12m' ? '6–12月' : '12–24月') + ' ' + iv.q20_date + ' – ' + iv.q80_date + (iv.share != null ? '（占比 ' + Math.round(iv.share * 100) + '%）' : '') + failSuffix;
       }).join('；')
-      : (topRisk.signalStatus === 'not_computed' ? '当前标的暂未生成 LPPLS 顶部拟合区间。' : '当前未形成有效顶部聚类区间（不代表无下跌风险，仍需对照防守位）。');
+      : (topRisk.signalStatus === 'not_computed' ? '当前标的暂未生成 LPPLS 顶部拟合区间。' : '当前未形成有效顶部聚类区间（不代表无下跌风险）。');
 
     return {
       id: 'top',
-      title: '逃顶与泡沫风险',
+      title: 'LPPLS 顶部区间与风险结构',
       score: topRisk.score,
       status: status,
       tone: tone,
@@ -1039,7 +1046,7 @@
         nQual12: topRisk.nQual12,
       },
       trailingDefense: def ? { label: def.label, price: def.price, gap: def.gap } : null,
-      evidence: { code: topRisk.evidenceCode, label: topRisk.evidenceLabel },
+      evidence: { code: topRisk.evidenceCode, label: topRisk.evidenceLabel, failed: isFailedEv(topRisk.evidenceCode) },
       backtestNote: backtestNote,
     };
   }
@@ -1071,7 +1078,7 @@
 
     return {
       id: 'bottom',
-      title: '抄底与止跌检查',
+      title: '深跌形态与止跌特征核对',
       score: bottomOpp.score,
       tone: tone,
       fallType: fallType,
@@ -1109,12 +1116,12 @@
     var structureSummary = structureParts.length ? structureParts.join('；') + '。' : '日线样本不足，暂未计算短线笔中枢与均线结构。';
 
     var upScript = nr
-      ? ('若放量站稳上方压力参考 ' + nr.label + ' ' + px(nr.price) + '（' + pct(nr.gap, true) + '），短线结构转强' + (nextR ? '，下一压力参考看 ' + nextR.label + ' ' + px(nextR.price) + '（' + pct(nextR.gap, true) + '）' : '，可顺势上移防守位跟踪') + '。')
-      : '当前收盘已高于近端前高与均线，上方暂无近端历史阻力参考，以移动防守位跟踪趋势延续。';
+      ? ('若后续收盘高于上方最近结构位 ' + nr.label + ' ' + px(nr.price) + '（' + pct(nr.gap, true) + '），收盘将上移至该结构位上方' + (nextR ? '，更上方结构位为 ' + nextR.label + ' ' + px(nextR.price) + '（' + pct(nextR.gap, true) + '）' : '') + '（未经回测检验，仅供客观结构观察）。')
+      : '当前收盘高于近端前高与均线，上方暂无近端历史结构位。';
 
     var downScript = def
-      ? ('若收盘有效跌破下方防守参考 ' + def.label + ' ' + px(def.price) + '（' + pct(def.gap, true) + '），短线结构转弱，持有侧按防守位减仓/止损控制回撤。')
-      : '下方暂无近端支撑参考，注意控制单笔回撤并观察能否先收回短期均线。';
+      ? ('若后续收盘低于下方最近结构位 ' + def.label + ' ' + px(def.price) + '（' + pct(def.gap, true) + '），收盘将下移至该结构位下方（未经回测检验，仅供客观结构观察）。')
+      : '当前收盘低于近端前低与均线，下方暂无近端历史结构位。';
 
     var cellStats = null;
     if (!replay && holdingSituation && holdingSituation.stats && holdingSituation.stats.n) {
@@ -1135,7 +1142,7 @@
 
     return {
       id: 'swing',
-      title: '短线结构与 If-Then 剧本',
+      title: '短线结构与客观条件对照',
       score: swingStrength.score,
       tone: tone,
       structureSummary: structureSummary,
@@ -1172,80 +1179,79 @@
     var headline = '';
     var bullets = [];
     var costSummary = '';
-    var defStr = def ? (def.label + ' ' + px(def.price) + '（' + pct(def.gap, true) + '）') : '近期低点防守位';
-    var resStr = nr ? (nr.label + ' ' + px(nr.price) + '（' + pct(nr.gap, true) + '）') : '上方前高压力区';
+    var defStr = def ? (def.label + ' ' + px(def.price) + '（' + pct(def.gap, true) + '）') : '近期前低与均线结构位';
+    var resStr = nr ? (nr.label + ' ' + px(nr.price) + '（' + pct(nr.gap, true) + '）') : '上方前高与均线结构位';
 
     if (stance === 'flat') {
       if (resonance.code === 'top_alert') {
-        headline = '空仓应对：处于顶部警戒共振区，不追高，耐心等待风险释放';
-        bullets.push('当前逃顶风险分 ' + topRisk.score + '，高位追涨盈亏比偏低，优先等待顶部区间消化。');
-        if (def) bullets.push('若后续回落并跌破 ' + defStr + '，继续观望；待波动降温且出现新止跌结构后再评估。');
+        headline = '空仓观察：当前处于高位区间共振观测状态';
+        bullets.push('顶部结构观测分 ' + topRisk.score + '（启发式未校准），LPPLS 顶部时间区间与高位技术结构重叠。');
+        bullets.push('客观结构对照：上方最近结构位 ' + resStr + '，下方最近结构位 ' + defStr + '（未经回测检验，仅供客观结构观察）。');
       } else if (resonance.code === 'bottom_watch') {
-        headline = '空仓应对：具备深跌止跌共振条件，可按防守位小仓分批观察';
-        bullets.push('下跌形态为「' + fallType.label + '」，止跌检查通过 ' + bottomOpp.passedChecks + '/4 项，具备右侧分批观察基础。');
-        bullets.push('执行前提：以 ' + defStr + ' 作为防守止损底线，若收盘跌破则按纪律退出；上方首看压力参考 ' + resStr + '。');
+        headline = '空仓观察：当前出现深跌形态与多项止跌特征重叠';
+        bullets.push('下跌形态归类为「' + fallType.label + '」，客观止跌特征满足 ' + bottomOpp.passedChecks + '/4 项。');
+        bullets.push('客观结构对照：下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '（未经回测检验，仅供客观结构观察）。');
       } else if (resonance.code === 'swing_breakout') {
-        headline = '空仓应对：短线突破转强，关注回踩不破防守位的右侧观察机会';
-        bullets.push('若回踩确认不破 ' + defStr + ' 且量能配合，可纳入短线波段观察；避免偏离均线过远时情绪化追高。');
-        bullets.push('风控底线：一旦收盘跌破 ' + defStr + ' 说明突破失效，及时退出观望。');
+        headline = '空仓观察：当前短线均线与中枢结构同步偏强';
+        bullets.push('短线趋势与中枢结构同时走强，且未出现 LPPLS 顶部区间。');
+        bullets.push('客观结构对照：下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '（未经回测检验，仅供客观结构观察）。');
       } else if (resonance.code === 'defense_break') {
-        headline = '空仓应对：关键结构破位，保持观望，不逆势接飞刀';
-        bullets.push('当前短线处于破位防守阶段，优先等待股价重新站稳 ' + resStr + ' 或止跌检查多项转正后再评估。');
+        headline = '空仓观察：当前多项弱势结构特征重叠';
+        bullets.push('收盘位于关键中枢或短期均线结构下方，可继续观察后续收盘相对 ' + resStr + ' 的位置变化。');
       } else {
-        headline = '空仓应对：当前未触发多因子条件共振，以耐心观望为主';
+        headline = '空仓观察：当前未触发多因子条件共振';
         if (obs) {
-          bullets.push('回踩观察：若后续回踩至 ' + obs.label + '（' + px(obs.low) + (obs.high !== obs.low ? '–' + px(obs.high) : '') + '）附近企稳且不破防守位，再评估低吸条件。');
+          bullets.push('下方结构带对照：' + obs.label + '（' + px(obs.low) + (obs.high !== obs.low ? '–' + px(obs.high) : '') + '）；上方最近结构位 ' + resStr + '。');
+        } else {
+          bullets.push('客观结构对照：上方最近结构位 ' + resStr + '，下方最近结构位 ' + defStr + '。');
         }
-        bullets.push('突破观察：若后续放量站稳 ' + resStr + '，右侧结构转强后再跟踪。');
       }
       if (pricePosition && pricePosition.r1 && pricePosition.r1.on) {
-        bullets.push('当日满足 R1 回踩观察条件（下沿防守 ' + px(pricePosition.r1.low) + '），需结合大盘环境与仓位控制。');
+        bullets.push('当日满足 R1 历史登记规则条件（规则下沿 ' + px(pricePosition.r1.low) + '；该规则全市场检验未通过，仅供客观结构观察）。');
       }
+      bullets.push('说明：以上价位与结构特征未经回测有效验证，页面不提供仓位与操作建议。');
     } else if (stance === 'profit') {
       if (costAnalysis) {
-        costSummary = '本地成本试算：成本 ' + px(costAnalysis.costPrice) + '，按收盘 ' + px(close) + ' 计当前' + (costAnalysis.pnlPct >= 0 ? '浮盈 ' : '浮亏 ') + pct(costAnalysis.pnlPct, true) + (costAnalysis.pnlAtDefensePct != null ? '；若回撤至防守位 ' + px(costAnalysis.defensePrice) + ' 对应收益 ' + pct(costAnalysis.pnlAtDefensePct, true) : '') + '。';
+        costSummary = '本地成本算术对照：输入成本 ' + px(costAnalysis.costPrice) + '，按收盘 ' + px(close) + ' 计当前' + (costAnalysis.pnlPct >= 0 ? '浮盈 ' : '浮亏 ') + pct(costAnalysis.pnlPct, true) + (costAnalysis.pnlAtDefensePct != null ? '；若价格到达下方最近结构位 ' + px(costAnalysis.defensePrice) + '，相对输入成本为 ' + pct(costAnalysis.pnlAtDefensePct, true) : '') + (costAnalysis.pnlAtResistancePct != null ? '；若价格到达上方最近结构位 ' + px(costAnalysis.resistancePrice) + '，相对输入成本为 ' + pct(costAnalysis.pnlAtResistancePct, true) : '') + '。仅作本地算术参考，不构成操作建议。';
       }
       if (resonance.code === 'top_alert') {
-        headline = '盈利持有应对：顶部警戒亮灯，建议分批锁定利润并上移防守止盈位';
-        bullets.push('可在压力区 ' + (red ? px(red.low) + (red.high !== red.low ? '–' + px(red.high) : '') : resStr) + ' 附近逢反弹分批减仓，降低高位回吐风险。');
-        bullets.push('移动防守底线：盯紧 ' + defStr + '，若收盘跌破则执行止盈保护剩余利润。');
+        headline = '盈利持有观察：当前出现高位区间多因子共振';
+        bullets.push('模型与结构要点：LPPLS 顶部时间区间激活，上方历史极值观察带 ' + (red ? px(red.low) + (red.high !== red.low ? '–' + px(red.high) : '') : resStr) + '，下方最近结构位 ' + defStr + '。');
       } else if (resonance.code === 'defense_break') {
-        headline = '盈利持有应对：短线结构破位，优先兑现利润防盈利回吐';
-        bullets.push('当前已触发破位防守信号，建议借助反抽压力位 ' + resStr + ' 主动减仓，避免浮盈转为亏损。');
+        headline = '盈利持有观察：当前出现多项弱势结构下破特征';
+        bullets.push('结构要点：收盘已位于关键中枢或均线下方，上方最近结构位 ' + resStr + '，下方最近结构位 ' + defStr + '。');
       } else {
-        headline = '盈利持有应对：以移动防守位跟踪趋势，压力区分批兑现';
-        bullets.push('持有底线：以 ' + defStr + ' 作为移动止盈/防守参考，收盘未跌破前可继续持有观察。');
-        bullets.push('减仓参考：若上攻至 ' + resStr + ' 附近遇阻放滞，可考虑分批减仓锁定部分收益。');
+        headline = '盈利持有观察：按客观结构位持续跟踪模型与区间变化';
+        bullets.push('结构要点：下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '。');
       }
+      bullets.push('说明：以上结构位与启发式观测分未经回测检验，页面不提供仓位与操作建议。');
     } else {
-      // stance === 'loss' (亏损被套)
+      // stance === 'loss' (亏损持有观察)
       if (costAnalysis) {
-        costSummary = '本地成本试算：成本 ' + px(costAnalysis.costPrice) + '，当前' + (costAnalysis.pnlPct < 0 ? '浮亏 ' : '浮盈 ') + pct(costAnalysis.pnlPct, true) + (costAnalysis.toBreakevenPct > 0 ? '（回到成本线需上涨 ' + pct(costAnalysis.toBreakevenPct, true) + '）' : '') + (costAnalysis.pnlAtDefensePct != null ? '；若跌破防守位 ' + px(costAnalysis.defensePrice) + ' 对应盈亏 ' + pct(costAnalysis.pnlAtDefensePct, true) : '') + '。';
+        costSummary = '本地成本算术对照：输入成本 ' + px(costAnalysis.costPrice) + '，当前' + (costAnalysis.pnlPct < 0 ? '浮亏 ' : '浮盈 ') + pct(costAnalysis.pnlPct, true) + (costAnalysis.toBreakevenPct > 0 ? '（回到输入成本线对应涨幅 ' + pct(costAnalysis.toBreakevenPct, true) + '）' : '') + (costAnalysis.pnlAtDefensePct != null ? '；若价格到达下方最近结构位 ' + px(costAnalysis.defensePrice) + '，相对输入成本为 ' + pct(costAnalysis.pnlAtDefensePct, true) : '') + '。仅作本地算术参考，不构成操作建议。';
       }
       if (resonance.code === 'top_alert') {
-        headline = '亏损被套应对：高位顶部警戒下优先控风险，借助压力区减仓降暴露';
-        bullets.push('若股价反抽至 ' + resStr + ' 附近，优先考虑分批减仓控制敞口；若收盘跌破 ' + defStr + '，果断执行防守止损。');
+        headline = '亏损持有观察：当前高位区间共振灯亮起，留意区间与结构变化';
+        bullets.push('客观结构对照：上方最近结构位 ' + resStr + '，下方最近结构位 ' + defStr + '。');
       } else if (fallType.code === 'panic_crash' && !bottomOpp.volCooling) {
-        headline = '亏损被套应对：恐慌急跌余震未稳，忌盲目补仓摊低成本，等待反抽与止跌';
-        bullets.push('当前处于「恐慌急跌型」高波阶段，情绪极点容易出现剧烈反抽，不急于在单日急跌中盲目补仓。');
-        bullets.push('应对思路：盯紧下方防守底线 ' + defStr + ' 控制极端回撤；若反抽至 ' + resStr + ' 遇阻可考虑分批减仓或做 T 降本。');
+        headline = '亏损持有观察：当前属于「恐慌急跌型」高波动阶段';
+        bullets.push('波动核对显示短期波动尚未降温，下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '。');
       } else if (fallType.code === 'slow_bleed') {
-        headline = '亏损被套应对：阴跌周期忌持续盲目加仓，严守防守位并在压力区优化仓位';
-        bullets.push('当前属于「阴跌型」弱势消耗阶段，在止跌检查未充分转正前，不建议盲目摊薄成本。');
-        bullets.push('若跌破 ' + defStr + ' 建议按防守计划减仓控制最大亏损；若反弹至 ' + resStr + ' 附近可分批高抛降仓。');
+        headline = '亏损持有观察：当前属于「阴跌型」缓跌消耗阶段';
+        bullets.push('客观止跌特征当前满足 ' + bottomOpp.passedChecks + '/4 项，下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '。');
       } else if (resonance.code === 'bottom_watch') {
-        headline = '亏损被套应对：已现深跌止跌共振，以防守位观察修复，反抽压力区动态降本';
-        bullets.push('止跌检查通过 ' + bottomOpp.passedChecks + '/4 项，可在守住 ' + defStr + ' 的前提下观察右侧修复，反弹至 ' + resStr + ' 再评估分批降本。');
+        headline = '亏损持有观察：当前出现深跌形态与多项止跌特征重叠';
+        bullets.push('止跌特征满足 ' + bottomOpp.passedChecks + '/4 项，下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '。');
       } else {
-        headline = '亏损被套应对：严控下方破位风险，利用反弹压力区逐步优化持仓';
-        bullets.push('风险底线：密切跟踪 ' + defStr + '，若收盘有效跌破须按纪律减仓止损，防止小亏演变为深套。');
-        bullets.push('修复应对：若反弹靠近 ' + resStr + ' 遇阻，可考虑分批减仓或高抛低吸降低持仓风险。');
+        headline = '亏损持有观察：按客观结构位跟踪价格相对区间与中枢的位置变化';
+        bullets.push('客观结构对照：下方最近结构位 ' + defStr + '，上方最近结构位 ' + resStr + '。');
       }
+      bullets.push('说明：以上结构位与启发式观测分未经回测检验，页面不提供仓位与操作建议。');
     }
 
     return {
       id: 'action',
-      title: '持仓实战应对',
+      title: '分视角结构观察',
       stance: stance,
       stanceLabel: stanceObj.label,
       tone: resonance.tone,
@@ -1314,7 +1320,7 @@
       resonance: resonance,
       levels: levels,
       cards: cards,
-      disclaimer: '以上为多因子结构诊断与条件应对剧本，附历史回测参考，非确定性买卖指令，投资决策请自行承担风险。',
+      disclaimer: '以上为启发式多因子结构观测，未经回测检验，页面不提供仓位与操作建议，不构成投资或买卖建议。',
     };
   }
 
@@ -1359,7 +1365,7 @@
     var swingCard = cards.swing || {};
     var actCard = cards.action || {};
 
-    var titleName = [meta.name, meta.symbol].filter(Boolean).join(' · ') || '个股实战决策工作台';
+    var titleName = [meta.name, meta.symbol].filter(Boolean).join(' · ') || '个股结构观测台';
     var metaLine = (meta.asof ? '截至 ' + meta.asof : '截止日未提供') +
       (meta.close != null ? ' · 收盘 ' + px(meta.close) : '') +
       (meta.marketContext ? ' · 大盘参照：' + meta.marketContext.indexName : '');
@@ -1369,12 +1375,12 @@
       : '';
 
     var levelsHtml = '<div class="swb-levels">' +
-      '<div class="swb-lvl"><small>上方参考压力位</small><b>' + (lv.nearestResistance ? esc(px(lv.nearestResistance.price)) + '（' + esc(pct(lv.nearestResistance.gap, true)) + '）' : '暂无') + '</b><span>' + (lv.nearestResistance ? esc(lv.nearestResistance.label) : '前高与均线均在收盘下方') + '</span></div>' +
-      '<div class="swb-lvl"><small>下方参考支撑 / 防守止损位</small><b>' + (lv.defenseLevel ? esc(px(lv.defenseLevel.price)) + '（' + esc(pct(lv.defenseLevel.gap, true)) + '）' : '暂无') + '</b><span>' + (lv.defenseLevel ? esc(lv.defenseLevel.label) : '前低与均线均在收盘上方') + '</span></div>' +
-      '<div class="swb-lvl"><small>分批减仓 / 观察参考区</small><b>' + (lv.reduceZone ? esc(px(lv.reduceZone.low)) + (lv.reduceZone.high !== lv.reduceZone.low ? ' – ' + esc(px(lv.reduceZone.high)) : '') : '暂无') + '</b><span>' + (lv.observeZone ? '回踩观察：' + esc(px(lv.observeZone.low)) + (lv.observeZone.high !== lv.observeZone.low ? '–' + esc(px(lv.observeZone.high)) : '') : '以关键位动态跟踪') + '</span></div>' +
+      '<div class="swb-lvl"><small>上方最近结构位（前高 / 均线 / ZG）</small><b>' + (lv.nearestResistance ? esc(px(lv.nearestResistance.price)) + '（' + esc(pct(lv.nearestResistance.gap, true)) + '）' : '暂无') + '</b><span>' + (lv.nearestResistance ? esc(lv.nearestResistance.label) : '前高与均线均在收盘下方') + '</span></div>' +
+      '<div class="swb-lvl"><small>下方最近结构位（前低 / 均线 / ZD）</small><b>' + (lv.defenseLevel ? esc(px(lv.defenseLevel.price)) + '（' + esc(pct(lv.defenseLevel.gap, true)) + '）' : '暂无') + '</b><span>' + (lv.defenseLevel ? esc(lv.defenseLevel.label) : '前低与均线均在收盘上方') + '</span></div>' +
+      '<div class="swb-lvl"><small>上方历史极值观察带</small><b>' + (lv.reduceZone ? esc(px(lv.reduceZone.low)) + (lv.reduceZone.high !== lv.reduceZone.low ? ' – ' + esc(px(lv.reduceZone.high)) : '') : '暂无') + '</b><span>' + (lv.observeZone ? '下方结构带：' + esc(px(lv.observeZone.low)) + (lv.observeZone.high !== lv.observeZone.low ? '–' + esc(px(lv.observeZone.high)) : '') : '客观结构位未经回测检验') + '</span></div>' +
       '</div>';
 
-    var tabsHtml = '<div class="swb-tabs" role="tablist" aria-label="持仓情景切换">' +
+    var tabsHtml = '<div class="swb-tabs" role="tablist" aria-label="观察视角切换">' +
       STANCES.map(function (st) {
         var on = st.id === meta.stance;
         return '<button type="button" class="swb-tab" role="tab" data-swb-stance="' + st.id + '" aria-selected="' + String(on) + '">' + esc(st.label) + '</button>';
@@ -1385,17 +1391,21 @@
       ? ''
       : '<div class="swb-cost" data-ai-exclude>' +
         '<label>我的成本价 <input type="number" min="0" step="0.01" inputmode="decimal" data-swb-cost placeholder="可选" value="' + (meta.costPrice != null ? esc(String(meta.costPrice)) : '') + '"></label>' +
-        '<span class="swb-cost-note">仅本机试算，不保存、不上传</span>' +
+        '<span class="swb-cost-note">仅本机算术对照，不保存、不上传</span>' +
         '</div>';
 
     // Card 1: Top
+    var topFailNote = topCard.evidence && topCard.evidence.failed ? '（检验未通过）' : '';
+    var share6Txt = pct(topCard.qualifiedShare && topCard.qualifiedShare['6-12m']);
+    var share12Txt = pct(topCard.qualifiedShare && topCard.qualifiedShare['12-24m']);
+    var sharePairTxt = share6Txt + (share6Txt !== '—' ? topFailNote : '') + ' / ' + share12Txt + (share12Txt !== '—' ? topFailNote : '');
     var topCardHtml = '<article class="swb-card" data-swb-card="top">' +
-      '<div class="swb-card-head"><h3>' + esc(topCard.title || '逃顶与泡沫风险') + '</h3>' +
+      '<div class="swb-card-head"><h3>' + esc(topCard.title || 'LPPLS 顶部区间与风险结构') + '</h3>' +
       '<span class="swb-tag" data-tone="' + esc(topCard.tone || 'gray') + '">' + esc(topCard.status || '—') + '</span></div>' +
       '<p>' + esc(topCard.summary || '') + '</p>' +
       '<dl class="swb-kv">' +
-      '<div><dt>6–12月 / 12–24月支持率</dt><dd>' + esc(pct(topCard.qualifiedShare && topCard.qualifiedShare['6-12m'])) + ' / ' + esc(pct(topCard.qualifiedShare && topCard.qualifiedShare['12-24m'])) + '</dd></div>' +
-      '<div><dt>移动防守参考位</dt><dd>' + (topCard.trailingDefense ? esc(topCard.trailingDefense.label + ' ' + px(topCard.trailingDefense.price)) : '—') + '</dd></div>' +
+      '<div><dt>6–12月 / 12–24月支持率</dt><dd>' + esc(sharePairTxt) + '</dd></div>' +
+      '<div><dt>下方最近结构位</dt><dd>' + (topCard.trailingDefense ? esc(topCard.trailingDefense.label + ' ' + px(topCard.trailingDefense.price)) : '—') + '</dd></div>' +
       '</dl>' +
       '<p class="swb-meta">' + badgeHtml(topCard.evidence && topCard.evidence.code, topCard.evidence && topCard.evidence.label, topCard.backtestNote) + ' ' + esc(topCard.backtestNote || '') + '</p>' +
       '</article>';
@@ -1409,10 +1419,10 @@
       : '';
     var sim = !meta.replay ? botCard.similarStats : null;
     var simHtml = sim
-      ? '<p class="swb-meta">历史同类深跌对照（n=' + esc(sim.n != null ? sim.n : '—') + ' · ' + esc(sim.oosLabel) + '）：120日收益中位数 ' + esc(pct(sim.r120Median, true)) + '，最深再跌中位数 ' + esc(pct(sim.mdd120Median, true)) + (sim.fh60Up != null ? '；60日先涨15%占 ' + esc(pct(sim.fh60Up)) + ' vs 先跌15%占 ' + esc(pct(sim.fh60Down)) : '') + '。</p>'
+      ? '<p class="swb-meta">历史同类深跌描述统计（n=' + esc(sim.n != null ? sim.n : '—') + ' · ' + esc(sim.oosLabel) + '）：120日收益中位数 ' + esc(pct(sim.r120Median, true)) + '，最深再跌中位数 ' + esc(pct(sim.mdd120Median, true)) + (sim.fh60Up != null ? '；60日先涨15%占 ' + esc(pct(sim.fh60Up)) + ' vs 先跌15%占 ' + esc(pct(sim.fh60Down)) : '') + '。</p>'
       : (meta.replay ? '<p class="swb-meta">历史回放模式不展示事后同类深跌统计。</p>' : '<p class="swb-meta">当前不满足深跌同类事件对照条件或暂无事件库数据。</p>');
     var botCardHtml = '<article class="swb-card" data-swb-card="bottom">' +
-      '<div class="swb-card-head"><h3>' + esc(botCard.title || '抄底与止跌检查') + '</h3>' +
+      '<div class="swb-card-head"><h3>' + esc(botCard.title || '深跌形态与止跌特征核对') + '</h3>' +
       '<span class="swb-tag" data-tone="' + esc(botCard.tone || 'gray') + '">' + esc(botCard.fallType ? botCard.fallType.label : '—') + '</span></div>' +
       '<p>' + esc(botCard.fallType ? botCard.fallType.detail : '') + '</p>' +
       checkHtml +
@@ -1422,48 +1432,48 @@
     // Card 3: Swing
     var cs = !meta.replay ? swingCard.cellStats : null;
     var cellHtml = cs
-      ? '<p class="swb-meta">历史同结构 24 格统计（n=' + esc(cs.n.toLocaleString('en-US')) + '）：后 20 日涨跌中位数 ' + esc(pct(cs.median20d, true)) + '（IQR ' + esc(pct(cs.q25, true)) + ' 至 ' + esc(pct(cs.q75, true)) + '），期间最大回撤超 15% 占 ' + esc(pct(cs.dd15Share)) + '。</p>'
+      ? '<p class="swb-meta">历史同结构 24 格描述统计（n=' + esc(cs.n.toLocaleString('en-US')) + '）：后 20 日涨跌中位数 ' + esc(pct(cs.median20d, true)) + '（IQR ' + esc(pct(cs.q25, true)) + ' 至 ' + esc(pct(cs.q75, true)) + '），期间最大回撤超 15% 占 ' + esc(pct(cs.dd15Share)) + '。</p>'
       : (meta.replay ? '<p class="swb-meta">历史回放模式不展示事后 24 格历史统计。</p>' : '<p class="swb-meta">暂无对应的 24 格历史统计记录。</p>');
     var swingCardHtml = '<article class="swb-card" data-swb-card="swing">' +
-      '<div class="swb-card-head"><h3>' + esc(swingCard.title || '短线结构与 If-Then 剧本') + '</h3>' +
-      '<span class="swb-tag" data-tone="' + esc(swingCard.tone || 'gray') + '">' + (swingCard.score != null ? '强弱 ' + esc(String(swingCard.score)) : '未计算') + '</span></div>' +
+      '<div class="swb-card-head"><h3>' + esc(swingCard.title || '短线结构与客观条件对照') + '</h3>' +
+      '<span class="swb-tag" data-tone="' + esc(swingCard.tone || 'gray') + '">' + (swingCard.score != null ? '观测分 ' + esc(String(swingCard.score)) : '未计算') + '</span></div>' +
       '<p>' + esc(swingCard.structureSummary || '') + '</p>' +
       '<ul class="swb-list">' +
-      '<li><b>上行突破剧本</b>：' + esc(swingCard.upScript || '') + '</li>' +
-      '<li><b>下行防守剧本</b>：' + esc(swingCard.downScript || '') + '</li>' +
+      '<li><b>上行结构条件</b>：' + esc(swingCard.upScript || '') + '</li>' +
+      '<li><b>下行结构条件</b>：' + esc(swingCard.downScript || '') + '</li>' +
       '</ul>' +
       cellHtml +
       '</article>';
 
-    // Card 4: Action (Stance-aware)
+    // Card 4: Action (Stance-aware objective observation)
     var costSummaryHtml = actCard.costSummary
       ? '<p class="swb-cost-summary" data-ai-exclude>' + esc(actCard.costSummary) + '</p>'
       : '';
     var actCardHtml = '<article class="swb-card" data-swb-card="action" data-stance="' + esc(actCard.stance || 'flat') + '">' +
-      '<div class="swb-card-head"><h3>' + esc(actCard.title || '持仓实战应对') + ' · ' + esc(actCard.stanceLabel || '空仓') + '</h3>' +
-      '<span class="swb-tag" data-tone="' + esc(actCard.tone || 'gray') + '">' + esc(res.label || '观望') + '</span></div>' +
+      '<div class="swb-card-head"><h3>' + esc(actCard.title || '分视角结构观察') + ' · ' + esc(actCard.stanceLabel || '空仓观察') + '</h3>' +
+      '<span class="swb-tag" data-tone="' + esc(actCard.tone || 'gray') + '">' + esc(res.label || '中性观测') + '</span></div>' +
       '<p><b>' + esc(actCard.headline || '') + '</b></p>' +
       costSummaryHtml +
       '<ul class="swb-list">' + (actCard.bullets || []).map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' +
       '</article>';
 
-    return '<section class="swb" data-swb-root data-resonance="' + esc(res.code || 'neutral_wait') + '" data-replay="' + String(Boolean(meta.replay)) + '" aria-label="个股实战决策工作台">' +
+    return '<section class="swb" data-swb-root data-resonance="' + esc(res.code || 'neutral_wait') + '" data-replay="' + String(Boolean(meta.replay)) + '" aria-label="个股结构观测台">' +
       '<header class="swb-head">' +
-      '<div class="swb-title-wrap"><span class="swb-eyebrow">双层联动 · 实战量化决策工作台</span><h2 class="swb-title">' + esc(titleName) + '</h2><span class="swb-meta">' + esc(metaLine) + '</span></div>' +
+      '<div class="swb-title-wrap"><span class="swb-eyebrow">双层结构 · 启发式多因子结构观测台（未校准）</span><h2 class="swb-title">' + esc(titleName) + '</h2><span class="swb-meta">' + esc(metaLine) + '</span></div>' +
       '</header>' +
       replayBanner +
       '<div class="swb-light" data-tone="' + esc(res.tone || 'gray') + '" data-swb-light="' + esc(res.code || 'neutral_wait') + '">' +
       '<div class="swb-light-main">' +
-      '<span class="swb-light-pill">多因子条件共振灯（启发式规则，未校准） · ' + esc(res.label || '观望 / 持有跟踪') + '</span>' +
+      '<span class="swb-light-pill">多因子条件共振灯（启发式规则，未校准） · ' + esc(res.label || '中性观测') + '</span>' +
       '<p class="swb-light-headline">' + esc(res.headline || '') + '</p>' +
       '<p class="swb-light-detail">' + esc(res.detail || '') + '</p>' +
       '</div>' +
       '</div>' +
       '<p class="swb-scores-label">启发式多因子结构观测分（未校准，非回测胜率映射）</p>' +
       '<div class="swb-scores">' +
-      renderScoreBlock('top', '逃顶泡沫风险分', scores.topRiskScore, breakdown.top) +
-      renderScoreBlock('bottom', '抄底机会分', scores.bottomOppScore, breakdown.bottom) +
-      renderScoreBlock('swing', '短线结构强弱', scores.swingStrengthScore, breakdown.swing) +
+      renderScoreBlock('top', '顶部结构观测分', scores.topRiskScore, breakdown.top) +
+      renderScoreBlock('bottom', '深跌止跌观测分', scores.bottomOppScore, breakdown.bottom) +
+      renderScoreBlock('swing', '短线结构强弱分', scores.swingStrengthScore, breakdown.swing) +
       '</div>' +
       levelsHtml +
       '<div class="swb-controls">' + tabsHtml + costHtml + '</div>' +
