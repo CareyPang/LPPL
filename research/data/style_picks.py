@@ -12,8 +12,10 @@ import concurrent.futures
 import json
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -376,12 +378,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     for column in ("entry_price", "r1", "r3", "r5"):
         previous[column] = pd.to_numeric(previous[column], errors="coerce")
+    # 写入日期取实际运行的上海日期：第二天才补跑的也算补记
+    today = max(args.asof, datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d"))
     ledger = previous
     for day in missed_sessions(previous, bars, args.asof):
         earlier = bars[bars.date <= day]
-        ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day, args.asof)
+        ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day, today)
         print(f"补记 {day}")
-    ledger = update_ledger(ledger, picks, bars, args.asof)
+    ledger = update_ledger(ledger, picks, bars, args.asof, today)
     payload = build(picks, ledger, json.loads(RESULT.read_text(encoding="utf-8")), args.asof)
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "style_picks_ledger.csv", index=False)
