@@ -8,11 +8,13 @@ from pathlib import Path
 import pandas as pd
 
 KEY = ["signal_date", "rule", "version", "code"]
-FROZEN = ["name", "entry", "entry_date", "entry_price", "status", "r1", "r3", "r5"]
+FROZEN = ["name", "entry", "entry_date", "entry_price", "status", "r1", "r3", "r5", "recorded"]
 
 
 def lost(old: pd.DataFrame, new: pd.DataFrame) -> list[str]:
     """返回被删除或被改写的记录说明；空列表表示可以发布。"""
+    old = old.reindex(columns=KEY + FROZEN)
+    new = new.reindex(columns=KEY + FROZEN)
     merged = old.merge(new, on=KEY, how="left", suffixes=("", "_new"), indicator=True)
     problems = [
         f"缺少 {'/'.join(r[k] for k in KEY)}"

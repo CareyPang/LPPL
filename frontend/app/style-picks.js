@@ -27,7 +27,7 @@
   }
   function forward(f, main) {
     if (!f.picked) return '<p class="sp-line"><b>留存记录</b>：还没有选出过股票。</p>';
-    const head = '<b>留存记录</b>（自 ' + esc(f.since) + '）：选出 ' + esc(f.picked) + ' 只，买不到 ' + esc(f.unbuyable) +
+    const head = '<b>留存记录</b>（自 ' + esc(f.since) + '）：选出 ' + esc(f.picked) + ' 只' + (f.late ? '（其中 ' + esc(f.late) + ' 只是任务漏跑后补记的）' : '') + '，买不到 ' + esc(f.unbuyable) +
       ' 只，持有 ' + esc(main) + ' 日已出结果 ' + esc(f.completed) + ' 笔';
     if (f.completed < MIN_FORWARD) return '<p class="sp-line">' + head + '。不足 ' + MIN_FORWARD + ' 笔，暂不显示胜率。</p>';
     return '<p class="sp-line">' + head + '，扣成本后胜率 ' + share(f.win_rate_net) + '，平均 <span class="' +

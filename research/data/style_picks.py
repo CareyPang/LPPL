@@ -54,6 +54,7 @@ LEDGER_COLS = [
     "r1",
     "r3",
     "r5",
+    "recorded",
 ]
 OUTCOMES = (1, 3, 5)
 RULES = {
@@ -235,7 +236,11 @@ def outcomes(bars: pd.DataFrame, code: str, signal_date: str, rule: str) -> dict
 
 
 def update_ledger(
-    ledger: pd.DataFrame, picks: pd.DataFrame, bars: pd.DataFrame, asof: str
+    ledger: pd.DataFrame,
+    picks: pd.DataFrame,
+    bars: pd.DataFrame,
+    asof: str,
+    recorded: str | None = None,
 ) -> pd.DataFrame:
     """追加当天的选股（已有的 信号日+规则+版本+代码 不重复写入），再回填还没有结果的行。"""
     ledger = ledger.reindex(columns=LEDGER_COLS).astype(object)
@@ -252,6 +257,8 @@ def update_ledger(
                         "code": r.six,
                         "name": r.stock_name,
                         "entry": rule["entry"],
+                        # 写入账本的那次任务的日期；晚于信号日即事后补记
+                        "recorded": recorded or asof,
                     }
                 )
     if new:
@@ -290,6 +297,11 @@ def ledger_stats(ledger: pd.DataFrame, key: str) -> dict[str, Any]:
     return {
         "since": rows.signal_date.min() if len(rows) else None,
         "picked": int(len(rows)),
+        "late": int(
+            (
+                rows.recorded.fillna(rows.signal_date).astype(str) > rows.signal_date.astype(str)
+            ).sum()
+        ),
         "unbuyable": int(rows.status.isin(["次日停牌", "开盘涨停买不到"]).sum()),
         "completed": int(len(done)),
         "win_rate_net": round(float((done - styles.COST > 0).mean()), 4) if len(done) else None,
@@ -367,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     ledger = previous
     for day in missed_sessions(previous, bars, args.asof):
         earlier = bars[bars.date <= day]
-        ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day)
+        ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day, args.asof)
         print(f"补记 {day}")
     ledger = update_ledger(ledger, picks, bars, args.asof)
     payload = build(picks, ledger, json.loads(RESULT.read_text(encoding="utf-8")), args.asof)

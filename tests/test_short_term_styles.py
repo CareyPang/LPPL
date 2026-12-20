@@ -186,6 +186,8 @@ def test_daily_ledger_appends_once_and_only_fills_blanks():
     assert row.entry_price == 11.5 and np.isclose(row.r1, 12.6 / 11.5 - 1, atol=1e-4)
     assert np.isfinite(row.r3)
     stats = sp.ledger_stats(kept, "C")
+    assert stats["late"] == 0 and kept.recorded[0] == day
+    assert sp.update_ledger(empty, picks, upto, day, "2099-01-01").recorded[0] == "2099-01-01"
     assert stats["picked"] == 1 and stats["completed"] == 1 and stats["win_rate_net"] == 1.0
 
 
@@ -203,7 +205,23 @@ def test_publish_guard_rejects_dropped_or_rewritten_rows():
 
     cols = guard.KEY + guard.FROZEN
     old = pd.DataFrame(
-        [["2026-12-18", "C", "v", "000001", "甲", "次日开盘价", "", "", "", "", "", ""]],
+        [
+            [
+                "2026-12-18",
+                "C",
+                "v",
+                "000001",
+                "甲",
+                "次日开盘价",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "2026-12-18",
+            ]
+        ],
         columns=cols,
     )
     filled = old.assign(entry_date="2026-12-21", entry_price="11.5", status="已买入", r1="0.01")
