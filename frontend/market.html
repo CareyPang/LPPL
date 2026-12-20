@@ -446,6 +446,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 <link rel="stylesheet" href="app/observatory-ui.css">
 <link rel="stylesheet" href="app/market-reading.css">
 <link rel="stylesheet" href="app/leader-radar.css">
+<link rel="stylesheet" href="app/auction-replay.css">
 </head>
 <body>
 <!-- The market timestamp belongs to the summary and must stay visible on mobile. -->
@@ -525,6 +526,50 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
   <section class="sec wide" id="s-leaders" aria-labelledby="h-leaders">
     <h2 class="sr-only" id="h-leaders">题材轮动与龙头</h2>
     <div id="leader-radar"></div>
+  </section>
+
+  <section class="sec wide" id="s-auction" aria-labelledby="h-auction">
+    <div class="sec-h">
+      <h2 id="h-auction">集合竞价复盘</h2>
+      <span class="ev" data-evidence-level="descriptive"></span>
+      <span class="src" id="auction-source">仅供研究 · 北京时间</span>
+    </div>
+    <div id="auction-replay" data-ai-exclude>
+      <div class="aq-actions">
+        <span id="auction-status" role="status">等待竞价摘要</span>
+        <div>
+          <input type="file" hidden id="auction-file" accept=".json,application/json" aria-label="本地竞价摘要">
+          <button type="button" id="auction-import">导入本地 JSON</button>
+          <button type="button" id="auction-site">刷新站点摘要</button>
+        </div>
+      </div>
+      <p class="note">本地文件只在当前页面读取，不上传、不保存。仅展示已记录的竞价数据，未验证交易胜率。</p>
+      <div id="auction-summary"></div>
+      <div class="aq-tools" hidden>
+        <label>查找个股<input type="search" id="auction-search" placeholder="代码或名称" autocomplete="off" maxlength="40"></label>
+        <label>覆盖范围<select id="auction-filter">
+          <option value="all">全部标的</option><option value="full">四项齐全</option>
+          <option value="partial">有缺项</option><option value="unstamped">时戳异常或缺失</option>
+        </select></label>
+        <label>排序<select id="auction-sort">
+          <option value="code">代码升序</option><option value="OBI_0925">五档失衡 ↓</option>
+          <option value="Auction_Commit_Slope">竞价推升 ↓</option><option value="Auction_Burn_Ratio">成交占比 ↓</option>
+          <option value="Auction_Spoof_Drop">跨点回落 ↓</option>
+        </select></label>
+        <span id="auction-count" role="status"></span>
+      </div>
+      <div id="auction-list"></div>
+      <details class="aq-help">
+        <summary>四项指标、时戳与缺数口径</summary>
+        <dl>
+          <dt>跨点回落</dt><dd>09:19:45 与 09:20:10 的虚拟参考价之差除以昨收。正值表示回落，无法据此判断撤单意图。</dd>
+          <dt>竞价推升</dt><dd>开盘价减去 09:20:05 虚拟参考价，再除以昨收。正值表示价格抬升。</dd>
+          <dt>成交占比</dt><dd>09:25:05 截点的竞价成交额除以上一交易日全天成交额。</dd>
+          <dt>五档失衡</dt><dd>加权买量与加权卖量之差除以两者之和。由一档至五档按指数递减，正值表示买侧较厚。挂单随时可能变化。</dd>
+        </dl>
+        <p class="note">竞价定格要求 09:25:00 起的来源时间不晚于接收时间，且均不超过 09:25:05。任一时刻缺失或越界，后三项记缺。跨点回落独立核对。缺数不按零处理。</p>
+      </details>
+    </div>
   </section>
 
   <section class="sec" id="s-nb" aria-labelledby="h-nb">
@@ -631,6 +676,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 
 <script src="app/lppl-data.js"></script>
 <script src="app/leader-radar.js"></script>
+<script src="app/auction-replay.js"></script>
 <script src="app/news-feed.js"></script>
 <script src="app/stock-watchlist.js"></script>
 <script src="app/watchlist.js"></script>
