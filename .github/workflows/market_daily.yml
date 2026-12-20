@@ -259,6 +259,12 @@ jobs:
             --cache-dir data/cache/styles \
             --previous out/previous-market/style_picks_ledger.csv \
             --out out/styles
+          # 留存账本只追加：已发布的记录在新账本里缺一条或被改写就不发布（这里还在 main 的检出里，模块可用）
+          if ! python -m research.data.style_picks_guard out/previous-market/style_picks_ledger.csv out/styles/style_picks_ledger.csv; then
+            echo "::warning::短线选股留存账本缺少或改写了已发布的记录，本次不发布"
+            rm -f out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv
+            exit 1
+          fi
       - name: Save style picks cache
         if: always() && steps.styles.outcome == 'success' && steps.styles_cache.outputs.cache-primary-key != ''
         uses: actions/cache/save@v4
@@ -384,13 +390,8 @@ jobs:
             git add market/digits_latest.json
           fi
           if [[ -f out/styles/style_picks_latest.json && -f out/styles/style_picks_ledger.csv ]]; then
-            # 留存账本只追加：已发布的选股记录在新账本里缺任何一条就不发布
-            if python -m research.data.style_picks_guard market/style_picks_ledger.csv out/styles/style_picks_ledger.csv; then
-              cp out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv market/
-              git add market/style_picks_latest.json market/style_picks_ledger.csv
-            else
-              echo "::warning::短线选股留存账本缺少已发布的记录，本次不发布"
-            fi
+            cp out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv market/
+            git add market/style_picks_latest.json market/style_picks_ledger.csv
           fi
           if [[ -f out/market/smallcap_latest.json ]]; then
             cp out/market/smallcap_latest.json market/smallcap_latest.json

@@ -271,6 +271,17 @@ def update_ledger(
     return ledger.sort_values(["signal_date", "rule", "code"]).reset_index(drop=True)
 
 
+def missed_sessions(
+    ledger: pd.DataFrame, bars: pd.DataFrame, asof: str, cap: int = 20
+) -> list[str]:
+    """账本最后一个信号日之后、asof 之前没有记录的交易日（某天任务没跑成时补记）；空账本不回补。"""
+    if ledger.empty:
+        return []
+    last = str(ledger.signal_date.max())
+    days = sorted(d for d in bars.date.unique() if last < d < asof)
+    return days[-cap:]
+
+
 def ledger_stats(ledger: pd.DataFrame, key: str) -> dict[str, Any]:
     rule = RULES[key]
     rows = ledger[(ledger.rule == key) & (ledger.version == styles.VERSION)]
@@ -353,7 +364,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     for column in ("entry_price", "r1", "r3", "r5"):
         previous[column] = pd.to_numeric(previous[column], errors="coerce")
-    ledger = update_ledger(previous, picks, bars, args.asof)
+    ledger = previous
+    for day in missed_sessions(previous, bars, args.asof):
+        earlier = bars[bars.date <= day]
+        ledger = update_ledger(ledger, select(earlier, industry, day), earlier, day)
+        print(f"补记 {day}")
+    ledger = update_ledger(ledger, picks, bars, args.asof)
     payload = build(picks, ledger, json.loads(RESULT.read_text(encoding="utf-8")), args.asof)
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "style_picks_ledger.csv", index=False)

@@ -211,3 +211,20 @@ def test_publish_guard_rejects_dropped_or_rewritten_rows():
     assert guard.lost(old, extra) == []
     assert guard.lost(filled, extra.assign(r1="0.02"))[0].startswith("改写")
     assert guard.lost(extra, filled) == ["缺少 2026-12-18/C/v/000002"]
+
+
+def test_streak_restarts_after_suspension_and_missed_sessions_are_listed():
+    from research.data import style_picks as sp
+
+    frame = _frame(FLAT + [11.0, 12.1, 13.31, 13.0])
+    order = {d: i for i, d in enumerate(frame.date)}
+    order[frame.date[72]] += 1  # 第二个涨停和第三个涨停之间停牌一天
+    order[frame.date[73]] += 1
+    out = m.stock_signals(frame, order)
+    assert list(out.streak[70:73]) == [1, 2, 1]
+    assert not out.sig_c[73]
+
+    bars = pd.DataFrame({"date": ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]})
+    ledger = pd.DataFrame({"signal_date": ["2026-12-15"]})
+    assert sp.missed_sessions(ledger, bars, "2026-12-18") == ["2026-12-16", "2026-12-17"]
+    assert sp.missed_sessions(ledger.iloc[:0], bars, "2026-12-18") == []
