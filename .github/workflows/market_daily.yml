@@ -389,7 +389,10 @@ jobs:
             cp out/digits/digits_latest.json market/digits_latest.json
             git add market/digits_latest.json
           fi
-          if [[ -f out/styles/style_picks_latest.json && -f out/styles/style_picks_ledger.csv ]]; then
+          # 只在“生成时对比过的账本”就是“现在要覆盖的账本”时发布，避免用新建的空账本盖掉已发布的记录
+          if [[ -f out/styles/style_picks_latest.json && -f out/styles/style_picks_ledger.csv ]] && {
+            { [[ ! -e market/style_picks_ledger.csv ]] && [[ ! -e "$GITHUB_WORKSPACE/out/previous-market/style_picks_ledger.csv" ]]; } ||
+            cmp -s market/style_picks_ledger.csv "$GITHUB_WORKSPACE/out/previous-market/style_picks_ledger.csv"; }; then
             cp out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv market/
             git add market/style_picks_latest.json market/style_picks_ledger.csv
           fi
