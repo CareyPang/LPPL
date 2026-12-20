@@ -10,8 +10,8 @@
     '<section aria-labelledby="stance-flat-title"><h3 id="stance-flat-title">空仓看什么</h3><ul id="stance-flat"></ul></section>' +
     '<section aria-labelledby="stance-holding-title"><h3 id="stance-holding-title">持有看什么</h3><ul id="stance-holding"></ul></section>' +
     '<p class="stock-stance-note" id="stock-stance-note"></p></div>';
-  var NOTE = '以上是已发布的状态和价位，没有通过样本外检验，不构成买卖依据。';
-  var INDEX_NOTE = '以上是截止日当天已发布的状态，没有通过样本外检验，不构成买卖依据。';
+  var NOTE = '以上为模型预测与结构条件推演，附历史回测参考，不构成确定性买卖指令。';
+  var INDEX_NOTE = '以上为截止日模型预测与结构条件推演，附历史回测参考，不构成确定性买卖指令。';
 
   // options.positionHref：行情位置板块的链接；不传就不显示“价位”一行（回放和境外个股没有这个板块）。
   function render(doc, view, options) {

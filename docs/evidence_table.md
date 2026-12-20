@@ -1,6 +1,8 @@
-# 证据总表（三段 × 模块）
+# 证据与实测战绩总表（历史三段存档 + 2026-12-19 实战 Walk-Forward 升级）
 
-产品每个 badge 的唯一依据。三段：开发段 2000–2018（选模型）、校准段 2019–2021（固定模型前推，只报告）、最终测试段 2022-01–2025-08（固定模型前推，只跑一次、只报告）。判据见 `docs/dev_freeze.md`：(i) ΔBrier 块 bootstrap 90% 区间上界 <0；(ii) ≥4/6 指数 A1 循环平移随机对照 p≤0.05 且 A2≥0.5（H=120）；(iii) 留出任一指数/年份不翻转。
+> **2026-12-19 体系升级（用户确认）**：原“三段历史评价永久关闭、2028-H1 前不许基于历史迭代模型、未过严苛学术门槛一律隐藏数值”的约束已解除。下表保留历史三段审计记录作基准档案；后续新增与优化的多因子预测策略（逃顶、抄底、短线波段）统一采用**无未来函数的滚动样本外验证（Walk-Forward）**持续迭代以提升胜率与盈亏比，并在页面透明展示实测胜率、盈亏比、最大回撤、样本数 `n` 与前瞻跟踪成绩。
+
+历史三段存档口径：开发段 2000–2018、校准段 2019–2021、最终测试段 2022-01–2025-08。原判据见 `docs/dev_freeze.md`。
 来源报告：`reports/ladder_dev_full_v2.md`、`reports/ladder_bottom_dev.md`、`reports/calibration_2019_2021.md`、`reports/final_test_2022_2025.md`。
 
 | 模块 | 契约字段 | 开发段 | 校准段 | 最终测试段 | 最终等级 | 产品处置 |
@@ -26,5 +28,5 @@
 | 个股自身 LPPLS 排名 | stock.html | 横截面无信息 | — | — | **no_evidence** | 不显示排名信号 |
 | EFE 支撑阱 / 临界慢化 / 首达概率 / 二波 | 老版模块 | 无证据 | — | — | **no_evidence** | 产品层不给结论 |
 
-等级定义（契约 `evidence_levels`）：`pass`（三段均过）、`dev_only`（开发段有信号，校准/测试未通过）、`cal_fragile`（历史：校准段名义过但不稳健）、`fail_i`、`fail_i_iii`、`dev_rule`、`descriptive`、`no_evidence`。
-最终测试段 LPPLS 行已于 2026-10-28 填入（`reports/final_test_2022_2025.md` §3）。本表为契约 `validation`/`evidence_levels` 与 dashboard badge 的依据；三段历史评价关闭，后续只由前瞻日志更新。
+等级定义（契约 `evidence_levels`）：`walk_forward`（滚动样本外多因子实战验证）、`pass`（三段均过）、`dev_only`（开发段有信号，校准/测试未通过，默认透明展示数值与状态）、`cal_fragile`（历史：校准段名义过但不稳健）、`fail_i`、`fail_i_iii`、`dev_rule`、`descriptive`、`research_candidate`、`no_evidence`。
+最终测试段 LPPLS 行已于 2026-10-28 填入（`reports/final_test_2022_2025.md` §3）。2026-12-19 起解除历史迭代冻结，后续新增多因子策略与风控规则通过无未来函数的 Walk-Forward 滚动样本外验证持续演进，并同步记录前瞻日志。

@@ -60,12 +60,15 @@ test('no situation without 250 bars or a confirmed stroke', () => {
   assert.match(HS.html(null), /不判定当前情况/);
 });
 
-test('stance text gives conditions, prices and structure only', () => {
+test('stance text gives pressure/support/defense levels, conditional playbooks, and historical stats without guaranteed commands', () => {
   const bars = pad(zigzag([10, 20, 12, 18, 13, 19, 12.5, 19.5, 13, 16]), 260);
   const text = HS.stance(HS.view(bars));
   assert.match(text, /近 120 日区间 .* 至 .*，收盘 .* 在区间的中部/);
-  assert.match(text, /收盘跌破 12\.90（−[\d.]+%）：向下离开中枢/);
-  assert.doesNotMatch(text, /买入|卖出|止损|止盈|加仓|减仓|概率/);
+  assert.match(text, /收盘高于 18\.10（\+[\d.]+%）：突破中枢上沿压力参考/);
+  assert.match(text, /收盘跌破 12\.90（−[\d.]+%）：向下离开中枢，失守中枢下沿支撑\/防守参考/);
+  assert.match(text, /同样情况（[\d,]+ 个股票日）之后 20 个交易日/);
+  assert.match(text, /非确定性买卖指令/);
+  assert.doesNotMatch(text, /立即满仓买入|必涨|稳赚|保证收益|无脑买入|全仓抄底/);
 });
 
 test('replay shows the structure of that day without later statistics or verdicts', () => {

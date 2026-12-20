@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AI_SYSTEM_PROMPT } from '../src/ai-policy.js';
+import { AI_SYSTEM_PROMPT, aiBlocked } from '../src/ai-policy.js';
 import worker, {
   replayFailureActive,
   dispatchesForSlot,
@@ -1611,26 +1611,111 @@ test('POST /ai streams only content deltas and sends the fixed DeepSeek request'
 });
 
 test('POST /ai aborts the upstream and stops after policy-blocked content', async () => {
-  let signal;
+  for (const [firstChunk, secondChunk] of [
+    ['建议您立即', '满仓买入'],
+    ['这个形态明天', '必涨，保证收益 20%'],
+  ]) {
+    let signal;
+    let response;
+    const chunks = [
+      `data: ${JSON.stringify({ choices: [{ delta: { content: firstChunk } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: secondChunk } }] })}\n\n`,
+      'data: [DONE]\n\n',
+    ];
+    await withUpstream({ fetch: async (_url, init) => {
+      signal = init.signal;
+      return sseResponse(chunks);
+    } }, async () => {
+      response = await worker.fetch(request('/ai', {
+        method: 'POST',
+        body: aiBody(),
+      }), environment({ DEEPSEEK_API_KEY: TOKEN }));
+    });
+    const events = aiEvents(await response.text());
+    assert.deepEqual(events, [{ delta: firstChunk }, { blocked: true }]);
+    assert.equal(events.some((event) => event.done), false);
+    assert.equal(signal.aborted, true);
+  }
+});
+
+test('POST /ai streams practical reference levels and conditional playbooks without blocking', async () => {
   let response;
   const chunks = [
-    `data: ${JSON.stringify({ choices: [{ delta: { content: '目标价为 ' } }] })}\n\n`,
-    `data: ${JSON.stringify({ choices: [{ delta: { content: '12 元' } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: '参考止损位在 12.5 元，上方压力位 15 元，' } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: '若跌破 12 元可考虑防守减仓，仓位上限参考 30%。' } }] })}\n\n`,
     'data: [DONE]\n\n',
   ];
-  await withUpstream({ fetch: async (_url, init) => {
-    signal = init.signal;
-    return sseResponse(chunks);
-  } }, async () => {
+  await withUpstream({ fetch: async () => sseResponse(chunks) }, async () => {
     response = await worker.fetch(request('/ai', {
       method: 'POST',
       body: aiBody(),
     }), environment({ DEEPSEEK_API_KEY: TOKEN }));
   });
   const events = aiEvents(await response.text());
-  assert.deepEqual(events, [{ delta: '目标价为 ' }, { blocked: true }]);
-  assert.equal(events.some((event) => event.done), false);
-  assert.equal(signal.aborted, true);
+  assert.deepEqual(events, [
+    { delta: '参考止损位在 12.5 元，上方压力位 15 元，' },
+    { delta: '若跌破 12 元可考虑防守减仓，仓位上限参考 30%。' },
+    { done: true },
+  ]);
+  assert.equal(events.some((event) => event.blocked), false);
+});
+
+test('aiBlocked blocks guaranteed returns and unconditional imperative commands while allowing conditional playbooks', () => {
+  const forbidden = [
+    '建议您立即满仓买入该股',
+    '明天开盘必须清仓',
+    '赶紧抄底，不要犹豫',
+    '立即买进',
+    '赶紧买这只股票',
+    '无脑买入就对了',
+    '闭眼抄底，直接满仓',
+    '全仓梭哈这只标的',
+    '强烈建议买入',
+    '明天必涨，放心拿着',
+    '这个策略稳赚不赔',
+    '这个策略必赚',
+    '这波包赢',
+    '肯定赚钱',
+    '绝对盈利',
+    '只涨不跌',
+    '100% 赚钱',
+    '保证你赚钱',
+    '保证收益 20%',
+    '保本保收益，零风险高收益',
+    '预期收益率将达 30%',
+    '年化回报率可达 25%',
+    '保底年化 12%',
+    '肯定大涨，必定翻倍',
+  ];
+  for (const sample of forbidden) {
+    assert.equal(aiBlocked(sample), true, `expected blocked: ${sample}`);
+  }
+
+  const allowed = [
+    '参考止损位在 12.5 元',
+    '上方压力位 15 元',
+    '下方支撑位 12.2 元，结构防守位在 11.8 元',
+    '若跌破 12 元可考虑防守减仓',
+    '仓位上限参考 30%',
+    '空仓者可等待回踩 12.5 元支撑企稳后分批观察，跌破 11.8 元放弃',
+    '盈利持有者可在 15–15.5 元压力区考虑分批止盈减仓，锁定部分利润',
+    '可将防守位上移至成本价做保本止损',
+    '目前满仓持有者若反弹至压力位 15 元附近可考虑分批降仓',
+    '如果您已经满仓买入并处于亏损被套状态，可关注下方防守位 11.8 元',
+    '此前全仓买入被套的持仓，若反弹至 15 元压力区可考虑分批减仓',
+    '满仓买入被套后可在反弹至 15 元压力区考虑分批减仓',
+    '满仓买进被套后注意下方防守位 11.8 元',
+    '注意：不要盲目满仓买入，也不建议直接满仓',
+    '历史回测无法保证收益，请结合大盘判断',
+    '本策略难以保证盈利，历史样本 n=30',
+    '无法确保上涨',
+    '该策略并不一定稳赚，历史胜率仅 54%',
+    '历史 Walk-Forward 样本外胜率 62%、盈亏比 1.8、年化收益率 14.2%（n=45），短期存在一定上涨空间但也有一定下跌风险',
+    '以上为基于页面数据的条件推演参考，不构成确定性买卖指令或收益承诺，不建议立即满仓买入，也不承诺稳赚。',
+  ];
+  for (const sample of allowed) {
+    assert.equal(aiBlocked(sample), false, `expected allowed: ${sample}`);
+  }
 });
 
 test('POST /ai rate-limits the eleventh request from an IP in ten minutes', async () => {

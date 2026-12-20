@@ -594,7 +594,7 @@
     </section>
   </main>
 
-  <footer>学术研究声明：个股日线行情与 LPPLS 多尺度结构均由后端发布数据提供，仅供研究参考，不构成投资建议。</footer>
+  <footer>透明声明：个股日线行情与模型结构均附证据等级与历史回测参考，非确定性买卖指令，投资决策请自行承担风险。</footer>
   <script src="app/evidence-badge.js"></script>
 
   <script>
@@ -620,11 +620,12 @@
     const hiddenEv = (evidence) =>
       !evidence
       || evidence === 'none'
-      || evidence.startsWith('fail')
-      || evidence === 'dev_only'
-      || evidence === 'dev_failed';
-    const evLabel = (evidence) =>
-      ({
+      || evidence === 'no_evidence'
+      || evidence === 'not_computed';
+    const evLabel = (evidence) => {
+      const map = {
+        walk_forward: '滚动样本外',
+        pass: '样本外通过',
         descriptive: '描述性',
         dev: '开发段',
         cal: '校准段',
@@ -632,8 +633,15 @@
         dev_only: '仅开发段',
         dev_failed: '开发段未通过',
         none: '无证据',
+        no_evidence: '无证据',
+        not_computed: '未计算',
         research_candidate: '研究候选',
-      })[evidence] || evidence || '无证据';
+      };
+      if (!evidence) return '无证据';
+      if (map[evidence]) return map[evidence];
+      if (String(evidence).startsWith('fail')) return '未过样本外';
+      return evidence;
+    };
     const pct = (value) =>
       value == null || !Number.isFinite(Number(value))
         ? '—'
@@ -659,13 +667,13 @@
     };
 
     function drawdownHtml(dp) {
-      if (dp?.evidence !== 'descriptive') {
-        return `<p>${esc(evLabel(dp?.evidence))}：不显示数值。</p>`;
+      if (hiddenEv(dp?.evidence)) {
+        return `<p>${esc(evLabel(dp?.evidence))}：暂无已计算的历史回撤分布数据。</p>`;
       }
       const all = dp.table?.all || {};
       const n = dp.n ?? all.n;
       if (n == null) {
-        return '<p>描述性结果缺少样本数，暂不显示数值。</p>';
+        return '<p>历史回撤分布缺少样本数，暂无可展示统计。</p>';
       }
       const rows = [
         ['顶后最大回撤', all.max_dd],
@@ -722,8 +730,8 @@
       }
       if (clusters !== null && clusters !== undefined) {
         return clusters.length
-          ? { kind: 'clusters', clusters }
-          : { kind: 'empty', reason: RuleLabels.emptyReason(top, scale, false, true) };
+          ? { kind: 'clusters', clusters, fromClusters: true }
+          : { kind: 'empty', fromClusters: true, reason: RuleLabels.emptyReason(top, scale, false, true) };
       }
       if (window?.q20_date && window?.q80_date) return { kind: 'legacy', window };
       const reason = RuleLabels.emptyReason(top, scale, false, true);
@@ -845,7 +853,7 @@
         </div>
         <p class="disclaimer">${esc(globalThis.CPTopClusters?.NOTE || '占比 = 占该尺度合格拟合的比例，不是概率；区间为簇内 t_c 的 20–80% 分位，不是顶部日期；未校准，仅供参考。')}</p>
         <h3>状态</h3>
-        <p>状态：${esc(status)}。个股开发段结果不代表预测。</p>
+        <p>状态：${esc(status)}。附证据等级与历史回测参考，非确定性买卖指令。</p>
         <details class="fit-details">
           <summary>拟合明细</summary>
           <div class="scroll">
@@ -864,7 +872,7 @@
           </div>
         </details>
         <p class="disclaimer">${esc(RuleLabels.renderCaption(['box', 'standard']))}</p>
-        <p class="disclaimer">无证据、失败或仅开发段结果不显示数值；风险时间只按区间展示。</p>
+        <p class="disclaimer">已计算结果按证据等级与历史回测口径透明展示，未计算或缺失项标为“—”；风险时间按区间展示，非确定性买卖指令。</p>
         <h3>历史回撤分布</h3>
         ${drawdownHtml(drawdown)}
       `;
@@ -993,7 +1001,7 @@
       $('history-note').textContent = history
         ? `${history.evidence === 'descriptive'
           ? `n=${frames.length}；历史分位。`
-          : '历史回测结果已加载。'}${hidden ? ' 情景数值按证据规则隐藏。' : ' 情景带仅作未校准参考。'}`
+          : '历史回测结果已加载。'}${hidden ? ' 情景带缺少证据字段，暂未叠加。' : ' 情景带附证据等级与历史回测参考，非确定性买卖指令。'}`
         : '这只股票还没有计算历史回放，所以图上没有过去的顶部区间；这不代表过去没有出现过。点页面上方的“生成104周回放”可以计算，每晚也会自动分批计算一部分股票。下图只是后复权收盘。';
     }
 
@@ -1362,12 +1370,15 @@
       const top = d.top || {};
       const confidence = top.lppls_confidence || {};
       const signalEvidence = confidence.evidence || top.evidence || d.evidence || top.evidence_override;
-      const canShowStatus = ['signal', 'no_qualified_fit', 't1_not_qualified'].includes(top.signal_status)
-        && !hiddenEv(signalEvidence);
+      const validSignalStatus = ['signal', 'no_qualified_fit', 't1_not_qualified'].includes(top.signal_status);
+      const canShowStatus = validSignalStatus && !hiddenEv(signalEvidence);
       const shownViews = scales.map(scale => [scale, scaleClusterView(d, scale)])
         .filter(([, view]) => view.kind !== 'hidden');
-      const clusterScales = shownViews.filter(([, view]) => view.kind === 'clusters');
-      const allShownEmpty = shownViews.length > 0 && shownViews.every(([, view]) => view.kind === 'empty');
+      const computedViews = shownViews.filter(([, view]) => view.kind !== 'uncomputed');
+      const clusterScales = validSignalStatus ? computedViews.filter(([, view]) => view.kind === 'clusters') : [];
+      const clusterBackedViews = computedViews.filter(([, view]) => view.fromClusters);
+      const allShownEmpty = validSignalStatus && clusterBackedViews.length > 0
+        && clusterBackedViews.every(([, view]) => view.kind === 'empty');
       const clusterView = scaleClusterView(d, '6-12m');
       const hasWindow = canShowStatus && ['clusters', 'legacy'].includes(clusterView.kind);
       const topState = clusterScales.length ? ['hot', '有顶部聚类区间']
@@ -1379,7 +1390,7 @@
       const us = d.symbol?.startsWith('US_');
       const dipState = !d.dip ? ['', us ? '暂无事件库' : '暂无结果']
         : d.dip.in_structure === true ? ['on', '大涨后深跌'] : ['', '不属于大涨后深跌'];
-      return { topState, dipState, canShowStatus, hasWindow, shownViews, clusterScales, allShownEmpty };
+      return { topState, dipState, canShowStatus, hasWindow, shownViews: computedViews, clusterScales, allShownEmpty };
     }
 
     function summaryHtml(d, name) {
