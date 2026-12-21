@@ -86,6 +86,7 @@ def stock_features(
         "date": dates,
         "code": code,
         "elig": (f.isST.to_numpy() == 0) & (np.arange(n) >= min_days),
+        "seq": np.arange(n),
         "nxt": nxt,
         "open_lim": _shift(o >= up - EPS, 1, True),
         "gap": buy / adj - 1,

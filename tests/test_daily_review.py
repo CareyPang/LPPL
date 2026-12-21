@@ -66,6 +66,22 @@ def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     assert len(chosen["E"]) == 0 and len(chosen["F"]) == 0
 
 
+def test_new_cache_of_120_sessions_still_yields_picks_and_market_return():
+    bars = _two_stocks()
+    days = sorted(bars.date.unique())[-120:]
+    rows = dr.features(bars[bars.date.isin(days)], INDUSTRY, days[-1])
+    assert set(rows.six) == {"000001", "000002"}
+    assert np.isfinite(rows.m20.iloc[0])
+    short = _bars(FLAT[:70] + [10.0, 11.0], "000002", name="次新")
+    both = pd.concat(
+        [
+            _two_stocks()[lambda b: b.code == "000001"],
+            short.assign(date=lambda b: sorted(bars.date.unique())[-len(b) :]),
+        ]
+    )
+    assert set(dr.features(both, INDUSTRY, days[-1]).six) == {"000001"}
+
+
 def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
     bars = _two_stocks()
     asof = bars.date.max()

@@ -24,7 +24,7 @@ SCHEMA = "daily_review_v1"
 ROOT = Path(__file__).resolve().parents[2]
 RESULT = ROOT / "reports" / "short_term_types" / "result.json"
 LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit"]
-MIN_DAYS = types.MIN_DAYS
+WARMUP = 60  # 算 20 日量需要的最少日线；入选门槛另按回测的 120 日
 WEAK_M20 = -0.10
 RULES = {
     "Z1": {
@@ -49,16 +49,22 @@ ENTRY = "次日开盘价"
 
 
 def features(bars: pd.DataFrame, industry: pd.DataFrame, asof: str) -> pd.DataFrame:
-    """asof 当天每只股票的类型特征；bars 须含此前至少 MIN_DAYS 个交易日。"""
+    """asof 当天每只股票的类型特征。
+
+    回测只用此前已有 120 个交易日的股票。日线缓存保留 140 日（新建时 120 日），所以先用较短的
+    预热算出各日全市场涨幅，再只留够 120 日（缓存不足时为缓存全长）的股票算当天的只数和排名。
+    """
     frames = [f.sort_values("date") for f in style_picks._frames(bars)]
     order = {d: i for i, d in enumerate(sorted(bars.date.unique()))}
-    parts = [types.stock_features(f, order, MIN_DAYS) for f in frames]
+    parts = [types.stock_features(f, order, WARMUP) for f in frames]
     rows = pd.concat([p for p in parts if len(p)], ignore_index=True)
     valid = industry.loc[industry["start"] <= asof].groupby("code").tail(1).set_index("code")
     rows["six"] = rows.code.str[-6:]
     rows["l2"] = rows.six.map(valid["ind"].astype(str).str[:4])
-    rows = types.day_features(rows)
-    rows = rows[rows.date == asof].copy()
+    market = (1 + rows.groupby("date").ret.mean().sort_index()).cumprod().pct_change(20)
+    need = min(types.MIN_DAYS, len(order) - 1)
+    rows = types.day_features(rows[(rows.date == asof) & (rows.seq >= need)].copy())
+    rows["m20"] = market.get(asof, np.nan)
     rows["stock_name"] = rows.six.map(bars[bars.date == asof].set_index("code")["name"])
     return rows
 
