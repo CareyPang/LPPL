@@ -131,10 +131,10 @@
       (r.forward.judged ? '；次日涨停 ' + esc(r.forward.hits) + ' / ' + esc(r.forward.judged) : '') + '。</li>').join('');
     if (!rows.length) return '<ul class="dr-list">' + stat + '</ul><p class="dr-empty">还没有此前的记录。每天收盘后追加，已写入的不改，之后只回填结果。</p>';
     return '<ul class="dr-list">' + stat + '</ul><div class="dr-scroll dr-tall"><table><thead><tr><th>信号日</th><th>类型</th><th>股票</th><th class="r">打分</th><th>次日涨停</th><th>状态</th><th class="r">买入价</th><th class="r">1 日</th><th class="r">3 日</th><th class="r">5 日</th></tr></thead><tbody>' +
-      rows.map(x => '<tr><td>' + esc(x.signal_date) + '</td><td>' + esc(x.rule.key) + '</td><td>' + link(x.code, x.name) + '</td><td class="r">' + (finite(x.score) ? share(x.score, 0) : '—') + '</td>' +
+      rows.map(x => '<tr><td>' + esc(x.signal_date) + (typeof x.recorded === 'string' && x.recorded > x.signal_date ? ' <span class="dr-tag" data-tone="warn">' + esc(x.recorded) + ' 补记</span>' : '') + '</td><td>' + esc(x.rule.key) + '</td><td>' + link(x.code, x.name) + '</td><td class="r">' + (finite(x.score) ? share(x.score, 0) : '—') + '</td>' +
         '<td>' + (x.next_limit === 1 ? '是' : x.next_limit === 0 ? '否' : x.rule.key[0] === 'Z' ? '待回填' : '—') + '</td><td>' + esc(x.status || '待回填') + '</td>' +
         '<td class="r">' + (finite(x.entry_price) ? x.entry_price.toFixed(2) : '—') + '</td>' + ['r1', 'r3', 'r5'].map(k => '<td class="r ' + tone(x[k]) + '">' + pct(x[k]) + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table></div><p class="dr-src">涨跌未扣成本，按次日开盘价买入算。</p>';
+      '</tbody></table></div><p class="dr-src">涨跌未扣成本，按次日开盘价买入算。标“补记”的是当天任务没跑成、事后补写的，统计里也算在内。</p>';
   }
   const sec = (title, body, src) => '<section class="dr-sec"><h3>' + title + (src ? '<small>' + src + '</small>' : '') + '</h3>' + body + '</section>';
   function render(d, sort) {

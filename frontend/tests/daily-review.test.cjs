@@ -69,10 +69,11 @@ test('types can be sorted and forward returns wait for enough trades', () => {
   const d = data(); d.rules[2] = few;
   assert.match(render(d), new RegExp('不足 ' + MIN_FORWARD + ' 笔'));
   assert.doesNotMatch(render(d), /\+2\.00%/);
-  const z = rule('Z1', {picks: [pick()], recent: [{signal_date: '2026-12-18', code: '000001', name: '甲', score: 0.7, next_limit: 1, status: '开盘涨停买不到', entry_price: null, r1: null, r3: null, r5: null}],
+  const z = rule('Z1', {picks: [pick()], recent: [{signal_date: '2026-12-18', recorded: '2026-12-21', code: '000001', name: '甲', score: 0.7, next_limit: 1, status: '开盘涨停买不到', entry_price: null, r1: null, r3: null, r5: null}],
     forward: {since: '2026-12-18', picked: 2, judged: 1, hits: 1, unbuyable: 1, completed: 0, mean_net: null}});
   const e = data(); e.rules[0] = z;
   assert.match(render(e), /1 次里次日涨停 1 次，开盘就封住买不到 1 次/);
+  assert.match(render(e), /2026-12-21 补记/);
 });
 test('unpublished and unavailable are separate states', () => {
   assert.match(unavailable('unpublished'), /尚未发布/);

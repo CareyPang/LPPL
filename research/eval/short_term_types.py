@@ -25,6 +25,7 @@ COST = 0.003
 HOLDS = (2, 3, 5, 10)
 MAIN_HOLD = 3
 EPS = 1e-9
+MIN_DAYS = 120
 GAPS = {
     "全部": (-9.0, 9.0),
     "次日高开 2%–6%": (0.02, 0.06),
@@ -48,7 +49,9 @@ def _shift(a: np.ndarray, k: int, fill) -> np.ndarray:
     return out
 
 
-def stock_features(frame: pd.DataFrame, order: dict[str, int], min_days: int = 120) -> pd.DataFrame:
+def stock_features(
+    frame: pd.DataFrame, order: dict[str, int], min_days: int = MIN_DAYS
+) -> pd.DataFrame:
     """一只股票的逐日特征和之后的结果；frame 为按日期排序的未复权日线（列同 COLS）。"""
     f = frame[(frame.tradestatus == 1) & (frame.volume > 0) & (frame.preclose > 0)]
     f = f[f.date.isin(order)].reset_index(drop=True)
@@ -106,7 +109,8 @@ def stock_features(frame: pd.DataFrame, order: dict[str, int], min_days: int = 1
         "l10": la / ma10 - 1,
         "l20": la / ma20 - 1,
         "r20": adj / _shift(adj, -20, np.nan) - 1,
-        "r5b": adj / _shift(adj, -5, np.nan) - 1,
+        "r20p": _shift(adj, -1, np.nan) / _shift(adj, -21, np.nan) - 1,
+        "r5p": _shift(adj, -1, np.nan) / _shift(adj, -6, np.nan) - 1,
         "dd20": adj / s(ha).rolling(20).max().to_numpy() - 1,
         "nh120": adj > _shift(s(ha).rolling(120).max().to_numpy(), -1, np.nan),
         "amp": (h - lo) / pre,
@@ -131,9 +135,10 @@ def day_features(rows: pd.DataFrame) -> pd.DataFrame:
     ).sort_index()
     eq = (1 + day.mret).cumprod()
     day["m20"] = eq.pct_change(20)
+    buyable = rows[rows.nxt & ~rows.open_lim].groupby("date")
     for k in HOLDS:
         if f"x{k}" in rows:
-            day[f"m{k}"] = g[f"x{k}"].mean()
+            day[f"m{k}"] = buyable[f"x{k}"].mean()  # 基准和各类型一样只算次日买得到的
     out = rows.join(day.drop(columns="mret"), on="date")
     sealed = (
         out[out.lim]
@@ -155,7 +160,7 @@ def type_masks(r: pd.DataFrame) -> dict[str, pd.Series]:
         "首板，同行业涨停股里成交额最大": fb & (r.ind_lim >= 3) & (r.amt >= r.ind_maxamt),
         "首板，创 120 日新高": fb & r.nh120,
         "首板，20 日涨幅不到 10%": fb & (r.r20 < 0.10),
-        "首板，涨停前 20 日跌超 15%": fb & (r.r20 - r.ret < -0.15),
+        "首板，涨停前 20 日跌超 15%": fb & (r.r20p < -0.15),
         "首板，成交额超过 20 日均额 2 倍": fb & (r.vr >= 2),
         "首板，成交额不到 20 日均额 1.2 倍": fb & (r.vr < 1.2),
         "首板，成交额 10 亿元以上": fb & (r.amt >= 1e9),
@@ -178,7 +183,7 @@ def type_masks(r: pd.DataFrame) -> dict[str, pd.Series]:
         & (r.r20 >= 0.20) & (r.l10 <= 0) & (r.d10 >= -0.03),
         "容量股回踩 20 日线（20 日均额 10 亿元以上，在 60 日线上）": (r.amt20 >= 1e9)
         & (r.l20 <= 0) & (r.d20 >= -0.02) & (r.d60 > 0.05) & (r.dd20 < -0.10),
-        "强势股首阴（5 日涨 20% 以上，昨天涨停，今天跌超 3%）": (r.r5b - r.ret >= 0.20)
+        "强势股首阴（5 日涨 20% 以上，昨天涨停，今天跌超 3%）": (r.r5p >= 0.20)
         & (r.ret < -0.03) & (r.pstreak >= 1) & ~r.isdn,
         "放量突破 120 日新高（涨 3%–8%，没涨停）": r.nh120 & r.ret.between(0.03, 0.08)
         & (r.vr >= 1.5) & (r.amt20 >= 3e8) & ~r.lim,
@@ -194,7 +199,7 @@ def type_pullback5(r: pd.DataFrame) -> pd.Series:
 
 
 def type_rebound(r: pd.DataFrame) -> pd.Series:
-    return (r.r20 - r.ret < -0.30) & (r.ret > 0.05) & ~r.lim
+    return (r.r20p < -0.30) & (r.ret > 0.05) & ~r.lim
 
 
 def _stat(x: pd.DataFrame, hold: int, min_n: int = 150) -> dict | None:
@@ -269,7 +274,7 @@ def top_pick(pool: pd.DataFrame, model: dict) -> pd.DataFrame:
 
 
 def _pick_stats(top: pd.DataFrame, pool: pd.DataFrame) -> dict:
-    buy = top[~top.open_lim]
+    buy = top[top.nxt & ~top.open_lim]
     net = (buy.x2 - COST).dropna()
     return {
         "days": int(len(top)),
@@ -288,9 +293,11 @@ def fit_models(r: pd.DataFrame) -> dict:
     """开发段（到 2021 年底）拟合，2022 年以后只用来检验。"""
     out = {}
     for key, allow in (("all", True), ("open", False)):
-        pool = limit_pool(r[r.nlim.notna()], allow)
+        # 次日停牌的股票事前不知道，排名时留在池里；拟合只能用有结果的
+        pool = limit_pool(r[r.date < r.date.max()], allow)
         dev, test = pool[pool.date <= DEV_END], pool[pool.date > DEV_END]
-        fit = LogisticRegression(C=1.0, max_iter=3000).fit(_model_x(dev), dev.nlim.astype(int))
+        known = dev[dev.nlim.notna()]
+        fit = LogisticRegression(C=1.0, max_iter=3000).fit(_model_x(known), known.nlim.astype(int))
         model = {
             "coef": [round(float(x), 5) for x in fit.coef_[0]],
             "intercept": round(float(fit.intercept_[0]), 5),

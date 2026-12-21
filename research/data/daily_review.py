@@ -24,7 +24,7 @@ SCHEMA = "daily_review_v1"
 ROOT = Path(__file__).resolve().parents[2]
 RESULT = ROOT / "reports" / "short_term_types" / "result.json"
 LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit"]
-MIN_DAYS = 60
+MIN_DAYS = types.MIN_DAYS
 WEAK_M20 = -0.10
 RULES = {
     "Z1": {
@@ -123,7 +123,7 @@ def update_ledger(
         if pd.isna(row.next_limit) and row.rule in ("Z1", "Z2"):
             hit = next_limit(bars, row.code, row.signal_date)
             if hit is not None:
-                ledger.at[idx, "next_limit"] = int(hit)
+                ledger.at[idx, "next_limit"] = float(hit)  # 和重新读入后的写法一致
         if pd.notna(row.r5) or row.status in ("次日停牌", "开盘涨停买不到"):
             continue
         for name, value in style_picks.outcomes(bars, row.code, row.signal_date, row.rule).items():

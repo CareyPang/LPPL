@@ -6,7 +6,9 @@ import pandas as pd
 from research.data import daily_review as dr
 from research.data import style_picks_guard as guard
 from research.eval import short_term_types as t
-from tests.test_short_term_styles import FLAT, _bars, _frame
+from tests.test_short_term_styles import _bars, _frame
+
+FLAT = [10.0] * 130
 
 INDUSTRY = pd.DataFrame(
     {"code": ["000001", "000002"], "start": ["1991-01-01"] * 2, "ind": ["480101"] * 2}
@@ -43,8 +45,8 @@ def test_features_use_only_data_up_to_the_signal_day():
     past = ["lim", "streak", "pstreak", "lastlim", "vr", "d5", "r20", "openret", "lowret", "amt"]
     for column in past:
         assert a.loc[day, column] == b.loc[day, column], column
-    assert a.loc[full.date.iloc[71], "streak"] == 2
-    assert a.loc[full.date.iloc[71], "nlim"] == 0
+    assert a.loc[full.date.iloc[131], "streak"] == 2
+    assert a.loc[full.date.iloc[131], "nlim"] == 0
     assert np.isnan(b.loc[day, "nlim"]) and np.isnan(b.loc[day, "x2"])
 
 
@@ -64,7 +66,7 @@ def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     assert len(chosen["E"]) == 0 and len(chosen["F"]) == 0
 
 
-def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites():
+def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
     bars = _two_stocks()
     asof = bars.date.max()
     chosen = dr.choose(dr.features(bars, INDUSTRY, asof), MODEL)
@@ -104,6 +106,20 @@ def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites():
     )
     stats = dr.forward(filled.reset_index(), "Z1")
     assert (stats["judged"], stats["hits"], stats["unbuyable"]) == (1, 1, 1)
+
+    # 发布后重新读入再写出，文字必须一样，否则发布前的检查会拒绝
+    def reread(f, path):
+        f.to_csv(path, index=False)
+        back = pd.read_csv(path, dtype=str).reindex(columns=dr.LEDGER_COLS)
+        for column in ("entry_price", "r1", "r3", "r5", "score", "next_limit"):
+            back[column] = pd.to_numeric(back[column], errors="coerce")
+        dr.update_ledger(back, none, later, nxt[-1]).to_csv(path, index=False)
+        return pd.read_csv(path, dtype=str, keep_default_na=False)
+
+    published = filled.reset_index()[dr.LEDGER_COLS]
+    published.to_csv(tmp_path / "a.csv", index=False)
+    before = pd.read_csv(tmp_path / "a.csv", dtype=str, keep_default_na=False)
+    assert guard.lost(before, reread(published, tmp_path / "b.csv")) == []
 
     def as_text(f):
         f = f.reset_index()
