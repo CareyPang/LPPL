@@ -1,26 +1,31 @@
 {
   "asof": "2026-12-21",
-  "generated": "2026-12-21T07:51:15.858593+00:00",
+  "generated": "2026-12-21T08:37:35.766982+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 161,
-    "available_count": 161,
-    "missing": 1,
+    "candidate_count": 169,
+    "available_count": 169,
+    "missing": 2,
     "missing_codes": [
       {
         "code": "920953",
         "name": "国子软件",
+        "error": "部分区间缺少足够个股日线或对应基准日期"
+      },
+      {
+        "code": "301661",
+        "name": "猎奇智能",
         "error": "部分区间缺少足够个股日线或对应基准日期"
       }
     ],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 161,
-    "available_count": 161,
-    "near": 31,
-    "triggered": 19,
+    "candidate_count": 169,
+    "available_count": 169,
+    "near": 34,
+    "triggered": 21,
     "stale_bar": 0
   },
   "rules": {
@@ -119,7 +124,6 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt",
-        "hot_ths",
         "hot_eastmoney"
       ],
       "dev_3d": -27.232503146308098,
@@ -158,7 +162,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 20.487409790996125,
       "dev_10d": 71.35196812369419,
@@ -196,7 +201,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 21.320251288799284,
       "dev_10d": 22.626490581102555,
@@ -233,7 +239,8 @@
       "last_bar_date": "2026-12-21",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "dragon_tiger"
       ],
       "dev_3d": -28.285759339751216,
       "dev_10d": -39.09097008563746,
@@ -272,7 +279,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 32.815415392176476,
       "dev_10d": 75.15954527707976,
@@ -309,7 +317,8 @@
       "last_bar_date": "2026-12-21",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "dragon_tiger"
       ],
       "dev_3d": -25.858132259742092,
       "dev_10d": -41.205724183998115,
@@ -348,7 +357,8 @@
       "candidate_sources": [
         "limit_pools_zb",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 25.12160269616983,
       "dev_10d": 57.20287796653949,
@@ -385,7 +395,8 @@
       "last_bar_date": "2026-12-21",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "dragon_tiger"
       ],
       "dev_3d": -21.74370326498486,
       "dev_10d": -25.84208782036176,
@@ -408,6 +419,43 @@
         "window": "3d",
         "direction": "down",
         "threshold_pct": -20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "002306",
+      "name": "ST云网",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-21",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": -17.571210807850413,
+      "dev_10d": -22.053052428272924,
+      "dev_30d": -32.77935628941046,
+      "thresholds": {
+        "3d": {
+          "up": 12.0,
+          "down": -12.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -12.0,
         "remaining_pp": 0.0
       },
       "remaining_pp": 0.0,
@@ -463,7 +511,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 22.48927978580693,
       "dev_10d": 39.36298274749761,
@@ -501,7 +550,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 21.317355004731752,
       "dev_10d": 94.21432354869876,
@@ -602,6 +652,43 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "300044",
+      "name": "*ST赛为",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-21",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": -42.60132734155818,
+      "dev_10d": -56.74901382287809,
+      "dev_30d": -84.4644168526486,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -30.0,
         "remaining_pp": 0.0
       },
       "remaining_pp": 0.0,
@@ -915,7 +1002,8 @@
       "stale_bar": false,
       "candidate_sources": [
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": -17.583619715189727,
       "dev_10d": 6.457176004325804,
@@ -1056,6 +1144,43 @@
       "triggered": false
     },
     {
+      "code": "000710",
+      "name": "贝瑞基因",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-21",
+      "stale_bar": false,
+      "candidate_sources": [
+        "dragon_tiger"
+      ],
+      "dev_3d": 16.334538410683194,
+      "dev_10d": 17.690916642875255,
+      "dev_30d": -0.6304572003991482,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 3.6654615893168057
+      },
+      "remaining_pp": 3.6654615893168057,
+      "near": true,
+      "triggered": false
+    },
+    {
       "code": "600877",
       "name": "电科芯片",
       "board": "沪主板",
@@ -1137,7 +1262,8 @@
       "last_bar_date": "2026-12-21",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt"
+        "limit_pools_dt",
+        "dragon_tiger"
       ],
       "dev_3d": -15.495176893442553,
       "dev_10d": -22.2471177679926,
@@ -1289,7 +1415,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 14.615545680107788,
       "dev_10d": 51.76995401993081,
@@ -1402,7 +1529,8 @@
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
-        "hot_eastmoney"
+        "hot_eastmoney",
+        "dragon_tiger"
       ],
       "dev_3d": 14.149735560871578,
       "dev_10d": 9.81276580059356,
@@ -1841,120 +1969,6 @@
       "remaining_pp": 7.111646939661025,
       "near": false,
       "triggered": false
-    },
-    {
-      "code": "002685",
-      "name": "华东重机",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths",
-        "hot_eastmoney"
-      ],
-      "dev_3d": -12.853418178987841,
-      "dev_10d": -12.329180974121567,
-      "dev_30d": 58.027346393494014,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 7.146581821012159
-      },
-      "remaining_pp": 7.146581821012159,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "603232",
-      "name": "格尔软件",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 12.846279699984663,
-      "dev_10d": 7.320921770131239,
-      "dev_30d": 68.34332658946691,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 7.153720300015337
-      },
-      "remaining_pp": 7.153720300015337,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "603360",
-      "name": "百傲化学",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 12.742158349290445,
-      "dev_10d": 39.32212444483174,
-      "dev_30d": 32.297872044012365,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 7.257841650709555
-      },
-      "remaining_pp": 7.257841650709555,
-      "near": false,
-      "triggered": false
     }
   ],
   "evidence": "descriptive",
@@ -1962,7 +1976,7 @@
   "version": {
     "kind": "abnormal",
     "asof": "2026-12-21",
-    "file": "versions/abnormal/2026-12-21/20261221T075115Z_39a4ee50.json.gz",
-    "sha256": "39a4ee50da4c66d0ca884fbd8301957f269235ed5e16100a9534317f63e03529"
+    "file": "versions/abnormal/2026-12-21/20261221T083735Z_4e997534.json.gz",
+    "sha256": "4e997534429fccc756ca5471637329499d22433f3372604ca66d61f4f486af41"
   }
 }
