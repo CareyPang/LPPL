@@ -1,28 +1,28 @@
 {
   "asof": "2026-12-21",
-  "generated_at": "2026-12-21T17:20:43.245100+00:00",
+  "generated_at": "2026-12-21T18:09:46.660482+00:00",
   "sources": {
     "board_flow_industry": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-21T17:17:04.028730+00:00",
+      "fetched_at": "2026-12-21T18:07:06.458814+00:00",
       "ok": true,
-      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; ReadTimeout: HTTPSConnectionPool(host='push2delay.eastmoney.com', port=443): Read timed out. (read timeout=15)"
+      "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A2&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_concept": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-21T17:17:09.519987+00:00",
+      "fetched_at": "2026-12-21T18:07:11.024494+00:00",
       "ok": true,
       "fallback_from": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A3&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_region": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-21T17:17:53.859798+00:00",
+      "fetched_at": "2026-12-21T18:07:53.859272+00:00",
       "ok": true,
       "fallback_from": "RuntimeError: Eastmoney board hosts failed: push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?pz=200&po=1&np=1&fltt=2&invt=2&fid=f62&fs=m%3A90%2Bt%3A1&fields=f12%2Cf14%2Cf3%2Cf62%2Cf184%2Cf204%2Cf66%2Cf72%2Cf78%2Cf84&pn=1"
     },
     "board_flow_history": {
       "url_host": "push2his.eastmoney.com",
-      "fetched_at": "2026-12-21T17:17:59.497654+00:00",
+      "fetched_at": "2026-12-21T18:07:59.228883+00:00",
       "ok": false,
       "error": "RuntimeError: Eastmoney request failed after one retry: ConnectionError; ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
       "provider": "eastmoney",
@@ -33,79 +33,81 @@
     },
     "limit_pools": {
       "url_host": "push2ex.eastmoney.com",
-      "fetched_at": "2026-12-21T17:18:04.824135+00:00",
+      "fetched_at": "2026-12-21T18:08:04.601008+00:00",
       "ok": true
     },
     "themes": {
       "url_host": "zx.10jqka.com.cn",
-      "fetched_at": "2026-12-21T17:18:06.308906+00:00",
+      "fetched_at": "2026-12-21T18:08:06.143815+00:00",
       "ok": true
     },
     "breadth": {
       "url_host": "push2delay.eastmoney.com",
-      "fetched_at": "2026-12-21T17:18:52.764297+00:00",
-      "ok": true
+      "fetched_at": "2026-12-21T18:08:10.169267+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/ulist.np/get?secids=1.000001%2C0.399001&fields=f12%2Cf14%2Cf104%2Cf105%2Cf106%2Cf6&fltt=2&invt=2"
     },
     "board_strength": {
       "url_host": "vip.stock.finance.sina.com.cn",
-      "fetched_at": "2026-12-21T17:19:03.195043+00:00",
+      "fetched_at": "2026-12-21T18:08:20.522989+00:00",
       "ok": true,
       "provider": "sina",
-      "fallback_from": "push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: ConnectionError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140"
+      "fallback_from": "push2.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140; push2delay.eastmoney.com: RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/clist/get?fs=m%3A90%2Bt%3A3&fid=f3&po=1&pz=500&pn=1&fields=f12%2Cf14%2Cf3%2Cf6%2Cf104%2Cf105%2Cf128%2Cf136%2Cf140"
     },
     "hot_ths": {
       "url_host": "dq.10jqka.com.cn",
-      "fetched_at": "2026-12-21T17:19:04.465353+00:00",
+      "fetched_at": "2026-12-21T18:08:22.309384+00:00",
       "ok": true
     },
     "hot_eastmoney": {
       "url_host": "emappdata.eastmoney.com",
-      "fetched_at": "2026-12-21T17:19:07.642147+00:00",
-      "ok": true
+      "fetched_at": "2026-12-21T18:08:27.978150+00:00",
+      "ok": false,
+      "error": "RuntimeError: Eastmoney request failed after one retry: HTTPError; HTTPError: 502 Server Error: Bad Gateway for url: https://push2delay.eastmoney.com/api/qt/ulist.np/get?ut=f057cbcbce2a86e2866ab8877db1d059&fltt=2&invt=2&fields=f14%2Cf3%2Cf12%2Cf2&secids=1.601360%2C0.000066%2C0.002131%2C0.002583%2C1.600797%2C1.603360%2C0.002467%2C0.002368%2C0.002268%2C0.002045%2C0.002212%2C0.002432%2C0.002439%2C0.000555%2C0.300229%2C0.300674%2C1.603232%2C0.002104%2C0.000888%2C0.002491%2C0.002642%2C1.600536%2C0.003029%2C0.000721%2C0.002724%2C0.002987%2C0.000796%2C0.002139%2C0.000525%2C0.000573%2C0.300465%2C1.603712%2C0.002506%2C0.002530%2C0.002242%2C1.603051%2C1.605488%2C0.002086%2C0.002912%2C1.603578%2C1.600571%2C1.600611%2C1.600446%2C0.300921%2C0.000656%2C1.603080%2C1.603119%2C1.603039%2C0.002317%2C1.688489"
     },
     "dragon_tiger": {
       "url_host": "datacenter-web.eastmoney.com",
-      "fetched_at": "2026-12-21T17:19:10.269517+00:00",
+      "fetched_at": "2026-12-21T18:08:29.735763+00:00",
       "ok": true
     },
     "news_cls": {
       "url_host": "www.cls.cn",
-      "fetched_at": "2026-12-21T17:19:11.556340+00:00",
+      "fetched_at": "2026-12-21T18:08:30.881635+00:00",
       "ok": true
     },
     "news_eastmoney": {
       "url_host": "np-weblist.eastmoney.com",
-      "fetched_at": "2026-12-21T17:19:12.440519+00:00",
+      "fetched_at": "2026-12-21T18:08:31.636048+00:00",
       "ok": true
     },
     "northbound": {
       "url_host": "www.hkex.com.hk",
-      "fetched_at": "2026-12-21T17:19:12.888219+00:00",
+      "fetched_at": "2026-12-21T18:08:32.016840+00:00",
       "ok": true
     },
     "index_valuation_000300": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-21T17:19:16.411743+00:00",
+      "fetched_at": "2026-12-21T18:08:35.364790+00:00",
       "ok": true
     },
     "index_valuation_000905": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-21T17:19:18.769029+00:00",
+      "fetched_at": "2026-12-21T18:08:37.625070+00:00",
       "ok": true
     },
     "index_valuation_000016": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-21T17:19:21.128506+00:00",
+      "fetched_at": "2026-12-21T18:08:39.998000+00:00",
       "ok": true
     },
     "index_valuation_000852": {
       "url_host": "oss-ch.csindex.com.cn",
-      "fetched_at": "2026-12-21T17:19:23.380195+00:00",
+      "fetched_at": "2026-12-21T18:08:42.107865+00:00",
       "ok": true
     },
     "margin": {
       "url_host": "sse.szse.official",
-      "fetched_at": "2026-12-21T17:20:43.245085+00:00",
+      "fetched_at": "2026-12-21T18:09:46.660466+00:00",
       "ok": true,
       "provider": "sse.szse.official",
       "asof": "2026-12-17",
@@ -7321,48 +7323,8 @@
   },
   "breadth": {
     "evidence": "descriptive",
-    "note": "这是实时快照，仅在收盘后同日运行时有效。只作市场背景，不进入 LPPLS 报警或任何模型。",
-    "up": 4431,
-    "down": 766,
-    "flat": 95,
-    "amount_yuan": 1359887319646.77,
-    "indices": [
-      {
-        "code": "000001",
-        "name": "上证指数",
-        "up": 1884,
-        "down": 423,
-        "flat": 46,
-        "amount_yuan": 616421182608.3
-      },
-      {
-        "code": "399001",
-        "name": "深证成指",
-        "up": 2547,
-        "down": 343,
-        "flat": 49,
-        "amount_yuan": 743466137038.4701
-      }
-    ],
-    "snapshot_at": "2026-12-21T17:18:06.891867+00:00",
-    "dist": {
-      "zt": 86,
-      "gt10": 60,
-      "7_10": 125,
-      "3_7": 1278,
-      "0_3": 3164,
-      "flat": 92,
-      "m0_3": 696,
-      "m3_7": 53,
-      "m7_10": 10,
-      "lt10": 8,
-      "dt": 10
-    },
-    "dist_n": 5582,
-    "dist_source": "sina hs_a",
-    "dist_limit_sets": true,
-    "amount_prev_yuan": 1346643477186.9565,
-    "amount_prev_date": "2026-12-18"
+    "note": "实时市场宽度快照；仅在收盘后同日运行时有效。只作市场背景，不进入 LPPLS 报警或任何模型。",
+    "data": null
   },
   "themes": {
     "evidence": "descriptive",
@@ -8807,24 +8769,11 @@
     "ths": [
       {
         "rank": 1,
-        "code": "002268",
-        "name": "电科网安",
-        "heat": 5159266.0,
-        "pct": 7.5444,
-        "rank_chg": 0.0,
-        "concepts": [
-          "数字货币",
-          "跨境支付(CIPS)"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 2,
         "code": "002467",
         "name": "二六三",
-        "heat": 5146061.0,
+        "heat": 5169990.0,
         "pct": 6.4683,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "云办公",
           "Web3.0"
@@ -8832,10 +8781,23 @@
         "popularity_tag": "持续上榜"
       },
       {
+        "rank": 2,
+        "code": "002268",
+        "name": "电科网安",
+        "heat": 5140263.0,
+        "pct": 7.5444,
+        "rank_chg": -1.0,
+        "concepts": [
+          "数字货币",
+          "跨境支付(CIPS)"
+        ],
+        "popularity_tag": null
+      },
+      {
         "rank": 3,
         "code": "002242",
         "name": "九阳股份",
-        "heat": 4987452.0,
+        "heat": 4978443.0,
         "pct": 6.1751,
         "rank_chg": 0.0,
         "concepts": [
@@ -8848,7 +8810,7 @@
         "rank": 4,
         "code": "000158",
         "name": "常山北明",
-        "heat": 4309847.0,
+        "heat": 4269247.0,
         "pct": 1.0215,
         "rank_chg": 0.0,
         "concepts": [
@@ -8861,7 +8823,7 @@
         "rank": 5,
         "code": "002086",
         "name": "东方海洋",
-        "heat": 3965022.0,
+        "heat": 3939397.0,
         "pct": -6.9355,
         "rank_chg": 0.0,
         "concepts": [
@@ -8874,7 +8836,7 @@
         "rank": 6,
         "code": "000721",
         "name": "西安饮食",
-        "heat": 3703644.0,
+        "heat": 3663030.0,
         "pct": 3.8351,
         "rank_chg": 0.0,
         "concepts": [
@@ -8887,7 +8849,7 @@
         "rank": 7,
         "code": "002583",
         "name": "海能达",
-        "heat": 2961460.0,
+        "heat": 2940913.0,
         "pct": 10.0488,
         "rank_chg": 0.0,
         "concepts": [
@@ -8898,22 +8860,22 @@
       },
       {
         "rank": 8,
-        "code": "002017",
-        "name": "东信和平",
-        "heat": 2897509.0,
-        "pct": 3.8462,
-        "rank_chg": 0.0,
+        "code": "600797",
+        "name": "浙大网新",
+        "heat": 2855944.0,
+        "pct": 10.0116,
+        "rank_chg": 2.0,
         "concepts": [
-          "电子身份证",
-          "跨境支付(CIPS)"
+          "华为鲲鹏",
+          "华为昇腾"
         ],
-        "popularity_tag": "2天1板"
+        "popularity_tag": "首板涨停"
       },
       {
         "rank": 9,
         "code": "002045",
         "name": "国光电器",
-        "heat": 2836048.0,
+        "heat": 2847462.0,
         "pct": 10.0297,
         "rank_chg": 0.0,
         "concepts": [
@@ -8924,37 +8886,24 @@
       },
       {
         "rank": 10,
-        "code": "600797",
-        "name": "浙大网新",
-        "heat": 2791341.0,
-        "pct": 10.0116,
-        "rank_chg": 0.0,
+        "code": "002017",
+        "name": "东信和平",
+        "heat": 2822209.0,
+        "pct": 3.8462,
+        "rank_chg": -2.0,
         "concepts": [
-          "华为鲲鹏",
-          "华为昇腾"
-        ],
-        "popularity_tag": "首板涨停"
-      },
-      {
-        "rank": 11,
-        "code": "002119",
-        "name": "康强电子",
-        "heat": 2678022.0,
-        "pct": 5.3832,
-        "rank_chg": 0.0,
-        "concepts": [
-          "先进封装",
-          "存储芯片"
+          "电子身份证",
+          "跨境支付(CIPS)"
         ],
         "popularity_tag": "2天1板"
       },
       {
-        "rank": 12,
+        "rank": 11,
         "code": "000066",
         "name": "中国长城",
-        "heat": 2555492.0,
+        "heat": 2639561.0,
         "pct": 9.984,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "量子科技",
           "国产操作系统"
@@ -8962,10 +8911,23 @@
         "popularity_tag": "首板涨停"
       },
       {
+        "rank": 12,
+        "code": "002119",
+        "name": "康强电子",
+        "heat": 2605698.0,
+        "pct": 5.3832,
+        "rank_chg": -1.0,
+        "concepts": [
+          "先进封装",
+          "存储芯片"
+        ],
+        "popularity_tag": "2天1板"
+      },
+      {
         "rank": 13,
         "code": "600410",
         "name": "华胜天成",
-        "heat": 2552642.0,
+        "heat": 2535639.0,
         "pct": 0.2387,
         "rank_chg": 0.0,
         "concepts": [
@@ -8978,7 +8940,7 @@
         "rank": 14,
         "code": "000888",
         "name": "峨眉山A",
-        "heat": 2521877.0,
+        "heat": 2524740.0,
         "pct": 10.0267,
         "rank_chg": 0.0,
         "concepts": [
@@ -8991,7 +8953,7 @@
         "rank": 15,
         "code": "002432",
         "name": "九安医疗",
-        "heat": 2308504.0,
+        "heat": 2333648.0,
         "pct": 10.0,
         "rank_chg": 0.0,
         "concepts": [
@@ -9004,7 +8966,7 @@
         "rank": 16,
         "code": "002642",
         "name": "荣联科技",
-        "heat": 2264530.0,
+        "heat": 2271702.0,
         "pct": 5.9513,
         "rank_chg": 0.0,
         "concepts": [
@@ -9017,7 +8979,7 @@
         "rank": 17,
         "code": "002724",
         "name": "海洋王",
-        "heat": 2201798.0,
+        "heat": 2217035.0,
         "pct": 10.0086,
         "rank_chg": 0.0,
         "concepts": [
@@ -9030,7 +8992,7 @@
         "rank": 18,
         "code": "002685",
         "name": "华东重机",
-        "heat": 2011078.0,
+        "heat": 1990182.0,
         "pct": 4.0,
         "rank_chg": 0.0,
         "concepts": [
@@ -9041,24 +9003,11 @@
       },
       {
         "rank": 19,
-        "code": "600418",
-        "name": "江淮汽车",
-        "heat": 1988083.0,
-        "pct": -0.7234,
-        "rank_chg": 0.0,
-        "concepts": [
-          "飞行汽车(eVTOL)",
-          "华为汽车"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 20,
         "code": "000555",
         "name": "神州信息",
-        "heat": 1959968.0,
+        "heat": 1984736.0,
         "pct": 9.9849,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "数字货币",
           "跨境支付(CIPS)"
@@ -9066,10 +9015,23 @@
         "popularity_tag": "首板涨停"
       },
       {
+        "rank": 20,
+        "code": "600418",
+        "name": "江淮汽车",
+        "heat": 1967066.0,
+        "pct": -0.7234,
+        "rank_chg": -1.0,
+        "concepts": [
+          "飞行汽车(eVTOL)",
+          "华为汽车"
+        ],
+        "popularity_tag": null
+      },
+      {
         "rank": 21,
         "code": "300308",
         "name": "中际旭创",
-        "heat": 1932025.0,
+        "heat": 1918851.0,
         "pct": -1.4204,
         "rank_chg": 0.0,
         "concepts": [
@@ -9080,24 +9042,11 @@
       },
       {
         "rank": 22,
-        "code": "600376",
-        "name": "首开股份",
-        "heat": 1884966.0,
-        "pct": -2.957,
-        "rank_chg": 0.0,
-        "concepts": [
-          "物业管理",
-          "租售同权"
-        ],
-        "popularity_tag": "6天4板"
-      },
-      {
-        "rank": 23,
         "code": "002131",
         "name": "利欧股份",
-        "heat": 1824512.0,
+        "heat": 1882707.0,
         "pct": 10.1266,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "小红书概念",
           "快手概念"
@@ -9105,25 +9054,25 @@
         "popularity_tag": "首板涨停"
       },
       {
-        "rank": 24,
-        "code": "300502",
-        "name": "新易盛",
-        "heat": 1750164.0,
-        "pct": -1.0076,
-        "rank_chg": 0.0,
+        "rank": 23,
+        "code": "600376",
+        "name": "首开股份",
+        "heat": 1861105.0,
+        "pct": -2.957,
+        "rank_chg": -1.0,
         "concepts": [
-          "共封装光学(CPO)",
-          "5G"
+          "物业管理",
+          "租售同权"
         ],
-        "popularity_tag": null
+        "popularity_tag": "6天4板"
       },
       {
-        "rank": 25,
+        "rank": 24,
         "code": "601360",
         "name": "三六零",
-        "heat": 1728218.0,
+        "heat": 1827248.0,
         "pct": 10.0503,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "国产操作系统",
           "数据安全"
@@ -9131,10 +9080,23 @@
         "popularity_tag": "首板涨停"
       },
       {
+        "rank": 25,
+        "code": "300502",
+        "name": "新易盛",
+        "heat": 1737472.0,
+        "pct": -1.0076,
+        "rank_chg": -1.0,
+        "concepts": [
+          "共封装光学(CPO)",
+          "5G"
+        ],
+        "popularity_tag": null
+      },
+      {
         "rank": 26,
         "code": "002261",
         "name": "拓维信息",
-        "heat": 1700109.0,
+        "heat": 1687874.0,
         "pct": 2.7312,
         "rank_chg": 0.0,
         "concepts": [
@@ -9147,7 +9109,7 @@
         "rank": 27,
         "code": "600839",
         "name": "四川长虹",
-        "heat": 1667417.0,
+        "heat": 1655212.0,
         "pct": 3.4215,
         "rank_chg": 0.0,
         "concepts": [
@@ -9158,37 +9120,11 @@
       },
       {
         "rank": 28,
-        "code": "600877",
-        "name": "电科芯片",
-        "heat": 1590386.0,
-        "pct": 2.3305,
-        "rank_chg": 0.0,
-        "concepts": [
-          "MCU芯片",
-          "卫星导航"
-        ],
-        "popularity_tag": "5天3板"
-      },
-      {
-        "rank": 29,
-        "code": "002384",
-        "name": "东山精密",
-        "heat": 1573450.0,
-        "pct": -0.2678,
-        "rank_chg": 0.0,
-        "concepts": [
-          "共封装光学(CPO)",
-          "光纤概念"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 30,
         "code": "300058",
         "name": "蓝色光标",
-        "heat": 1571059.0,
+        "heat": 1578264.0,
         "pct": 7.3254,
-        "rank_chg": 0.0,
+        "rank_chg": 2.0,
         "concepts": [
           "快手概念",
           "小红书概念"
@@ -9196,23 +9132,49 @@
         "popularity_tag": null
       },
       {
-        "rank": 31,
-        "code": "002031",
-        "name": "巨轮智能",
-        "heat": 1555649.0,
-        "pct": 1.0772,
-        "rank_chg": 0.0,
+        "rank": 29,
+        "code": "600877",
+        "name": "电科芯片",
+        "heat": 1568026.0,
+        "pct": 2.3305,
+        "rank_chg": -1.0,
         "concepts": [
-          "减速器",
-          "人形机器人"
+          "MCU芯片",
+          "卫星导航"
         ],
-        "popularity_tag": "2天1板"
+        "popularity_tag": "5天3板"
+      },
+      {
+        "rank": 30,
+        "code": "002384",
+        "name": "东山精密",
+        "heat": 1559236.0,
+        "pct": -0.2678,
+        "rank_chg": -1.0,
+        "concepts": [
+          "共封装光学(CPO)",
+          "光纤概念"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 31,
+        "code": "002368",
+        "name": "太极股份",
+        "heat": 1534089.0,
+        "pct": 9.986,
+        "rank_chg": 2.0,
+        "concepts": [
+          "DRG/DIP",
+          "财税数字化"
+        ],
+        "popularity_tag": "3天3板"
       },
       {
         "rank": 32,
         "code": "002506",
         "name": "协鑫集成",
-        "heat": 1497819.0,
+        "heat": 1513477.0,
         "pct": 10.2041,
         "rank_chg": 0.0,
         "concepts": [
@@ -9223,141 +9185,24 @@
       },
       {
         "rank": 33,
-        "code": "002368",
-        "name": "太极股份",
-        "heat": 1486398.0,
-        "pct": 9.986,
-        "rank_chg": 0.0,
-        "concepts": [
-          "DRG/DIP",
-          "财税数字化"
-        ],
-        "popularity_tag": "3天3板"
-      },
-      {
-        "rank": 34,
-        "code": "603667",
-        "name": "五洲新春",
-        "heat": 1399512.0,
-        "pct": 3.5065,
-        "rank_chg": 0.0,
+        "code": "002031",
+        "name": "巨轮智能",
+        "heat": 1509739.0,
+        "pct": 1.0772,
+        "rank_chg": -2.0,
         "concepts": [
           "减速器",
           "人形机器人"
         ],
-        "popularity_tag": null
+        "popularity_tag": "2天1板"
       },
       {
-        "rank": 35,
-        "code": "002197",
-        "name": "证通电子",
-        "heat": 1382962.0,
-        "pct": 5.8231,
-        "rank_chg": 0.0,
-        "concepts": [
-          "数字水印",
-          "网络安全"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 36,
-        "code": "600171",
-        "name": "上海贝岭",
-        "heat": 1371732.0,
-        "pct": -0.5198,
-        "rank_chg": 0.0,
-        "concepts": [
-          "MCU芯片",
-          "汽车芯片"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 37,
-        "code": "688825",
-        "name": "长鑫科技",
-        "heat": 1364780.0,
-        "pct": -2.1266,
-        "rank_chg": 0.0,
-        "concepts": [
-          "国家大基金持股",
-          "存储芯片"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 38,
-        "code": "600719",
-        "name": "大连热电",
-        "heat": 1332444.0,
-        "pct": 2.439,
-        "rank_chg": 0.0,
-        "concepts": [
-          "国企改革",
-          "大连自贸区"
-        ],
-        "popularity_tag": "7天4板"
-      },
-      {
-        "rank": 39,
-        "code": "603232",
-        "name": "格尔软件",
-        "heat": 1331491.0,
-        "pct": 9.9904,
-        "rank_chg": 0.0,
-        "concepts": [
-          "电子身份证",
-          "数字货币"
-        ],
-        "popularity_tag": "首板涨停"
-      },
-      {
-        "rank": 40,
-        "code": "000678",
-        "name": "襄阳轴承",
-        "heat": 1292423.0,
-        "pct": 0.6424,
-        "rank_chg": 0.0,
-        "concepts": [
-          "减速器",
-          "农机"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 41,
-        "code": "000656",
-        "name": "金科股份",
-        "heat": 1291375.0,
-        "pct": -9.8039,
-        "rank_chg": 0.0,
-        "concepts": [
-          "托育服务",
-          "物业管理"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 42,
-        "code": "300369",
-        "name": "绿盟科技",
-        "heat": 1249156.0,
-        "pct": 12.5264,
-        "rank_chg": 0.0,
-        "concepts": [
-          "MLOps概念",
-          "华为欧拉"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 43,
+        "rank": 34,
         "code": "603360",
         "name": "百傲化学",
-        "heat": 1234881.0,
+        "heat": 1509405.0,
         "pct": 9.9665,
-        "rank_chg": 0.0,
+        "rank_chg": 9.0,
         "concepts": [
           "光刻机",
           "芯片概念"
@@ -9365,10 +9210,127 @@
         "popularity_tag": "2天2板"
       },
       {
+        "rank": 35,
+        "code": "603667",
+        "name": "五洲新春",
+        "heat": 1386044.0,
+        "pct": 3.5065,
+        "rank_chg": -1.0,
+        "concepts": [
+          "减速器",
+          "人形机器人"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 36,
+        "code": "002197",
+        "name": "证通电子",
+        "heat": 1372418.0,
+        "pct": 5.8231,
+        "rank_chg": -1.0,
+        "concepts": [
+          "数字水印",
+          "网络安全"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 37,
+        "code": "603232",
+        "name": "格尔软件",
+        "heat": 1365481.0,
+        "pct": 9.9904,
+        "rank_chg": 2.0,
+        "concepts": [
+          "电子身份证",
+          "数字货币"
+        ],
+        "popularity_tag": "首板涨停"
+      },
+      {
+        "rank": 38,
+        "code": "688825",
+        "name": "长鑫科技",
+        "heat": 1357508.0,
+        "pct": -2.1266,
+        "rank_chg": -1.0,
+        "concepts": [
+          "国家大基金持股",
+          "存储芯片"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 39,
+        "code": "600171",
+        "name": "上海贝岭",
+        "heat": 1347879.0,
+        "pct": -0.5198,
+        "rank_chg": -3.0,
+        "concepts": [
+          "MCU芯片",
+          "汽车芯片"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 40,
+        "code": "000656",
+        "name": "金科股份",
+        "heat": 1345631.0,
+        "pct": -9.8039,
+        "rank_chg": 1.0,
+        "concepts": [
+          "托育服务",
+          "物业管理"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 41,
+        "code": "600719",
+        "name": "大连热电",
+        "heat": 1306417.0,
+        "pct": 2.439,
+        "rank_chg": -3.0,
+        "concepts": [
+          "国企改革",
+          "大连自贸区"
+        ],
+        "popularity_tag": "7天4板"
+      },
+      {
+        "rank": 42,
+        "code": "000678",
+        "name": "襄阳轴承",
+        "heat": 1276018.0,
+        "pct": 0.6424,
+        "rank_chg": -2.0,
+        "concepts": [
+          "减速器",
+          "农机"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 43,
+        "code": "300369",
+        "name": "绿盟科技",
+        "heat": 1249093.0,
+        "pct": 12.5264,
+        "rank_chg": -1.0,
+        "concepts": [
+          "MLOps概念",
+          "华为欧拉"
+        ],
+        "popularity_tag": null
+      },
+      {
         "rank": 44,
         "code": "300394",
         "name": "天孚通信",
-        "heat": 1222318.0,
+        "heat": 1212381.0,
         "pct": 1.0265,
         "rank_chg": 0.0,
         "concepts": [
@@ -9381,7 +9343,7 @@
         "rank": 45,
         "code": "603893",
         "name": "瑞芯微",
-        "heat": 1219922.0,
+        "heat": 1205910.0,
         "pct": 2.7825,
         "rank_chg": 0.0,
         "concepts": [
@@ -9392,24 +9354,11 @@
       },
       {
         "rank": 46,
-        "code": "000530",
-        "name": "冰山冷热",
-        "heat": 1205541.0,
-        "pct": 2.2201,
-        "rank_chg": 0.0,
-        "concepts": [
-          "无人零售",
-          "冰雪产业"
-        ],
-        "popularity_tag": null
-      },
-      {
-        "rank": 47,
         "code": "300433",
         "name": "蓝思科技",
-        "heat": 1190570.0,
+        "heat": 1205162.0,
         "pct": 11.3685,
-        "rank_chg": 0.0,
+        "rank_chg": 1.0,
         "concepts": [
           "同花顺果指数",
           "AI手机"
@@ -9417,12 +9366,38 @@
         "popularity_tag": null
       },
       {
+        "rank": 47,
+        "code": "002212",
+        "name": "天融信",
+        "heat": 1201656.0,
+        "pct": 10.0583,
+        "rank_chg": 4.0,
+        "concepts": [
+          "电子身份证",
+          "财税数字化"
+        ],
+        "popularity_tag": "首板涨停"
+      },
+      {
         "rank": 48,
+        "code": "000530",
+        "name": "冰山冷热",
+        "heat": 1195814.0,
+        "pct": 2.2201,
+        "rank_chg": -2.0,
+        "concepts": [
+          "无人零售",
+          "冰雪产业"
+        ],
+        "popularity_tag": null
+      },
+      {
+        "rank": 49,
         "code": "688836",
         "name": "宇树科技",
-        "heat": 1184747.0,
+        "heat": 1187163.0,
         "pct": 0.4483,
-        "rank_chg": 0.0,
+        "rank_chg": -1.0,
         "concepts": [
           "人形机器人",
           "科创次新股"
@@ -9430,23 +9405,10 @@
         "popularity_tag": null
       },
       {
-        "rank": 49,
-        "code": "600396",
-        "name": "华电辽能",
-        "heat": 1168019.0,
-        "pct": 1.0194,
-        "rank_chg": 0.0,
-        "concepts": [
-          "碳中和",
-          "储能"
-        ],
-        "popularity_tag": "2天1板"
-      },
-      {
         "rank": 50,
         "code": "000818",
         "name": "航锦科技",
-        "heat": 1159877.0,
+        "heat": 1145535.0,
         "pct": -1.8942,
         "rank_chg": 0.0,
         "concepts": [
@@ -9456,408 +9418,7 @@
         "popularity_tag": null
       }
     ],
-    "eastmoney": [
-      {
-        "rank": 1,
-        "code": "601360",
-        "name": "三六零",
-        "price": 8.76,
-        "pct": 10.05,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 2,
-        "code": "000066",
-        "name": "中国长城",
-        "price": 13.77,
-        "pct": 9.98,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 3,
-        "code": "002131",
-        "name": "利欧股份",
-        "price": 4.35,
-        "pct": 10.13,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 4,
-        "code": "002583",
-        "name": "海能达",
-        "price": 11.28,
-        "pct": 10.05,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 5,
-        "code": "600797",
-        "name": "浙大网新",
-        "price": 9.45,
-        "pct": 10.01,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 6,
-        "code": "002467",
-        "name": "二六三",
-        "price": 8.23,
-        "pct": 6.47,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 7,
-        "code": "603360",
-        "name": "百傲化学",
-        "price": 13.13,
-        "pct": 9.97,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 8,
-        "code": "002368",
-        "name": "太极股份",
-        "price": 15.75,
-        "pct": 9.99,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 9,
-        "code": "002268",
-        "name": "电科网安",
-        "price": 29.65,
-        "pct": 7.54,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 10,
-        "code": "002045",
-        "name": "国光电器",
-        "price": 14.81,
-        "pct": 10.03,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 11,
-        "code": "002212",
-        "name": "天融信",
-        "price": 7.55,
-        "pct": 10.06,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 12,
-        "code": "002432",
-        "name": "九安医疗",
-        "price": 69.85,
-        "pct": 10.0,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 13,
-        "code": "000555",
-        "name": "神州信息",
-        "price": 14.54,
-        "pct": 9.98,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 14,
-        "code": "002439",
-        "name": "启明星辰",
-        "price": 16.49,
-        "pct": 10.01,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 15,
-        "code": "300229",
-        "name": "拓尔思",
-        "price": 14.64,
-        "pct": 20.0,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 16,
-        "code": "300674",
-        "name": "宇信科技",
-        "price": 19.52,
-        "pct": 19.98,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 17,
-        "code": "603232",
-        "name": "格尔软件",
-        "price": 23.01,
-        "pct": 9.99,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 18,
-        "code": "002104",
-        "name": "恒宝股份",
-        "price": 10.97,
-        "pct": 10.03,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 19,
-        "code": "000721",
-        "name": "西安饮食",
-        "price": 10.83,
-        "pct": 3.84,
-        "rank_chg": -2.0
-      },
-      {
-        "rank": 20,
-        "code": "002642",
-        "name": "荣联科技",
-        "price": 11.75,
-        "pct": 5.95,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 21,
-        "code": "000888",
-        "name": "峨眉山Ａ",
-        "price": 16.46,
-        "pct": 10.03,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 22,
-        "code": "002491",
-        "name": "通鼎互联",
-        "price": 14.05,
-        "pct": 10.02,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 23,
-        "code": "600536",
-        "name": "中国软件",
-        "price": 31.57,
-        "pct": 10.0,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 24,
-        "code": "003029",
-        "name": "吉大正元",
-        "price": 23.67,
-        "pct": 9.99,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 25,
-        "code": "002724",
-        "name": "海洋王",
-        "price": 12.75,
-        "pct": 10.01,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 26,
-        "code": "002987",
-        "name": "京北方",
-        "price": 11.97,
-        "pct": 10.02,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 27,
-        "code": "000525",
-        "name": "红太阳",
-        "price": 5.51,
-        "pct": 9.98,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 28,
-        "code": "000796",
-        "name": "凯撒旅业",
-        "price": 3.72,
-        "pct": 10.06,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 29,
-        "code": "002242",
-        "name": "九阳股份",
-        "price": 35.42,
-        "pct": 6.18,
-        "rank_chg": -3.0
-      },
-      {
-        "rank": 30,
-        "code": "002139",
-        "name": "拓邦股份",
-        "price": 11.91,
-        "pct": 9.97,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 31,
-        "code": "300465",
-        "name": "高伟达",
-        "price": 11.8,
-        "pct": 20.04,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 32,
-        "code": "002506",
-        "name": "协鑫集成",
-        "price": 1.62,
-        "pct": 10.2,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 33,
-        "code": "000573",
-        "name": "粤宏远Ａ",
-        "price": 5.58,
-        "pct": 10.06,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 34,
-        "code": "002530",
-        "name": "金财互联",
-        "price": 7.17,
-        "pct": 9.97,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 35,
-        "code": "603712",
-        "name": "七一二",
-        "price": 12.56,
-        "pct": 9.98,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 36,
-        "code": "002086",
-        "name": "东方海洋",
-        "price": 5.77,
-        "pct": -6.94,
-        "rank_chg": -6.0
-      },
-      {
-        "rank": 37,
-        "code": "605488",
-        "name": "福莱新材",
-        "price": 54.96,
-        "pct": 10.01,
-        "rank_chg": 0.0
-      },
-      {
-        "rank": 38,
-        "code": "603051",
-        "name": "鹿山新材",
-        "price": 35.39,
-        "pct": 10.01,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 39,
-        "code": "603578",
-        "name": "三星新材",
-        "price": 9.85,
-        "pct": 10.06,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 40,
-        "code": "002912",
-        "name": "中新赛克",
-        "price": 23.93,
-        "pct": 10.02,
-        "rank_chg": 5.0
-      },
-      {
-        "rank": 41,
-        "code": "600571",
-        "name": "信雅达",
-        "price": 11.14,
-        "pct": 9.97,
-        "rank_chg": 2.0
-      },
-      {
-        "rank": 42,
-        "code": "600611",
-        "name": "大众交通",
-        "price": 4.18,
-        "pct": 10.0,
-        "rank_chg": 4.0
-      },
-      {
-        "rank": 43,
-        "code": "000158",
-        "name": "常山北明",
-        "price": 18.79,
-        "pct": 1.02,
-        "rank_chg": -5.0
-      },
-      {
-        "rank": 44,
-        "code": "600446",
-        "name": "金证股份",
-        "price": 10.26,
-        "pct": 9.97,
-        "rank_chg": 3.0
-      },
-      {
-        "rank": 45,
-        "code": "000656",
-        "name": "金科股份",
-        "price": 0.46,
-        "pct": -9.8,
-        "rank_chg": -1.0
-      },
-      {
-        "rank": 46,
-        "code": "002119",
-        "name": "康强电子",
-        "price": 23.1,
-        "pct": 5.38,
-        "rank_chg": -7.0
-      },
-      {
-        "rank": 47,
-        "code": "300921",
-        "name": "南凌科技",
-        "price": 16.06,
-        "pct": 20.03,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 48,
-        "code": "002017",
-        "name": "东信和平",
-        "price": 19.17,
-        "pct": 3.85,
-        "rank_chg": -8.0
-      },
-      {
-        "rank": 49,
-        "code": "603119",
-        "name": "浙江荣泰",
-        "price": 71.82,
-        "pct": 10.0,
-        "rank_chg": 1.0
-      },
-      {
-        "rank": 50,
-        "code": "688489",
-        "name": "三未信安",
-        "price": 55.8,
-        "pct": 20.0,
-        "rank_chg": -1.0
-      }
-    ]
+    "eastmoney": null
   },
   "dragon_tiger": {
     "evidence": "descriptive",
@@ -10205,6 +9766,48 @@
     "cls": [
       {
         "source": "财联社",
+        "time": "2026-12-22 02:08",
+        "title": "财联社12月22日电，迪士尼表示，《复仇者联盟》周末全球票房总计为9.772亿美元。",
+        "url": "https://api3.cls.cn/share/article/2568288?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 02:07",
+        "title": "美据报在伊拉克袭击伊朗目标",
+        "url": "https://api3.cls.cn/share/article/2568287?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 02:02",
+        "title": "财联社12月22日电，Anthropic称，Claude 正变得更强、更自主，Claude 的自主性包括无法预见的情形。",
+        "url": "https://api3.cls.cn/share/article/2568286?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 01:53",
+        "title": "LME金属收盘涨跌不一",
+        "url": "https://api3.cls.cn/share/article/2568285?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 01:38",
+        "title": "伊朗称在霍尔木兹海峡西部击落一架美军无人机",
+        "url": "https://api3.cls.cn/share/article/2568284?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 01:36",
+        "title": "以色列新总理将与特朗普核心谈伊朗",
+        "url": "https://api3.cls.cn/share/article/2568283?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
+        "time": "2026-12-22 01:24",
+        "title": "财联社12月22日电，智利国家铜业公司已限制并停止了安第纳选矿厂的运营。",
+        "url": "https://api3.cls.cn/share/article/2568282?os=web&sv=7.7.5&app="
+      },
+      {
+        "source": "财联社",
         "time": "2026-12-22 01:15",
         "title": "财联社12月22日电，意大利竞争监管机构就数字订阅问题对谷歌(GOOG.O)和微软(MSFT.O)展开调查。",
         "url": "https://api3.cls.cn/share/article/2568281?os=web&sv=7.7.5&app="
@@ -10340,51 +9943,34 @@
         "time": "2026-12-21 23:13",
         "title": "财联社12月21日电，墨西哥主要股指跌幅扩大至1%。",
         "url": "https://api3.cls.cn/share/article/2568231?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:09",
-        "title": "萨达姆·哈夫塔尔出任利比亚“国民军”总司令",
-        "url": "https://api3.cls.cn/share/article/2568229?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:08",
-        "title": "财联社12月21日电，纳斯达克100指数跌幅扩大至0.5%。",
-        "url": "https://api3.cls.cn/share/article/2568228?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:08",
-        "title": "GE Vernova与波兰签署协议 将在该国电网部署无SF₆技术",
-        "url": "https://api3.cls.cn/share/article/2568227?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:06",
-        "title": "六连涨后Anthropic股价跌超10% 行业大佬接连批评其AI研究限制政策",
-        "url": "https://api3.cls.cn/share/article/2568226?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:01",
-        "title": "财联社12月21日电，现货白银向下跌破42美元/盎司，日内下跌2.17%。",
-        "url": "https://api3.cls.cn/share/article/2568225?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:01",
-        "title": "国内商品期市夜盘收盘涨跌参半 油脂油料类品种涨幅居前",
-        "url": "https://api3.cls.cn/share/article/2568224?os=web&sv=7.7.5&app="
-      },
-      {
-        "source": "财联社",
-        "time": "2026-12-21 23:00",
-        "title": "财联社12月21日电，欧元区12月消费者信心指数初值为16.1，预期-16.6，前值-16.9。",
-        "url": "https://api3.cls.cn/share/article/2568223?os=web&sv=7.7.5&app="
       }
     ],
     "eastmoney": [
+      {
+        "source": "东方财富",
+        "time": "2026-12-22 02:02",
+        "title": "Anthropic称：Claude正变得更强、更自主 Claude的自主性包括尚无法预见的情形"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-22 01:53",
+        "title": "伊朗称在霍尔木兹海峡西部击落一架美军无人机"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-22 01:53",
+        "title": "LME金属收盘涨跌不一"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-22 01:36",
+        "title": "以色列新总理将与特朗普核心谈伊朗"
+      },
+      {
+        "source": "东方财富",
+        "time": "2026-12-22 01:24",
+        "title": "智利国家铜业公司已限制并停止了安第纳选矿厂的运营"
+      },
       {
         "source": "东方财富",
         "time": "2026-12-22 01:15",
@@ -10509,31 +10095,6 @@
         "source": "东方财富",
         "time": "2026-12-21 23:39",
         "title": "瑞银：大宗商品和黄金是具有吸引力的投资组合分散配置资产"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-21 23:39",
-        "title": "西藏林芝市工布江达县发生3.2级地震 震源深度10千米"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-21 23:39",
-        "title": "瑞银：若AI投资突然放缓或商业化变现疑虑 可能拖累科技股"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-21 23:38",
-        "title": "瑞银：持续通胀及政府借贷担忧或令2027年股债同时承压"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-21 23:36",
-        "title": "克里米亚大桥遭袭后恢复铁路通行 乌袭击或为政治宣传"
-      },
-      {
-        "source": "东方财富",
-        "time": "2026-12-21 23:31",
-        "title": "美股大型云厂商集体走强 谷歌涨近5% Meta、微软涨近3%"
       }
     ]
   },
@@ -10630,7 +10191,7 @@
   "version": {
     "kind": "market",
     "asof": "2026-12-21",
-    "file": "versions/market/2026-12-21/20261221T172043Z_d0490eb7.json.gz",
-    "sha256": "d0490eb73294fb67ff28d8d59f39f6eab28a07ba562c485506afe070752822ad"
+    "file": "versions/market/2026-12-21/20261221T180946Z_2c0a3353.json.gz",
+    "sha256": "2c0a335333d5d23207b30d619387405555d9ba62f7f9f2a14b6838cf1f8f3545"
   }
 }
