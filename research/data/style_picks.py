@@ -29,7 +29,8 @@ DEFAULT_CACHE = ROOT / "data" / "cache" / "styles"
 RESULT = ROOT / "reports" / "short_term_styles" / "result.json"
 IND_HISTORY = ROOT / "data" / "market" / "sw_industry_history.csv"
 IND_CODES = ROOT / "data" / "market" / "sw_industry_codes.csv"
-KEEP_DAYS, BACKFILL = 140, 120
+# 每日复盘要求此前 120 日，且要再往前 20 日算全市场涨幅；多留的是给中途停牌的余量
+KEEP_DAYS, BACKFILL = 170, 165
 BAR_COLS = [
     "date",
     "market",

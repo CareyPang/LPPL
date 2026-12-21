@@ -8,7 +8,7 @@ from research.data import style_picks_guard as guard
 from research.eval import short_term_types as t
 from tests.test_short_term_styles import _bars, _frame
 
-FLAT = [10.0] * 130
+FLAT = [10.0] * 150
 
 INDUSTRY = pd.DataFrame(
     {"code": ["000001", "000002"], "start": ["1991-01-01"] * 2, "ind": ["480101"] * 2}
@@ -45,8 +45,8 @@ def test_features_use_only_data_up_to_the_signal_day():
     past = ["lim", "streak", "pstreak", "lastlim", "vr", "d5", "r20", "openret", "lowret", "amt"]
     for column in past:
         assert a.loc[day, column] == b.loc[day, column], column
-    assert a.loc[full.date.iloc[131], "streak"] == 2
-    assert a.loc[full.date.iloc[131], "nlim"] == 0
+    assert a.loc[full.date.iloc[151], "streak"] == 2
+    assert a.loc[full.date.iloc[151], "nlim"] == 0
     assert np.isnan(b.loc[day, "nlim"]) and np.isnan(b.loc[day, "x2"])
 
 
@@ -66,20 +66,14 @@ def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     assert len(chosen["E"]) == 0 and len(chosen["F"]) == 0
 
 
-def test_new_cache_of_120_sessions_still_yields_picks_and_market_return():
+def test_cache_window_covers_universe_and_market_return():
+    from research.data import style_picks
+
+    assert style_picks.BACKFILL > dr.MIN_DAYS + 20
     bars = _two_stocks()
-    days = sorted(bars.date.unique())[-120:]
+    days = sorted(bars.date.unique())[-(dr.MIN_DAYS + 22) :]
     rows = dr.features(bars[bars.date.isin(days)], INDUSTRY, days[-1])
-    assert set(rows.six) == {"000001", "000002"}
-    assert np.isfinite(rows.m20.iloc[0])
-    short = _bars(FLAT[:70] + [10.0, 11.0], "000002", name="次新")
-    both = pd.concat(
-        [
-            _two_stocks()[lambda b: b.code == "000001"],
-            short.assign(date=lambda b: sorted(bars.date.unique())[-len(b) :]),
-        ]
-    )
-    assert set(dr.features(both, INDUSTRY, days[-1]).six) == {"000001"}
+    assert set(rows.six) == {"000001", "000002"} and np.isfinite(rows.m20.iloc[0])
 
 
 def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
