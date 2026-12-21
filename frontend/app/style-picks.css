@@ -1,0 +1,47 @@
+/* 市场 / 龙头 下方的规则选股记录 */
+#style-picks { color: var(--ink, #14243c); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 0; }
+#style-picks :is(h3, h4, p) { margin: 0; }
+#style-picks h3 { font-size: 18px; font-weight: 650; }
+#style-picks h4 { font-size: 15px; font-weight: 650; }
+#style-picks a { color: var(--real, #1f5fd6); text-decoration: none; }
+#style-picks small, .sp-asof, .sp-src { color: var(--ink-3, #637087); font-size: 12px; }
+.sp-asof { margin-top: 4px; }
+#style-picks .sp-warning { background: #fff8ec; color: #8d5202; padding: 10px 12px; margin: 12px 0; border-radius: 8px; line-height: 1.6; }
+.sp-detail header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.sp-tag { font-size: 11px; border-radius: 4px; padding: 2px 6px; font-weight: 550; white-space: nowrap; }
+.sp-tag[data-tone=warn] { color: #8c5405; background: #fff0d9; }
+.sp-tag[data-tone=ok] { color: #057654; background: #dff6eb; }
+#style-picks :is(.sp-def, .sp-line, .sp-src) { line-height: 1.6; margin-bottom: 6px; overflow-wrap: anywhere; }
+.sp-red { color: var(--up, #c53444); }
+.sp-green { color: var(--dn, #07805d); }
+.sp-scroll { overflow-x: auto; max-width: 100%; }
+#style-picks table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+#style-picks :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line, #dee5ed); text-align: left; white-space: nowrap; }
+#style-picks th { color: var(--ink-3, #637087); font-weight: 500; }
+#style-picks .r { text-align: right; }
+.sp-empty { color: var(--ink-3, #637087); padding: 8px 0; }
+#style-picks button { font: inherit; padding: 7px 10px; border: 1px solid var(--line, #dee5ed); border-radius: 7px; background: var(--surface, white); cursor: pointer; }
+#style-picks h5 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.sp-compare { margin-bottom: 18px; }
+.sp-compare tr[aria-current=true] { background: #f1f6ff; box-shadow: inset 3px 0 var(--real, #1f5fd6); }
+.sp-compare td:first-child { padding-left: 8px; }
+#style-picks .sp-compare button { padding: 5px 9px; font-weight: 600; }
+#style-picks .sp-compare button[aria-pressed=true] { background: #eaf2ff; color: #174eac; border-color: #9abcf4; }
+.sp-detail { border: 1px solid var(--line, #dee5ed); border-radius: 11px; padding: 16px; min-width: 0; }
+.sp-block { margin-top: 16px; min-width: 0; }
+.sp-day { margin: 0 0 18px; }
+.sp-miss { color: var(--ink-3, #637087); line-height: 1.6; }
+#style-picks td.sp-wrap { white-space: normal; }
+.sp-cards { display: grid; gap: 10px; margin-top: 8px; }
+.sp-card { border: 1px solid var(--line, #dee5ed); border-radius: 9px; padding: 12px; min-width: 0; }
+.sp-card header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px; }
+.sp-card header strong { font-size: 14px; }
+.sp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.sp-two section { min-width: 0; }
+#style-picks h6 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-3, #637087); }
+.sp-list { margin: 0; padding-left: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+.sp-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; margin: 0 0 6px; }
+.sp-kv div { min-width: 0; }
+.sp-kv dt { color: var(--ink-3, #637087); font-size: 11px; }
+.sp-kv dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .sp-two { grid-template-columns: minmax(0, 1fr); } }

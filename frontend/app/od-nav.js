@@ -110,6 +110,7 @@
     { t: '宽基ETF', h: 'nt.html', page: 'nt', nested: true },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
     { t: '龙头', h: '#s-leaders', ids: ['s-leaders'] },
+    { t: '短线', h: '#s-styles', ids: ['s-styles'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
     { t: '宏观', h: '#s-val', ids: ['s-val', 's-macro', 's-growth'] }

@@ -2206,7 +2206,7 @@ def test_market_defaults_to_today_highlight_at_scroll_top(page: Page) -> None:
 def test_market_group_tabs_follow_anchor_ids(page: Page) -> None:
     page.goto(f"{BASE_URL}/market.html")
     tabs = page.locator('.odn-sub a.odn-t[href^="#s-"]')
-    expect(tabs).to_have_count(7)
+    expect(tabs).to_have_count(8)
     emotion_tab = tabs.filter(has_text="情绪")
     emotion_tab.click()
     expect(page.locator("#s-limit")).to_be_visible()
@@ -2223,6 +2223,7 @@ def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> 
         ("资金", ["s-breadth", "s-board", "s-nb", "s-mg", "s-lhb", "s-lhb-seats"]),
         ("情绪", ["s-limit", "s-sentiment", "s-ladder", "s-strength", "s-themes", "s-hot"]),
         ("龙头", ["s-leaders"]),
+        ("短线", ["s-styles"]),
         ("风险", ["s-top-risk", "s-bottom", "s-abnormal", "s-range", "s-smallcap"]),
         ("盘口数字", ["s-digits"]),
         ("宏观", ["s-val", "s-macro", "s-growth"]),
@@ -2462,7 +2463,7 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
     def assert_subtabs_fit(viewport_width: int) -> None:
         page.set_viewport_size({"width": viewport_width, "height": 844})
         tabs = page.locator(".odn-sub a.odn-t")
-        expect(tabs).to_have_count(8)
+        expect(tabs).to_have_count(9)
         expect(tabs.filter(has_text="龙头")).to_be_visible()
         last_bounds = tabs.last.bounding_box()
         bar_size = page.locator(".odn-sub").evaluate(
@@ -2496,6 +2497,7 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
         "market.html#s-breadth",
         "market.html#s-limit",
         "market.html#s-leaders",
+        "market.html#s-styles",
         "market.html#s-top-risk",
         "market.html#s-digits",
         "market.html#s-val",
