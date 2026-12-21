@@ -267,6 +267,25 @@ jobs:
             rm -f out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv
             exit 1
           fi
+      - name: Record daily review (每日复盘和次日涨停打分第一的一只，探索，只作留存)
+        id: review
+        if: steps.styles.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m research.data.daily_review \
+            --asof "${{ steps.fetch.outputs.asof }}" \
+            --cache-dir data/cache/styles \
+            --previous out/previous-market/daily_review_ledger.csv \
+            --market out/market/market_latest.json \
+            --styles out/styles/style_picks_latest.json \
+            --out out/review
+          if ! python -m research.data.style_picks_guard out/previous-market/daily_review_ledger.csv out/review/daily_review_ledger.csv; then
+            echo "::warning::每日复盘留存账本缺少或改写了已发布的记录，本次不发布"
+            rm -f out/review/daily_review_latest.json out/review/daily_review_ledger.csv
+            exit 1
+          fi
       - name: Save style picks cache
         if: always() && steps.styles.outcome == 'success' && steps.styles_cache.outputs.cache-primary-key != ''
         uses: actions/cache/save@v4
@@ -397,6 +416,12 @@ jobs:
             cmp -s market/style_picks_ledger.csv "$GITHUB_WORKSPACE/out/previous-market/style_picks_ledger.csv"; }; then
             cp out/styles/style_picks_latest.json out/styles/style_picks_ledger.csv market/
             git add market/style_picks_latest.json market/style_picks_ledger.csv
+          fi
+          if [[ -f out/review/daily_review_latest.json && -f out/review/daily_review_ledger.csv ]] && {
+            { [[ ! -e market/daily_review_ledger.csv ]] && [[ ! -e "$GITHUB_WORKSPACE/out/previous-market/daily_review_ledger.csv" ]]; } ||
+            cmp -s market/daily_review_ledger.csv "$GITHUB_WORKSPACE/out/previous-market/daily_review_ledger.csv"; }; then
+            cp out/review/daily_review_latest.json out/review/daily_review_ledger.csv market/
+            git add market/daily_review_latest.json market/daily_review_ledger.csv
           fi
           if [[ -f out/market/smallcap_latest.json ]]; then
             cp out/market/smallcap_latest.json market/smallcap_latest.json

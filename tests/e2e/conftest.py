@@ -42,6 +42,7 @@ CONSOLE_ERROR_ALLOWLIST = {
 EXPECTED_OPTIONAL_404_PATHS = {
     "/lab/mock/data/market/leaders_latest.json",
     "/lab/mock/data/market/style_picks_latest.json",
+    "/lab/mock/data/market/daily_review_latest.json",
     "/lab/mock/data/market/breadth_latest.json",
     "/lab/mock/data/market/top_risk_latest.json",
     "/lab/mock/data/market/digits_latest.json",

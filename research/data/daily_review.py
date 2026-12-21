@@ -1,0 +1,396 @@
+"""每日复盘：题材和资金归纳、各类型当天选出的股票、次日涨停打分最高的一只，以及留存账本。
+
+类型和打分模型来自 research.eval.short_term_types（探索，未登记检验）。这里只读当天已发布的
+盘后数据和近期日线，不重新回测。账本只追加：已写入的记录不改，之后只回填空白结果。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+
+from research.data import style_picks
+from research.eval import short_term_styles as styles
+from research.eval import short_term_types as types
+
+SCHEMA = "daily_review_v1"
+ROOT = Path(__file__).resolve().parents[2]
+RESULT = ROOT / "reports" / "short_term_types" / "result.json"
+LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit"]
+MIN_DAYS = 60
+WEAK_M20 = -0.10
+RULES = {
+    "Z1": {
+        "name": "次日涨停打分第一（含一字板）",
+        "signal": "当天收盘涨停、涨跌幅限制 10% 的股票里，模型打分最高的一只",
+    },
+    "Z2": {
+        "name": "次日涨停打分第一（不含一字板）",
+        "signal": "同上，但去掉当天一字板的股票",
+    },
+    "E": {
+        "name": "涨停后缩量回踩 5 日线",
+        "signal": "最近一次涨停在 2–5 个交易日前，收盘在 5 日线的 −3% 到 +1% 之间，"
+        "成交额不到此前 20 日均额的 0.8 倍",
+    },
+    "F": {
+        "name": "20 日跌超 30% 后放量长阳",
+        "signal": "到昨天为止 20 日跌幅超过 30%，今天涨超 5% 但没有涨停",
+    },
+}
+ENTRY = "次日开盘价"
+
+
+def features(bars: pd.DataFrame, industry: pd.DataFrame, asof: str) -> pd.DataFrame:
+    """asof 当天每只股票的类型特征；bars 须含此前至少 MIN_DAYS 个交易日。"""
+    frames = [f.sort_values("date") for f in style_picks._frames(bars)]
+    order = {d: i for i, d in enumerate(sorted(bars.date.unique()))}
+    parts = [types.stock_features(f, order, MIN_DAYS) for f in frames]
+    rows = pd.concat([p for p in parts if len(p)], ignore_index=True)
+    valid = industry.loc[industry["start"] <= asof].groupby("code").tail(1).set_index("code")
+    rows["six"] = rows.code.str[-6:]
+    rows["l2"] = rows.six.map(valid["ind"].astype(str).str[:4])
+    rows = types.day_features(rows)
+    rows = rows[rows.date == asof].copy()
+    rows["stock_name"] = rows.six.map(bars[bars.date == asof].set_index("code")["name"])
+    return rows
+
+
+def choose(rows: pd.DataFrame, model: dict[str, Any]) -> dict[str, pd.DataFrame]:
+    """各规则当天选出的行；Z1、Z2 各一只并带分数。"""
+    out = {}
+    for key, name in (("Z1", "all"), ("Z2", "open")):
+        pool = types.limit_pool(rows, key == "Z1")
+        out[key] = types.top_pick(pool, model[name]) if len(pool) else pool.assign(p=np.nan)
+    out["E"] = rows[types.type_pullback5(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
+    out["F"] = rows[types.type_rebound(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
+    return out
+
+
+def next_limit(bars: pd.DataFrame, code: str, signal_date: str) -> bool | None:
+    g = bars[bars.code == code].sort_values("date").reset_index(drop=True)
+    days = sorted(bars.date.unique())
+    if signal_date not in days or days.index(signal_date) + 1 >= len(days):
+        return None
+    after = g[g.date == days[days.index(signal_date) + 1]]
+    if after.empty:
+        return False
+    r = after.iloc[0]
+    up, _ = styles.limit_prices(r.prev_close, styles.limit_pct(f"x.{code}", r.date))
+    return bool(r.close >= up - styles.EPS)
+
+
+def update_ledger(
+    ledger: pd.DataFrame,
+    chosen: dict[str, pd.DataFrame],
+    bars: pd.DataFrame,
+    asof: str,
+    recorded: str | None = None,
+) -> pd.DataFrame:
+    ledger = ledger.reindex(columns=LEDGER_COLS).astype(object)
+    have = set(zip(ledger.signal_date, ledger.rule, ledger.version, ledger.code, strict=True))
+    new = [
+        {
+            "signal_date": asof,
+            "rule": key,
+            "version": types.VERSION,
+            "code": r.six,
+            "name": r.stock_name,
+            "entry": ENTRY,
+            "recorded": recorded or asof,
+            "score": round(float(r.p), 4) if np.isfinite(r.p) else None,
+        }
+        for key, picks in chosen.items()
+        for r in picks.itertuples()
+        if (asof, key, types.VERSION, r.six) not in have
+    ]
+    if new:
+        ledger = pd.concat(
+            [ledger, pd.DataFrame(new, columns=LEDGER_COLS).astype(object)], ignore_index=True
+        )
+    first = bars.date.min()
+    for idx in ledger.index:
+        row = ledger.loc[idx]
+        if row.signal_date < first:
+            continue
+        if pd.isna(row.next_limit) and row.rule in ("Z1", "Z2"):
+            hit = next_limit(bars, row.code, row.signal_date)
+            if hit is not None:
+                ledger.at[idx, "next_limit"] = int(hit)
+        if pd.notna(row.r5) or row.status in ("次日停牌", "开盘涨停买不到"):
+            continue
+        for name, value in style_picks.outcomes(bars, row.code, row.signal_date, row.rule).items():
+            if pd.isna(ledger.at[idx, name]):
+                ledger.at[idx, name] = value
+    return ledger.sort_values(["signal_date", "rule", "code"]).reset_index(drop=True)
+
+
+def forward(ledger: pd.DataFrame, key: str) -> dict[str, Any]:
+    rows = ledger[(ledger.rule == key) & (ledger.version == types.VERSION)]
+    hit = pd.to_numeric(rows.next_limit, errors="coerce").dropna()
+    done = pd.to_numeric(rows.loc[rows.status == "已买入", "r1"], errors="coerce").dropna()
+    return {
+        "since": rows.signal_date.min() if len(rows) else None,
+        "picked": int(len(rows)),
+        "judged": int(len(hit)),
+        "hits": int(hit.sum()),
+        "unbuyable": int(rows.status.isin(["次日停牌", "开盘涨停买不到"]).sum()),
+        "completed": int(len(done)),
+        "mean_net": round(float((done - types.COST).mean()), 5) if len(done) else None,
+    }
+
+
+def _num(value: Any) -> float | None:
+    return style_picks._num(value)
+
+
+def market_view(market: dict[str, Any], asof: str) -> dict[str, Any] | None:
+    """当天已发布的盘后数据里和复盘有关的事实；日期对不上就不用。"""
+    pools = market.get("limit_pools") or {}
+    if market.get("asof") != asof or str(pools.get("date", "")) != asof.replace("-", ""):
+        return None
+    sealed = pools.get("zt_rows") or []
+    by_code = {str(r.get("code")): r for r in sealed}
+    flow = market.get("board_flow") or {}
+    concept = {str(r.get("name")): r for r in flow.get("concept") or []}
+
+    def stock(r: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "code": str(r.get("code")),
+            "name": r.get("name"),
+            "streak": r.get("streak"),
+            "amount": _num(r.get("amount")),
+            "first_seal": r.get("first_seal"),
+        }
+
+    themes = []
+    for tag in (market.get("themes") or {}).get("tags") or []:
+        members = [by_code[c] for c in tag.get("codes") or [] if c in by_code]
+        if len(members) < 2:
+            continue
+        top = max(members, key=lambda r: (r.get("streak") or 0, -(_num(r.get("amount")) or 0)))
+        big = max(members, key=lambda r: _num(r.get("amount")) or 0)
+        board = concept.get(str(tag.get("tag")))
+        themes.append(
+            {
+                "tag": tag.get("tag"),
+                "sealed": len(members),
+                "max_streak": max((r.get("streak") or 0) for r in members),
+                "amount": sum(_num(r.get("amount")) or 0 for r in members),
+                "seal_fund": sum(_num(r.get("seal_fund")) or 0 for r in members),
+                "highest": stock(top),
+                "largest": stock(big),
+                "names": [r.get("name") for r in members[:10]],
+                "board_net": _num(board.get("main_net")) if board else None,
+                "board_pct": _num(board.get("pct_chg")) if board else None,
+            }
+        )
+    themes.sort(key=lambda t: (-t["sealed"], -t["amount"]))
+
+    def boards(rows: list[dict[str, Any]], n: int) -> dict[str, Any]:
+        clean = [
+            {"name": r.get("name"), "net": _num(r.get("main_net")), "pct": _num(r.get("pct_chg"))}
+            for r in rows
+            if _num(r.get("main_net")) is not None
+        ]
+        clean.sort(key=lambda r: -r["net"])
+        return {
+            "in": [r for r in clean if r["net"] > 0][:n],
+            "out": [r for r in clean[::-1] if r["net"] < 0][:n],
+        }
+
+    breadth = market.get("breadth") or {}
+    sentiment = pools.get("sentiment") or {}
+    margin = (market.get("margin") or {}).get("data") or {}
+    news = market.get("news") or {}
+    sources = market.get("sources") or {}
+    return {
+        "generated_at": market.get("generated_at"),
+        "up": breadth.get("up"),
+        "down": breadth.get("down"),
+        "amount": _num(breadth.get("amount_yuan")),
+        "amount_prev": _num(breadth.get("amount_prev_yuan")),
+        "sealed": pools.get("zt"),
+        "broken": pools.get("zb"),
+        "limit_down": pools.get("dt"),
+        "break_rate": _num(pools.get("break_rate")),
+        "max_streak": pools.get("max_streak"),
+        "prev_sealed_n": sentiment.get("yzt_n"),
+        "prev_sealed_mean_pct": _num(sentiment.get("yzt_mean_pct")),
+        "themes": themes[:12],
+        "flow": {
+            "provider": (flow.get("provider") or {}).get("concept"),
+            "fetched_at": (sources.get("board_flow_concept") or {}).get("fetched_at"),
+            "concept": boards(flow.get("concept") or [], 8),
+            "industry": boards(flow.get("industry") or [], 8),
+        },
+        "margin": {
+            "date": margin.get("date"),
+            "balance": _num(margin.get("fin_balance_all")),
+            "change_20d": _num(margin.get("fin_balance_all_change_20d")),
+        }
+        if margin.get("date")
+        else None,
+        "news": [
+            {k: n.get(k) for k in ("source", "time", "title", "url")}
+            for n in [*(news.get("cls") or [])[:8], *(news.get("eastmoney") or [])[:4]]
+            if n.get("title")
+        ],
+    }
+
+
+def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
+    return {
+        "code": r.six,
+        "name": r.stock_name,
+        "close": round(float(r.close), 2),
+        "pct": round(float(r.ret) * 100, 2),
+        "streak": int(r.streak),
+        "oneword": bool(r.oneword),
+        "industry_sealed": int(r.ind_lim),
+        "amount": float(r.amt),
+        "volume_ratio": round(float(r.vr), 2) if np.isfinite(r.vr) else None,
+        "last_limit_days": int(r.lastlim) if r.lastlim < 999 else None,
+        "score": round(float(r.p), 4) if np.isfinite(r.p) else None,
+        "reason": reasons.get(r.six),
+    }
+
+
+def build(
+    rows: pd.DataFrame,
+    chosen: dict[str, pd.DataFrame],
+    ledger: pd.DataFrame,
+    result: dict[str, Any],
+    asof: str,
+    market: dict[str, Any] | None = None,
+    styles_payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    view = market_view(market or {}, asof)
+    reasons = {
+        str(r.get("code")): r.get("reason")
+        for r in ((market or {}).get("limit_pools") or {}).get("zt_rows") or []
+        if view and r.get("reason")
+    }
+    m20 = float(rows.m20.iloc[0]) if len(rows) and np.isfinite(rows.m20.iloc[0]) else None
+    model = result["limit_model"]
+    rules = []
+    for key, rule in RULES.items():
+        recent = ledger[(ledger.rule == key) & (ledger.signal_date < asof)].tail(40)
+        rules.append(
+            {
+                "key": key,
+                **rule,
+                "picks": [_pick(r, reasons) for r in chosen[key].head(12).itertuples()],
+                "picked_total": int(len(chosen[key])),
+                "forward": forward(ledger, key),
+                "recent": json.loads(
+                    recent.astype(object).where(recent.notna(), None).to_json(orient="records")
+                ),
+            }
+        )
+    registered = None
+    if styles_payload and styles_payload.get("asof") == asof:
+        registered = [
+            {
+                "key": r["key"],
+                "name": r["name"],
+                "names": [p["name"] for p in r["picks"]],
+                "net_mean": r["backtest"]["net_mean"],
+                "passed": r["backtest"]["passed"],
+            }
+            for r in styles_payload.get("rules") or []
+        ]
+    return {
+        "schema": SCHEMA,
+        "version": types.VERSION,
+        "asof": asof,
+        "evidence_level": "exploratory",
+        "note": "按规则选出的记录，不是买入建议。类型和打分模型都没有预先登记，回测属于探索；"
+        "历史上没有一种类型在三个时段都稳定赚钱。",
+        "market": view,
+        "regime": {
+            "m20": round(m20, 4) if m20 is not None else None,
+            "weak": m20 is not None and m20 < WEAK_M20,
+            "rule": result["regime"]["rule"],
+        },
+        "rules": rules,
+        "registered": registered,
+        "backtest": {
+            "range": result["range"],
+            "sessions": result["sessions"],
+            "cost": result["cost"],
+            "hold": result["hold"],
+            "segments": result["segments"],
+            "types": result["types"],
+            "combos": {
+                "tested": result["combos"]["tested"],
+                "stable": [
+                    {k: c[k] for k in ("type", "gap", "hold", "n", "win", "daymean", "seg")}
+                    for c in result["combos"]["stable"]
+                ],
+            },
+            "regime": result["regime"],
+            "limit_model": {
+                k: {s: model[k][s] for s in ("dev", "test", "test_years")} for k in ("all", "open")
+            },
+        },
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--asof", required=True)
+    parser.add_argument("--cache-dir", type=Path, default=style_picks.DEFAULT_CACHE)
+    parser.add_argument("--previous", type=Path, help="上一份留存账本；不存在时从空账本开始")
+    parser.add_argument("--market", type=Path, help="当天的 market_latest.json")
+    parser.add_argument("--styles", type=Path, help="当天的 style_picks_latest.json")
+    parser.add_argument("--out", type=Path, default=Path("out/review"))
+    args = parser.parse_args(argv)
+    bars = style_picks.collect(args.asof, args.cache_dir)
+    industry = pd.read_csv(style_picks.IND_HISTORY, dtype=str).sort_values(["code", "start"])
+    result = json.loads(RESULT.read_text(encoding="utf-8"))
+    previous = (
+        pd.read_csv(args.previous, dtype=str)
+        if args.previous and args.previous.is_file()
+        else pd.DataFrame(columns=LEDGER_COLS)
+    ).reindex(columns=LEDGER_COLS)
+    for column in ("entry_price", "r1", "r3", "r5", "score", "next_limit"):
+        previous[column] = pd.to_numeric(previous[column], errors="coerce")
+    today = max(args.asof, datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d"))
+    ledger = previous
+    for day in style_picks.missed_sessions(previous, bars, args.asof):
+        earlier = bars[bars.date <= day]
+        past = choose(features(earlier, industry, day), result["limit_model"])
+        ledger = update_ledger(ledger, past, earlier, day, today)
+        print(f"补记 {day}")
+    rows = features(bars, industry, args.asof)
+    chosen = choose(rows, result["limit_model"])
+    ledger = update_ledger(ledger, chosen, bars, args.asof, today)
+    payload = build(
+        rows,
+        chosen,
+        ledger,
+        result,
+        args.asof,
+        style_picks._load(args.market),
+        style_picks._load(args.styles),
+    )
+    args.out.mkdir(parents=True, exist_ok=True)
+    ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)
+    (args.out / "daily_review_latest.json").write_text(
+        json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    print(f"{args.asof}: " + " ".join(f"{k}={len(v)}" for k, v in chosen.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

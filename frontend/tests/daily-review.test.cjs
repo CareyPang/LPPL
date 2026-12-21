@@ -1,0 +1,80 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {valid, render, unavailable, MIN_FORWARD} = require('../app/daily-review.js');
+
+const stats = {days: 1197, hit: 0.6917, touch: 0.83, base: 0.2381, buyable: 0.4002, hit_buyable: 0.4175, net_mean: -0.01056, net_median: -0.02, net_win: 0.453};
+const pick = (over = {}) => ({code: '000573', name: '<i>粤宏远</i>', close: 5.58, pct: 10.06, streak: 3, oneword: true, industry_sealed: 2, amount: 51003019, volume_ratio: 0.37, last_limit_days: 0, score: 0.7543, reason: '人形机器人', ...over});
+const rule = (key, over = {}) => ({key, name: key, signal: 's', picks: [], picked_total: 0, recent: [],
+  forward: {since: null, picked: 0, judged: 0, hits: 0, unbuyable: 0, completed: 0, mean_net: null}, ...over});
+function data(over = {}) {
+  return {
+    schema: 'daily_review_v1', version: 'short_term_types_v1', asof: '2026-12-21', note: '不是买入建议。',
+    market: {
+      generated_at: '2026-12-21T11:03:51+00:00', up: 4431, down: 880, amount: 1.36e12, amount_prev: 1.35e12, sealed: 86, broken: 31, limit_down: 10,
+      break_rate: 0.265, max_streak: 4, prev_sealed_n: 50, prev_sealed_mean_pct: 3.01, margin: null,
+      themes: [{tag: '数据安全', sealed: 12, max_streak: 3, amount: 7.3e9, seal_fund: 1.3e9, names: ['太极股份'],
+        highest: {code: '002368', name: '太极股份', streak: 3, amount: 3.5e8}, largest: {code: '300229', name: '拓尔思', streak: 1, amount: 1.19e9}}],
+      flow: {provider: 'sina', concept: {in: [{name: '军工', net: 1.2e10, pct: 2.2}], out: []}, industry: {in: [], out: [{name: '银行', net: -3e9, pct: -0.5}]}},
+      news: [{source: '财联社', time: '2026-12-21 19:00', title: '<b>快讯</b>', url: 'javascript:alert(1)'}],
+    },
+    regime: {m20: 0.0805, weak: false, rule: '全市场等权 20 日涨幅低于 −10%'},
+    rules: [rule('Z1', {picks: [pick()], picked_total: 1}), rule('Z2'), rule('E'), rule('F', {picks: [pick({code: '300949', name: '奥雅股份', score: null})], picked_total: 1})],
+    registered: [{key: 'A', name: '打板接力', names: ['国光电器'], net_mean: -0.01771, passed: false}],
+    backtest: {
+      range: ['2014-11-03', '2026-12-14'], sessions: 2940, cost: 0.003, hold: 3, segments: ['2014–2018', '2019–2021', '2022 年以后'],
+      types: [{type: '首板（非一字）', n: 113459, days: 2900, win: 0.435, mean: -0.006, daymean: -0.0075, daywin: 0.4, t: -5, excess: -0.004, wl: 1.1, p5: -0.14, seg: [-0.01, -0.005, null]},
+        {type: '20 日跌超 30% 后放量长阳', n: 20232, days: 900, win: 0.664, mean: 0.01, daymean: 0.0018, daywin: 0.5, t: 1, excess: 0.002, wl: 1.2, p5: -0.1, seg: [0.001, 0.002, 0.003]}],
+      combos: {tested: 588, stable: []},
+      regime: {rule: '全市场等权 20 日涨幅低于 −10%', rows: [{type: '全部股票（基准）', all: {daymean: -0.0006, daywin: 0.48, days: 2900}, weak: null}]},
+      limit_model: {all: {dev: stats, test: stats, test_years: {}}, open: {dev: stats, test: {...stats, hit: 0.3952}, test_years: {}}},
+    },
+    ...over,
+  };
+}
+
+test('schema and shape are checked before rendering', () => {
+  assert.equal(valid(data()), true);
+  assert.equal(valid({...data(), schema: 'x'}), false);
+  assert.equal(valid({...data(), rules: [{key: 'Z1'}]}), false);
+  assert.equal(valid(null), false);
+});
+test('top pick shows hit rate together with buyability and loss, never as advice', () => {
+  const html = render(data());
+  assert.match(html, /明天最可能涨停的一只/);
+  assert.match(html, /69\.2%/);
+  assert.match(html, /40\.0%/);
+  assert.match(html, /−1\.06%/);
+  assert.match(html, /猜中涨停不等于能赚钱/);
+  assert.match(html, /不是买入建议/);
+  assert.match(html, /当天没有符合条件的涨停股/);
+  assert.doesNotMatch(html, /<i>粤宏远|<b>快讯|javascript:|NaN|undefined|建议买入|值得买入|必涨/);
+  assert.match(html, /stock\.html\?code=000573/);
+  assert.ok(html.indexOf('明天最可能涨停的一只') > html.indexOf('留存与事后核对'));
+});
+test('missing inputs are stated, not shown as zero', () => {
+  const html = render(data());
+  assert.match(html, /融资余额<\/span><b>缺<\/b>/);
+  assert.match(html, /今天不满足/);
+  assert.match(html, /检验未通过/);
+  const bare = render(data({market: null, registered: null}));
+  assert.match(bare, /当天的盘后数据没有取到/);
+  assert.match(bare, /当天四种登记风格的选股没有取到/);
+  assert.doesNotMatch(bare, /题材归纳/);
+});
+test('types can be sorted and forward returns wait for enough trades', () => {
+  const byWin = render(data(), 'win');
+  assert.ok(byWin.indexOf('放量长阳</td>') < byWin.indexOf('首板（非一字）</td>'));
+  assert.match(byWin, /data-sort="win" aria-pressed="true"/);
+  const few = rule('E', {forward: {since: '2026-12-21', picked: 9, judged: 0, hits: 0, unbuyable: 0, completed: 5, mean_net: 0.02}});
+  const d = data(); d.rules[2] = few;
+  assert.match(render(d), new RegExp('不足 ' + MIN_FORWARD + ' 笔'));
+  assert.doesNotMatch(render(d), /\+2\.00%/);
+  const z = rule('Z1', {picks: [pick()], recent: [{signal_date: '2026-12-18', code: '000001', name: '甲', score: 0.7, next_limit: 1, status: '开盘涨停买不到', entry_price: null, r1: null, r3: null, r5: null}],
+    forward: {since: '2026-12-18', picked: 2, judged: 1, hits: 1, unbuyable: 1, completed: 0, mean_net: null}});
+  const e = data(); e.rules[0] = z;
+  assert.match(render(e), /1 次里次日涨停 1 次，开盘就封住买不到 1 次/);
+});
+test('unpublished and unavailable are separate states', () => {
+  assert.match(unavailable('unpublished'), /尚未发布/);
+  assert.match(unavailable('network'), /暂时读取不到/);
+});
