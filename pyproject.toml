@@ -32,6 +32,9 @@ dev = ["pytest>=7", "ruff>=0.4", "matplotlib>=3.7", "pyyaml>=6"]
 [tool.setuptools.packages.find]
 include = ["research*"]
 
+[tool.setuptools.package-data]
+"research.leaderlab.forward" = ["config.json"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -42,7 +45,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "research/leaderlab"]
 addopts = "-q"
 markers = [
   "network: tests that require outbound network access",
