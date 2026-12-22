@@ -10,12 +10,12 @@
  "timezone": "America/New_York",
  "exchange": "纳斯达克",
  "asof": "2026-12-07",
- "generated_at": "2026-12-15T16:17:13.954035+00:00",
+ "generated_at": "2026-12-22T03:39:18.503462+00:00",
  "first_visible_at": null,
  "model_version": "global_sparse27_v1_production_v2_box",
  "fit_code_version": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
- "source_sha": "b41e950b034e50de59ec717db643519088e8a632",
- "data_version": "478c4632ad9f9b40bbc23435b997feb77fe368132a71c20fd9ff093930e9deda",
+ "source_sha": "9e7c434bcb3f058f06872052a72a6f4c45814683",
+ "data_version": "99dee77f972cfab6b0ec0e37d3740e4a1fd318cf0679ddfe47a775363f061431",
  "source": "Yahoo Finance",
  "source_meta": {
   "id": "US_SOX",
@@ -25,17 +25,17 @@
   "currency": "USD",
   "timezone": "America/New_York",
   "exchange": "Nasdaq GIDS",
-  "fetched_at": "2026-12-15T16:12:04.371651+00:00",
+  "fetched_at": "2026-12-22T03:29:15.385541+00:00",
   "source": "Yahoo Finance v8 chart",
-  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5ESOX?period1=946684800&period2=1797351124&interval=1d&events=div%2Csplit",
-  "raw_sha256": "9b37c327b1c6850dcecb869e2dec984e1d4838bd7d600ac5229cea5d4932f756",
-  "normalized_sha256": "478c4632ad9f9b40bbc23435b997feb77fe368132a71c20fd9ff093930e9deda",
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5ESOX?period1=946684800&period2=1797910155&interval=1d&events=div%2Csplit",
+  "raw_sha256": "6747677417e2f95a99c3f33166f506d2cf8a57db964ce41389d822c638f62121",
+  "normalized_sha256": "99dee77f972cfab6b0ec0e37d3740e4a1fd318cf0679ddfe47a775363f061431",
   "adjustment": "none",
   "volume_unit": "vendor_native",
   "history_vintage": "current_download_reconstruction",
   "normalizer_version": "global_yahoo_v3_raw_ohlcv",
-  "metadata_file": "9b37c327b1c6850dcecb869e2dec984e1d4838bd7d600ac5229cea5d4932f756-10b4ce30055e4076da4baba32a4b838da102be2fa3cd5744ab3dc87462b69b2c.metadata.json",
-  "dropped_unclosed_bars": 1,
+  "metadata_file": "6747677417e2f95a99c3f33166f506d2cf8a57db964ce41389d822c638f62121-f42d94d51a26f48f6c1b70a1a6f17dfb9a506325519c9646db3a9dd71e895e3b.metadata.json",
+  "dropped_unclosed_bars": 0,
   "provider_currency": "USD",
   "dropped_non_session_rows": 0,
   "dropped_non_session_dates": [],
@@ -43,18 +43,18 @@
   "missing_sessions_last_250_dates": [],
   "cross_check": {
    "provider": "nasdaq_api",
-   "overlap": 250,
-   "max_rel_diff": 1.4314357528767433e-06,
+   "overlap": 0,
+   "max_rel_diff": null,
    "missing_in_yahoo": 0,
    "missing_in_yahoo_dates": [],
    "yahoo_lag_sessions": 0,
    "yahoo_lag_session_dates": [],
-   "mismatches": [],
-   "status": "ok"
+   "status": "unavailable",
+   "reason": "ReadTimeout: HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=45)"
   },
   "publication_decision": "owner_approved_2026-11-24",
   "asset_type": "index",
-  "source_asof": "2026-12-14",
+  "source_asof": "2026-12-21",
   "model_asof": "2026-12-07",
   "public_redistribution": "NOT_ESTABLISHED"
  },
@@ -63,7 +63,7 @@
   "research_candidate": "国际市场稀疏窗口研究样本"
  },
  "params": {
-  "source_sha": "b41e950b034e50de59ec717db643519088e8a632",
+  "source_sha": "9e7c434bcb3f058f06872052a72a6f4c45814683",
   "math_hashes": {
    "research/pipeline/daily.py": "7e3561e73f977010c976c93f62d62cb06eabbc635b2c765406d8fad8247e158d",
    "research/features/lppls_scan.py": "1d4084ffd19230c267e7b9970c29fed5633f025d73f0c9fedf188ec9883cdaa4",
@@ -41105,9 +41105,9 @@
    "105": "7d29d7116f8300444766b5b5a110135cfd875fc7caa1f8bb5e486db70aeb8229",
    "84": "b75065f17d911d817d7b2f6eb274b2f0aff5a6c77a22803668d05528a3c7b1dc",
    "126": "c0c55e85b086ca1a4fce5963571257d1175aa0ecb1b188181d599eaad323e6c8",
+   "127": "96fb21315cc06ffadd8a979e23064e8ec33f3fc13a717ab74e59afee594ada17",
    "168": "2bf8b76afd1fa0e72d58f4444bda8224ae2582abfdf4ba51b5ab154dc13b731f",
    "210": "f85115772bbbfaf88e84a6ecf00f450c6132dc33ed913a293c8eafae51830624",
-   "127": "96fb21315cc06ffadd8a979e23064e8ec33f3fc13a717ab74e59afee594ada17",
    "252": "1cdede0a14626fa9f90d685b96d6196f4cb2611da8a31eed09a9c08dec788618",
    "253": "58d3266e0ea84210e24080e427df1254fa3ea33f7b8eb17e3e8dc1181db4a12d",
    "315": "0da280aaff4b2171d84c5912a72460c3a2c0be45a35564b6f971992432c975d1",
@@ -41132,6 +41132,6 @@
   "failed": 0,
   "pending": 0
  },
- "record_version": "057d6673e9963ec957dd8cfb1c0a418fc24c65e2e35011752133873f9dd04bfa",
- "archive_path": "global/archive/US_SOX/2026-12-07/057d6673e9963ec957dd8cfb1c0a418fc24c65e2e35011752133873f9dd04bfa.json"
+ "record_version": "f46a4354fa818cfc314c8537aca9d27d27a94ed6b6a1bbd3beaa323735c57906",
+ "archive_path": "global/archive/US_SOX/2026-12-07/f46a4354fa818cfc314c8537aca9d27d27a94ed6b6a1bbd3beaa323735c57906.json"
 }
