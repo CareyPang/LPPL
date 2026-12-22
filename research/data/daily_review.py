@@ -35,6 +35,14 @@ RULES = {
         "name": "次日涨停打分第一（不含一字板）",
         "signal": "同上，但去掉当天一字板的股票",
     },
+    "L5": {
+        "name": "连板候选（打分前 5）",
+        "signal": "当天收盘涨停、涨跌幅限制 10% 的股票里，次日继续涨停打分最高的 5 只",
+    },
+    "S5": {
+        "name": "首板候选（打分前 5）",
+        "signal": "当天没有涨停也没有跌停、涨跌幅限制 10% 的股票里，次日涨停打分最高的 5 只",
+    },
     "E": {
         "name": "涨停后缩量回踩 5 日线",
         "signal": "最近一次涨停在 2–5 个交易日前，收盘在 5 日线的 −3% 到 +1% 之间，"
@@ -46,6 +54,10 @@ RULES = {
     },
 }
 ENTRY = "次日开盘价"
+SCORED = ("Z1", "Z2", "L5", "S5")
+CANDIDATES = (("L5", "all"), ("S5", "first"))
+HISTORY_DAYS = 30
+SEED_DAYS = 10
 
 
 def features(bars: pd.DataFrame, industry: pd.DataFrame, asof: str) -> pd.DataFrame:
@@ -69,6 +81,17 @@ def choose(rows: pd.DataFrame, model: dict[str, Any]) -> dict[str, pd.DataFrame]
     for key, name in (("Z1", "all"), ("Z2", "open")):
         pool = types.limit_pool(rows, key == "Z1")
         out[key] = types.top_pick(pool, model[name]) if len(pool) else pool.assign(p=np.nan)
+    limited, rest = types.limit_pool(rows, True), types.first_pool(rows)
+    out["L5"] = (
+        types.top_pick(limited, model["all"], types.TOP_N)
+        if len(limited)
+        else limited.assign(p=np.nan)
+    )
+    out["S5"] = (
+        types.top_pick(rest, model["first"], types.TOP_N, True)
+        if len(rest)
+        else rest.assign(p=np.nan)
+    )
     out["E"] = rows[types.type_pullback5(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
     out["F"] = rows[types.type_rebound(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
     return out
@@ -120,7 +143,7 @@ def update_ledger(
         row = ledger.loc[idx]
         if row.signal_date < first:
             continue
-        if pd.isna(row.next_limit) and row.rule in ("Z1", "Z2"):
+        if pd.isna(row.next_limit) and row.rule in SCORED:
             hit = next_limit(bars, row.code, row.signal_date)
             if hit is not None:
                 ledger.at[idx, "next_limit"] = float(hit)  # 和重新读入后的写法一致
@@ -246,6 +269,25 @@ def market_view(market: dict[str, Any], asof: str) -> dict[str, Any] | None:
     }
 
 
+def history(ledger: pd.DataFrame, asof: str) -> list[dict[str, Any]]:
+    """连板候选和首板候选最近若干个信号日的逐日记录，新的在前。"""
+    rows = ledger[ledger.rule.isin([k for k, _ in CANDIDATES]) & (ledger.signal_date <= asof)]
+    days = sorted(rows.signal_date.unique())[-HISTORY_DAYS:]
+    cols = ["rule", "code", "name", "score", "next_limit", "status", "entry_price", "r1", "recorded"]
+    out = []
+    for day in reversed(days):
+        part = rows[rows.signal_date == day].sort_values(["rule", "score"], ascending=[True, False])
+        out.append(
+            {
+                "date": day,
+                "picks": json.loads(
+                    part[cols].astype(object).where(part[cols].notna(), None).to_json(orient="records")
+                ),
+            }
+        )
+    return out
+
+
 def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
     return {
         "code": r.six,
@@ -253,6 +295,8 @@ def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
         "close": round(float(r.close), 2),
         "pct": round(float(r.ret) * 100, 2),
         "streak": int(r.streak),
+        "prev_streak": int(r.pstreak),
+        "touched": bool(r.touch),
         "oneword": bool(r.oneword),
         "industry_sealed": int(r.ind_lim),
         "amount": float(r.amt),
@@ -321,6 +365,10 @@ def build(
             "rule": result["regime"]["rule"],
         },
         "rules": rules,
+        "candidates": [
+            {"key": key, "top_n": types.TOP_N, **model[name]["top5"]} for key, name in CANDIDATES
+        ],
+        "history": history(ledger, asof),
         "registered": registered,
         "backtest": {
             "range": result["range"],
@@ -365,9 +413,18 @@ def main(argv: list[str] | None = None) -> int:
         previous[column] = pd.to_numeric(previous[column], errors="coerce")
     today = max(args.asof, datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y-%m-%d"))
     ledger = previous
-    for day in style_picks.missed_sessions(previous, bars, args.asof):
+    missed = style_picks.missed_sessions(previous, bars, args.asof)
+    new = [k for k, _ in CANDIDATES]
+    seed = (
+        []
+        if previous.rule.isin(new).any()
+        else sorted(d for d in bars.date.unique() if d < args.asof)[-SEED_DAYS:]
+    )
+    for day in sorted({*missed, *seed}):
         earlier = bars[bars.date <= day]
         past = choose(features(earlier, industry, day), result["limit_model"])
+        if day not in missed:  # 新加的候选规则第一次运行：只补这两条，其余规则不动
+            past = {k: v if k in new else v.iloc[0:0] for k, v in past.items()}
         ledger = update_ledger(ledger, past, earlier, day, today)
         print(f"补记 {day}")
     rows = features(bars, industry, args.asof)

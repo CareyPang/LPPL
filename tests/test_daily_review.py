@@ -24,6 +24,10 @@ MODEL = {
     for k in ("all", "open")
 }
 MODEL["all"]["coef"][t.MODEL_COLS.index("oneword")] = 2.0
+TOP5 = {"dev": {}, "test": {"hit": 0.1}, "test_years": {}}
+MODEL["all"]["top5"] = TOP5
+MODEL["first"] = {"coef": [0.0] * len(t.FIRST_COLS), "intercept": 0.0, "top5": TOP5}
+MODEL["first"]["coef"][t.FIRST_COLS.index("touch")] = 2.0
 RESULT = {
     "range": ["2014-11-03", "2026-12-14"], "sessions": 1, "cost": 0.003, "hold": 3, "segments": [],
     "types": [], "combos": {"tested": 0, "stable": []}, "regime": {"rule": "r", "rows": []},
@@ -64,6 +68,30 @@ def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     assert list(chosen["Z1"].six) == ["000001"]
     assert list(chosen["Z2"].six) == ["000002"]
     assert len(chosen["E"]) == 0 and len(chosen["F"]) == 0
+    assert list(chosen["L5"].six) == ["000001", "000002"] and len(chosen["S5"]) == 0
+
+
+def test_first_board_candidates_exclude_sealed_stocks_and_rank_by_score():
+    extra = [
+        _bars(FLAT + [10.0, 10.5], "000003", name="炸板"),
+        _bars(FLAT + [10.0, 10.5], "000004", name="普通"),
+    ]
+    extra[0].loc[extra[0].index[-1], "high"] = 11.0
+    bars = pd.concat([_two_stocks(), *extra], ignore_index=True)
+    industry = pd.DataFrame(
+        {"code": [f"00000{i}" for i in range(1, 5)], "start": ["1991-01-01"] * 4, "ind": ["480101"] * 4}
+    )
+    asof = bars.date.max()
+    chosen = dr.choose(dr.features(bars, industry, asof), MODEL)
+    assert list(chosen["S5"].six) == ["000003", "000004"]
+    assert chosen["S5"].p.iloc[0] > chosen["S5"].p.iloc[1]
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
+    days = dr.history(ledger, asof)
+    assert [d["date"] for d in days] == [asof]
+    assert [(x["rule"], x["code"]) for x in days[0]["picks"]] == [
+        ("L5", "000001"), ("L5", "000002"), ("S5", "000003"), ("S5", "000004"),
+    ]  # fmt: skip
+    assert all(x["next_limit"] is None for x in days[0]["picks"])
 
 
 def test_cache_window_covers_universe_and_market_return():
@@ -82,8 +110,8 @@ def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
     chosen = dr.choose(dr.features(bars, INDUSTRY, asof), MODEL)
     empty = pd.DataFrame(columns=dr.LEDGER_COLS)
     first = dr.update_ledger(empty, chosen, bars, asof)
-    assert len(first) == 2 and first.next_limit.isna().all() and first.status.isna().all()
-    assert len(dr.update_ledger(first, chosen, bars, asof)) == 2
+    assert len(first) == 4 and first.next_limit.isna().all() and first.status.isna().all()
+    assert len(dr.update_ledger(first, chosen, bars, asof)) == 4
 
     nxt = pd.bdate_range(asof, periods=3)[1:].strftime("%Y-%m-%d")
     more = []
@@ -108,7 +136,12 @@ def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
             prev = c
     later = pd.concat([bars, pd.DataFrame(more)], ignore_index=True)
     none = {k: v.iloc[0:0] for k, v in chosen.items()}
-    filled = dr.update_ledger(first, none, later, nxt[-1]).set_index("rule")
+    filled = dr.update_ledger(first, none, later, nxt[-1])
+    assert filled[filled.rule == "L5"].set_index("code").next_limit.to_dict() == {
+        "000001": 1, "000002": 0,
+    }  # fmt: skip
+    filled = filled[filled.rule.str[0] == "Z"].set_index("rule")
+    first = first[first.rule.str[0] == "Z"]
     assert filled.loc["Z1", "status"] == "开盘涨停买不到" and filled.loc["Z1", "next_limit"] == 1
     assert filled.loc["Z2", "status"] == "已买入" and filled.loc["Z2", "next_limit"] == 0
     assert filled.loc["Z2", "entry_price"] == 11.2 and filled.loc["Z2", "r1"] == round(
@@ -172,3 +205,5 @@ def test_payload_rejects_other_dates_and_never_emits_nan():
     stale = dr.build(rows, chosen, ledger, RESULT, asof, {**market, "asof": "2000-01-01"})
     assert stale["market"] is None and stale["rules"][0]["picks"][0]["reason"] is None
     assert stale["registered"] is None
+    assert [c["key"] for c in payload["candidates"]] == ["L5", "S5"]
+    assert payload["candidates"][1]["test"] == {"hit": 0.1} and payload["history"][0]["date"] == asof
