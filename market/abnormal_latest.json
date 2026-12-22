@@ -1,32 +1,21 @@
 {
-  "asof": "2026-12-21",
-  "generated": "2026-12-21T20:15:38.664619+00:00",
+  "asof": "2026-12-22",
+  "generated": "2026-12-22T07:51:44.688445+00:00",
   "source": {
     "ok": true,
     "provider": "Tencent qfq daily",
-    "candidate_count": 163,
-    "available_count": 163,
-    "missing": 2,
-    "missing_codes": [
-      {
-        "code": "920953",
-        "name": "国子软件",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      },
-      {
-        "code": "301661",
-        "name": "猎奇智能",
-        "error": "部分区间缺少足够个股日线或对应基准日期"
-      }
-    ],
+    "candidate_count": 114,
+    "available_count": 114,
+    "missing": 0,
+    "missing_codes": [],
     "rule_source": "交易所异常波动规则摘要"
   },
   "counts": {
-    "candidate_count": 163,
-    "available_count": 163,
-    "near": 32,
+    "candidate_count": 114,
+    "available_count": 114,
+    "near": 27,
     "triggered": 20,
-    "stale_bar": 0
+    "stale_bar": 1
   },
   "rules": {
     "thresholds": {
@@ -79,19 +68,58 @@
   },
   "items": [
     {
+      "code": "000525",
+      "name": "红太阳",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 22.974307954237528,
+      "dev_10d": 8.241675618428236,
+      "dev_30d": 16.50578182290028,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
       "code": "000573",
       "name": "粤宏远Ａ",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
         "hot_eastmoney"
       ],
-      "dev_3d": 32.92584818149429,
-      "dev_10d": 46.19853113515082,
-      "dev_30d": 54.4339005790878,
+      "dev_3d": 34.963028127773306,
+      "dev_10d": 49.67254748408272,
+      "dev_30d": 62.952668269786734,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -121,16 +149,15 @@
       "name": "金科股份",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt",
-        "hot_ths",
-        "hot_eastmoney"
+        "hot_ths"
       ],
-      "dev_3d": -27.232503146308098,
-      "dev_10d": -55.266948673794026,
-      "dev_30d": -53.80030778842655,
+      "dev_3d": -26.295867484358958,
+      "dev_10d": -55.92829792654532,
+      "dev_30d": -55.803983883091824,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -156,20 +183,18 @@
       "triggered": true
     },
     {
-      "code": "000721",
-      "name": "西安饮食",
+      "code": "000736",
+      "name": "中交发展",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "limit_pools_zt"
       ],
-      "dev_3d": 20.487409790996125,
-      "dev_10d": 71.35196812369419,
-      "dev_30d": 80.92846579647912,
+      "dev_3d": 21.446439101778516,
+      "dev_10d": 17.852730442249023,
+      "dev_30d": 14.201634357462488,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -199,16 +224,54 @@
       "name": "凯撒旅业",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "hot_ths",
+        "hot_eastmoney"
       ],
-      "dev_3d": 21.320251288799284,
-      "dev_10d": 22.626490581102555,
-      "dev_30d": 15.19017274511959,
+      "dev_3d": 34.99906365456325,
+      "dev_10d": 30.793748486956773,
+      "dev_30d": 27.971860654248594,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 0.0
+      },
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
+    },
+    {
+      "code": "000888",
+      "name": "峨眉山A",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 28.6860726601199,
+      "dev_10d": 60.58846099104387,
+      "dev_30d": 74.07145833388934,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -238,15 +301,14 @@
       "name": "福星股份",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_dt",
-        "dragon_tiger"
+        "limit_pools_dt"
       ],
-      "dev_3d": -28.285759339751216,
-      "dev_10d": -39.09097008563746,
-      "dev_30d": -51.63440402600609,
+      "dev_3d": -26.350692045762468,
+      "dev_10d": -43.87472649797389,
+      "dev_30d": -54.132351973128245,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -272,21 +334,18 @@
       "triggered": true
     },
     {
-      "code": "002045",
-      "name": "国光电器",
+      "code": "001325",
+      "name": "元创股份",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
+        "limit_pools_zt"
       ],
-      "dev_3d": 32.815415392176476,
-      "dev_10d": 75.15954527707976,
-      "dev_30d": 45.6192806470095,
+      "dev_3d": 21.319762499692086,
+      "dev_10d": 19.903032201659812,
+      "dev_30d": 23.5951904687292,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -316,14 +375,14 @@
       "name": "荣盛发展",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt"
       ],
-      "dev_3d": -25.858132259742092,
-      "dev_10d": -41.205724183998115,
-      "dev_30d": -39.1012961082828,
+      "dev_3d": -24.89235871242913,
+      "dev_10d": -40.74189441777338,
+      "dev_30d": -42.59643671328051,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -349,58 +408,18 @@
       "triggered": true
     },
     {
-      "code": "002268",
-      "name": "电科网安",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb",
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
-      ],
-      "dev_3d": 25.12160269616983,
-      "dev_10d": 57.20287796653949,
-      "dev_30d": 118.75393921235673,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
       "code": "002269",
       "name": "美邦服饰",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt"
       ],
-      "dev_3d": -21.74370326498486,
-      "dev_10d": -25.84208782036176,
-      "dev_30d": -31.054801920056327,
+      "dev_3d": -24.439284278772178,
+      "dev_10d": -31.379994091737053,
+      "dev_30d": -35.108229166110696,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -430,16 +449,16 @@
       "name": "太极股份",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
+        "limit_pools_zb",
         "hot_ths",
         "hot_eastmoney"
       ],
-      "dev_3d": 32.77527248646752,
-      "dev_10d": 27.637639377419852,
-      "dev_30d": 23.585674385436185,
+      "dev_3d": 32.88029873764767,
+      "dev_10d": 39.358518295497284,
+      "dev_30d": 34.63931243752016,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -465,98 +484,20 @@
       "triggered": true
     },
     {
-      "code": "002432",
-      "name": "九安医疗",
+      "code": "002642",
+      "name": "荣联科技",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
-      ],
-      "dev_3d": 22.48927978580693,
-      "dev_10d": 39.36298274749761,
-      "dev_30d": 36.0795581452675,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "002467",
-      "name": "二六三",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 21.317355004731752,
-      "dev_10d": 94.21432354869876,
-      "dev_30d": 84.4811699907396,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "002583",
-      "name": "海能达",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
         "hot_ths",
         "hot_eastmoney"
       ],
-      "dev_3d": 32.92753883191568,
-      "dev_10d": 31.285400076356915,
-      "dev_30d": 37.40967104707574,
+      "dev_3d": 30.048117478047043,
+      "dev_10d": 6.485319959633529,
+      "dev_30d": 95.38461224358095,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -586,16 +527,15 @@
       "name": "海洋王",
       "board": "深主板",
       "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
         "hot_ths",
         "hot_eastmoney"
       ],
-      "dev_3d": 32.84139419272494,
-      "dev_10d": 35.48326069721139,
-      "dev_30d": 1.6406750988046892,
+      "dev_3d": 26.252486322358983,
+      "dev_10d": 39.61415904570618,
+      "dev_30d": 5.0615356290334645,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -621,18 +561,18 @@
       "triggered": true
     },
     {
-      "code": "600606",
-      "name": "绿地控股",
+      "code": "600567",
+      "name": "山鹰国际",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt"
       ],
-      "dev_3d": -20.05852893593293,
-      "dev_10d": -22.78044739885752,
-      "dev_30d": -28.602127955987655,
+      "dev_3d": -24.904201688500184,
+      "dev_10d": -26.54733592721897,
+      "dev_30d": -39.17655360908043,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -658,19 +598,18 @@
       "triggered": true
     },
     {
-      "code": "603051",
-      "name": "鹿山新材",
+      "code": "603069",
+      "name": "海汽集团",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
+        "limit_pools_zt"
       ],
-      "dev_3d": 20.315620723931026,
-      "dev_10d": 44.50341359267043,
-      "dev_30d": 45.44685163584908,
+      "dev_3d": 25.19555751342618,
+      "dev_10d": 25.840285788133812,
+      "dev_30d": 14.769061386720672,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -700,15 +639,15 @@
       "name": "新疆火炬",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
         "hot_eastmoney"
       ],
-      "dev_3d": 21.848687558912427,
-      "dev_10d": 51.853810294061596,
-      "dev_30d": 81.13933015065001,
+      "dev_3d": 23.942261262225816,
+      "dev_10d": 53.51624729501466,
+      "dev_30d": 99.05406819617966,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -734,19 +673,18 @@
       "triggered": true
     },
     {
-      "code": "603578",
-      "name": "三星新材",
+      "code": "603293",
+      "name": "埃泰克",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
+        "limit_pools_zt"
       ],
-      "dev_3d": 33.04957917217517,
-      "dev_10d": 28.101616341092715,
-      "dev_30d": 5.230676276816581,
+      "dev_3d": 21.47165235459615,
+      "dev_10d": 31.218408407324674,
+      "dev_30d": 11.736731489587294,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -770,247 +708,21 @@
       "remaining_pp": 0.0,
       "near": true,
       "triggered": true
-    },
-    {
-      "code": "688137",
-      "name": "近岸蛋白",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "dragon_tiger"
-      ],
-      "dev_3d": 30.371952633602127,
-      "dev_10d": 26.118798828639587,
-      "dev_30d": -9.07362188941172,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "688435",
-      "name": "英方软件",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "dragon_tiger"
-      ],
-      "dev_3d": 31.664739793675235,
-      "dev_10d": 31.564476902150364,
-      "dev_30d": 17.246411145788045,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 0.0
-      },
-      "remaining_pp": 0.0,
-      "near": true,
-      "triggered": true
-    },
-    {
-      "code": "688489",
-      "name": "三未信安",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 29.866295741429404,
-      "dev_10d": 18.350136408257423,
-      "dev_30d": 132.75423459705218,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 0.13370425857059587
-      },
-      "remaining_pp": 0.13370425857059587,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "688651",
-      "name": "盛邦安全",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb",
-        "dragon_tiger"
-      ],
-      "dev_3d": 29.056283265532958,
-      "dev_10d": 61.849289071381136,
-      "dev_30d": 61.004471416876335,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 0.9437167344670421
-      },
-      "remaining_pp": 0.9437167344670421,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002017",
-      "name": "东信和平",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": 18.37786146158127,
-      "dev_10d": 33.080090918330754,
-      "dev_30d": 56.409235027248336,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 1.6221385384187315
-      },
-      "remaining_pp": 1.6221385384187315,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002086",
-      "name": "东方海洋",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths",
-        "dragon_tiger"
-      ],
-      "dev_3d": -17.583619715189727,
-      "dev_10d": 6.457176004325804,
-      "dev_30d": 34.84007906879031,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 2.4163802848102733
-      },
-      "remaining_pp": 2.4163802848102733,
-      "near": true,
-      "triggered": false
     },
     {
       "code": "603712",
       "name": "七一二",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
         "hot_eastmoney"
       ],
-      "dev_3d": 17.43445516135427,
-      "dev_10d": 20.46205778543004,
-      "dev_30d": 3.278002337171959,
+      "dev_3d": 24.97572807278311,
+      "dev_10d": 24.838809928972974,
+      "dev_30d": 14.196410824817663,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1029,286 +741,26 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 20.0,
-        "remaining_pp": 2.5655448386457316
+        "remaining_pp": 0.0
       },
-      "remaining_pp": 2.5655448386457316,
+      "remaining_pp": 0.0,
       "near": true,
-      "triggered": false
+      "triggered": true
     },
     {
-      "code": "002139",
-      "name": "拓邦股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 17.09152531565139,
-      "dev_10d": 25.99664395378447,
-      "dev_30d": 24.210193625225283,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 2.9084746843486116
-      },
-      "remaining_pp": 2.9084746843486116,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "003004",
-      "name": "声迅股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 16.84541511919273,
-      "dev_10d": 17.902676900012725,
-      "dev_30d": -10.106732670803265,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 3.1545848808072705
-      },
-      "remaining_pp": 3.1545848808072705,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "600877",
-      "name": "电科芯片",
+      "code": "603777",
+      "name": "来伊份",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": 16.327013232741795,
-      "dev_10d": 50.12388345119727,
-      "dev_30d": 37.567146313569374,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 3.6729867672582053
-      },
-      "remaining_pp": 3.6729867672582053,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "000045",
-      "name": "深纺织Ａ",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 16.24285190799433,
-      "dev_10d": 18.084130888465676,
-      "dev_30d": 13.964180082193389,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 3.7571480920056715
-      },
-      "remaining_pp": 3.7571480920056715,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002289",
-      "name": "宇顺电子",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_dt"
-      ],
-      "dev_3d": -15.495176893442553,
-      "dev_10d": -22.2471177679926,
-      "dev_30d": -24.027342284328967,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 4.504823106557447
-      },
-      "remaining_pp": 4.504823106557447,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "605289",
-      "name": "罗曼股份",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 15.354876984448172,
-      "dev_10d": 25.182808305914286,
-      "dev_30d": 16.2544129886267,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 4.645123015551828
-      },
-      "remaining_pp": 4.645123015551828,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002197",
-      "name": "证通电子",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": 15.277296209457015,
-      "dev_10d": -15.428864679865894,
-      "dev_30d": 77.47999075026839,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 4.722703790542985
-      },
-      "remaining_pp": 4.722703790542985,
-      "near": true,
-      "triggered": false
-    },
-    {
-      "code": "002104",
-      "name": "恒宝股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_zt",
         "hot_eastmoney"
       ],
-      "dev_3d": 14.982716274793683,
-      "dev_10d": -0.3487139704419384,
-      "dev_30d": 21.014672693030846,
+      "dev_3d": 23.116993431278964,
+      "dev_10d": 20.2312933552253,
+      "dev_30d": 1.5868236890238308,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1327,142 +779,25 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 20.0,
-        "remaining_pp": 5.017283725206317
+        "remaining_pp": 0.0
       },
-      "remaining_pp": 5.017283725206317,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "000888",
-      "name": "峨眉山Ａ",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
-      ],
-      "dev_3d": 14.615545680107788,
-      "dev_10d": 51.76995401993081,
-      "dev_30d": 63.86021726418948,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 5.384454319892212
-      },
-      "remaining_pp": 5.384454319892212,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "688030",
-      "name": "山石网科",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 24.45015023156827,
-      "dev_10d": 23.632150035073906,
-      "dev_30d": 58.22770399348905,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 5.549849768431731
-      },
-      "remaining_pp": 5.549849768431731,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "000555",
-      "name": "神州信息",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney",
-        "dragon_tiger"
-      ],
-      "dev_3d": 14.149735560871578,
-      "dev_10d": 9.81276580059356,
-      "dev_30d": 56.17899322263943,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 5.850264439128422
-      },
-      "remaining_pp": 5.850264439128422,
-      "near": false,
-      "triggered": false
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
     },
     {
       "code": "605255",
       "name": "天普股份",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
         "limit_pools_dt"
       ],
-      "dev_3d": -14.037910379231889,
-      "dev_10d": -30.948951254366506,
-      "dev_30d": -11.36758193910351,
+      "dev_3d": -21.881673323686723,
+      "dev_10d": -35.68490091780804,
+      "dev_30d": -21.772370133704243,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1481,438 +816,26 @@
         "window": "3d",
         "direction": "down",
         "threshold_pct": -20.0,
-        "remaining_pp": 5.962089620768111
+        "remaining_pp": 0.0
       },
-      "remaining_pp": 5.962089620768111,
-      "near": false,
-      "triggered": false
+      "remaining_pp": 0.0,
+      "near": true,
+      "triggered": true
     },
     {
-      "code": "600376",
-      "name": "首开股份",
+      "code": "605179",
+      "name": "一鸣食品",
       "board": "沪主板",
       "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
+      "last_bar_date": "2026-12-22",
       "stale_bar": false,
       "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": 13.82159724703238,
-      "dev_10d": 54.94689468231429,
-      "dev_30d": 35.699364581325774,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.178402752967621
-      },
-      "remaining_pp": 6.178402752967621,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "603580",
-      "name": "艾艾精工",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_dt",
-        "dragon_tiger"
-      ],
-      "dev_3d": -13.537831022829948,
-      "dev_10d": -11.276804521273542,
-      "dev_30d": -10.502357076373723,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 6.462168977170052
-      },
-      "remaining_pp": 6.462168977170052,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "002119",
-      "name": "康强电子",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb",
-        "hot_ths"
-      ],
-      "dev_3d": 13.432726200023604,
-      "dev_10d": 21.654865628334342,
-      "dev_30d": 27.533487394751265,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.567273799976396
-      },
-      "remaining_pp": 6.567273799976396,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "000525",
-      "name": "红太阳",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 13.35987126049929,
-      "dev_10d": 4.784567078137791,
-      "dev_30d": 2.622306376189254,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.64012873950071
-      },
-      "remaining_pp": 6.64012873950071,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "688225",
-      "name": "亚信集团",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 23.35645746180781,
-      "dev_10d": 24.07907699275642,
-      "dev_30d": 13.098868430009135,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 6.6435425381921895
-      },
-      "remaining_pp": 6.6435425381921895,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "603069",
-      "name": "海汽集团",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 13.281023302873042,
-      "dev_10d": 16.962033047304104,
-      "dev_30d": 4.93285921253247,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.718976697126958
-      },
-      "remaining_pp": 6.718976697126958,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "001220",
-      "name": "世盟股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt"
-      ],
-      "dev_3d": 13.195732599148192,
-      "dev_10d": 15.59819738462933,
-      "dev_30d": 11.87325012586694,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 6.804267400851808
-      },
-      "remaining_pp": 6.804267400851808,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "688023",
-      "name": "安恒信息",
-      "board": "科创板",
-      "benchmark": "sh000688",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
-        "hot_eastmoney"
-      ],
-      "dev_3d": 23.089093847292073,
-      "dev_10d": 20.276808778888356,
-      "dev_30d": 27.82820090867304,
-      "thresholds": {
-        "3d": {
-          "up": 30.0,
-          "down": -30.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 30.0,
-        "remaining_pp": 6.910906152707927
-      },
-      "remaining_pp": 6.910906152707927,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "601777",
-      "name": "千里科技",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 12.920822096515462,
-      "dev_10d": 37.61059442089265,
-      "dev_30d": 10.739992387851894,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 7.079177903484538
-      },
-      "remaining_pp": 7.079177903484538,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "002682",
-      "name": "龙洲股份",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zb"
-      ],
-      "dev_3d": 12.888353060338975,
-      "dev_10d": 12.468188859480133,
-      "dev_30d": -3.8337023451138097,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "up",
-        "threshold_pct": 20.0,
-        "remaining_pp": 7.111646939661025
-      },
-      "remaining_pp": 7.111646939661025,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "002685",
-      "name": "华东重机",
-      "board": "深主板",
-      "benchmark": "sz399001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "hot_ths"
-      ],
-      "dev_3d": -12.853418178987841,
-      "dev_10d": -12.329180974121567,
-      "dev_30d": 58.027346393494014,
-      "thresholds": {
-        "3d": {
-          "up": 20.0,
-          "down": -20.0
-        },
-        "10d": {
-          "up": 100.0,
-          "down": -50.0
-        },
-        "30d": {
-          "up": 200.0,
-          "down": -70.0
-        }
-      },
-      "threshold": {
-        "window": "3d",
-        "direction": "down",
-        "threshold_pct": -20.0,
-        "remaining_pp": 7.146581821012159
-      },
-      "remaining_pp": 7.146581821012159,
-      "near": false,
-      "triggered": false
-    },
-    {
-      "code": "603232",
-      "name": "格尔软件",
-      "board": "沪主板",
-      "benchmark": "sh000001",
-      "last_bar_date": "2026-12-21",
-      "stale_bar": false,
-      "candidate_sources": [
-        "limit_pools_zt",
         "hot_ths",
         "hot_eastmoney"
       ],
-      "dev_3d": 12.846279699984663,
-      "dev_10d": 7.320921770131239,
-      "dev_30d": 68.34332658946691,
+      "dev_3d": 19.092465441065162,
+      "dev_10d": 38.198806432163806,
+      "dev_30d": 19.921134422689477,
       "thresholds": {
         "3d": {
           "up": 20.0,
@@ -1931,9 +854,609 @@
         "window": "3d",
         "direction": "up",
         "threshold_pct": 20.0,
-        "remaining_pp": 7.153720300015337
+        "remaining_pp": 0.907534558934838
       },
-      "remaining_pp": 7.153720300015337,
+      "remaining_pp": 0.907534558934838,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "002583",
+      "name": "海能达",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb",
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 18.19061696711305,
+      "dev_10d": 27.08758658484902,
+      "dev_30d": 37.511904653840624,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 1.8093830328869487
+      },
+      "remaining_pp": 1.8093830328869487,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "605118",
+      "name": "力鼎光电",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 18.084036592088758,
+      "dev_10d": 24.122642026131338,
+      "dev_30d": -17.298373302778792,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 1.9159634079112422
+      },
+      "remaining_pp": 1.9159634079112422,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "002693",
+      "name": "双成药业",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb"
+      ],
+      "dev_3d": 17.1484576141015,
+      "dev_10d": 18.490440563325784,
+      "dev_30d": 12.31777839056436,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 2.851542385898501
+      },
+      "remaining_pp": 2.851542385898501,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "000795",
+      "name": "英洛华",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 15.829034322396739,
+      "dev_10d": 18.327654454407075,
+      "dev_30d": 12.393227710346189,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 4.170965677603261
+      },
+      "remaining_pp": 4.170965677603261,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "603755",
+      "name": "日辰股份",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 15.665492950045012,
+      "dev_10d": 26.667401295103577,
+      "dev_30d": 5.608842089452981,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 4.334507049954988
+      },
+      "remaining_pp": 4.334507049954988,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "002021",
+      "name": "中捷资源",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb"
+      ],
+      "dev_3d": 15.366540963946262,
+      "dev_10d": 11.222523669698827,
+      "dev_30d": 4.250948049079173,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 4.633459036053738
+      },
+      "remaining_pp": 4.633459036053738,
+      "near": true,
+      "triggered": false
+    },
+    {
+      "code": "301268",
+      "name": "铭利达",
+      "board": "创业板",
+      "benchmark": "sz399006",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 24.90158678783526,
+      "dev_10d": 27.63791417843063,
+      "dev_30d": 11.19451481934055,
+      "thresholds": {
+        "3d": {
+          "up": 30.0,
+          "down": -30.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 30.0,
+        "remaining_pp": 5.09841321216474
+      },
+      "remaining_pp": 5.09841321216474,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603051",
+      "name": "鹿山新材",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb"
+      ],
+      "dev_3d": 14.026241302093167,
+      "dev_10d": 38.06557858981826,
+      "dev_30d": 40.42504113580711,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 5.973758697906833
+      },
+      "remaining_pp": 5.973758697906833,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "003026",
+      "name": "中晶科技",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 13.820640000569584,
+      "dev_10d": 14.678480024775787,
+      "dev_30d": 13.397811726082608,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 6.179359999430416
+      },
+      "remaining_pp": 6.179359999430416,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603696",
+      "name": "安记食品",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 13.516850943078763,
+      "dev_10d": 18.010487202032724,
+      "dev_30d": 2.3877586341089163,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 6.483149056921237
+      },
+      "remaining_pp": 6.483149056921237,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "000985",
+      "name": "大庆华科",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 13.435324903390066,
+      "dev_10d": 14.481500608253217,
+      "dev_30d": 10.823676204733278,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 6.564675096609934
+      },
+      "remaining_pp": 6.564675096609934,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002918",
+      "name": "蒙娜丽莎",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 13.12961930954889,
+      "dev_10d": 9.934797311549914,
+      "dev_30d": 6.290251496872723,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 6.87038069045111
+      },
+      "remaining_pp": 6.87038069045111,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603955",
+      "name": "灵动股份",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb"
+      ],
+      "dev_3d": 12.918574648208038,
+      "dev_10d": 21.452816838889166,
+      "dev_30d": -4.245422214992411,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.081425351791962
+      },
+      "remaining_pp": 7.081425351791962,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603719",
+      "name": "良品铺子",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 12.914511761792225,
+      "dev_10d": 11.714066994605497,
+      "dev_30d": 2.45171411293732,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.085488238207775
+      },
+      "remaining_pp": 7.085488238207775,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "003029",
+      "name": "吉大正元",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb",
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 12.885419065348646,
+      "dev_10d": 6.875857973540822,
+      "dev_30d": 47.05345483157852,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.114580934651354
+      },
+      "remaining_pp": 7.114580934651354,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603677",
+      "name": "奇精机械",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 12.849825453862673,
+      "dev_10d": 18.292336423061574,
+      "dev_30d": 5.569324441859513,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.150174546137327
+      },
+      "remaining_pp": 7.150174546137327,
       "near": false,
       "triggered": false
     },
@@ -1943,11 +1466,10 @@
       "board": "沪主板",
       "benchmark": "sh000001",
       "last_bar_date": "2026-12-21",
-      "stale_bar": false,
+      "stale_bar": true,
       "candidate_sources": [
         "limit_pools_zt",
-        "hot_ths",
-        "hot_eastmoney"
+        "hot_ths"
       ],
       "dev_3d": 12.742158349290445,
       "dev_10d": 39.32212444483174,
@@ -1975,14 +1497,462 @@
       "remaining_pp": 7.257841650709555,
       "near": false,
       "triggered": false
+    },
+    {
+      "code": "000837",
+      "name": "秦川机床",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 12.57630334947929,
+      "dev_10d": 20.879097216942544,
+      "dev_30d": 23.566648184666075,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.423696650520711
+      },
+      "remaining_pp": 7.423696650520711,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "000908",
+      "name": "石药景峰",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 12.536639792802562,
+      "dev_10d": 10.41414136705292,
+      "dev_30d": 0.3344291832175328,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.463360207197438
+      },
+      "remaining_pp": 7.463360207197438,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002366",
+      "name": "融发核电",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 12.279358459288035,
+      "dev_10d": 11.42373091315958,
+      "dev_30d": 7.001000889547937,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.720641540711965
+      },
+      "remaining_pp": 7.720641540711965,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002432",
+      "name": "九安医疗",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_ths"
+      ],
+      "dev_3d": 12.038770764154881,
+      "dev_10d": 33.85592087517595,
+      "dev_30d": 21.232295552015934,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.961229235845119
+      },
+      "remaining_pp": 7.961229235845119,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "601360",
+      "name": "三六零",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "hot_ths",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 12.00944164312986,
+      "dev_10d": 12.249150019033761,
+      "dev_30d": 13.035839490890156,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 7.990558356870141
+      },
+      "remaining_pp": 7.990558356870141,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002101",
+      "name": "广东鸿图",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.953125010633691,
+      "dev_10d": 14.339391307117122,
+      "dev_30d": 3.798979422846349,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.046874989366309
+      },
+      "remaining_pp": 8.046874989366309,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603178",
+      "name": "圣龙股份",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.9025803673105,
+      "dev_10d": 18.37656583687649,
+      "dev_30d": 10.710812322676032,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.0974196326895
+      },
+      "remaining_pp": 8.0974196326895,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002406",
+      "name": "远东传动",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.836227458881497,
+      "dev_10d": 11.595926879656226,
+      "dev_30d": 20.56531452320971,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.163772541118503
+      },
+      "remaining_pp": 8.163772541118503,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002338",
+      "name": "奥普光电",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb"
+      ],
+      "dev_3d": 11.816148958421634,
+      "dev_10d": 11.02733734448731,
+      "dev_30d": 21.918749485282188,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.183851041578366
+      },
+      "remaining_pp": 8.183851041578366,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002931",
+      "name": "锋龙股份",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zb",
+        "hot_eastmoney"
+      ],
+      "dev_3d": 11.795923202812896,
+      "dev_10d": 19.936007452531346,
+      "dev_30d": 21.55822161109138,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.204076797187104
+      },
+      "remaining_pp": 8.204076797187104,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "002662",
+      "name": "峰璟股份",
+      "board": "深主板",
+      "benchmark": "sz399001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_zt"
+      ],
+      "dev_3d": 11.69494287487246,
+      "dev_10d": 11.28400366075628,
+      "dev_30d": 0.705774270315418,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "up",
+        "threshold_pct": 20.0,
+        "remaining_pp": 8.30505712512754
+      },
+      "remaining_pp": 8.30505712512754,
+      "near": false,
+      "triggered": false
+    },
+    {
+      "code": "603030",
+      "name": "全筑股份",
+      "board": "沪主板",
+      "benchmark": "sh000001",
+      "last_bar_date": "2026-12-22",
+      "stale_bar": false,
+      "candidate_sources": [
+        "limit_pools_dt"
+      ],
+      "dev_3d": -11.323286784417553,
+      "dev_10d": -25.4554594879273,
+      "dev_30d": 6.773605447053743,
+      "thresholds": {
+        "3d": {
+          "up": 20.0,
+          "down": -20.0
+        },
+        "10d": {
+          "up": 100.0,
+          "down": -50.0
+        },
+        "30d": {
+          "up": 200.0,
+          "down": -70.0
+        }
+      },
+      "threshold": {
+        "window": "3d",
+        "direction": "down",
+        "threshold_pct": -20.0,
+        "remaining_pp": 8.676713215582447
+      },
+      "remaining_pp": 8.676713215582447,
+      "near": false,
+      "triggered": false
     }
   ],
   "evidence": "descriptive",
   "note": "异动提醒是对交易所异常波动规则的距离描述。",
   "version": {
     "kind": "abnormal",
-    "asof": "2026-12-21",
-    "file": "versions/abnormal/2026-12-21/20261221T201538Z_d5603d9d.json.gz",
-    "sha256": "d5603d9d09979aacbba8c65e7c3422afd1390c5e7f7bab6c0a25bffd23b2df79"
+    "asof": "2026-12-22",
+    "file": "versions/abnormal/2026-12-22/20261222T075144Z_d5e3c375.json.gz",
+    "sha256": "d5e3c375a0e818ec9a87df3fcdd489df41b9abcab9844afb664a4e421d725fbb"
   }
 }
