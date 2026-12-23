@@ -5,6 +5,7 @@ import pandas as pd
 
 from research.data import daily_review as dr
 from research.data import style_picks_guard as guard
+from research.eval import limit_v2
 from research.eval import short_term_types as t
 from tests.test_short_term_styles import _bars, _frame
 
@@ -54,6 +55,28 @@ def test_features_use_only_data_up_to_the_signal_day():
     assert np.isnan(b.loc[day, "nlim"]) and np.isnan(b.loc[day, "x2"])
 
 
+V2_RESULT = {k: {"dev": {}, "test": {"hit": 0.1}, "train_to": "2025-12-30"} for k in "LS"}
+
+
+def _stump(window, pool, column):
+    """一棵只按一列分叉的树：该列大于 0.5 的分数高。"""
+    rows, _ = limit_v2.extend(window)
+    cols = list(limit_v2.X(rows, pool).columns)
+    tree = {"f": [cols.index(column), 0, 0], "t": [0.5, 0, 0], "m": [0, 0, 0], "l": [1, 0, 0],
+            "r": [2, 0, 0], "leaf": [0, 1, 1], "v": [0.0, -1.0, 1.0]}  # fmt: skip
+    return {"cols": cols, "mu": [0.0] * len(cols), "sd": [1.0] * len(cols), "base": 0.0, "trees": [tree]}
+
+
+def _choose(bars, industry, asof):
+    window = dr.window_features(bars, industry, asof)
+    model = {"L": _stump(window, "L", "oneword"), "S": _stump(window, "S", "touch")}
+    cand, state = dr.candidate_rows(window, {"asof": window.date.min(), "codes": {}}, asof)
+    assert state["asof"] == asof
+    return window[window.date == asof].copy(), dr.choose(
+        window[window.date == asof], MODEL, cand, model
+    )
+
+
 def _two_stocks():
     one = _bars(FLAT + [11.0, 12.1], "000001", opens=FLAT + [10.0, 12.1], name="一字")
     two = _bars(FLAT + [10.0, 11.0], "000002", opens=FLAT + [10.0, 10.2], name="换手")
@@ -63,12 +86,22 @@ def _two_stocks():
 def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     bars = _two_stocks()
     asof = bars.date.max()
-    rows = dr.features(bars, INDUSTRY, asof)
-    chosen = dr.choose(rows, MODEL)
+    rows, chosen = _choose(bars, INDUSTRY, asof)
     assert list(chosen["Z1"].six) == ["000001"]
     assert list(chosen["Z2"].six) == ["000002"]
     assert len(chosen["E"]) == 0 and len(chosen["F"]) == 0
     assert list(chosen["L5"].six) == ["000001", "000002"] and len(chosen["S5"]) == 0
+    assert list(chosen["L5"]["style"]) == ["一字连板", "换手首板"]
+    blank = dr.choose(rows, MODEL)
+    assert len(blank["L5"]) == 0 and len(blank["S5"]) == 0 and len(blank["Z1"]) == 1
+
+
+def test_candidates_are_skipped_when_the_history_state_does_not_connect():
+    bars = _two_stocks()
+    asof = bars.date.max()
+    window = dr.window_features(bars, INDUSTRY, asof)
+    for state in (None, {"asof": "2099-01-01", "codes": {}}, {"asof": "1990-01-01", "codes": {}}):
+        assert dr.candidate_rows(window, state, asof)[0] is None
 
 
 def test_first_board_candidates_exclude_sealed_stocks_and_rank_by_score():
@@ -82,8 +115,9 @@ def test_first_board_candidates_exclude_sealed_stocks_and_rank_by_score():
         {"code": [f"00000{i}" for i in range(1, 5)], "start": ["1991-01-01"] * 4, "ind": ["480101"] * 4}
     )
     asof = bars.date.max()
-    chosen = dr.choose(dr.features(bars, industry, asof), MODEL)
+    _, chosen = _choose(bars, industry, asof)
     assert list(chosen["S5"].six) == ["000003", "000004"]
+    assert list(chosen["S5"]["style"]) == ["炸板", "大涨未触板"]
     assert chosen["S5"].p.iloc[0] > chosen["S5"].p.iloc[1]
     ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
     days = dr.history(ledger, asof)
@@ -92,6 +126,16 @@ def test_first_board_candidates_exclude_sealed_stocks_and_rank_by_score():
         ("L5", "000001"), ("L5", "000002"), ("S5", "000003"), ("S5", "000004"),
     ]  # fmt: skip
     assert all(x["next_limit"] is None for x in days[0]["picks"])
+    assert {x["version"] for x in days[0]["picks"]} == {limit_v2.VERSION}
+    assert [x["style"] for x in days[0]["picks"]] == ["一字连板", "换手首板", "炸板", "大涨未触板"]
+    assert set(ledger[ledger.rule == "Z1"].version) == {t.VERSION}
+    last = bars[bars.date == asof]
+    nxt = last.assign(date="2099-01-01", prev_close=last.close, open=last.close, low=last.close)
+    nxt = nxt.assign(high=last.close * 1.1, close=last.close)
+    filled = dr.update_ledger(ledger, {}, pd.concat([bars, nxt], ignore_index=True), "2099-01-01")
+    picked = filled[filled.rule.isin(["L5", "S5"])]
+    assert set(picked.next_limit) == {0.0} and set(picked.miss) == {"触板未封住"}
+    assert filled[filled.rule == "Z1"].miss.isna().all()
 
 
 def test_cache_window_covers_universe_and_market_return():
@@ -107,7 +151,7 @@ def test_cache_window_covers_universe_and_market_return():
 def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
     bars = _two_stocks()
     asof = bars.date.max()
-    chosen = dr.choose(dr.features(bars, INDUSTRY, asof), MODEL)
+    _, chosen = _choose(bars, INDUSTRY, asof)
     empty = pd.DataFrame(columns=dr.LEDGER_COLS)
     first = dr.update_ledger(empty, chosen, bars, asof)
     assert len(first) == 4 and first.next_limit.isna().all() and first.status.isna().all()
@@ -179,8 +223,7 @@ def test_ledger_appends_once_fills_blanks_and_guard_rejects_rewrites(tmp_path):
 def test_payload_rejects_other_dates_and_never_emits_nan():
     bars = _two_stocks()
     asof = bars.date.max()
-    rows = dr.features(bars, INDUSTRY, asof)
-    chosen = dr.choose(rows, MODEL)
+    rows, chosen = _choose(bars, INDUSTRY, asof)
     ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
     market = {
         "asof": asof,
@@ -194,7 +237,7 @@ def test_payload_rejects_other_dates_and_never_emits_nan():
         "themes": {"tags": [{"tag": "甲", "codes": ["000001", "000002"]}, {"tag": "乙", "codes": ["000001"]}]},
         "board_flow": {"concept": [{"name": "X", "main_net": 2e9, "pct_chg": 1.0}, {"name": "Y", "main_net": None}]},
     }  # fmt: skip
-    payload = dr.build(rows, chosen, ledger, RESULT, asof, market)
+    payload = dr.build(rows, chosen, ledger, RESULT, asof, market, None, V2_RESULT)
     json.dumps(payload, allow_nan=False)
     theme = payload["market"]["themes"]
     assert [x["tag"] for x in theme] == ["甲"]
@@ -207,3 +250,6 @@ def test_payload_rejects_other_dates_and_never_emits_nan():
     assert stale["registered"] is None
     assert [c["key"] for c in payload["candidates"]] == ["L5", "S5"]
     assert payload["candidates"][1]["test"] == {"hit": 0.1} and payload["history"][0]["date"] == asof
+    assert payload["limit_version"] == limit_v2.VERSION and stale["candidates"] is None
+    l5 = next(r for r in payload["rules"] if r["key"] == "L5")
+    assert l5["picks"][0]["style"] == "一字连板" and l5["forward"]["picked"] == 2
