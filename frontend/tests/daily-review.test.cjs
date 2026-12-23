@@ -79,3 +79,26 @@ test('unpublished and unavailable are separate states', () => {
   assert.match(unavailable('unpublished'), /尚未发布/);
   assert.match(unavailable('network'), /暂时读取不到/);
 });
+
+test('candidate lists show both groups, backtest numbers and day-by-day history', () => {
+  const {candidates} = require('../app/daily-review.js');
+  const top5 = {dev: stats, test: {...stats, picks: 5985, day_any: 0.48, hit: 0.1332, base: 0.0135, buyable: 0.995, net_mean: -0.0044}, test_years: {}};
+  const d = data({
+    rules: [rule('Z1'), rule('Z2'), rule('L5', {picks: [pick()], picked_total: 1}),
+      rule('S5', {picks: [pick({code: '600001', name: '乙', streak: 0, prev_streak: 2, touched: true, oneword: false, score: 0.21})], picked_total: 1}), rule('E'), rule('F')],
+    candidates: [{key: 'L5', top_n: 5, ...top5}, {key: 'S5', top_n: 5, ...top5}],
+    history: [{date: '2026-12-21', picks: []}, {date: '2026-12-18', picks: [
+      {rule: 'L5', code: '000001', name: '甲', score: 0.7, next_limit: 1, status: '开盘涨停买不到', entry_price: null, r1: null, recorded: '2026-12-18'},
+      {rule: 'S5', code: '600002', name: '丙', score: 0.2, next_limit: 0, status: '已买入', entry_price: 9.8, r1: -0.0123, recorded: '2026-12-18'}]}],
+  });
+  const now = candidates(d, null);
+  assert.match(now, /连板候选/); assert.match(now, /首板候选/);
+  assert.match(now, /盘中触板没封住，昨天 2 连板后断板/);
+  assert.match(now, /13\.3%/); assert.match(now, /不是买入建议/); assert.match(now, /不是涨停的概率/);
+  assert.doesNotMatch(now, /<i>粤宏远<\/i>/);
+  const past = candidates(d, '2026-12-18');
+  assert.match(past, /次日涨停<\/span> 开盘涨停买不到/);
+  assert.match(past, /次日开盘 9\.80 买得到，再下一日收盘 <span class="dr-green">−1\.23%/);
+  assert.match(past, /这一天 1 只里次日涨停 1 只/);
+  assert.match(candidates(data(), null), /还没有连板候选和首板候选/);
+});

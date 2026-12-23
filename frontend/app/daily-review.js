@@ -1,4 +1,4 @@
-/* 每日复盘：题材与资金、类型回测、当天各类型选出的股票、次日涨停打分第一的一只。数字都来自生产者，页面不重算。 */
+/* 每日复盘和龙头页的涨停候选：题材与资金、类型回测、当天各类型选出的股票、次日涨停打分第一的一只。数字都来自生产者，页面不重算。 */
 (function (G) {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +9,8 @@
   const tone = v => finite(v) && v !== 0 ? (v > 0 ? 'dr-red' : 'dr-green') : '';
   const yi = v => finite(v) ? (v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(1) + ' 亿' : (Math.abs(v) / 1e4).toFixed(0) + ' 万') : '缺';
   const link = (code, name) => '<a href="stock.html?code=' + encodeURIComponent(code) + '">' + esc(name || code) + '</a> <small>' + esc(code) + '</small>';
+  const SCORED = ['Z1', 'Z2', 'L5', 'S5'];
+  const CAND = { L5: ['连板候选', '今天已经涨停，明天可能继续涨停', '全部涨停股'], S5: ['首板候选', '今天没有涨停，明天可能涨停', '全部没涨停的股票'] };
   const SORTS = [['daymean', '每个交易日平均'], ['win', '合并胜率'], ['excess', '比当天全市场多']];
 
   function valid(d) {
@@ -117,12 +119,67 @@
       '<div><dt>开盘买、再下一日收盘卖，扣成本后平均</dt><dd class="' + tone(t.net_mean) + '">' + pct(t.net_mean) + '<small>（胜率 ' + share(t.net_win) + '）</small></dd></div></dl>' +
       '<p class="dr-line">' + judged + '</p></article>';
   }
+  function candState(key, p) {
+    if (key === 'L5') return esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '');
+    return [p.touched ? '盘中触板没封住' : '', p.prev_streak ? '昨天 ' + esc(p.prev_streak) + ' 连板后断板' : '', finite(p.last_limit_days) && p.last_limit_days > 1 && p.last_limit_days <= 10 ? esc(p.last_limit_days) + ' 个交易日前涨停过' : ''].filter(Boolean).join('，') || '近 10 日没有涨停';
+  }
+  const bar = (p, top) => '<div class="dr-score"><div class="dr-bar" aria-hidden="true"><i style="width:' + (finite(p) && top > 0 ? Math.round(p / top * 100) : 0) + '%"></i></div><b>' + share(p, 0) + '</b></div>';
+  function candStats(c) {
+    const t = c.test, base = CAND[c.key][2];
+    return '<dl class="dr-kv dr-kv4"><div><dt>历史上前 ' + esc(c.top_n) + ' 只，次日涨停</dt><dd>' + share(t.hit) + '<small>（' + base + ' ' + share(t.base) + '）</small></dd></div>' +
+      '<div><dt>一天里至少中一只</dt><dd>' + share(t.day_any) + '</dd></div>' +
+      '<div><dt>次日开盘买得到</dt><dd>' + share(t.buyable) + '</dd></div>' +
+      '<div><dt>开盘买、再下一日收盘卖，扣成本后平均</dt><dd class="' + tone(t.net_mean) + '">' + pct(t.net_mean) + '<small>（胜率 ' + share(t.net_win) + '）</small></dd></div></dl>';
+  }
+  function candToday(c, rule) {
+    if (!rule || !rule.picks.length) return '<p class="dr-empty">当天没有符合条件的股票。</p>';
+    const top = Math.max(...rule.picks.map(p => finite(p.score) ? p.score : 0));
+    return '<ol class="dr-cand">' + rule.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
+      '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + candState(c.key, p) + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + '</p>' +
+      (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
+  }
+  function candPast(key, day) {
+    const rows = day.picks.filter(x => x.rule === key);
+    if (!rows.length) return '<p class="dr-empty">这一天没有记录。</p>';
+    const top = Math.max(...rows.map(x => finite(x.score) ? x.score : 0));
+    return '<ol class="dr-cand">' + rows.map((x, i) => {
+      const hit = x.next_limit === 1 ? '<span class="dr-tag" data-tone="hot">次日涨停</span>' : x.next_limit === 0 ? '<span class="dr-tag" data-tone="plain">次日没涨停</span>' : '<span class="dr-tag" data-tone="warn">待回填</span>';
+      return '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(x.code, x.name) + '</h4><p>' + hit + ' ' +
+        (x.status === '已买入' ? '次日开盘 ' + (finite(x.entry_price) ? x.entry_price.toFixed(2) : '—') + ' 买得到' + (finite(x.r1) ? '，再下一日收盘 <span class="' + tone(x.r1) + '">' + pct(x.r1) + '</span>' : '') : esc(x.status || '')) +
+        (typeof x.recorded === 'string' && x.recorded > day.date ? ' <span class="dr-tag" data-tone="warn">' + esc(x.recorded) + ' 补记</span>' : '') + '</p></div>' + bar(x.score, top) + '</li>';
+    }).join('') + '</ol>';
+  }
+  function candTally(key, day) {
+    const rows = day.picks.filter(x => x.rule === key), judged = rows.filter(x => x.next_limit === 0 || x.next_limit === 1);
+    return judged.length ? '这一天 ' + judged.length + ' 只里次日涨停 ' + judged.filter(x => x.next_limit === 1).length + ' 只' : '次日结果还没有回填';
+  }
+  function candidates(d, date) {
+    if (!Array.isArray(d.candidates) || !Array.isArray(d.history)) return '<p class="dr-miss">这份复盘还没有连板候选和首板候选，下一个交易日收盘后生成。</p>';
+    const days = d.history.map(h => h.date), at = days.includes(date) ? date : d.asof, i = days.indexOf(at), today = at === d.asof;
+    const day = d.history.find(h => h.date === at) || { date: at, picks: [] };
+    const nav = '<div class="dr-daynav" role="group" aria-label="选择信号日"><button type="button" data-day="' + esc(days[i + 1] || '') + '"' + (days[i + 1] ? '' : ' disabled') + '>前一日</button>' +
+      '<label>信号日 <select data-day-select>' + (days.length ? days : [d.asof]).map(x => '<option value="' + esc(x) + '"' + (x === at ? ' selected' : '') + '>' + esc(x) + (x === d.asof ? '（最新）' : '') + '</option>').join('') + '</select></label>' +
+      '<button type="button" data-day="' + esc(i > 0 ? days[i - 1] : '') + '"' + (i > 0 ? '' : ' disabled') + '>后一日</button></div>';
+    const cols = d.candidates.filter(c => CAND[c.key]).map(c => {
+      const rule = d.rules.find(r => r.key === c.key), f = rule ? rule.forward : null;
+      return '<article class="dr-col"><header><h3>' + CAND[c.key][0] + '</h3><span>' + CAND[c.key][1] + '</span></header>' + candStats(c) +
+        (today ? candToday(c, rule) : '<p class="dr-line">' + candTally(c.key, day) + '。</p>' + candPast(c.key, day)) +
+        '<p class="dr-src">' + (f && f.judged ? '留存以来已核对 ' + esc(f.judged) + ' 只，次日涨停 ' + esc(f.hits) + ' 只（' + share(f.hits / f.judged) + '）' + (f.unbuyable ? '，开盘就封住买不到 ' + esc(f.unbuyable) + ' 只' : '') + '。' : '留存从 ' + esc((f && f.since) || d.asof) + ' 开始，还没有到期的结果。') + '</p></article>';
+    }).join('');
+    const days_n = d.candidates[0] && d.candidates[0].test ? d.candidates[0].test.days : null;
+    return '<section class="dr-sec dr-final"><h3>明天的涨停候选<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
+      '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。</p>' +
+      nav + '<div class="dr-cols">' + cols + '</div>' +
+      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。</p>' +
+      '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
+  }
   function pickBlock(d) {
     const z1 = d.rules.find(r => r.key === 'Z1'), z2 = d.rules.find(r => r.key === 'Z2'), m = d.backtest.limit_model;
     if (!z1 || !z2) return '';
     return '<section class="dr-sec dr-final"><h3>明天最可能涨停的一只</h3>' +
       '<p class="dr-line">在当天收盘涨停的股票里（涨跌幅限制 10%），按连板数、是否一字板、同行业涨停只数、成交额变化等打分，取最高的一只。模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后 ' + esc(m.all.test.days) + ' 个交易日的结果。</p>' +
       '<div class="dr-picks">' + pickCard(z1, m.all, true) + pickCard(z2, m.open, false) + '</div>' +
+      '<p class="dr-line">连板候选和首板候选各前 5 只、以及此前每天选了谁、准不准，见 <a href="#s-leaders">龙头页签</a>。</p>' +
       '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：分数最高的多数是一字板，次日开盘就封住，买不进去；买得进去的那些，历史上扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
   }
   function ledger(d) {
@@ -132,7 +189,7 @@
     if (!rows.length) return '<ul class="dr-list">' + stat + '</ul><p class="dr-empty">还没有此前的记录。每天收盘后追加，已写入的不改，之后只回填结果。</p>';
     return '<ul class="dr-list">' + stat + '</ul><div class="dr-scroll dr-tall"><table><thead><tr><th>信号日</th><th>类型</th><th>股票</th><th class="r">打分</th><th>次日涨停</th><th>状态</th><th class="r">买入价</th><th class="r">1 日</th><th class="r">3 日</th><th class="r">5 日</th></tr></thead><tbody>' +
       rows.map(x => '<tr><td>' + esc(x.signal_date) + (typeof x.recorded === 'string' && x.recorded > x.signal_date ? ' <span class="dr-tag" data-tone="warn">' + esc(x.recorded) + ' 补记</span>' : '') + '</td><td>' + esc(x.rule.key) + '</td><td>' + link(x.code, x.name) + '</td><td class="r">' + (finite(x.score) ? share(x.score, 0) : '—') + '</td>' +
-        '<td>' + (x.next_limit === 1 ? '是' : x.next_limit === 0 ? '否' : x.rule.key[0] === 'Z' ? '待回填' : '—') + '</td><td>' + esc(x.status || '待回填') + '</td>' +
+        '<td>' + (x.next_limit === 1 ? '是' : x.next_limit === 0 ? '否' : SCORED.includes(x.rule.key) ? '待回填' : '—') + '</td><td>' + esc(x.status || '待回填') + '</td>' +
         '<td class="r">' + (finite(x.entry_price) ? x.entry_price.toFixed(2) : '—') + '</td>' + ['r1', 'r3', 'r5'].map(k => '<td class="r ' + tone(x[k]) + '">' + pct(x[k]) + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div><p class="dr-src">涨跌未扣成本，按次日开盘价买入算。标“补记”的是当天任务没跑成、事后补写的，统计里也算在内。</p>';
   }
@@ -153,11 +210,11 @@
     return '<p class="dr-warning" role="status">' + (reason === 'unpublished' ? '每日复盘尚未发布。每个交易日收盘后生成第一份。' : '每日复盘暂时读取不到，请稍后重新读取。') +
       '</p><p><button type="button" data-reload>重新读取</button></p>';
   }
-  function mount(root, api) {
-    let data = null, sort = 'daymean';
-    const draw = () => { root.innerHTML = render(data, sort); };
+  function mount(root, api, only) {
+    let data = null, sort = 'daymean', date = null;
+    const draw = () => { root.innerHTML = only ? candidates(data, date) : render(data, sort); };
     async function load() {
-      root.innerHTML = '<p role="status">正在读取每日复盘…</p>';
+      root.innerHTML = '<p role="status">正在读取' + (only ? '涨停候选' : '每日复盘') + '…</p>';
       let res;
       try { res = await api.fetchResult('market/daily_review_latest.json'); } catch (_) { res = null; }
       data = valid(res?.data) ? res.data : null;
@@ -167,13 +224,20 @@
       if (e.target.closest('[data-reload]')) return load();
       const b = e.target.closest('[data-sort]');
       if (b && data) { sort = b.dataset.sort; draw(); }
+      const day = e.target.closest('[data-day]');
+      if (day && data && day.dataset.day) { date = day.dataset.day; draw(); }
+    });
+    root.addEventListener('change', e => {
+      if (e.target.matches('[data-day-select]') && data) { date = e.target.value; draw(); }
     });
     load();
     return load;
   }
-  if (typeof module !== 'undefined') module.exports = { valid, render, unavailable, MIN_FORWARD };
+  if (typeof module !== 'undefined') module.exports = { valid, render, candidates, unavailable, MIN_FORWARD };
   if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
     const host = document.getElementById('daily-review');
     if (host && G.LPPL) mount(host, G.LPPL);
+    const picks = document.getElementById('limit-candidates');
+    if (picks && G.LPPL) mount(picks, G.LPPL, true);
   });
 })(typeof window !== 'undefined' ? window : globalThis);

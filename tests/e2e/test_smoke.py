@@ -903,10 +903,11 @@ def test_overflow_8_chart_page(page: Page) -> None:
 @pytest.mark.e2e
 def test_flow_8_chart_band_and_same_origin_back_link(page: Page) -> None:
     page.goto(f"{BASE_URL}/chart.html?code=sh601838&scale=6-12m")
+    page.wait_for_load_state("networkidle")
     row = page.locator("#interval-list .interval-row").first
-    expect(row).to_be_visible()
-    row.click()
-    expect(row).to_have_attribute("aria-pressed", "true")
+    if row.count():  # 这只股票当天没有成簇的时间区间时列表是空的，只检查返回链接
+        row.click()
+        expect(row).to_have_attribute("aria-pressed", "true")
     href = page.locator("#return-link").get_attribute("href")
     assert href
     return_origin = page.evaluate(

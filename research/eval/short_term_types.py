@@ -39,6 +39,13 @@ MODEL_COLS = [
 ]  # fmt: skip
 
 
+FIRST_COLS = [
+    "touch", "ret", "ret7", "ret5", "pos", "lvr", "amp", "pst", "pst2", "cnt10", "lim20", "t10",
+    "ll5", "ll10", "lind", "lnl", "r5", "r20", "d5", "d20", "nh", "lamt", "lpx", "touch_ind",
+]  # fmt: skip
+TOP_N = 5
+
+
 def _shift(a: np.ndarray, k: int, fill) -> np.ndarray:
     """k>0 取后 k 行，k<0 取前 |k| 行。"""
     out = np.full(len(a), fill, dtype=bool if a.dtype == bool else float)
@@ -114,6 +121,10 @@ def stock_features(
         "dd20": adj / s(ha).rolling(20).max().to_numpy() - 1,
         "nh120": adj > _shift(s(ha).rolling(120).max().to_numpy(), -1, np.nan),
         "amp": (h - lo) / pre,
+        "pos": np.where(h > lo, (c - lo) / np.where(h > lo, h - lo, 1.0), 0.5),
+        "r5": adj / _shift(adj, -5, np.nan) - 1,
+        "lim20": s(lim.astype(float)).rolling(20).sum().to_numpy(),
+        "touch10": s(touch.astype(float)).rolling(10).sum().to_numpy(),
         "lowret": lo / pre - 1,
         "openret": o / pre - 1,
         "close": c,
@@ -254,30 +265,69 @@ def _model_x(d: pd.DataFrame) -> pd.DataFrame:
     ).astype(float)[MODEL_COLS]
 
 
+def _first_x(d: pd.DataFrame) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "touch": d.touch,
+            "ret": d.ret.clip(-0.1, 0.1),
+            "ret7": d.ret >= 0.07,
+            "ret5": d.ret.between(0.05, 0.07),
+            "pos": d.pos,
+            "lvr": np.log(d.vr.clip(0.2, 10)).fillna(0),
+            "amp": d.amp.clip(0, 0.2),
+            "pst": d.pstreak >= 1,
+            "pst2": d.pstreak >= 2,
+            "cnt10": d.limcnt10.fillna(0),
+            "lim20": d.lim20.fillna(0),
+            "t10": d.touch10.fillna(0),
+            "ll5": d.lastlim.between(1, 5),
+            "ll10": d.lastlim.between(6, 10),
+            "lind": np.log1p(d.ind_lim),
+            "lnl": np.log1p(d.nlim_d),
+            "r5": d.r5.clip(-0.4, 0.6).fillna(0),
+            "r20": d.r20.clip(-0.5, 2).fillna(0),
+            "d5": d.d5.clip(-0.2, 0.3).fillna(0),
+            "d20": d.d20.clip(-0.3, 0.5).fillna(0),
+            "nh": d.nh120,
+            "lamt": np.log(d.amt.clip(1e6)),
+            "lpx": np.log(d.close.clip(0.5, 500)),
+            "touch_ind": d.touch * np.log1p(d.ind_lim),
+        }
+    ).astype(float)[FIRST_COLS]
+
+
+def first_pool(r: pd.DataFrame) -> pd.DataFrame:
+    """首板候选的打分对象：当天没有涨停也没有跌停、涨跌幅限制 10% 的股票。"""
+    return r[~r.lim & ~r.isdn & (r.pct < 0.15)]
+
+
 def limit_pool(r: pd.DataFrame, allow_oneword: bool) -> pd.DataFrame:
     """打分对象：当天收盘涨停、涨跌幅限制 10% 的股票。"""
     pool = r[r.lim & (r.pct < 0.15)]
     return pool if allow_oneword else pool[~pool.oneword]
 
 
-def score(pool: pd.DataFrame, model: dict) -> np.ndarray:
-    z = _model_x(pool).to_numpy() @ np.array(model["coef"]) + model["intercept"]
+def score(pool: pd.DataFrame, model: dict, first: bool = False) -> np.ndarray:
+    x = _first_x(pool) if first else _model_x(pool)
+    z = x.to_numpy() @ np.array(model["coef"]) + model["intercept"]
     return 1 / (1 + np.exp(-z))
 
 
-def top_pick(pool: pd.DataFrame, model: dict) -> pd.DataFrame:
-    """每天分数最高的一只；同分取成交额大的。"""
-    ranked = pool.assign(p=score(pool, model)).sort_values(
+def top_pick(pool: pd.DataFrame, model: dict, n: int = 1, first: bool = False) -> pd.DataFrame:
+    """每天分数最高的 n 只；同分取成交额大的。"""
+    ranked = pool.assign(p=score(pool, model, first)).sort_values(
         ["date", "p", "amt"], ascending=[True, False, False]
     )
-    return ranked.groupby("date").head(1)
+    return ranked.groupby("date").head(n)
 
 
 def _pick_stats(top: pd.DataFrame, pool: pd.DataFrame) -> dict:
     buy = top[top.nxt & ~top.open_lim]
     net = (buy.x2 - COST).dropna()
     return {
-        "days": int(len(top)),
+        "days": int(top.date.nunique()),
+        "picks": int(len(top)),
+        "day_any": round(float(top.groupby("date").nlim.max().mean()), 4),
         "hit": round(float(top.nlim.mean()), 4),
         "touch": round(float(top.ntouch.mean()), 4),
         "base": round(float(pool.nlim.mean()), 4),
@@ -312,7 +362,38 @@ def fit_models(r: pd.DataFrame) -> dict:
                 for y, g in picks.groupby(picks.date.str[:4])
             },
         }
+        if allow:
+            out[key]["top5"] = _split_stats(dev, test, model, False)
+    out["first"] = fit_first(r)
     return out
+
+
+def _split_stats(dev: pd.DataFrame, test: pd.DataFrame, model: dict, first: bool) -> dict:
+    picks = top_pick(test, model, TOP_N, first)
+    return {
+        "dev": _pick_stats(top_pick(dev, model, TOP_N, first), dev),
+        "test": _pick_stats(picks, test),
+        "test_years": {
+            y: _pick_stats(g, test[test.date.str[:4] == y])
+            for y, g in picks.groupby(picks.date.str[:4])
+        },
+    }
+
+
+def fit_first(r: pd.DataFrame) -> dict:
+    """首板候选：当天没涨停的股票次日涨停的打分；同样开发段拟合、2022 年以后检验。"""
+    pool = first_pool(r[r.date < r.date.max()])
+    dev, test = pool[pool.date <= DEV_END], pool[pool.date > DEV_END]
+    known = dev[dev.nlim.notna()]
+    x = _first_x(known)
+    mu, sd = x.mean(), x.std()
+    fit = LogisticRegression(C=1.0, max_iter=3000).fit((x - mu) / sd, known.nlim.astype(int))
+    coef = fit.coef_[0] / sd.to_numpy()
+    model = {
+        "coef": [round(float(v), 6) for v in coef],
+        "intercept": round(float(fit.intercept_[0] - (coef * mu.to_numpy()).sum()), 6),
+    }
+    return {**model, "top5": _split_stats(dev, test, model, True)}
 
 
 def summarise(r: pd.DataFrame) -> dict:
