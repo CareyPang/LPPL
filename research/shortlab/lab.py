@@ -131,6 +131,8 @@ def data():
         # 收益类标签用到买入后第二个有交易的日子的收盘价（中间停牌会顺延），按这只股票自己的日期算
         _r = _r.sort_values(["code", "date"])
         _r["exit_date"] = _r.groupby("code", sort=False).date.shift(-2)
+        # 买不到的（次日停牌或开盘就涨停）在次日就知道结果，不用等卖出日
+        _r["exit_date"] = _r.exit_date.where(_r.buy, _r.label_date)
         # 留存段一天都不读：买入日落在 2025 年的信号日整天去掉，卖出日落在 2025 年的不计收益
         _r = _r[_r.label_date.notna() & (_r.label_date <= DEV_END)].copy()
         _r.loc[_r.exit_date.isna(), ["net", "win"]] = np.nan
