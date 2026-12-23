@@ -135,7 +135,7 @@ def test_next_day_is_filled_only_at_the_next_close_and_never_rewritten():
         [],
         {"600467": {"pct": 5.0, "limited": False, "touched": False}},
         {},
-        "2026-12-25",
+        "2026-12-24",
         "close",
         "t",
     )
@@ -174,14 +174,41 @@ def test_payload_separates_today_pending_and_history():
     assert today["pending"][0]["stocks"][0]["pct"] is None
 
 
-def test_run_refuses_to_publish_without_quotes(monkeypatch, tmp_path):
-    monkeypatch.setattr(ev, "fetch_news", lambda *a, **k: ITEMS)
-    monkeypatch.setattr(ev, "fetch_quotes", lambda *a, **k: {})
-    monkeypatch.setattr(ev, "seal_times", lambda day: {})
+class _Http:
+    def __init__(self, stamp):
+        self.stamp = stamp
+
+    def get(self, url, timeout):
+        f = [""] * 50
+        f[2], f[30] = "000001", self.stamp
+        body = "v_sh000001=" + "~".join(f) + ";"
+        return type(
+            "R", (), {"content": body.encode("gbk"), "raise_for_status": lambda self: None}
+        )()
+
+
+def test_stale_quote_source_is_refused_but_no_quotes_is_fine():
     with pytest.raises(RuntimeError):
-        ev.run(None, tmp_path, NOON)
-    assert not list(tmp_path.iterdir())
+        ev.fetch_quotes(["600467"], "2026-12-23", _Http("20261222150000"))
+    assert ev.fetch_quotes(["600467"], "2026-12-23", _Http("20261223113000")) == {}
+    assert ev.fetch_quotes([], "2026-12-23", _Http("20261223113000")) == {}
+
+
+def test_skipped_day_is_not_backfilled_as_next_day():
+    first = _ledger("close", CLOSE)
+    quotes = {"600467": {"pct": 5.0, "limited": False, "touched": False}}
+    late = ev.update_ledger(first, [], quotes, {}, "2026-12-25", "close", "t")
+    assert (late.next_date == "").all()
+
+
+def test_run_only_in_its_window_and_keeps_catalyst_in_history(monkeypatch, tmp_path):
+    monkeypatch.setattr(ev, "fetch_news", lambda *a, **k: ITEMS)
     monkeypatch.setattr(ev, "fetch_quotes", lambda *a, **k: QUOTES)
+    monkeypatch.setattr(ev, "seal_times", lambda day: {})
     assert ev.run(None, tmp_path, _at("2026-12-23T14:00:00")) is None
+    assert not list(tmp_path.iterdir())
     payload = ev.run(None, tmp_path, NOON)
     assert payload["session"] == "noon" and len(pd.read_csv(tmp_path / ev.LEDGER)) == 3
+    monkeypatch.setattr(ev, "fetch_news", lambda *a, **k: [])
+    nxt = ev.run(tmp_path / ev.LEDGER, tmp_path / "b", _at("2026-12-24T15:06:00"))
+    assert nxt["history"][0]["events"][0]["catalyst"] == "秘鲁延长紧急状态。"

@@ -23,12 +23,14 @@ from .trading_calendar import cn_sessions
 
 LATEST, LEDGER = "event_review_latest.json", "event_review_ledger.csv"
 QUOTE_URL = "https://qt.gtimg.cn/q="
+PROBE = "sh000001"
 NOTE = "消息和涨停只是同一天先后发生，不代表因果；本栏未经回测，只作记录，不是买入建议。"
 KEY = ["date", "session", "news_id", "code"]
 FROZEN = [
     "news_time",
     "kind",
     "title",
+    "catalyst",
     "name",
     "pct",
     "limited",
@@ -156,12 +158,17 @@ def parse_quotes(text: str, day: str) -> dict[str, dict]:
 
 
 def fetch_quotes(codes: list[str], day: str, session: requests.Session) -> dict[str, dict]:
-    out = {}
+    """个股行情；同时取上证指数，它的日期不是 day 就说明行情源还没更新，整次不记。"""
+    out: dict[str, dict] = {}
     names = [("sh" if c[0] == "6" else "sz") + c for c in sorted(set(codes))]
-    for i in range(0, len(names), 60):
-        response = session.get(QUOTE_URL + ",".join(names[i : i + 60]), timeout=15)
+    for i in range(0, max(len(names), 1), 60):
+        response = session.get(QUOTE_URL + ",".join([PROBE, *names[i : i + 60]]), timeout=15)
         response.raise_for_status()
-        out.update(parse_quotes(response.content.decode("gbk", "replace"), day))
+        probe, _, rest = response.content.decode("gbk", "replace").partition(";")
+        f = probe.split("~")
+        if PROBE not in probe or len(f) < 31 or f[30][:8] != day.replace("-", ""):
+            raise RuntimeError("腾讯行情没有返回当天的数据")
+        out.update(parse_quotes(rest, day))
     return out
 
 
@@ -197,12 +204,8 @@ def update_ledger(
     """已有记录原样保留；只追加本次新记录，并在收盘那次回填上一信号日的次日结果。"""
     old = old.copy()
     if session == "close":
-        earlier = old.date[old.date < day]
-        fill = (
-            (old.date == earlier.max()) & (old.next_date == "")
-            if len(earlier)
-            else old.date != old.date
-        )
+        # 只回填上一个交易日的记录；中间漏记过一天的，不拿更晚的行情冒充次日。
+        fill = (old.date == previous_close(day).date().isoformat()) & (old.next_date == "")
         for i in old.index[fill]:
             q = quotes.get(old.at[i, "code"])
             if q:
@@ -223,6 +226,7 @@ def update_ledger(
                     "news_time": e["time"],
                     "kind": "pending" if e["pending"] else e["kind"],
                     "title": e["title"],
+                    "catalyst": e["catalyst"],
                     "name": s["name"],
                     "pct": f"{q['pct']:.2f}" if q else "",
                     "limited": _flag(q.get("limited")),
@@ -261,7 +265,7 @@ def _float(value: str) -> float | None:
     return None if value == "" else float(value)
 
 
-def _events(rows: pd.DataFrame, catalysts: dict[str, str]) -> list[dict[str, Any]]:
+def _events(rows: pd.DataFrame) -> list[dict[str, Any]]:
     out = []
     for news_id, g in rows.groupby("news_id", sort=False):
         first = g.iloc[0]
@@ -271,7 +275,7 @@ def _events(rows: pd.DataFrame, catalysts: dict[str, str]) -> list[dict[str, Any
                 "time": first.news_time,
                 "kind": first.kind,
                 "title": first.title,
-                "catalyst": catalysts.get(news_id),
+                "catalyst": first.catalyst or None,
                 "stocks": [
                     {
                         "code": r.code,
@@ -313,13 +317,12 @@ def tally(ledger: pd.DataFrame) -> dict[str, Any]:
 def build(
     ledger: pd.DataFrame, events: list[dict], day: str, session: str, generated: str
 ) -> dict[str, Any]:
-    catalysts = {e["id"]: e["catalyst"] for e in events}
     today = ledger[(ledger.date == day) & (ledger.session == session)]
     history = [
         {
             "date": d,
             "session": _latest_session(g).session.iloc[0],
-            "events": _events(_latest_session(g), {}),
+            "events": _events(_latest_session(g)),
         }
         for d, g in sorted(ledger[ledger.date < day].groupby("date"), reverse=True)[:HISTORY_DAYS]
     ]
@@ -331,15 +334,15 @@ def build(
         "generated_at": generated,
         "note": NOTE,
         "source": "财联社电报（消息与点名股票）、腾讯行情（涨跌与涨停）、东方财富涨停池（封板时间）",
-        "events": _events(today[today.kind != "pending"], catalysts),
-        "pending": _events(today[today.kind == "pending"], catalysts),
+        "events": _events(today[today.kind != "pending"]),
+        "pending": _events(today[today.kind == "pending"]),
         "history": history,
         "tally": tally(ledger),
     }
 
 
-def run(previous: Path | None, out: Path, now: datetime, session: str | None = None) -> dict | None:
-    session = session or session_of(now)
+def run(previous: Path | None, out: Path, now: datetime) -> dict | None:
+    session = session_of(now)
     if session is None:
         print("不在午间或收盘后的记录时段，或今天不是交易日；不记录。")
         return None
@@ -348,12 +351,9 @@ def run(previous: Path | None, out: Path, now: datetime, session: str | None = N
     with requests.Session() as http:
         events = classify(fetch_news(since - timedelta(minutes=1), http), since, now)
         old = read_ledger(previous)
-        last = old.date[old.date < day].max() if (old.date < day).any() else None
-        backfill = old.code[(old.date == last) & (old.next_date == "")].tolist() if last else []
-        codes = [s["code"] for e in events for s in e["stocks"]] + backfill
-        quotes = fetch_quotes(codes, day, http) if codes else {}
-    if codes and not quotes:
-        raise RuntimeError("腾讯行情没有返回当天的数据")
+        due = (old.date == since.date().isoformat()) & (old.next_date == "")
+        codes = [s["code"] for e in events for s in e["stocks"]] + old.code[due].tolist()
+        quotes = fetch_quotes(codes, day, http)
     generated = now.astimezone(CN).isoformat(timespec="seconds")
     ledger = update_ledger(old, events, quotes, seal_times(day), day, session, generated)
     problems = lost(old, ledger)
@@ -372,11 +372,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", type=Path, help="已发布的 market 目录")
     parser.add_argument("--out", type=Path, default=Path("out/events"))
-    parser.add_argument("--session", choices=sorted(SESSIONS))
     args = parser.parse_args(argv)
-    payload = run(
-        args.previous / LEDGER if args.previous else None, args.out, datetime.now(CN), args.session
-    )
+    payload = run(args.previous / LEDGER if args.previous else None, args.out, datetime.now(CN))
     if payload:
         print(
             payload["asof"],

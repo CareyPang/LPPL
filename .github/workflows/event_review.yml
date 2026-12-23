@@ -8,11 +8,6 @@ on:
     - cron: "6 7 * * 1-5"   # 15:06
     - cron: "10 8 * * 1-5"  # 16:10，补收盘后新出的公告
   workflow_dispatch:
-    inputs:
-      session:
-        description: "noon 或 close；留空按当前时间判断"
-        required: false
-        default: ""
 
 permissions:
   contents: write
@@ -47,9 +42,7 @@ jobs:
           path: published
           sparse-checkout: market
       - name: Record news and named stocks
-        env:
-          SESSION: ${{ inputs.session }}
-        run: python -m research.data.event_review --previous published/market --out out ${SESSION:+--session "$SESSION"}
+        run: python -m research.data.event_review --previous published/market --out out
       - name: Publish appended records
         if: hashFiles('out/event_review_latest.json') != ''
         working-directory: published
