@@ -133,7 +133,9 @@
       { t: '未来两周事件', h: 'alert.html#events', ids: ['events'] },
       { t: '期权隐含波动范围', h: 'alert.html#options', ids: ['options', 'rules'] }
     ] },
-    { k: 'tools', t: '工具', h: 'tools.html', sections: ['tools'], sub: [] }
+    { k: 'tools', t: '工具', h: 'tools.html', sections: ['tools', 'monitor'], sub: [
+      { t: '持仓监控', h: 'monitor.html', page: 'monitor' }
+    ] }
   ];
   var SUB_MAX = 7; /* 常规子页签最多 7 项，市场与宽基 ETF 共用完整分组 */
   var HELP = [

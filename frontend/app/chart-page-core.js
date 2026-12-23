@@ -23,7 +23,7 @@
     KR_SKHYNIX: '韩国交易所',
     US_MRVL: '纳斯达克'
   };
-  var RETURN_PAGES = new Set(['stock.html', 'index.html', 'backtest.html', 'market.html', 'home.html', 'research-workspace.html']);
+  var RETURN_PAGES = new Set(['stock.html', 'index.html', 'backtest.html', 'market.html', 'home.html', 'research-workspace.html', 'monitor.html']);
   var NUMERIC_EVIDENCE = new Set(['dev', 'cal', 'test', 'cal_fragile', 'research_candidate', 'descriptive']);
   function restrictEvidence(scope, own) {
     scope = typeof scope === 'string' && scope ? scope : 'none';
