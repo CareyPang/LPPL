@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import breadth
+from . import breadth, margin_ratio
 from .nt_options import RATE, implied_vol
 
 SCHEMA = "smallcap_liquidity_v1"
@@ -290,9 +290,16 @@ def main() -> None:
     args = parser.parse_args()
     previous = json.loads(args.previous.read_text(encoding="utf-8")) if args.previous and args.previous.is_file() else None
     out = update(args.date, previous)
+    # 担保比例是另一个来源、晚一天公布；取不到时沿用上一份，不影响其余各行
+    try:
+        out["margin"] = margin_ratio.block(margin_ratio.fetch(), args.date)
+    except Exception as exc:  # noqa: BLE001
+        out["margin"] = (previous or {}).get("margin")
+        out["errors"].append(f"两融担保比例：{type(exc).__name__}: {exc}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{args.out}: {out['asof']} rows={len(out['rows'])} errors={out['errors']}")
+    print("margin", {k: v for k, v in (out["margin"] or {}).items() if k not in ("recent", "note")})
     for m in out["metrics"]:
         print(m["label"], m["now"], m["rank_pct"], m["refs"])
 

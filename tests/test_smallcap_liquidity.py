@@ -136,3 +136,41 @@ def test_refetching_old_missing_rows_does_not_count_towards_the_gap_limit():
     out = S.update(seed[-1]["date"], S.build(holed), fetch=fetch)
     assert [r["date"] for r in out["rows"]] == [r["date"] for r in seed]
     assert all(r["iv"] is not None for r in out["rows"])
+
+
+def test_margin_ratio_block_uses_only_rows_up_to_asof():
+    from research.data import margin_ratio as M
+
+    days = [str(d.date()) for d in pd.bdate_range("2025-01-01", periods=300)]
+    rows = [{"date": d, "ratio": 250.0 + i % 50, "balance_yi": 20000.0 + i} for i, d in enumerate(days)]
+    rows[10]["ratio"] = None
+    out = M.block(rows + [{"date": "2099-01-01", "ratio": 100.0, "balance_yi": 1.0}], days[-1])
+    assert out["asof"] == days[-1] and out["n"] == 299 and out["tested"] is False
+    assert out["ratio"] == 299.0 and out["rank_pct"] == 100 and out["low"]["ratio"] == 250.0
+    assert out["below"] == [{"level": 240, "pct": 0.0}, {"level": 230, "pct": 0.0}]
+    assert [r["date"] for r in out["recent"]] == days[-1:-21:-1]
+    earlier = M.block(rows, days[-2])
+    assert earlier["asof"] == days[-2] and earlier["ratio"] == 298.0
+    with pytest.raises(RuntimeError):
+        M.block(rows[:100], days[-1])
+
+
+def test_margin_ratio_fetch_reads_every_page():
+    from research.data import margin_ratio as M
+
+    class Reply:
+        def __init__(self, page):
+            self.page = page
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            day = "2026-12-22 00:00:00" if self.page == 1 else "2026-12-21 00:00:00"
+            return {"result": {"pages": 2, "data": [{"STATISTICS_DATE": day, "AVG_GUARANTEE_RATIO": 250.0 + self.page, "MARGIN_BALANCE": 1.0}]}}
+
+    class Session:
+        def get(self, url, params, timeout):
+            return Reply(params["pageNumber"])
+
+    assert [(r["date"], r["ratio"]) for r in M.fetch(Session())] == [("2026-12-21", 252.0), ("2026-12-22", 251.0)]
