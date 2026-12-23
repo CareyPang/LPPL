@@ -1273,6 +1273,10 @@ export class StockQueryState extends SerializedObject {
         fetched[code] = response.status === 200 ? parseMinute(response.data, symbol) : null;
       } catch { fetched[code] = null; }
     }));
+    // 节假日腾讯返回的仍是上一个交易日的分时：没有任何一只是今天的行情就不建当天记录。
+    if (!Object.values(fetched).some((m) => m && m.date === date) && !(await this.ctx.storage.get(`intraday:${date}`))) {
+      return Response.json({ skipped: 'no_quotes_today' });
+    }
     const state = mergeIntraday(await this.ctx.storage.get(`intraday:${date}`), list, fetched, now);
     await this.ctx.storage.put(`intraday:${date}`, state);
     await this.ctx.storage.put('intraday-latest', date);
