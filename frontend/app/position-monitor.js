@@ -44,7 +44,8 @@
         L.stock.kline(item.code, 'd').then(function (d) { got.k = d.bars || []; }).catch(function () { /* 备用来源，取不到就只用第一个 */ })
       ]).then(function () {
         if (!got.m && !got.k) { state.errors[item.symbol] = '日线没有取到：' + got.err; return; }
-        state.daily[item.symbol] = got; delete state.errors[item.symbol];
+        var prev = state.daily[item.symbol] || {};
+        state.daily[item.symbol] = { m: got.m || prev.m || null, k: got.k || prev.k || null }; delete state.errors[item.symbol];
       }));
     }
     jobs.push(L.stock.kline(item.code, '30').then(function (d) { state.intra[item.symbol] = d.bars || []; }).catch(function () { /* 30 分钟线缺失时相关格显示为缺 */ }));
@@ -55,7 +56,11 @@
     if (state.busy) return; state.busy = true;
     var jobs = [loadQuotes()];
     if (full || tick % 20 === 0) state.config.items.forEach(function (it) { jobs.push(loadBars(it, full)); });
-    else state.config.items.forEach(function (it) { if (!state.daily[it.symbol] && !state.errors[it.symbol]) jobs.push(loadBars(it)); });
+    else state.config.items.forEach(function (it) {
+      var got = state.daily[it.symbol], day = C.quoteDay(state.quotes[it.symbol]);
+      var bad = state.errors[it.symbol] || got && day && C.pickDaily(got.m, got.k, day).stale;   // 没取到或过期的，每 4 次刷新重试一次
+      if (!got && !state.errors[it.symbol]) jobs.push(loadBars(it)); else if (bad && tick % 4 === 0) jobs.push(loadBars(it, true));
+    });
     tick += 1;
     Promise.all(jobs).then(function () {
       state.busy = false;
