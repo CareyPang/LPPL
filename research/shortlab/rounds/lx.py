@@ -240,6 +240,7 @@ def final_buyrule(name, t, rule, note):
     res = dict(name=name, pool="L", label="bh", model="buyrule", note=note, sec=0)
     for nm, s in (("tune", TUNE), ("val", VAL)):
         g = seg(t, s)
+        g = g[g.bh.notna()]  # 结果记缺失的信号日（2024 年最后两天）不计
         b0, b1 = g[g.buy], g[g.buy & rule(g)]
         res[nm] = {
             "listed": len(g),
@@ -270,7 +271,7 @@ def final_list(name, t, pick, note, rule=None):
     res = dict(name=name, pool="L", label="bh", model="list", note=note, sec=0)
     for nm, s in (("tune", TUNE), ("val", VAL)):
         a = seg(t, s)
-        g = a[sel(a)]
+        g = a[sel(a) & a.bh.notna()]  # 结果记缺失的信号日不计
         b = g[g.buy] if rule is None else g[g.buy & rule(g)]
         yr = lambda x: x.date.str[:4]  # noqa: E731
         res[nm] = {
@@ -382,7 +383,7 @@ def final_exit(name, t, pick, col, note, rule=None):
 
     for nm, s in (("tune", TUNE), ("val", VAL)):
         a = seg(t, s)
-        g = a[sel(a)]
+        g = a[sel(a) & a.bh.notna()]  # 结果记缺失的信号日不计
         b = g[g.buy] if rule is None else g[g.buy & rule(g)]
         dropped = int((b.xa.isna() | b[col].isna()).sum())
         b = b[b.xa.notna() & b[col].notna()]
