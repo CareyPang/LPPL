@@ -160,10 +160,10 @@ if __name__ == "__main__":
     o = o[(o.tradestatus == 1) & (o.date <= END) & o.code.str.match(r"sh\.60|sz\.00")]
     # 只读到 END：卖出日落在留存段的信号没有收益
     cal = sorted(o.date.unique())
-    NEXT.update(zip(cal[:-1], cal[1:], strict=True))
+    nxt = dict(zip(cal[:-1], cal[1:], strict=True))
     gs = [g.reset_index(drop=True) for _, g in o.sort_values("date").groupby("code")]
     print(len(gs), "stocks")
-    with Pool(6) as pool:
+    with Pool(6, initializer=NEXT.update, initargs=(nxt,)) as pool:
         res = pool.map(one, gs, chunksize=20)
     print("有换手率数据", sum(r is not None for r in res))
     df = pd.DataFrame([x for r in res if r for x in r])
