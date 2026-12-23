@@ -21,6 +21,7 @@ from research.data import style_picks
 from research.eval import limit_v2
 from research.eval import short_term_styles as styles
 from research.eval import short_term_types as types
+from research.eval.short_term_sentiment import attach_industry
 
 SCHEMA = "daily_review_v1"
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,9 +74,9 @@ def window_features(bars: pd.DataFrame, industry: pd.DataFrame, asof: str) -> pd
     order = {d: i for i, d in enumerate(sorted(bars.date.unique()))}
     parts = [types.stock_features(f, order, MIN_DAYS) for f in frames]
     rows = pd.concat([p for p in parts if len(p)], ignore_index=True)
-    valid = industry.loc[industry["start"] <= asof].groupby("code").tail(1).set_index("code")
+    # 每一天用当天生效的行业，和回测一致；行业三日涨幅、昨日涨停只数要用到前几天
+    rows = attach_industry(rows, industry.loc[industry["start"] <= asof])
     rows["six"] = rows.code.str[-6:]
-    rows["l2"] = rows.six.map(valid["ind"].astype(str).str[:4])
     rows = types.day_features(rows)
     rows["stock_name"] = rows.six.map(bars[bars.date == asof].set_index("code")["name"])
     return rows

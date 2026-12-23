@@ -96,6 +96,18 @@ def test_top_pick_is_one_stock_and_open_board_variant_skips_one_word():
     assert len(blank["L5"]) == 0 and len(blank["S5"]) == 0 and len(blank["Z1"]) == 1
 
 
+def test_window_uses_the_industry_in_effect_on_each_day():
+    bars = _two_stocks()
+    days = sorted(bars.date.unique())
+    moved = pd.concat(
+        [INDUSTRY, pd.DataFrame({"code": ["000002"], "start": [days[-1]], "ind": ["270101"]})]
+    )
+    window = dr.window_features(bars, moved, days[-1])
+    two = window[window.six == "000002"].set_index("date").l2
+    assert two[days[-2]] == "4801" and two[days[-1]] == "2701"
+    assert set(dr.window_features(bars[bars.date < days[-1]], moved, days[-2]).l2) == {"4801"}
+
+
 def test_candidates_are_skipped_when_the_history_state_does_not_connect():
     bars = _two_stocks()
     asof = bars.date.max()
