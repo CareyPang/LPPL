@@ -33,7 +33,7 @@ def main():
         f = a.out / f"{code}.csv"
         if f.exists():
             continue
-        for attempt in range(3):
+        for _attempt in range(3):
             rs = bs.query_history_k_data_plus(
                 code, "date,code,volume,amount,turn", start_date=START, end_date=END,
                 frequency="m", adjustflag="3",

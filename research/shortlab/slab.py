@@ -131,7 +131,9 @@ def final(name, t, g=None, note="", t0=None):
         v = seg(g, VAL)
         res["val"][f"thr{q}"] = m(v[v.p >= thr]) | {"all_days": seg(t, VAL).date.nunique()}
     t.to_parquet(lab.DATA / f"slab_{name}.parquet")
-    open(HERE / "registry.jsonl", "a").write(json.dumps(res, ensure_ascii=False, default=float) + "\n")
+    open(HERE / "registry.jsonl", "a").write(
+        json.dumps(res, ensure_ascii=False, default=float) + "\n"
+    )
     d = res["val"]["detail"]
     print(f"== {name} {note}")
     for nm in ("tune", "val"):
@@ -154,7 +156,10 @@ def extend(r):
     r.sort_values(["code", "date"], inplace=True, kind="stable")
     r.reset_index(drop=True, inplace=True)
     g = r.groupby("code", sort=False)
-    roll = lambda c, k, f: getattr(g[c].rolling(k, min_periods=1), f)().reset_index(level=0, drop=True)  # noqa: E731
+
+    def roll(c, k, f):
+        return getattr(g[c].rolling(k, min_periods=1), f)().reset_index(level=0, drop=True)
+
     r["vol20"] = roll("ret", 20, "std").fillna(0)
     r["vol60"] = roll("ret", 60, "std").fillna(0)
     r["maxret20"] = roll("ret", 20, "max")
@@ -176,6 +181,28 @@ def extend(r):
     return r
 
 
+def add_float(p):
+    """流通市值和换手率。股本只取信号日所在月份的上一个月（floatcap.py：上月成交量 ÷ 上月换手率），
+    信号日收盘后已知；当月的增发、解禁要到下个月才反映。取不到的留空。"""
+    fs = pd.read_parquet(lab.DATA / "fshare.parquet")
+    ym = pd.PeriodIndex(fs.ym, freq="M") + 1  # 上月的股本给下个月用
+    fs = fs.assign(ym=ym.astype(str)).set_index(["code", "ym"]).fshare
+    key = pd.MultiIndex.from_arrays([p.code, p.date.str[:7]])
+    p["fshare"] = fs.reindex(key).to_numpy()
+    p["fmc"] = p.fshare * p.close
+    p["turn"] = p.amt / p.fmc
+    return p
+
+
+def X3(d, _pool="S"):
+    """X1 + 流通市值、当天换手率、换手率的当天截面名次（在候选池内排）。"""
+    x = X1(d, "S")
+    x["lfmc"] = np.log(d.fmc.clip(1e8, 1e13))
+    x["lturn"] = np.log(d.turn.clip(1e-4, 1))
+    x["turn_rk"] = d.groupby("date").turn.rank(pct=True)
+    return x
+
+
 def X2(d, _pool="S", groups=("vol", "shape", "rank", "hist")):
     """X1 + 新特征组。每一列都是信号日收盘后已知。"""
     x = X1(d, "S")
@@ -188,7 +215,10 @@ def X2(d, _pool="S", groups=("vol", "shape", "rank", "hist")):
                 "hi_gap": d.hi_gap.clip(0, 0.2), "openret": d.openret.clip(-0.11, 0.11),
                 "lowret": d.lowret.clip(-0.11, 0.11)}  # fmt: skip
     if "rank" in groups:  # 截面名次
-        add |= {k: d[k].fillna(0.5) for k in ("ret_rk", "vr_rk", "r5_rk", "r20_rk", "amt5r_rk", "ret_ind_rk")}
+        add |= {
+            k: d[k].fillna(0.5)
+            for k in ("ret_rk", "vr_rk", "r5_rk", "r20_rk", "amt5r_rk", "ret_ind_rk")
+        }
         add |= {"ret_ind_ex": d.ret_ind_ex.fillna(0)}
     if "hist" in groups:  # 个股历史
         add |= {"age": np.log1p(d.age), "maxret20": d.maxret20.fillna(0), "minret20": d.minret20.fillna(0),
