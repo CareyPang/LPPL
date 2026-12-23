@@ -122,9 +122,14 @@ def data():
         _r = pd.read_parquet(DATA / "dev.parquet")
         assert _r.date.max() <= "2024-12-31"
         _r["buy"] = _r.nxt & ~_r.open_lim.fillna(False)
-        _r["bh"] = ((_r.nlim == 1) & _r.buy).astype(float).where(_r.nlim.notna())
+        known = _r.label_date.notna()
+        # 次日停牌买不到，算没中；只有还没有次日的最后一天是未知
+        _r["bh"] = ((_r.nlim == 1) & _r.buy).astype(float).where(known)
         _r["net"] = (_r.x2 - COST).where(_r.buy)
-        _r["win"] = (_r.net > 0).astype(float).where(_r.nlim.notna())
+        _r["win"] = (_r.net > 0).astype(float).where(known & (_r.net.notna() | ~_r.buy))
+        days = np.array(sorted(_r.date.unique()))
+        # 收益类标签用到买入后第二天的收盘价，比 label_date 晚一个交易日
+        _r["exit_date"] = _r.label_date.map(dict(zip(days[:-1], days[1:], strict=True)))
     return _r
 
 
@@ -141,7 +146,7 @@ def run(
     p = p.sort_values("date")
     xa = X(p, pool).astype("float32")
     yr = p.date.str[:4]
-    lab = p.label_date.to_numpy()
+    lab = (p.exit_date if label in ("net", "win") else p.label_date).fillna("9999").to_numpy()
     dt = p.date.to_numpy()
     y = p[label].to_numpy()
     ok = np.isfinite(y)
