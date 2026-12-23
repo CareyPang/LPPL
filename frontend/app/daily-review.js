@@ -9,7 +9,7 @@
   const tone = v => finite(v) && v !== 0 ? (v > 0 ? 'dr-red' : 'dr-green') : '';
   const yi = v => finite(v) ? (v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(1) + ' 亿' : (Math.abs(v) / 1e4).toFixed(0) + ' 万') : '缺';
   const link = (code, name) => '<a href="stock.html?code=' + encodeURIComponent(code) + '">' + esc(name || code) + '</a> <small>' + esc(code) + '</small>';
-  const SCORED = ['Z1', 'Z2', 'L5', 'S5'];
+  const SCORED = ['Z1', 'Z2', 'L5', 'S5', 'R'];
   const CAND = { L5: ['连板候选', '今天已经涨停，明天可能继续涨停', '全部涨停股'], S5: ['首板候选', '今天没有涨停，明天可能涨停', '全部没涨停的股票'] };
   const SORTS = [['daymean', '每个交易日平均'], ['win', '合并胜率'], ['excess', '比当天全市场多']];
 
@@ -92,9 +92,9 @@
   function todayTable(d) {
     const reg = (d.registered || []).map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' + (r.names.length ? r.names.map(esc).join('、') : '当天没有') + '</td>' +
       '<td><span class="dr-tag" data-tone="warn">检验未通过</span> 扣成本后平均 <span class="' + tone(r.net_mean) + '">' + pct(r.net_mean) + '</span></td></tr>').join('');
-    const mine = d.rules.filter(r => r.key === 'E' || r.key === 'F').map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' +
+    const mine = d.rules.filter(r => r.key === 'E' || r.key === 'F' || r.key === 'R').map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' +
       (r.picks.length ? r.picks.map(p => link(p.code, p.name)).join('、') + (r.picked_total > r.picks.length ? ' 等 ' + esc(r.picked_total) + ' 只' : '') : '当天没有') + '</td>' +
-      '<td><span class="dr-tag" data-tone="warn">探索，未登记</span> ' + (r.key === 'F' && !d.regime.weak ? '今天不满足“' + esc(d.regime.rule) + '”' : fwd(r.forward)) + '</td></tr>').join('');
+      '<td><span class="dr-tag" data-tone="warn">' + (r.key === 'R' ? '通用定义，开发段不赚钱' : '探索，未登记') + '</span> ' + (r.key === 'F' && !d.regime.weak ? '今天不满足“' + esc(d.regime.rule) + '”' : fwd(r.forward)) + '</td></tr>').join('');
     return (d.registered ? '' : '<p class="dr-miss">当天四种登记风格的选股没有取到。</p>') +
       '<div class="dr-scroll"><table><thead><tr><th>类型</th><th>当天选出</th><th>检验情况</th></tr></thead><tbody>' + reg + mine + '</tbody></table></div>';
   }

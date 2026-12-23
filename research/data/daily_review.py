@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from research.data import pick_cards, style_picks
-from research.eval import limit_v2
+from research.eval import broken_board, limit_v2
 from research.eval import short_term_styles as styles
 from research.eval import short_term_types as types
 from research.eval.short_term_sentiment import attach_industry
@@ -57,15 +57,24 @@ RULES = {
         "name": "20 日跌超 30% 后放量长阳",
         "signal": "到昨天为止 20 日跌幅超过 30%，今天涨超 5% 但没有涨停",
     },
+    "R": {
+        "name": "断板反包（通用定义草稿）",
+        "signal": "前一天收盘是 2 连板以上、今天没涨停也没跌停、涨跌幅限制 10% 的股票里，"
+        "断板前连板数最高的 5 只（同板数取成交额大的）。这是最通用的日线定义，不是任何人的原始规则；"
+        "开发段（2017–2024）每天前 5 只次日涨停 12.9%（全部未涨停股票 1.1%），"
+        "但次日开盘买、第三天收盘卖扣成本后平均 −0.44%、胜率 41.6%，留存段没有检验",
+    },
 }
 ENTRY = "次日开盘价"
-SCORED = ("Z1", "Z2", "L5", "S5")
+SCORED = ("Z1", "Z2", "L5", "S5", "R")
 CANDIDATES = (("L5", "L"), ("S5", "S"))
 HISTORY_DAYS = 30
 SEED_DAYS = 10
 
 
 def version(key: str) -> str:
+    if key == "R":
+        return broken_board.VERSION
     return limit_v2.VERSION if key in dict(CANDIDATES) else types.VERSION
 
 
@@ -132,6 +141,7 @@ def choose(
         )
     out["E"] = rows[types.type_pullback5(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
     out["F"] = rows[types.type_rebound(rows)].sort_values("amt", ascending=False).assign(p=np.nan)
+    out["R"] = broken_board.top(rows).assign(p=np.nan)
     return out
 
 

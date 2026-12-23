@@ -310,3 +310,16 @@ def test_reason_cards_state_facts_and_leave_missing_parts_empty():
     card = next(r for r in bare["rules"] if r["key"] == "L5")["picks"][0]["card"]
     assert card["theme"] is None and card["news"] is None and card["money"]["seal_fund"] is None
     assert {"market", "news", "notice"} <= set(card["missing"])
+
+
+def test_broken_board_draft_takes_highest_prior_streak_and_excludes_sealed_stocks():
+    from research.eval import broken_board
+
+    rows = pd.DataFrame(
+        {
+            "date": ["d"] * 5, "six": list("abcde"), "pstreak": [3, 2, 2, 1, 4], "amt": [1.0, 5.0, 9.0, 9.0, 1.0],
+            "lim": [False, False, False, False, True], "isdn": [False] * 5, "pct": [0.1, 0.1, 0.1, 0.1, 0.1],
+        }
+    )  # fmt: skip
+    assert list(broken_board.top(rows, 2).six) == ["a", "c"]
+    assert dr.version("R") == broken_board.VERSION and "不是任何人的原始规则" in dr.RULES["R"]["signal"]
