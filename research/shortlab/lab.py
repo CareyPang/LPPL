@@ -128,12 +128,12 @@ def data():
         _r["bh"] = ((_r.nlim == 1) & _r.buy).astype(float).where(known)
         _r["net"] = (_r.x2 - COST).where(_r.buy)
         _r["win"] = (_r.net > 0).astype(float).where(known & (_r.net.notna() | ~_r.buy))
-        days = np.array(sorted(_r.date.unique()))
-        # 收益类标签用到买入后第二天的收盘价，比 label_date 晚一个交易日
-        _r["exit_date"] = _r.label_date.map(dict(zip(days[:-1], days[1:], strict=True)))
-        # 买卖价落到 2025 年以后的信号日（2024 年最后两天）不计结果，留存段一天都不读
-        late = _r.exit_date.isna() | (_r.exit_date > DEV_END)
-        _r.loc[late, ["bh", "net", "win"]] = np.nan
+        # 收益类标签用到买入后第二个有交易的日子的收盘价（中间停牌会顺延），按这只股票自己的日期算
+        _r = _r.sort_values(["code", "date"])
+        _r["exit_date"] = _r.groupby("code", sort=False).date.shift(-2)
+        # 留存段一天都不读：买入日落在 2025 年的信号日整天去掉，卖出日落在 2025 年的不计收益
+        _r = _r[_r.label_date.notna() & (_r.label_date <= DEV_END)].copy()
+        _r.loc[_r.exit_date.isna(), ["net", "win"]] = np.nan
     return _r
 
 
