@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from research.data import style_picks
+from research.data import pick_cards, style_picks
 from research.eval import limit_v2
 from research.eval import short_term_styles as styles
 from research.eval import short_term_types as types
@@ -340,8 +340,9 @@ def history(ledger: pd.DataFrame, asof: str) -> list[dict[str, Any]]:
     return out
 
 
-def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
+def _pick(r: Any, reasons: dict[str, str], cards: dict[str, dict] | None = None) -> dict[str, Any]:
     return {
+        "card": (cards or {}).get(r.six),
         "code": r.six,
         "name": r.stock_name,
         "close": round(float(r.close), 2),
@@ -369,6 +370,9 @@ def build(
     market: dict[str, Any] | None = None,
     styles_payload: dict[str, Any] | None = None,
     v2_result: dict[str, Any] | None = None,
+    candidates: pd.DataFrame | None = None,
+    v2_model: dict[str, Any] | None = None,
+    named: dict[str, dict] | None = None,
 ) -> dict[str, Any]:
     view = market_view(market or {}, asof)
     reasons = {
@@ -378,6 +382,13 @@ def build(
     }
     m20 = float(rows.m20.iloc[0]) if len(rows) and np.isfinite(rows.m20.iloc[0]) else None
     model = result["limit_model"]
+    weak = m20 is not None and m20 < WEAK_M20
+    cards = {
+        key: pick_cards.cards(
+            chosen[key], candidates, v2_model and v2_model[pool], pool, market, asof, v2_result, named, weak
+        )
+        for key, pool in CANDIDATES
+    }
     rules = []
     for key, rule in RULES.items():
         recent = ledger[(ledger.rule == key) & (ledger.signal_date < asof)].tail(40)
@@ -385,7 +396,7 @@ def build(
             {
                 "key": key,
                 **rule,
-                "picks": [_pick(r, reasons) for r in chosen[key].head(12).itertuples()],
+                "picks": [_pick(r, reasons, cards.get(key)) for r in chosen[key].head(12).itertuples()],
                 "picked_total": int(len(chosen[key])),
                 "forward": forward(ledger, key),
                 "recent": json.loads(
@@ -419,6 +430,7 @@ def build(
             "rule": result["regime"]["rule"],
         },
         "rules": rules,
+        "plan": {**pick_cards.PLAN, "frozen_for": asof},
         "limit_version": limit_v2.VERSION,
         "candidates": [
             {"key": key, "top_n": limit_v2.TOP_N, **v2_result[pool]} for key, pool in CANDIDATES
@@ -447,6 +459,22 @@ def build(
             },
         },
     }
+
+
+def candidate_news(asof: str) -> dict[str, dict] | None:
+    """信号日及之前两天财联社电报点名的股票；取不到返回 None，理由卡里写明缺失。"""
+    import requests
+
+    from research.data import event_forecast
+
+    since, until = pick_cards.news_window(asof)
+    if datetime.now(event_forecast.CN) - until > timedelta(days=5):
+        return None  # 电报接口翻不回太久以前，补跑旧日期时不取
+    try:
+        return event_forecast.named(event_forecast.fetch_news(since, requests.Session()), since, until)
+    except (requests.RequestException, RuntimeError, KeyError, ValueError) as error:
+        print(f"::warning::财联社电报没有取到：{error}")
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -508,6 +536,9 @@ def main(argv: list[str] | None = None) -> int:
         style_picks._load(args.market),
         style_picks._load(args.styles),
         v2_result,
+        cand,
+        v2_model,
+        candidate_news(args.asof),
     )
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)
