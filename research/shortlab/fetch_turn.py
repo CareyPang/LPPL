@@ -1,4 +1,5 @@
-"""取历史换手率（baostock，a-stock-data skill §6.5 的接口），算流通市值 = 成交额 ÷ 换手率。
+"""取历史月度换手率（baostock，a-stock-data skill §6.5 的接口，频率改成月线：日线每只要 8 秒，
+全市场取不完）。流通股本 = 当月成交量 ÷ 当月换手率；用的时候只用信号日所在月份之前的月份。
 
     python -m research.shortlab.fetch_turn --daily <daily 目录> --out <目录>
 
@@ -34,8 +35,8 @@ def main():
             continue
         for attempt in range(3):
             rs = bs.query_history_k_data_plus(
-                code, "date,code,turn,peTTM,pbMRQ", start_date=START, end_date=END,
-                frequency="d", adjustflag="3",
+                code, "date,code,volume,amount,turn", start_date=START, end_date=END,
+                frequency="m", adjustflag="3",
             )  # fmt: skip
             if rs.error_code == "0":
                 break

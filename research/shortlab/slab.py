@@ -73,6 +73,13 @@ def score(p, X=X1, label="nlim", sub=600000, gbm=None, seeds=(0,), keep=30, deca
     return t
 
 
+def refilter(t, f):
+    """模型不变，只在满足 f 的票里重新排名次（t 要用足够大的 keep 算出来）。"""
+    s = t[f(t)].copy()
+    s["rk"] = s.groupby("date").cumcount() + 1
+    return s
+
+
 def stats(g, all_days):
     """名单 g（已经是最终出手的那些）的全套数字：出手天数、只数、BH、收益、胜率、分年。"""
     out = m(g) | {"all_days": all_days}
@@ -123,6 +130,7 @@ def final(name, t, g=None, note="", t0=None):
         thr = seg(g, TUNE).p.quantile(q)
         v = seg(g, VAL)
         res["val"][f"thr{q}"] = m(v[v.p >= thr]) | {"all_days": seg(t, VAL).date.nunique()}
+    t.to_parquet(lab.DATA / f"slab_{name}.parquet")
     open(HERE / "registry.jsonl", "a").write(json.dumps(res, ensure_ascii=False, default=float) + "\n")
     d = res["val"]["detail"]
     print(f"== {name} {note}")
