@@ -164,7 +164,7 @@
     var st = dl && !old ? C.stats(dl.bars, q) : null, intra = C.intraday(state.intra[item.symbol], C.quoteDay(q));
     var head = '<header class="pm-h"><div><h2>' + esc(name) + '<small class="m">' + item.symbol.toUpperCase() + '</small></h2>' + (item.note ? '<p>' + esc(item.note) + '</p>' : '') + '</div>' +
       '<div class="pm-px"><b class="m' + dir(q && q.pct) + '">' + (q ? f2(q.price) : '—') + '</b><em class="m' + dir(q && q.pct) + '">' + (q ? (q.change > 0 ? '+' : '') + f2(q.change) + '　' + sp(q.pct) : '没有行情') + '</em><small class="m">' + qtime(q) + '</small></div>' +
-      '<div class="pm-tools"><a class="pm-btn" href="chart.html?code=' + item.code + '">K 线页</a><button type="button" class="pm-btn" data-act="edit" data-sym="' + item.symbol + '">编辑计划</button><button type="button" class="pm-btn danger" data-act="remove" data-sym="' + item.symbol + '">移除</button></div></header>';
+      '<div class="pm-tools"><a class="pm-btn" href="chart.html?code=' + item.code + '&kind=stock&from=monitor.html">K 线页</a><button type="button" class="pm-btn" data-act="edit" data-sym="' + item.symbol + '">编辑计划</button><button type="button" class="pm-btn danger" data-act="remove" data-sym="' + item.symbol + '">移除</button></div></header>';
     if (state.editing === item.symbol) return '<article class="pm-card pm-stock" id="pm-' + item.symbol + '">' + head + editHtml(item) + '</article>';
     var cell = function (k, v, sub, cls) { return '<div class="pm-cell"><span>' + k + '</span><b class="m' + (cls || '') + '">' + v + '</b>' + (sub ? '<small class="m">' + sub + '</small>' : '') + '</div>'; };
     var rel = function (v) { return q && num(v) ? '现价' + (q.price >= v ? '高 ' : '低 ') + Math.abs((q.price / v - 1) * 100).toFixed(1) + '%' : ''; };
