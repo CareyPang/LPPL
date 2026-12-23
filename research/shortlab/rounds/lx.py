@@ -13,7 +13,19 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 
-from research.shortlab.lab import DATA, FIRST_YEAR, HERE, TUNE, X1, data, evaluate, m, seg, show
+from research.shortlab.lab import (
+    COST,
+    DATA,
+    FIRST_YEAR,
+    HERE,
+    TUNE,
+    X1,
+    data,
+    evaluate,
+    m,
+    seg,
+    show,
+)
 
 KW = dict(
     max_iter=200,
@@ -288,3 +300,114 @@ def thr_pick(q, k):
         return lambda a: (a.rk <= k) & (a.p >= thr)
 
     return pick
+
+
+def exits(r):
+    """三种卖法的毛收益（次日开盘买入起算），只用 dev.parquet 里已有的行；
+    卖出日超出数据末尾、或持有期间停牌 / 被剔出面板的记缺失。
+    a = 第三天收盘卖（同 x2）；
+    b = 买入当天没涨停，次日开盘卖；涨停就拿着，到第一个不涨停日的次日开盘卖，最多看 5 天，
+        第 5 天还涨停就第 6 天开盘卖；
+    c = 买入后某天收盘跌破买入日最低价，次日开盘卖；否则第 5 天收盘卖。
+    开盘卖出遇到跌停价开盘的顺延到下一个交易日开盘（最多顺延 3 天，仍跌停就按那天开盘价算）。
+    返回 date, code, xa, xb, xc, hb, hc（h = 持有的交易日数，买入日算第 1 天）。"""
+    r = r.sort_values(["code", "date"]).reset_index(drop=True)
+    code = r.code.to_numpy()
+    lr = np.log1p(r.ret.to_numpy(float))
+    cs = np.cumsum(lr)
+    first = np.r_[True, code[1:] != code[:-1]]
+    base = np.maximum.accumulate(np.where(first, cs - lr, -np.inf))
+    C = np.exp(cs - base)  # 复权收盘（每只股票自己的起点 = 1）
+    pre = C / (1 + r.ret.to_numpy(float))
+    Op, L = pre * (1 + r.openret.to_numpy(float)), pre * (1 + r.lowret.to_numpy(float))
+    lim = r.lim.to_numpy(bool)
+    dn_open = r.openret.to_numpy(float) <= -(r.pct.to_numpy(float) - 0.003)
+    n = len(r)
+    di = r.date.map({d: i for i, d in enumerate(sorted(r.date.unique()))}).to_numpy()
+
+    def at(a, k):  # 同一只股票往后第 k 个交易日；中间停牌或被剔出面板（如戴帽）的记缺失
+        out = np.full(n, np.nan)
+        ok = (code[k:] == code[:-k]) & (di[k:] - di[:-k] == k)
+        out[: n - k] = np.where(ok, a[k:].astype(float), np.nan)
+        return out
+
+    buy = at(Op, 1)
+    Ok, Ck = {k: at(Op, k) for k in range(2, 10)}, {k: at(C, k) for k in range(1, 6)}
+    limk = {k: at(lim, k) for k in range(1, 6)}
+    dnk = {k: at(dn_open, k) for k in range(2, 10)}
+
+    def sell_open(k):  # 第 k 行开盘卖，跌停开盘顺延
+        px, done, day = np.full(n, np.nan), np.zeros(n, bool), np.full(n, np.nan)
+        for j in range(k, k + 4):
+            ok = ~done & ((dnk[j] == 0) | (j == k + 3))
+            px, day = np.where(ok, Ok[j], px), np.where(ok, j, day)
+            done |= ok | np.isnan(dnk[j])
+        return px, day
+
+    so = {k: sell_open(k) for k in range(2, 7)}
+    xb, hb, open_ = np.full(n, np.nan), np.full(n, np.nan), np.ones(n, bool)
+    for k in range(1, 6):  # 第 k 行（买入日 = 1）不涨停，或者已经是第 5 天
+        hit = open_ & ((limk[k] == 0) | (k == 5))
+        xb, hb = np.where(hit, so[k + 1][0] / buy - 1, xb), np.where(hit, so[k + 1][1] - 1, hb)
+        open_ &= ~hit & ~np.isnan(limk[k])
+    low1 = at(L, 1)
+    xc, hc, open_ = np.full(n, np.nan), np.full(n, np.nan), np.ones(n, bool)
+    for k in range(1, 5):
+        hit = open_ & (Ck[k] < low1 * (1 - 1e-9))
+        xc, hc = np.where(hit, so[k + 1][0] / buy - 1, xc), np.where(hit, so[k + 1][1] - 1, hc)
+        open_ &= ~hit & ~np.isnan(Ck[k])
+    xc, hc = np.where(open_, Ck[5] / buy - 1, xc), np.where(open_ & ~np.isnan(Ck[5]), 5, hc)
+    hb, hc = np.where(np.isnan(xb), np.nan, hb), np.where(np.isnan(xc), np.nan, hc)
+    return pd.DataFrame(
+        dict(date=r.date, code=r.code, xa=Ck[2] / buy - 1, xb=xb, xc=xc, hb=hb, hc=hc)
+    )
+
+
+def final_exit(name, t, pick, col, note, rule=None):
+    """只改卖点的轮次：名单和买入规则不变，同一批买入各按 a 和 col 两种卖法算收益。
+    只算两种卖法都有卖出价的买入，看一次验证段。"""
+    from research.shortlab.lab import VAL
+
+    sel = pick(seg(t, TUNE))
+    res = dict(name=name, pool="L", label="bh", model="exit", note=note, sec=0)
+    h = "h" + col[1]
+
+    def st(b, c):
+        x = b[c] - COST
+        return {
+            "net": round(x.mean(), 4),
+            "win": round((x > 0).mean(), 3),
+            "med": round(x.median(), 4),
+        }
+
+    for nm, s in (("tune", TUNE), ("val", VAL)):
+        a = seg(t, s)
+        g = a[sel(a)]
+        b = g[g.buy] if rule is None else g[g.buy & rule(g)]
+        dropped = int((b.xa.isna() | b[col].isna()).sum())
+        b = b[b.xa.notna() & b[col].notna()]
+        yr = b.date.str[:4]
+        res[nm] = {
+            "all_days": a.date.nunique(),
+            "listed": len(g),
+            "list_days": g.date.nunique(),
+            "BH": round(g.bh.mean(), 4),
+            "n": len(b),
+            "days": b.date.nunique(),
+            "no_exit_price": dropped,
+            "BHb": round(b.bh.mean(), 4),
+            "a": st(b, "xa"),
+            "new": {**st(b, col), "hold": round(b[h].mean(), 2)},
+            "by_year_a": {y: st(x, "xa")["net"] for y, x in b.groupby(yr)},
+            "by_year_new": {y: st(x, col)["net"] for y, x in b.groupby(yr)},
+            "by_year_win_a": {y: st(x, "xa")["win"] for y, x in b.groupby(yr)},
+            "by_year_win_new": {y: st(x, col)["win"] for y, x in b.groupby(yr)},
+            "by_year_n": {y: len(x) for y, x in b.groupby(yr)},
+        }
+    open(HERE / "registry.jsonl", "a").write(
+        json.dumps(res, ensure_ascii=False, default=float) + "\n"
+    )
+    for nm in ("tune", "val"):
+        for k, v in res[nm].items():
+            print("  ", nm, k, v, flush=True)
+    return res
