@@ -32,7 +32,8 @@
     if (!L || typeof L.quote !== 'function') { state.quoteError = '行情接口不可用'; return Promise.resolve(); }
     return L.quote(symbols).then(function (res) {
       state.quotes = Object.assign({}, state.quotes, (res && res.quotes) || {});
-      state.missing = (res && res.missing) || []; state.quoteError = ''; state.fetchedAt = new Date();
+      state.missing = (res && res.missing) || []; state.quoteError = '';
+      state.missing.forEach(function (sym) { delete state.quotes[sym]; });   // 这次没取到的不沿用旧价 state.fetchedAt = new Date();
     }).catch(function (e) { state.quoteError = '行情没有取到：' + (e && e.message || '网络错误') + '。下面是上一次取到的数据。'; });
   }
   function loadBars(item, force) {
