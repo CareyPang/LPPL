@@ -167,10 +167,20 @@ def test_margin_ratio_fetch_reads_every_page():
 
         def json(self):
             day = "2026-12-22 00:00:00" if self.page == 1 else "2026-12-21 00:00:00"
-            return {"result": {"pages": 2, "data": [{"STATISTICS_DATE": day, "AVG_GUARANTEE_RATIO": 250.0 + self.page, "MARGIN_BALANCE": 1.0}]}}
+            if self.page == self.broken:
+                return {"result": None}
+            return {"result": {"pages": 2, "count": 2, "data": [{"STATISTICS_DATE": day, "AVG_GUARANTEE_RATIO": 250.0 + self.page, "MARGIN_BALANCE": 1.0}]}}
 
     class Session:
+        broken = 0
+
         def get(self, url, params, timeout):
-            return Reply(params["pageNumber"])
+            reply = Reply(params["pageNumber"])
+            reply.broken = self.broken
+            return reply
 
     assert [(r["date"], r["ratio"]) for r in M.fetch(Session())] == [("2026-12-21", 252.0), ("2026-12-22", 251.0)]
+    bad = Session()
+    bad.broken = 2
+    with pytest.raises(RuntimeError):
+        M.fetch(bad)

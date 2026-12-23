@@ -36,8 +36,11 @@ def fetch(session=None) -> list[dict]:
         response = client.get(URL, params=params, timeout=20)
         response.raise_for_status()
         result = response.json().get("result") or {}
-        pages = int(result.get("pages") or 0)
-        for item in result.get("data") or []:
+        data = result.get("data") or []
+        if not data:  # 某一页空着返回时整次作废，不拿半截历史算位置
+            raise RuntimeError(f"担保比例第 {page} 页没有数据")
+        pages, total = int(result.get("pages") or 0), int(result.get("count") or 0)
+        for item in data:
             rows.append(
                 {
                     "date": str(item["STATISTICS_DATE"])[:10],
@@ -46,6 +49,8 @@ def fetch(session=None) -> list[dict]:
                 }
             )
         page += 1
+    if len(rows) != total:
+        raise RuntimeError(f"担保比例应有 {total} 行，只取到 {len(rows)} 行")
     return sorted(rows, key=lambda r: r["date"])
 
 
