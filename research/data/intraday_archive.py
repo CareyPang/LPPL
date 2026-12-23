@@ -119,14 +119,21 @@ def main(argv: list[str] | None = None) -> int:
         else:
             minutes[code] = rows
         time.sleep(0.2)
+    if not minutes:
+        print(f"{day} 的分钟线一只都没有取到（腾讯只给最近一个交易日），不存档")
+        return 0
     path = args.previous / "intraday_ledger.csv"
     previous = (
         pd.read_csv(path, dtype={"code": str}) if path.is_file() else pd.DataFrame(columns=COLS)
     ).reindex(columns=COLS)
     stamp = now.isoformat(timespec="seconds")
-    ledger = pd.concat([previous, ledger_rows(record, minutes, previous, stamp)], ignore_index=True)
+    added = ledger_rows(record, minutes, previous, stamp)
     args.out.mkdir(parents=True, exist_ok=True)
-    ledger.to_csv(args.out / "intraday_ledger.csv", index=False)
+    # 已有的行原样保留（逐字节），只在后面追加，避免重写时把 1 变成 1.0。
+    old = path.read_text(encoding="utf-8") if path.is_file() else ",".join(COLS) + "\n"
+    (args.out / "intraday_ledger.csv").write_text(
+        old + ("" if old.endswith("\n") else "\n") + added.to_csv(index=False, header=False), encoding="utf-8"
+    )
     payload = {
         "schema": "intraday_archive_v1", "date": day, "archived_at": stamp,
         "source": "腾讯分钟线（收盘后取全天）；触发记录来自 Worker 盘中逐分钟的判断",

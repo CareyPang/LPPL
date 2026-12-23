@@ -43,3 +43,43 @@ def test_ledger_pairs_sell_day_with_a_triggered_buy_and_never_rewrites():
     assert pd.isna(c.close) and pd.isna(c.state) and c.problem == "分时没有取到"
     both = pd.concat([previous, rows.reset_index()], ignore_index=True)
     assert ia.ledger_rows(RECORD, minutes, both, "t2").empty
+
+
+def test_main_appends_to_the_ledger_without_touching_existing_bytes(tmp_path, monkeypatch):
+    prev = tmp_path / "prev"
+    prev.mkdir()
+    old = ",".join(ia.COLS) + "\n" + ",".join("1" if c == "sealed_close" else "x" for c in ia.COLS) + "\n"
+    (prev / "intraday_ledger.csv").write_text(old, encoding="utf-8")
+
+    class R:
+        status_code = 200
+
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class S:
+        got = True
+
+        def get(self, url, params=None, timeout=None):
+            if "/intraday" in url:
+                return R(RECORD)
+            sym = params["code"]
+            rows = ["0930 10.00 1 1000.00"] if S.got and sym.endswith("000001") else []
+            return R({"data": {sym: {"data": {"date": RECORD["date"].replace("-", ""), "data": rows}}}})
+
+    monkeypatch.setattr(ia.requests, "Session", S)
+    monkeypatch.setattr(ia.time, "sleep", lambda _: None)
+    out = tmp_path / "out"
+    assert ia.main(["--date", RECORD["date"], "--previous", str(prev), "--out", str(out)]) == 0
+    text = (out / "intraday_ledger.csv").read_text(encoding="utf-8")
+    assert text.startswith(old) and len(text) > len(old)
+    S.got = False
+    out2 = tmp_path / "out2"
+    assert ia.main(["--date", RECORD["date"], "--previous", str(prev), "--out", str(out2)]) == 0
+    assert not out2.exists()
