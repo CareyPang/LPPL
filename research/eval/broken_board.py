@@ -31,7 +31,7 @@ def top(r: pd.DataFrame, n: int = TOP_N) -> pd.DataFrame:
 
 
 def stats(r: pd.DataFrame) -> dict:
-    """x2：次日开盘买、第三天收盘卖的收益（买不到的为空）。"""
+    """x2：次日开盘买、第三天收盘卖的收益；次日开盘就涨停的买不到，不计入。"""
     r = r.sort_values(["code", "date"])
     same = r.code.eq(r.code.shift(-1)) & r.nxt
     r = r.assign(next_lim=r.lim.shift(-1).where(same))
@@ -39,7 +39,7 @@ def stats(r: pd.DataFrame) -> dict:
     out = {}
     for name, part in (("all", r[pool(r)]), ("top", top(r)), ("base", r[~r.lim & ~r.isdn & (r.pct < 0.15)])):
         judged = part.dropna(subset=["next_lim"])
-        net = part.x2.dropna() - COST
+        net = part[~part.open_lim].x2.dropna() - COST
         out[name] = {
             "n": int(len(part)),
             "per_day": round(len(part) / r.date.nunique(), 2),
