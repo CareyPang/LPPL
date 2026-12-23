@@ -252,6 +252,11 @@
       state.notice = ''; state.editing = sym; render(); refresh(false);
     } else if (form.classList.contains('pm-edit')) {
       var item = find(form.dataset.sym); if (!item) return;
+      var bad = Array.prototype.some.call(form.querySelectorAll('tbody tr'), function (tr) {
+        var lo = Number(tr.querySelector('[name=lo]').value), hi = tr.querySelector('[name=hi]').value.trim();
+        return !(isFinite(lo) && lo > 0) || hi !== '' && !(Number(hi) > 0);
+      });
+      if (bad) { state.notice = '有一档的价位不是大于 0 的数字，没有保存；请改正或删除这一档。'; renderTop(); return; }
       item.note = form.note.value;
       item.levels = Array.prototype.map.call(form.querySelectorAll('tbody tr'), function (tr, i) {
         var v = function (n) { return tr.querySelector('[name=' + n + ']').value; };
