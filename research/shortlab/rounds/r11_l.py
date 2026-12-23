@@ -2,10 +2,13 @@
 
 import pandas as pd
 
-from research.shortlab.lab import DATA, data
+from research.shortlab.lab import DATA
 from research.shortlab.rounds.lx import exits, final_exit, thr_pick
 
-t = pd.read_parquet(DATA / "lab_L_bh.parquet").merge(exits(data()), on=["date", "code"])
+# 卖出价从整张 dev.parquet 取（到 2024-12-31 为止）；lab.data() 去掉了最后一个信号日的行
+t = pd.read_parquet(DATA / "lab_L_bh.parquet").merge(
+    exits(pd.read_parquet(DATA / "dev.parquet")), on=["date", "code"]
+)
 final_exit(
     "L_r11_exit_c",
     t,
