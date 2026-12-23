@@ -266,6 +266,13 @@
       saveConfig(); state.editing = null; render(); refresh(false);
     }
   });
+  window.addEventListener('storage', function (e) {   // 另一个标签页改了计划：没在编辑时跟着更新
+    if (e.key !== C.KEY && e.key !== C.LOG_KEY) return;
+    if (e.key === C.LOG_KEY) { state.log = read(C.LOG_KEY, []); if (!Array.isArray(state.log)) state.log = []; }
+    else if (state.editing || state.panel) { state.notice = '另一个页面改了计划，这里保存会覆盖它；想保留请先刷新本页。'; renderTop(); return; }
+    else state.config = C.normalize(read(C.KEY, { items: [] }));
+    render(); refresh(false);
+  });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(false); });
   render(); refresh(true);
 })();
