@@ -1,0 +1,76 @@
+name: event_review
+
+# 事件驱动记录：午间收盘后和尾盘收盘后各一次。记录实际采集时间，不是计划时间。
+on:
+  schedule:
+    - cron: "36 3 * * 1-5"  # 11:36 Asia/Shanghai
+    - cron: "10 4 * * 1-5"  # 12:10，午间那次被延迟或失败时补一次；13:00 以后不再记午间
+    - cron: "6 7 * * 1-5"   # 15:06
+    - cron: "10 8 * * 1-5"  # 16:10，补收盘后新出的公告
+  workflow_dispatch:
+    inputs:
+      session:
+        description: "noon 或 close；留空按当前时间判断"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: event-review
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research
+            data/market
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install dependencies
+        run: python -m pip install 'exchange-calendars==4.13.3' 'pandas>=2.0' 'requests>=2.31'
+      - uses: actions/checkout@v4
+        with:
+          ref: stock-results
+          path: published
+          sparse-checkout: market
+      - name: Record news and named stocks
+        env:
+          SESSION: ${{ inputs.session }}
+        run: python -m research.data.event_review --previous published/market --out out ${SESSION:+--session "$SESSION"}
+      - name: Publish appended records
+        if: hashFiles('out/event_review_latest.json') != ''
+        working-directory: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ../out/event_review_latest.json ../out/event_review_ledger.csv market/
+          git add -- market/event_review_latest.json market/event_review_ledger.csv
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "market: 保存事件驱动记录"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:stock-results; then
+              gh workflow run pages.yml --ref main
+              exit 0
+            fi
+            # 只重放这一个提交；有冲突就停止发布，不强推共享的结果分支。
+            git fetch --no-tags --depth=1 origin stock-results
+            git rebase --onto FETCH_HEAD HEAD^
+          done
+          exit 1
