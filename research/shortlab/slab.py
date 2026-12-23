@@ -27,11 +27,12 @@ GBM = dict(
 
 
 def pool(tune_only, pre=None):
-    r = lab.data()
-    assert not [c for c in r.columns if c.startswith("N_") and c in KEEP_COLS]
+    r = extend(lab.data())
     if tune_only:
         r = r[r.date <= TUNE_END]
-    p = r[~r.lim & ~r.isdn]
+    p = r[~r.lim & ~r.isdn].copy()
+    # 结果落到 2025 年以后的信号日（2024 年最后两天）连“次日是否涨停”也不读
+    p["nlim"] = p.nlim.where(p.exit_date.notna() & (p.exit_date <= lab.DEV_END))
     if pre is not None:
         p = p[pre(p)]
     return p.sort_values("date")
@@ -134,3 +135,61 @@ def final(name, t, g=None, note="", t0=None):
         print("      ", d["by_year"])
     sys.stdout.flush()
     return res
+
+
+FUTURE = {"nxt", "open_lim", "gap", "nlim", "ntouch", "x2", "x3", "x5", "x10", "m2", "m3", "m5", "m10",
+          "label_date", "exit_date", "buy", "bh", "net", "win", "N_nl", "N_yzt", "N_up"}  # fmt: skip
+
+
+def extend(r):
+    """加在面板上的个股特征，全部只用信号日当天及以前的日线，收盘后已知。只算一次。"""
+    if "vol20" in r:
+        return r
+    r.sort_values(["code", "date"], inplace=True, kind="stable")
+    r.reset_index(drop=True, inplace=True)
+    g = r.groupby("code", sort=False)
+    roll = lambda c, k, f: getattr(g[c].rolling(k, min_periods=1), f)().reset_index(level=0, drop=True)  # noqa: E731
+    r["vol20"] = roll("ret", 20, "std").fillna(0)
+    r["vol60"] = roll("ret", 60, "std").fillna(0)
+    r["maxret20"] = roll("ret", 20, "max")
+    r["minret20"] = roll("ret", 20, "min")
+    r["amp20"] = roll("amp", 20, "mean")
+    r["age"] = g.cumcount()  # 进入面板以来的交易日数（上市满 120 日才进面板）
+    r["hret"] = r.lowret + r.amp  # 当天最高价相对昨收
+    r["co"] = (1 + r.ret) / (1 + r.openret) - 1  # 收盘相对开盘
+    r["hi_gap"] = r.pct - r.hret  # 最高价离涨停还差多少
+    r["touch20"] = roll("touch", 20, "sum")
+    r["_upd"] = (r.ret > 0).astype(float)
+    r["up5"] = roll("_upd", 5, "sum")
+    r["amt60r"] = r.amt / roll("amt", 60, "mean")
+    d = r.groupby("date")
+    for c in ("ret", "vr", "r5", "r20", "amt5r"):
+        r[f"{c}_rk"] = d[c].rank(pct=True)  # 当天全市场截面名次
+    r["ret_ind_rk"] = r.groupby(["date", "l2"]).ret.rank(pct=True)  # 当天同行业内涨幅名次
+    r["ret_ind_ex"] = r.ret - r.ind_ret  # 相对同行业平均
+    return r
+
+
+def X2(d, _pool="S", groups=("vol", "shape", "rank", "hist")):
+    """X1 + 新特征组。每一列都是信号日收盘后已知。"""
+    x = X1(d, "S")
+    add = {}
+    if "vol" in groups:  # 波动
+        add |= {"vol20": d.vol20, "vol60": d.vol60, "amp20": d.amp20.fillna(0),
+                "retz": (d.ret / d.vol20.clip(0.005)).clip(-10, 10)}  # fmt: skip
+    if "shape" in groups:  # 当天 K 线形状
+        add |= {"hret": d.hret.clip(-0.11, 0.11), "co": d.co.clip(-0.2, 0.2),
+                "hi_gap": d.hi_gap.clip(0, 0.2), "openret": d.openret.clip(-0.11, 0.11),
+                "lowret": d.lowret.clip(-0.11, 0.11)}  # fmt: skip
+    if "rank" in groups:  # 截面名次
+        add |= {k: d[k].fillna(0.5) for k in ("ret_rk", "vr_rk", "r5_rk", "r20_rk", "amt5r_rk", "ret_ind_rk")}
+        add |= {"ret_ind_ex": d.ret_ind_ex.fillna(0)}
+    if "hist" in groups:  # 个股历史
+        add |= {"age": np.log1p(d.age), "maxret20": d.maxret20.fillna(0), "minret20": d.minret20.fillna(0),
+                "touch20": d.touch20.fillna(0), "up5": d.up5.fillna(0),
+                "amt60r": np.log(d.amt60r.clip(0.1, 20)).fillna(0), "d10": d.d10.clip(-0.3, 0.5).fillna(0),
+                "r5p": d.r5p.clip(-0.4, 0.6).fillna(0), "vr_p": np.log(d.vr_p.clip(0.2, 10)).fillna(0),
+                "ind_maxs": d.ind_maxs.fillna(0), "maxh": d.maxh, "ndn": np.log1p(d.ndn), "upr": d.up}  # fmt: skip
+    assert not set(add) & FUTURE
+    add = pd.DataFrame(add, index=d.index).astype(float)
+    return pd.concat([x, add.loc[:, ~add.columns.isin(x.columns)]], axis=1)
