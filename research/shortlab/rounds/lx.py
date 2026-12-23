@@ -229,7 +229,7 @@ def bought(g):
     if not len(g):
         return dict(n=0)
     return dict(n=len(g), days=g.date.nunique(), BHb=round(g.bh.mean(), 4),
-                net=round(g.net.mean(), 4), win=round((g.net > 0).mean(), 3))  # fmt: skip
+                net=round(g.net.mean(), 4), win=round((g.net.dropna() > 0).mean(), 3))  # fmt: skip
 
 
 def final_buyrule(name, t, rule, note):
