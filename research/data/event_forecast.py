@@ -278,7 +278,7 @@ def freeze(
         return frame
     ok = frame[frame.status == ""].copy()
     ok["_s"] = ok.score.astype(float)
-    ok = ok.sort_values(["_s", "code"], ascending=[False, True]).drop(columns="_s").head(KEEP)
+    ok = ok.sort_values(["_s", "code"], ascending=[False, True]).drop(columns="_s")  # 有分数的全部留下，“全部点名”的统计才不偏
     ok["order"] = [str(i) for i in range(1, len(ok) + 1)]
     ok["status"] = ["pick" if i < PICKS else "watch" for i in range(len(ok))]
     out = frame[frame.status == "out"].sort_values("code").head(KEEP)
@@ -457,8 +457,8 @@ def run(previous: Path | None, out: Path, now: datetime) -> dict | None:
             ledger = fill(old, day, clock, quotes, generated)
         if when and scores is not None:
             noon = when["session"] == "noon"
-            if noon and not (day == when["date"] and clock >= "113000"):
-                problems.append("午间名单没有生成：行情还没到午间休市")
+            if noon and not (day == when["date"] and "113000" <= clock < "130000"):
+                problems.append("午间名单没有生成：取到的行情不在午间休市时段")
             else:
                 new = freeze(stocks, scores, quotes if noon else None, when, generated)
                 if new.empty:

@@ -205,3 +205,17 @@ def test_run_freezes_once_then_only_fills(tmp_path, monkeypatch):
     (published / ef.LEDGER).write_text((out / ef.LEDGER).read_text(encoding="utf-8"), encoding="utf-8")
     late = ef.run(published, out, _at("2026-12-23T20:30:00"))
     assert late["current"]["close"] is None and "没有 2026-12-23 收盘的行情打分" in late["problems"][0]
+
+
+def test_every_scored_stock_is_kept_and_noon_needs_lunch_break_quotes(tmp_path, monkeypatch):
+    codes = [f"{i:06d}" for i in range(1, 41)]
+    stocks = {c: {"name": "", "n_news": 1, "solo": False, "kinds": [], "news": []} for c in codes}
+    frame = ef.freeze(stocks, _scores("2026-12-22", codes), None, ef.plan(_at("2026-12-23T08:40:00")), "t")
+    assert (frame.status == "pick").sum() == 5 and (frame.status == "watch").sum() == 35
+    published = tmp_path / "market"
+    published.mkdir()
+    _scores("2026-12-22", ["000008"]).reset_index().to_csv(published / ef.SCORES, index=False)
+    monkeypatch.setattr(ef, "fetch_news", lambda since, http: ITEMS)
+    monkeypatch.setattr(ef, "fetch_quotes", lambda codes, http: ("2026-12-23", "130003", {"000008": _quote(10.0, True, True)}))
+    late = ef.run(published, tmp_path / "out", _at("2026-12-23T12:59:50"))
+    assert late["current"]["noon"] is None and "不在午间休市时段" in late["problems"][0]
