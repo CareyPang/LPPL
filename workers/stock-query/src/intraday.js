@@ -40,6 +40,8 @@ export function parseMinute(payload, symbol) {
   };
 }
 
+// 涨跌幅取到万分之一的百分之一，避免 8.73 / 9 - 1 这类浮点误差让恰好等于阈值的情况漏判。
+const pct = (price, prev) => Math.round((price / prev - 1) * 1e6) / 1e6;
 const clock = (t) => `${t.slice(0, 2)}:${t.slice(2)}`;
 const event = (id, kind, bar, note) => ({ id, kind, time: clock(bar.t), price: bar.price, ...(note ? { note } : {}) });
 
@@ -50,7 +52,7 @@ export function evaluateBuy(m) {
   const out = [];
   const once = (e) => { if (!out.some((x) => x.id === e.id)) out.push(e); };
   if (!bars.length || open === null) return out;
-  const gap = open / prev - 1;
+  const gap = pct(open, prev);
   if (open >= limitUp - EPS) once(event('skip_oneword', 'skip', bars[0]));
   let run = 0, volSum = 0, above = true;
   bars.forEach((bar, i) => {
@@ -62,7 +64,7 @@ export function evaluateBuy(m) {
     run = at(bar) ? run + 1 : 0;
     if (run === SEAL_MINUTES && bar.t >= '0931') once({ ...event('buy_sealed', 'buy', bar), price: limitUp });
     if (bar.t === '1450' && at(bar)) once({ ...event('buy_late', 'buy', bar), price: limitUp });
-    if (bar.t >= '0931' && above && bar.price / prev - 1 >= STRONG && !at(bar)) once(event('watch_strong', 'watch', bar));
+    if (bar.t >= '0931' && above && pct(bar.price, prev) >= STRONG && !at(bar)) once(event('watch_strong', 'watch', bar));
     volSum += bar.vol;
   });
   return out;
@@ -75,7 +77,7 @@ export function evaluateSell(m) {
   const out = [];
   const once = (e) => { if (!out.some((x) => x.id === e.id)) out.push(e); };
   if (!bars.length || open === null) return out;
-  const gap = open / prev - 1;
+  const gap = pct(open, prev);
   let sealed = false, openRun = 0, peaked = false;
   for (const bar of bars) {
     if (at(bar)) {
@@ -86,7 +88,7 @@ export function evaluateSell(m) {
       if (openRun > SEAL_MINUTES) once(event('sell_open_board', 'sell', bar));
     }
     if (bar.t === '0935' && gap <= GAP && bar.vwap !== null && bar.price < bar.vwap) once(event('sell_gap_down', 'sell', bar));
-    if (bar.price / prev - 1 >= STRONG) peaked = true;
+    if (pct(bar.price, prev) >= STRONG) peaked = true;
     if (peaked && !sealed && bar.vwap !== null && bar.price < bar.vwap && bar.t >= '0940') once(event('sell_fade', 'sell', bar));
     if (bar.t === '1450' && !at(bar)) once(event('sell_late', 'sell', bar));
   }

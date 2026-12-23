@@ -153,3 +153,13 @@ test('/intraday validates the date and passes through the stored record', async 
   assert.equal((await get('/intraday', 'POST')).status, 405);
   assert.equal((await worker.fetch(new Request('https://worker.test/intraday'), {})).status, 503);
 });
+
+test('恰好等于阈值的低开 3% 和涨 5% 不因浮点误差漏判', () => {
+  const m = { prev: 9, open: 8.73, limitUp: 9.9, bars: [
+    { t: '0930', price: 8.73, vol: 10, vwap: 8.73 }, { t: '0935', price: 8.7, vol: 10, vwap: 8.72 },
+    { t: '0941', price: 9.45, vol: 10, vwap: 8.8 }, { t: '0945', price: 8.7, vol: 10, vwap: 8.8 },
+  ] };
+  assert.ok(evaluateBuy(m).some((e) => e.id === 'skip_gap_down'));
+  const sell = evaluateSell(m).map((e) => e.id);
+  assert.ok(sell.includes('sell_gap_down') && sell.includes('sell_fade'));
+});
