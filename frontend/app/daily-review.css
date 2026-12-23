@@ -112,13 +112,22 @@
   .dr-flow { grid-template-columns: minmax(0, 6em) minmax(30px, 1fr) 5em; }
   .dr-flow small { display: none; }
 }
-#event-review :is(.dr-line, .dr-src, .dr-empty) { line-height: 1.7; margin: 8px 0; overflow-wrap: anywhere; }
-#event-review .dr-warning { background: #fff8ec; color: #8d5202; padding: 10px 14px; margin: 10px 0 0; border-radius: 10px; line-height: 1.65; }
-.ev-item { padding: 12px 0; border-bottom: 1px solid var(--grid, #eef1f6); min-width: 0; }
-.ev-item header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-3, #637087); }
-.ev-item h4 { font-size: 15px; font-weight: 650; margin-top: 6px; overflow-wrap: anywhere; }
-.ev-item p { font-size: 13px; color: var(--ink-2, #4c525e); line-height: 1.65; margin-top: 4px; overflow-wrap: anywhere; }
-.ev-stocks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; font-size: 13px; }
+#event-forecast :is(.dr-line, .dr-src, .dr-empty) { line-height: 1.7; margin: 8px 0; overflow-wrap: anywhere; }
+#event-forecast .dr-warning { background: #fff8ec; color: #8d5202; padding: 10px 14px; margin: 10px 0 0; border-radius: 10px; line-height: 1.65; }
+.ef-group { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--grid, #eef1f6); min-width: 0; }
+:is(.ef-group, .ev-day) > header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+:is(.ef-group, .ev-day) > header h4 { font-size: 15px; font-weight: 650; margin-right: 4px; }
+.ef-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
+.ef-table :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--grid, #eef1f6); text-align: left; vertical-align: top; line-height: 1.6; }
+.ef-table :is(th, td).r { text-align: right; white-space: nowrap; }
+.ef-table th { font-size: 12px; font-weight: 600; color: var(--ink-3, #637087); }
+.ef-table small { color: var(--ink-3, #637087); }
+.ef-news { list-style: none; margin: 6px 0 4px; padding: 0; }
+.ef-news li { overflow-wrap: anywhere; }
+.ef-news time { color: var(--ink-3, #637087); font-size: 12px; }
+.ef-more { margin-top: 8px; font-size: 13px; }
+.ef-more summary { cursor: pointer; padding: 6px 0; color: var(--ink-2, #4c525e); }
+.ef-out { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .ev-sub { font-size: 14px; font-weight: 650; margin: 22px 0 4px; }
 .ev-day { margin-top: 8px; }
 .ev-day summary { cursor: pointer; padding: 8px 0; font-size: 13px; }
