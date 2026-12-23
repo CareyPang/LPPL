@@ -27,6 +27,7 @@ SCHEMA = "daily_review_v1"
 ROOT = Path(__file__).resolve().parents[2]
 RESULT = ROOT / "reports" / "short_term_types" / "result.json"
 V2_DIR = ROOT / "reports" / "limit_v2"
+SCORES = "limit_v2_scores.csv"
 LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit", "style", "miss"]
 MIN_DAYS = types.MIN_DAYS
 WEAK_M20 = -0.10
@@ -95,6 +96,21 @@ def candidate_rows(
         return None, state
     rows, state = limit_v2.extend(window[window.date <= asof], state, asof)
     return rows[rows.date == asof], state
+
+
+def score_table(candidates: pd.DataFrame, v2_model: dict[str, Any]) -> pd.DataFrame:
+    """当天全部首板池股票（未涨停未跌停）的 v2 分数和名次；事件预测用它给消息点名的股票排序。"""
+    scored = limit_v2.top(candidates, v2_model["S"], "S", n=len(candidates))
+    return pd.DataFrame(
+        {
+            "date": scored.date.to_numpy(),
+            "code": scored.six.to_numpy(),
+            "name": scored.stock_name.to_numpy(),
+            "score": scored.p.round(5).to_numpy(),
+            "rank": np.arange(1, len(scored) + 1),
+            "style": scored["style"].to_numpy(),
+        }
+    )
 
 
 def choose(
@@ -497,6 +513,8 @@ def main(argv: list[str] | None = None) -> int:
     ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)
     if cand is not None:
         limit_v2.write_state(state, args.out / "limit_v2_state.csv")
+        if v2_model is not None:
+            score_table(cand, v2_model).to_csv(args.out / SCORES, index=False)
     (args.out / "daily_review_latest.json").write_text(
         json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
         encoding="utf-8",

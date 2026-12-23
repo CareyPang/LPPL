@@ -1,0 +1,221 @@
+from datetime import datetime
+
+import pandas as pd
+import pytest
+
+from research.data import event_forecast as ef
+from research.data.leader_capture import CN
+
+
+def _at(text):
+    return datetime.fromisoformat(text).replace(tzinfo=CN)
+
+
+def _item(i, when, title, codes, content=""):
+    return {
+        "id": i, "ctime": int(_at(when).timestamp()), "title": title, "content": content,
+        "stock_list": [{"StockID": c, "name": "股" + c[-2:]} for c in codes],
+    }  # fmt: skip
+
+
+ITEMS = [
+    _item(1, "2026-12-22T14:59:00", "旧消息：收到订单", ["sz000001"]),
+    _item(2, "2026-12-22T18:33:00", "甲公司：收到 24 亿元订单", ["sz000002"]),
+    _item(3, "2026-12-23T08:10:00", "机器人概念活跃", ["sz000002", "sz000003", "sh600004", "hk00700", "sz300005"]),
+    _item(4, "2026-12-23T09:14:00", "乙公司：拟回购", ["sz000006"]),
+    _item(5, "2026-12-23T09:15:00", "开盘后的消息：签署合同", ["sz000007"]),
+    _item(6, "2026-12-23T10:30:00", "丙公司：获批", ["sz000008"]),
+    _item(7, "2026-12-23T11:40:00", "午间公告：中标", ["sz000009", "sz000010"]),
+    _item(8, "2026-12-23T14:00:00", "下午消息：涨价", ["sz000011"]),
+    _item(9, "2026-12-23T21:00:00", "晚间公告：重组", ["sz000012"]),
+    _item(10, "2026-12-23T22:00:00", "22 点以后：订单", ["sz000013"]),
+    _item(11, "2026-12-23T10:31:00", "没有点名股票", []),
+]
+
+
+def _scores(day, codes):
+    return pd.DataFrame(
+        {
+            "date": day,
+            "name": ["名" + c[-2:] for c in codes],
+            "score": [0.5 - 0.01 * i for i in range(len(codes))],
+            "rank": range(1, len(codes) + 1),
+            "style": "其他",
+        },
+        index=pd.Index(codes, name="code"),
+    )
+
+
+def _quote(pct=1.0, limited=False, touched=False, open_pct=0.5):
+    return {"pct": pct, "limited": limited, "touched": touched, "open_pct": open_pct}
+
+
+def test_plan_windows_never_reach_past_the_freeze_time():
+    assert ef.plan(_at("2026-12-26T08:30:00")) is None  # 周六
+    assert ef.plan(_at("2026-12-23T09:15:00")) is None
+    assert ef.plan(_at("2026-12-23T13:00:00")) is None
+    assert ef.plan(_at("2026-12-23T15:10:00")) is None
+    pre = ef.plan(_at("2026-12-21T08:40:00"))  # 周一：窗口从上周五收盘开始
+    assert (pre["session"], pre["date"], pre["score_date"]) == ("pre", "2026-12-21", "2026-12-18")
+    assert pre["since"] == _at("2026-12-18T15:00:00") and pre["until"] == _at("2026-12-21T08:40:00")
+    noon = ef.plan(_at("2026-12-23T11:36:00"))
+    assert (noon["session"], noon["date"], noon["score_date"]) == ("noon", "2026-12-23", "2026-12-22")
+    assert noon["since"] == _at("2026-12-23T09:15:00") and noon["until"] == _at("2026-12-23T11:36:00")
+    close = ef.plan(_at("2026-12-25T20:30:00"))  # 周五收盘后：预测下周一，用周五收盘的分数
+    assert (close["session"], close["date"], close["score_date"]) == ("close", "2026-12-28", "2026-12-25")
+    assert close["since"] == _at("2026-12-25T13:00:00") and close["until"] == _at("2026-12-25T20:30:00")
+    assert ef.plan(_at("2026-12-23T23:30:00"))["until"] == _at("2026-12-23T22:00:00")
+    for when in (pre, noon, close):  # 消息窗口结束于冻结时刻，且早于预测的那段行情
+        assert when["until"] <= _at(when["date"] + "T15:00:00")
+
+
+def test_named_only_uses_news_inside_the_window():
+    pre = ef.named(ITEMS, _at("2026-12-22T15:00:00"), _at("2026-12-23T09:15:00"))
+    assert set(pre) == {"000002", "000003", "600004", "300005", "000006"}  # 只收沪深代码；窗口外的都不在
+    assert pre["000002"]["n_news"] == 2 and pre["000002"]["solo"] is True
+    assert pre["000002"]["kinds"] == ["订单合同", "AI 机器人芯片", "盘面异动"]
+    assert pre["000003"]["solo"] is False and pre["000006"]["kinds"] == ["回购增持"]
+    assert [n["id"] for n in pre["000002"]["news"]] == ["2", "3"]
+    noon = ef.named(ITEMS, _at("2026-12-23T09:15:00"), _at("2026-12-23T11:36:00"))
+    assert set(noon) == {"000007", "000008"}
+    close = ef.named(ITEMS, _at("2026-12-23T13:00:00"), _at("2026-12-23T22:00:00"))
+    assert set(close) == {"000011", "000012"}
+
+
+def test_freeze_ranks_by_market_score_and_records_why_a_stock_is_left_out():
+    when = ef.plan(_at("2026-12-23T11:36:00"))
+    codes = [f"00000{i}" for i in range(1, 9)]
+    stocks = {c: {"name": "", "n_news": 1, "solo": True, "kinds": ["订单合同"], "news": []} for c in codes}
+    stocks["300005"] = {"name": "创业", "n_news": 1, "solo": False, "kinds": [], "news": []}
+    scores = _scores("2026-12-22", codes[::-1])  # 000008 分数最高
+    quotes = {c: _quote() for c in codes}
+    quotes["000008"] = _quote(10.0, True, True)
+    del quotes["000007"]
+    quotes["000006"] = _quote(5.0, False, True)
+    frame = ef.freeze(stocks, scores, quotes, when, "2026-12-23T11:36:00+08:00").set_index("code")
+    assert list(frame[frame.status == "pick"].index) == ["000006", "000005", "000004", "000003", "000002"]
+    assert list(frame[frame.status == "watch"].index) == ["000001"]
+    assert frame.loc["000008", "out_reason"] == "午间已经涨停"
+    assert frame.loc["000007", "out_reason"] == "午间没有成交或没取到行情"
+    assert frame.loc["300005", "out_reason"].startswith("信号日不在首板池")
+    assert frame.loc["000006", ["order", "score_rank", "ref_pct", "ref_touched"]].tolist() == ["1", "3", "5.00", "1"]
+    assert frame.loc["000006", "window_to"] == "2026-12-23 11:36" and (frame[ef.FILLED] == "").all().all()
+    # 盘前不看行情：有分数的都能选
+    pre = ef.freeze(stocks, scores, None, ef.plan(_at("2026-12-23T08:40:00")), "x")
+    assert pre[pre.status == "pick"].code.tolist()[0] == "000008" and (pre.ref_pct == "").all()
+
+
+def _ledger():
+    when = ef.plan(_at("2026-12-23T08:40:00"))
+    stocks = {c: {"name": "", "n_news": 1, "solo": True, "kinds": ["订单合同"], "news": []} for c in ("000001", "000002")}
+    pre = ef.freeze(stocks, _scores("2026-12-22", ["000001", "000002"]), None, when, "t0")
+    noon_when = ef.plan(_at("2026-12-23T11:36:00"))
+    quotes = {"000001": _quote(4.0, False, True), "000002": _quote()}
+    noon = ef.freeze(stocks, _scores("2026-12-22", ["000001", "000002"]), quotes, noon_when, "t1")
+    close = ef.freeze(stocks, _scores("2026-12-23", ["000001", "000002"]), None, ef.plan(_at("2026-12-23T20:30:00")), "t2")
+    return pd.concat([pre, noon, close], ignore_index=True)
+
+
+def test_fill_only_touches_rows_whose_forecast_day_is_the_quote_day():
+    old = _ledger()
+    quotes = {"000001": _quote(10.0, True, True, 2.0), "000002": _quote(-1.0, False, True, 4.0)}
+    morning = ef.fill(old, "2026-12-23", "093500", quotes, "f")
+    assert morning.equals(old)  # 盘中不回填
+    noon = ef.fill(old, "2026-12-23", "113600", quotes, "f")
+    pre = noon[noon.session == "pre"].set_index("code")
+    assert pre.am_limited.tolist() == ["1", "0"] and pre.am_touched.tolist() == ["1", "1"]
+    assert (noon.limited == "").all() and (noon[noon.session != "pre"].am_limited == "").all()
+    done = ef.fill(noon, "2026-12-23", "150500", quotes, "f2")
+    today = done[done.date == "2026-12-23"].set_index(["session", "code"])
+    assert today.limited.tolist() == ["1", "0", "1", "0"]
+    assert today.loc[("pre", "000002"), ["pct", "touched", "open_pct", "miss"]].tolist() == ["-1.00", "1", "4.00", "触板未封住"]
+    assert today.loc[("noon", "000002"), "touched"] == "1"
+    assert (done[done.date == "2026-12-24"][ef.FILLED] == "").all().all()  # 收盘后名单要等 12-24 的行情
+    assert ef.lost(old, done) == []
+    # 午间冻结时已经触过板、收盘没封住的，分不清下午有没有再触板
+    again = ef.fill(noon, "2026-12-23", "150500", {"000001": _quote(3.0, False, True, 2.0)}, "f2")
+    assert again[(again.session == "noon") & (again.code == "000001")].touched.item() == ""
+    next_day = ef.fill(done, "2026-12-24", "150500", quotes, "f3")
+    assert (next_day[next_day.date == "2026-12-24"].limited == ["1", "0"]).all()
+    assert ef.lost(done, next_day) == []
+
+
+def test_lost_rejects_rewrites_of_frozen_or_filled_values():
+    old = ef.fill(_ledger(), "2026-12-23", "150500", {"000001": _quote(10.0, True, True)}, "f")
+    assert ef.lost(old, old) == []
+    assert ef.lost(old, old.iloc[1:])[0].startswith("缺少")
+    for column, value in (("order", "9"), ("score", "0.9"), ("news", "[1]"), ("limited", "0"), ("status", "watch")):
+        changed = old.copy()
+        changed.loc[0, column] = value
+        assert ef.lost(old, changed) == [f"改写 2026-12-23/pre/000001 的 {column}"]
+    assert ef.lost(old, pd.concat([old, old.iloc[:1]]))[-1] == "同一时点同一只股票出现两次"
+
+
+def test_scores_must_be_from_the_signal_day(tmp_path):
+    path = tmp_path / ef.SCORES
+    _scores("2026-12-22", ["000001"]).reset_index().to_csv(path, index=False)
+    assert list(ef.read_scores(path, "2026-12-22").index) == ["000001"]
+    assert ef.read_scores(path, "2026-12-23") is None
+    assert ef.read_scores(tmp_path / "missing.csv", "2026-12-22") is None
+
+
+def test_parse_quotes_skips_other_days_and_suspended_stocks():
+    def line(code, price, prev, opened, high, top, pct, volume="100", stamp="20261223113600"):
+        f = [""] * 50
+        f[2], f[3], f[4], f[5], f[6], f[30], f[32], f[33], f[47] = code, price, prev, opened, volume, stamp, pct, high, top
+        return "~".join(f)
+
+    text = ";".join(
+        [
+            line("000001", "11.00", "10.00", "10.20", "11.00", "11.00", "10.00"),
+            line("000002", "10.50", "10.00", "10.00", "11.00", "11.00", "5.00"),
+            line("000003", "10.00", "10.00", "0.00", "0.00", "11.00", "0.00", volume="0"),
+            line("000004", "10.00", "10.00", "10.00", "10.00", "11.00", "0.00", stamp="20261222150000"),
+        ]
+    )
+    quotes = ef.parse_quotes(text, "2026-12-23")
+    assert set(quotes) == {"000001", "000002"}
+    assert quotes["000001"]["limited"] and quotes["000001"]["open_pct"] == pytest.approx(2.0)
+    assert not quotes["000002"]["limited"] and quotes["000002"]["touched"]
+
+
+def test_run_freezes_once_then_only_fills(tmp_path, monkeypatch):
+    published = tmp_path / "market"
+    published.mkdir()
+    _scores("2026-12-22", ["000002", "000003", "000006"]).reset_index().to_csv(published / ef.SCORES, index=False)
+    state = {"day": "2026-12-22", "clock": "150000", "quotes": {}}
+    monkeypatch.setattr(ef, "fetch_news", lambda since, http: ITEMS)
+    monkeypatch.setattr(ef, "fetch_quotes", lambda codes, http: (state["day"], state["clock"], state["quotes"]))
+    out = tmp_path / "out"
+    first = ef.run(published, out, _at("2026-12-23T08:40:00"))
+    group = first["current"]["pre"]
+    assert [s["code"] for s in group["picks"]] == ["000002", "000003"]  # 09:14 的消息晚于冻结时刻，不用
+    assert [s["code"] for s in group["out"]] == ["300005", "600004"] and group["done"] is False and group["tested"] is True
+    assert first["current"]["noon"] is None and first["problems"] == []
+    (published / ef.LEDGER).write_text((out / ef.LEDGER).read_text(encoding="utf-8"), encoding="utf-8")
+    # 同一时点再跑一次：名单不变，也没有可回填的
+    assert ef.run(published, out, _at("2026-12-23T09:00:00")) is None
+    state.update(day="2026-12-23", clock="150500", quotes={"000002": _quote(10.0, True, True), "000003": _quote()})
+    filled = ef.run(published, out, _at("2026-12-23T15:10:00"))
+    group = filled["current"]["pre"]
+    assert group["done"] is True and [s["limited"] for s in group["picks"]] == [True, False]
+    assert filled["tally"]["pre"]["picks"] == {"n": 2, "hit": 1, "touched": 0} and filled["tally"]["pre"]["days"] == 1
+    assert {"kind": "订单合同", "n": 1, "hit": 1, "touched": 0} in filled["tally"]["pre"]["kinds"]
+    # 收盘后没有当天的分数：不生成名单并说明原因
+    (published / ef.LEDGER).write_text((out / ef.LEDGER).read_text(encoding="utf-8"), encoding="utf-8")
+    late = ef.run(published, out, _at("2026-12-23T20:30:00"))
+    assert late["current"]["close"] is None and "没有 2026-12-23 收盘的行情打分" in late["problems"][0]
+
+
+def test_every_scored_stock_is_kept_and_noon_needs_lunch_break_quotes(tmp_path, monkeypatch):
+    codes = [f"{i:06d}" for i in range(1, 41)]
+    stocks = {c: {"name": "", "n_news": 1, "solo": False, "kinds": [], "news": []} for c in codes}
+    frame = ef.freeze(stocks, _scores("2026-12-22", codes), None, ef.plan(_at("2026-12-23T08:40:00")), "t")
+    assert (frame.status == "pick").sum() == 5 and (frame.status == "watch").sum() == 35
+    published = tmp_path / "market"
+    published.mkdir()
+    _scores("2026-12-22", ["000008"]).reset_index().to_csv(published / ef.SCORES, index=False)
+    monkeypatch.setattr(ef, "fetch_news", lambda since, http: ITEMS)
+    monkeypatch.setattr(ef, "fetch_quotes", lambda codes, http: ("2026-12-23", "130003", {"000008": _quote(10.0, True, True)}))
+    late = ef.run(published, tmp_path / "out", _at("2026-12-23T12:59:50"))
+    assert late["current"]["noon"] is None and "不在午间休市时段" in late["problems"][0]

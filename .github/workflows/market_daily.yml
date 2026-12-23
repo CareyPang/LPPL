@@ -284,7 +284,7 @@ jobs:
             --out out/review
           if ! python -m research.data.style_picks_guard out/previous-market/daily_review_ledger.csv out/review/daily_review_ledger.csv; then
             echo "::warning::每日复盘留存账本缺少或改写了已发布的记录，本次不发布"
-            rm -f out/review/daily_review_latest.json out/review/daily_review_ledger.csv out/review/limit_v2_state.csv
+            rm -f out/review/daily_review_latest.json out/review/daily_review_ledger.csv out/review/limit_v2_state.csv out/review/limit_v2_scores.csv
             exit 1
           fi
       - name: Save style picks cache
@@ -426,6 +426,10 @@ jobs:
             if [[ -f out/review/limit_v2_state.csv ]]; then
               cp out/review/limit_v2_state.csv market/
               git add market/limit_v2_state.csv
+            fi
+            if [[ -f out/review/limit_v2_scores.csv ]]; then  # 事件预测按文件里的日期核对，旧分数不会被当成当天的
+              cp out/review/limit_v2_scores.csv market/
+              git add market/limit_v2_scores.csv
             fi
           fi
           if [[ -f out/market/smallcap_latest.json ]]; then
