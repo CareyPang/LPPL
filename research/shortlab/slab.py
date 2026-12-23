@@ -127,8 +127,9 @@ def final(name, t, g=None, note="", t0=None):
         res[nm]["by_year"] = {y: round(v.bh.mean(), 3) for y, v in x.groupby(x.date.str[:4])}
         res[nm]["detail"] = stats(x, seg(t, s).date.nunique())
     for q in (0.5, 0.8, 0.9):  # 和 lab.evaluate 同一口径，tab.py 要用
-        thr = seg(g, TUNE).p.quantile(q)
-        v = seg(g, VAL)
+        top = t[t.rk <= 5]  # 分位数在没过门槛的前 5 名上算，不然带门槛的版本会被筛两遍
+        thr = seg(top, TUNE).p.quantile(q)
+        v = seg(top, VAL)
         res["val"][f"thr{q}"] = m(v[v.p >= thr]) | {"all_days": seg(t, VAL).date.nunique()}
     t.to_parquet(lab.DATA / f"slab_{name}.parquet")
     open(HERE / "registry.jsonl", "a").write(
