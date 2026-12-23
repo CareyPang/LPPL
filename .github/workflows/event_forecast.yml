@@ -12,6 +12,8 @@ on:
     - cron: "10 8 * * 1-5"  # 16:10 回填补一次
     - cron: "5 12 * * 1-5"  # 20:05 收盘后（要等每日复盘发布当天的行情打分）
     - cron: "30 13 * * 1-5" # 21:30 收盘后补一次
+  repository_dispatch:
+    types: [event_forecast]
   workflow_dispatch:
 
 permissions:

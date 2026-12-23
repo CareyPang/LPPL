@@ -24,4 +24,5 @@ tag = "v1-stock-jobs"
 new_sqlite_classes = ["StockQueryState", "QueryBudget"]
 
 [triggers]
-crons = ["*/15 * * * *"]
+# 第一条每 15 分钟准点叫起 GitHub 的每日任务；第二条在北京时间 09:00–15:59 每分钟判断候选股的盘中买卖条件。
+crons = ["*/15 * * * *", "* 1-7 * * 1-5"]
