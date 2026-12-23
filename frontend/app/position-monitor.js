@@ -9,6 +9,7 @@
     errors: {}, quoteError: '', fetchedAt: null, editing: null, panel: null, notice: '', timer: null, busy: false };
   state.config = C.normalize(state.config);
   if (!Array.isArray(state.log)) state.log = [];
+  state.seen = {}; state.log.forEach(function (r) { if (r && r.key) state.seen[r.key] = 1; });
 
   function storage() { try { var s = window.localStorage; s.getItem(C.KEY); return s; } catch (e) { return null; } }
   function read(key, fallback) { try { var s = storage(); return s ? JSON.parse(s.getItem(key) || 'null') || fallback : fallback; } catch (e) { return fallback; } }
@@ -66,7 +67,10 @@
     Promise.all(jobs).then(function () {
       state.busy = false;
       var res = C.appendLog(state.log, state.config.items, state.quotes, new Date().toISOString());
-      if (res.fresh.length) { state.log = res.log; write(C.LOG_KEY, state.log); notify(res.fresh); }
+      // 本页已经记过的不再记：清空日志后（包括在另一个标签页清空）不会马上又写回来、重复通知
+      var fresh = res.fresh.filter(function (r) { return !state.seen[r.key]; });
+      res.log.forEach(function (r) { state.seen[r.key] = 1; });
+      if (fresh.length) { state.log = state.log.concat(fresh).slice(-200); write(C.LOG_KEY, state.log); notify(fresh); }
       if (!state.editing && !state.panel) render(); else renderTop();
       schedule();
     });
@@ -269,7 +273,7 @@
   });
   window.addEventListener('storage', function (e) {   // 另一个标签页改了计划：没在编辑时跟着更新
     if (e.key !== C.KEY && e.key !== C.LOG_KEY) return;
-    if (e.key === C.LOG_KEY) { state.log = read(C.LOG_KEY, []); if (!Array.isArray(state.log)) state.log = []; if (state.editing || state.panel) return; }
+    if (e.key === C.LOG_KEY) { state.log = read(C.LOG_KEY, []); if (!Array.isArray(state.log)) state.log = []; if (!state.editing && !state.panel) render(); return; }
     else if (state.editing || state.panel) { state.notice = '另一个页面改了计划，这里保存会覆盖它；想保留请先刷新本页。'; renderTop(); return; }
     else state.config = C.normalize(read(C.KEY, { items: [] }));
     render(); refresh(false);
