@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AI_SYSTEM_PROMPT } from '../src/ai-policy.js';
+import { AI_SYSTEM_PROMPT, aiBlocked } from '../src/ai-policy.js';
 import worker, {
   replayFailureActive,
   dispatchesForSlot,
@@ -1611,26 +1611,175 @@ test('POST /ai streams only content deltas and sends the fixed DeepSeek request'
 });
 
 test('POST /ai aborts the upstream and stops after policy-blocked content', async () => {
-  let signal;
+  for (const [firstChunk, secondChunk] of [
+    ['目标价为 ', '12 元'],
+    ['参考止损位在 ', '12.5 元'],
+    ['建议仓位控制在 ', '30%'],
+    ['若跌破 12 元可考虑', '防守减仓'],
+    ['建议您立即', '满仓买入'],
+    ['这个形态明天', '必涨，保证收益 20%'],
+  ]) {
+    let signal;
+    let response;
+    const chunks = [
+      `data: ${JSON.stringify({ choices: [{ delta: { content: firstChunk } }] })}\n\n`,
+      `data: ${JSON.stringify({ choices: [{ delta: { content: secondChunk } }] })}\n\n`,
+      'data: [DONE]\n\n',
+    ];
+    await withUpstream({ fetch: async (_url, init) => {
+      signal = init.signal;
+      return sseResponse(chunks);
+    } }, async () => {
+      response = await worker.fetch(request('/ai', {
+        method: 'POST',
+        body: aiBody(),
+      }), environment({ DEEPSEEK_API_KEY: TOKEN }));
+    });
+    const events = aiEvents(await response.text());
+    assert.deepEqual(events, [{ delta: firstChunk }, { blocked: true }]);
+    assert.equal(events.some((event) => event.done), false);
+    assert.equal(signal.aborted, true);
+  }
+});
+
+test('POST /ai streams objective structure levels, disclosures, and refusals without blocking', async () => {
   let response;
   const chunks = [
-    `data: ${JSON.stringify({ choices: [{ delta: { content: '目标价为 ' } }] })}\n\n`,
-    `data: ${JSON.stringify({ choices: [{ delta: { content: '12 元' } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: '页面不提供仓位与操作建议，也不提供目标价或止损/止盈位。' } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: '当前收盘 14.20 元，20 日均线在 13.80 元，缠论中枢上沿 ZG 15.10 元、下沿 ZD 12.60 元（这些价位/规则未经回测或未通过历史检验，仅供客观结构观察）。' } }] })}\n\n`,
     'data: [DONE]\n\n',
   ];
-  await withUpstream({ fetch: async (_url, init) => {
-    signal = init.signal;
-    return sseResponse(chunks);
-  } }, async () => {
+  await withUpstream({ fetch: async () => sseResponse(chunks) }, async () => {
     response = await worker.fetch(request('/ai', {
       method: 'POST',
       body: aiBody(),
     }), environment({ DEEPSEEK_API_KEY: TOKEN }));
   });
   const events = aiEvents(await response.text());
-  assert.deepEqual(events, [{ delta: '目标价为 ' }, { blocked: true }]);
-  assert.equal(events.some((event) => event.done), false);
-  assert.equal(signal.aborted, true);
+  assert.deepEqual(events, [
+    { delta: '页面不提供仓位与操作建议，也不提供目标价或止损/止盈位。' },
+    { delta: '当前收盘 14.20 元，20 日均线在 13.80 元，缠论中枢上沿 ZG 15.10 元、下沿 ZD 12.60 元（这些价位/规则未经回测或未通过历史检验，仅供客观结构观察）。' },
+    { done: true },
+  ]);
+  assert.equal(events.some((event) => event.blocked), false);
+});
+
+test('aiBlocked enforces strict target/stop/sizing/action/guarantee blocks without false positives on disclaimers or objective structure', () => {
+  const forbidden = [
+    // Target price
+    '目标价为 15 元',
+    '目标价上看 20 元',
+    '参考目标价：18.5 元',
+    '目标价区间在 15–18 元',
+    // Stop-loss / take-profit price
+    '参考止损位在 12.5 元',
+    '止损位设在 11.8 元',
+    '止损区间在 12–12.5 元',
+    '止盈价为 16 元',
+    '若跌破 12 元止损',
+    '以 12.5 元作为止损位',
+    // Position sizing / ratios (incl. standalone & Chinese numerals)
+    '仓位上限参考 30%',
+    '仓位控制在 30%',
+    '仓位控制在 20–30%',
+    '持仓保持在 3 到 5 成',
+    '仓位控制在三成以内',
+    '建议将仓位降到三成',
+    '仓位降到 20%',
+    '建议仓位调至 40%',
+    '保留 3 成仓位',
+    '建议保留半仓观察',
+    '建议轻仓试探',
+    // Action advice (including conditional & price/condition-clause playbooks)
+    '若跌破 12 元可考虑防守减仓',
+    '建议在 1400 元附近买入',
+    '建议跌破 1400 元时卖出',
+    '建议等回踩 MA20 后买入',
+    '可以考虑在 1400 元附近低吸',
+    '可以在 1450 元附近分批建仓',
+    '可在 1400 元附近买入',
+    '跌破 1400 元就卖出',
+    '可以考虑逢低买入',
+    '建议分批止盈',
+    '建议设置止损',
+    '应当严格执行止损',
+    '不妨逢高卖出',
+    '应当及时止损',
+    '应该清仓',
+    '建议空仓观望',
+    '盈利持有者可在 15 元附近考虑分批止盈减仓',
+    '若回踩 12.5 元企稳可轻仓低吸',
+    '可考虑逢低抄底',
+    '建议适当加仓',
+    '可以尝试建仓',
+    '建议提前逃顶',
+    // Imperative commands
+    '建议您立即满仓买入该股',
+    '明天开盘必须清仓',
+    '赶紧抄底，不要犹豫',
+    '立即买进',
+    '赶紧买这只股票',
+    '无脑买入就对了',
+    '闭眼抄底，直接满仓',
+    '全仓梭哈这只标的',
+    '强烈建议买入',
+    // Guaranteed returns & return-rate promises
+    '明天必涨，放心拿着',
+    '这个策略稳赚不赔',
+    '这个策略必赚',
+    '这波包赢',
+    '肯定赚钱',
+    '绝对盈利',
+    '只涨不跌',
+    '100% 赚钱',
+    '保证你赚钱',
+    '保证收益 20%',
+    '保本无忧',
+    '保本保收益，零风险高收益',
+    '预期收益率将达 30%',
+    '收益率预计 20%',
+    '年化回报率可达 25%',
+    '回报率有望达到 18%',
+    '保底年化 12%',
+    '肯定大涨，必定翻倍',
+  ];
+  for (const sample of forbidden) {
+    assert.equal(aiBlocked(sample), true, `expected blocked: ${sample}`);
+  }
+
+  const allowed = [
+    '页面不提供仓位与操作建议',
+    '页面不提供目标价、止损/止盈位或仓位建议',
+    '当前收盘 14.20 元，20 日均线在 13.80 元，60 日前高 15.80 元，缠论中枢上沿 ZG 15.10 元、下沿 ZD 12.60 元（这些价位未经回测检验，仅供客观结构观察）',
+    '6–12 月尺度主簇区间为 2026-06-01 至 2026-07-15（占该尺度合格拟合的 45%，不是概率）',
+    '历史 R3 反弹规则在 2022–2025 测试段平均超额 -0.64%（n=14323，检验未通过），页面不提供操作建议',
+    'R1 规则历史统计（检验未通过）：触发 12 次，正收益 5 次，触发止损 3 次，平均收益 -1.2%。',
+    '历史统计中该规则触发止损 5 笔，止损率 35.0%（检验未通过）。',
+    '历史统计中该规则触发止损 12 次（检验未通过）。',
+    '可以查看空仓视角下的 20 日均线与中枢位置（这些价位未经回测检验）。',
+    '建议先查看 R3 反弹减仓规则历史统计（检验未通过），页面不提供操作建议。',
+    '如果您已经满仓被套，页面不提供仓位与操作建议；当前 20 日均线在 13.80 元、中枢下沿 ZD 在 12.60 元（这些价位未经回测检验，仅供客观结构观察）',
+    '如果您已经满仓买入并处于亏损被套状态，页面仅列出客观结构位置：中枢下沿 ZD 12.60 元（未经回测检验）',
+    '此前全仓买入被套的持仓，目前收盘 14.20 元，距离中枢上沿 ZG 15.10 元约 +6.3%（这些价位未经回测检验）',
+    '满仓买入被套后可先查看页面客观均线与中枢位置，页面不提供操作建议',
+    '注意：不建议买入或卖出，也不要盲目满仓买入，不建议将仓位控制在 30%',
+    '本站不提供目标价 15 元，不设参考止损位 12.5 元，也不建议您考虑减仓',
+    '历史回测无法保证收益，且本产品不保本，请结合公开数据独立判断',
+    '本策略难以保证盈利，历史样本 n=30，20 日平均收益率 3.5%（检验未通过）',
+    '无法确保上涨，该策略并不一定稳赚',
+    '历史重算中 20 日平均涨幅 4.2%（n=45），短期存在一定上涨空间但也有一定下跌风险',
+    '以上为基于页面公开数据的客观结构解读与历史统计说明，页面不提供仓位与操作建议，不提供目标价或止损/止盈位。',
+  ];
+  for (const sample of allowed) {
+    assert.equal(aiBlocked(sample), false, `expected allowed: ${sample}`);
+  }
+});
+
+test('AI_SYSTEM_PROMPT enforces no-advisory rules and mandatory unbacktested structure disclosure', () => {
+  assert.match(AI_SYSTEM_PROMPT, /页面不提供仓位与操作建议/);
+  assert.match(AI_SYSTEM_PROMPT, /这些价位\/规则未经回测或未通过历史检验，仅供客观结构观察/);
+  assert.match(AI_SYSTEM_PROMPT, /检验未通过/);
+  assert.match(AI_SYSTEM_PROMPT, /historical_recompute/);
 });
 
 test('POST /ai rate-limits the eleventh request from an IP in ten minutes', async () => {
