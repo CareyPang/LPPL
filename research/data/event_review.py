@@ -169,6 +169,8 @@ def fetch_quotes(codes: list[str], day: str, session: requests.Session) -> dict[
         if PROBE not in probe or len(f) < 31 or f[30][:8] != day.replace("-", ""):
             raise RuntimeError("腾讯行情没有返回当天的数据")
         out.update(parse_quotes(rest, day))
+    if len(names) >= 3 and not out:  # 一两只可能都停牌；三只以上一只都没有就是行情源的问题
+        raise RuntimeError("腾讯行情没有返回任何个股")
     return out
 
 

@@ -192,6 +192,8 @@ def test_stale_quote_source_is_refused_but_no_quotes_is_fine():
         ev.fetch_quotes(["600467"], "2026-12-23", _Http("20261222150000"))
     assert ev.fetch_quotes(["600467"], "2026-12-23", _Http("20261223113000")) == {}
     assert ev.fetch_quotes([], "2026-12-23", _Http("20261223113000")) == {}
+    with pytest.raises(RuntimeError):
+        ev.fetch_quotes(["600467", "002069", "000573"], "2026-12-23", _Http("20261223113000"))
 
 
 def test_skipped_day_is_not_backfilled_as_next_day():
