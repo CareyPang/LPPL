@@ -113,6 +113,7 @@ def X1(d, pool):
 
 TUNE = ("2017", "2022")
 VAL = ("2023", "2024")
+DEV_END = "2024-12-31"
 _r = None
 
 
@@ -130,6 +131,9 @@ def data():
         days = np.array(sorted(_r.date.unique()))
         # 收益类标签用到买入后第二天的收盘价，比 label_date 晚一个交易日
         _r["exit_date"] = _r.label_date.map(dict(zip(days[:-1], days[1:], strict=True)))
+        # 买卖价落到 2025 年以后的信号日（2024 年最后两天）不计结果，留存段一天都不读
+        late = _r.exit_date.isna() | (_r.exit_date > DEV_END)
+        _r.loc[late, ["bh", "net", "win"]] = np.nan
     return _r
 
 
