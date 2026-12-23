@@ -258,7 +258,7 @@
       var item = find(form.dataset.sym); if (!item) return;
       var bad = Array.prototype.some.call(form.querySelectorAll('tbody tr'), function (tr) {
         var lo = Number(tr.querySelector('[name=lo]').value), hi = tr.querySelector('[name=hi]').value.trim();
-        if (tr.querySelector('[name=lo]').value.trim() === '' && hi === '') return false;   // 整行留空 = 删掉这一档
+        if (!Array.prototype.some.call(tr.querySelectorAll('input'), function (i) { return i.value.trim() !== ''; })) return false;   // 整行留空 = 删掉这一档
         return !(isFinite(lo) && lo > 0) || hi !== '' && !(Number(hi) > 0);
       });
       if (bad) { state.notice = '有一档的价位不是大于 0 的数字，没有保存；请改正或删除这一档。'; renderTop(); return; }
