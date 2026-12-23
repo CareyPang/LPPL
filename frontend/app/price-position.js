@@ -1,5 +1,5 @@
-/* 个股页“行情位置”：按 docs/preregistration_price_level_rules.md 登记的固定公式，用已发布日线算前高、前低、均线和三条规则的触发价位。
-   三条规则测试段均未通过，只列价位和触发条件，不产生结论。 */
+/* 个股页“行情位置”：按 docs/preregistration_price_level_rules.md 登记的固定公式，用已发布日线算前高、前低、均线和三条历史登记规则的触发价位。
+   只列客观结构位、触发条件与历史统计（三条规则全市场检验均未通过），不提供买卖或仓位操作建议。 */
 (function (root, factory) {
   var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -127,7 +127,7 @@
       history: h, bars: i + 1, first: bars[0].date };
   }
 
-  // “空仓看什么 / 持有看什么”里的价位行：离收盘最近的上下各三个价位，加登记规则的触发条件。只写价位和条件，不写操作。
+  // “空仓看什么 / 持有看什么”里的价位行：离收盘最近的上下各三个客观结构位，加三条历史登记规则（全市场检验均未通过）的触发条件。
   function stance(v) {
     if (!v) return null;
     var L = v.levels, c = L.close, merged = {};
@@ -143,27 +143,31 @@
     var above = all.filter(function (x) { return x.price >= c; }).sort(function (a, b) { return a.price - b.price; });
     var below = all.filter(function (x) { return x.price < c; }).sort(function (a, b) { return b.price - a.price; });
     var levelsText = L.date + ' 收盘 ' + px(c) + '。' +
-      '\n上方最近的价位：' + (above.length ? side(above) : '前高和均线都在收盘下方') + '。' +
-      '\n下方最近的价位：' + (below.length ? side(below) : '前低和均线都在收盘上方') + '。';
-    var r1 = 'R1 回踩的条件：收盘在 ' + px(v.r1.low) + ' 至 ' + px(v.r1.band) + ' 之间并且高于前一日收盘，此前 10 个交易日内没有触发过，当日' + (v.r1.on ? '满足' : '不满足') + '；规则的下沿是 ' + px(v.r1.low) + '。';
-    var r2 = 'R2 突破的条件：收盘高于 ' + px(v.r2.high) + '，并且前一日收盘没有高于它当时的 60 日前高，当日' + (v.r2.on ? '满足' : '不满足') + '；规则的下沿是 ' + px(v.r2.floor) + '。';
-    var r3 = v.r3.median == null ? 'R3 反弹幅度：已结束的反弹段不足 5 段，不计算。'
-      : !v.r3.inRebound ? 'R3 反弹幅度：历史反弹幅度中位数 ' + pct(v.r3.median) + '，当前不在反弹段内。'
-      : 'R3 反弹幅度：本段起点 ' + px(v.r3.start) + '，按历史中位数 ' + pct(v.r3.median) + ' 对应 ' + px(v.r3.level) + '（' + gap(v.r3.level, c) + '），' + (v.r3.fired ? '本段已达到' : '未达到') + '。';
-    var verdict = '\n这些登记规则在全市场检验中都没有通过，只列价位和条件。';
+      '\n上方最近结构位：' + (above.length ? side(above) : '前高和均线均在收盘下方') + '。' +
+      '\n下方最近结构位：' + (below.length ? side(below) : '前低和均线均在收盘上方') + '。';
+    var r1 = 'R1 回踩（历史登记规则，检验未通过）：收盘在 ' + px(v.r1.low) + ' 至 ' + px(v.r1.band) + ' 之间且高于前一日收盘，此前 10 个交易日内未触发，当日' + (v.r1.on ? '满足' : '不满足') + '；规则下沿 ' + px(v.r1.low) + '，上沿 ' + px(v.r1.high) + '（全市场测试段 n=' + RULES[0].n + '，超额为正占 54.0%，检验未通过）。';
+    var r2 = 'R2 突破（历史登记规则，检验未通过）：收盘高于 60 日前高 ' + px(v.r2.high) + '，且前一日收盘未高于当时的 60 日前高，当日' + (v.r2.on ? '满足' : '不满足') + '；规则下沿 ' + px(v.r2.floor) + '（全市场测试段 n=' + RULES[1].n + '，超额为正占 40.2%，检验未通过）。';
+    var r3 = v.r3.median == null ? 'R3 反弹减仓（历史登记规则，检验未通过）：已结束的反弹段不足 5 段，不计算。'
+      : !v.r3.inRebound ? 'R3 反弹减仓（历史登记规则，检验未通过）：历史反弹幅度中位数 ' + pct(v.r3.median) + '，当前不在反弹段内（全市场测试段 n=' + RULES[2].n + '，检验未通过）。'
+      : 'R3 反弹减仓（历史登记规则，检验未通过）：本段起点 ' + px(v.r3.start) + '，按历史中位数 ' + pct(v.r3.median) + ' 对应 ' + px(v.r3.level) + '（' + gap(v.r3.level, c) + '），' + (v.r3.fired ? '本段已达到' : '未达到') + '（全市场测试段 n=' + RULES[2].n + '，检验未通过）。';
+    var verdict = '\n以上为客观结构位与历史登记规则条件（三条规则全市场检验均未通过），仅供客观结构观察，页面不提供仓位与操作建议。';
     return { flat: levelsText + '\n' + r1 + '\n' + r2 + verdict, holding: levelsText + '\n' + r3 + verdict };
   }
 
   function badge(level, opts) { var B = (typeof self !== 'undefined' ? self : {}).CPEvidenceBadge; return B ? B.html(level, opts) : ''; }
-  function statCell(s, sell) {
-    if (!s.n) return '0 次';
-    return s.n + ' 次，' + (sell ? '之后 20 日下跌 ' + (s.n - s.win) : '收益为正 ' + s.win) + ' 次，平均 ' + pct(s.mean) + (s.stopped ? '，跌破下沿退出 ' + s.stopped + ' 次' : '');
+  function statCell(s, sell, failed) {
+    var suffix = failed ? '（检验未通过）' : '';
+    if (!s.n) return '0 次' + suffix;
+    return s.n + ' 次，' + (sell ? '之后 20 日下跌 ' + (s.n - s.win) + ' 次（占 ' + pct((s.n - s.win) / s.n).replace('+', '') + '）' : '正收益 ' + s.win + ' 次（占 ' + pct(s.win / s.n).replace('+', '') + '）') + '，平均 ' + pct(s.mean) + (s.stopped ? '，跌破规则下沿退出 ' + s.stopped + ' 次' : '') + suffix;
   }
   function html(v, opts) {
     if (!v) return '<p class="note">已发布日线不足 120 个交易日，不计算价位。</p>';
     var levelsOnly = !!(opts && opts.levelsOnly);
     var L = v.levels, c = L.close;
-    var row = function (name, value, how) { return '<tr><td>' + name + '</td><td>' + px(value) + '</td><td>' + gap(value, c) + '</td><td>' + how + '</td></tr>'; };
+    var row = function (name, value, how) {
+      var role = value >= c ? '上方最近结构位' : '下方最近结构位';
+      return '<tr><td>' + name + '</td><td>' + px(value) + '</td><td>' + gap(value, c) + '</td><td>' + role + ' · ' + how + '</td></tr>';
+    };
     var levelRows = [
       ['60 日前高', L.h60, '此前 60 个交易日最高价'], ['20 日前高', L.h20, '此前 20 个交易日最高价'], ['10 日前高', L.h10, '此前 10 个交易日最高价'],
       ['20 日均线', L.ma20, '近 20 日收盘均价'], ['60 日均线', L.ma60, '近 60 日收盘均价'], ['120 日均线', L.ma120, '近 120 日收盘均价'],
@@ -176,31 +180,31 @@
     });
     if (!placed) body += '<tr class="pp-now"><td>收盘</td><td>' + px(c) + '</td><td>—</td><td>' + esc(L.date) + '</td></tr>';
     if (levelsOnly) {
-      return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>点位</th><th>距收盘</th><th>算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>点位</th><th>距收盘</th><th>结构位置与算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
         '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。点位只用 ' + esc(L.date) + ' 及以前的日线算出。' + (opts.historical ? '个股的回踩、突破、反弹规则不套用到指数。' : '回踩、突破、反弹三条登记规则是在个股上检验的，没有通过，这里不套用到指数。') + '</p>';
     }
     var h = v.history, r3 = v.r3;
-    var r3Cond = r3.median == null ? '已结束的反弹段 ' + r3.segments + ' 段，不足 5 段，不计算'
-      : !r3.inRebound ? '历史反弹幅度中位数 ' + pct(r3.median) + '；当前不在反弹段内'
-      : '本段起点 ' + px(r3.start) + '，按历史中位数 ' + pct(r3.median) + ' 对应 ' + px(r3.level) + '（' + gap(r3.level, c) + '）';
+    var r3Cond = r3.median == null ? '已结束的反弹段 ' + r3.segments + ' 段，不足 5 段，不计算（检验未通过）'
+      : !r3.inRebound ? '历史反弹幅度中位数 ' + pct(r3.median) + '；当前不在反弹段内（检验未通过）'
+      : '本段起点 ' + px(r3.start) + '，按历史中位数 ' + pct(r3.median) + ' 对应 ' + px(r3.level) + '（' + gap(r3.level, c) + '）（检验未通过）';
     var ruleRow = function (rule, cond, state, s, sell) {
-      return '<tr><td>' + rule.id + ' ' + rule.name + ' ' + badge('fail', { label: '未通过', detail: '全市场测试段（2022-01 至 2025-08）：' + rule.test + '。', n: rule.n }) + '</td><td data-label="触发条件">' + cond + '</td><td data-label="' + esc(v.levels.date) + ' 收盘">' + state + '</td><td data-label="本股历史">' + statCell(s, sell) + '</td></tr>';
+      return '<tr><td>' + rule.id + ' ' + rule.name + ' <span class="muted">（检验未通过）</span> ' + badge('fail', { label: '检验未通过', detail: '全市场测试段（2022-01 至 2025-08，检验未通过）：' + rule.test + '。', n: rule.n }) + '</td><td data-label="触发条件">' + cond + '</td><td data-label="' + esc(v.levels.date) + ' 收盘">' + state + '</td><td data-label="本股历史">' + statCell(s, sell, true) + '</td></tr>';
     };
-    return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>价格</th><th>距收盘</th><th>算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
-      '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。价位用 ' + esc(L.date) + ' 及以前的未复权日线算出；窗口内有除权除息时，除权前的价位偏高。</p>' +
-      '<h3 class="pp-sub">登记规则的触发价位 ' + badge('descriptive', { detail: '“本股历史”只统计这只股票在已发布日线（' + esc(v.first) + ' 起）内走完 20 个交易日的触发，样本少，R1、R2 已扣 0.3% 往返成本，未判断涨跌停能否成交。' }) + '</h3>' +
+    return '<div class="pp-scroll"><table class="table pp-levels"><thead><tr><th>价位</th><th>价格</th><th>距收盘</th><th>结构位置与算法</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<p class="note">近 20 日平均每天振幅 ' + pct(L.amp).replace('+', '') + '。价位用 ' + esc(L.date) + ' 及以前的未复权日线算出；窗口内有除权除息时，除权前的价位偏高。以上客观结构位未经回测检验，仅供结构观察。</p>' +
+      '<h3 class="pp-sub">历史登记规则的触发价位（全市场检验均未通过） ' + badge('descriptive', { detail: '“本股历史”只统计这只股票在已发布日线（' + esc(v.first) + ' 起）内走完 20 个交易日的触发，样本少，R1、R2 已扣 0.3% 往返成本，未判断涨跌停能否成交。' }) + '</h3>' +
       '<ul class="note pp-explain">' +
-      '<li><b>R1 回踩</b>：收盘回到近 10 日最低价附近（不高于最低价加 1.5 倍日均振幅），并且当天收盘高于前一日，记一次触发；10 个交易日内不重复记。回测按次日开盘价计入，涨到近 10 日最高价了结一半，收盘跌破近 10 日最低价则次日开盘退出，最多持有 20 个交易日。表里的“下沿”是近 10 日最低价，“上沿”是近 10 日最高价。</li>' +
-      '<li><b>R2 突破</b>：收盘首次高于此前 60 日最高价，记一次触发。回测按次日开盘价计入，收盘跌回到 60 日最高价下方 1.5 倍日均振幅以下则次日开盘退出，最多持有 20 个交易日。表里的“下沿”就是这个退出价位。</li>' +
-      '<li><b>R3 反弹减仓</b>：收盘比近一年最高收盘低 35% 以上之后，从最低价反弹 15% 起算一段反弹；这段反弹的幅度达到这只股票此前各段反弹幅度的中位数（至少 5 段）时，记一次触发。回测看触发之后 20 个交易日的涨跌。</li>' +
-      '<li><b>“本股历史”</b>：这只股票过去触发的次数、其中结果为正的次数（R3 列的是之后 20 日下跌的次数）和平均涨跌。<b>“未通过”</b>：这条规则用全市场股票检验，没有达到事先写定的标准，点徽章可看具体数字。</li>' +
+      '<li><b>R1 回踩（历史登记规则，检验未通过）</b>：收盘回到近 10 日最低价上方 1.5 倍日均振幅以内且高于前一日收盘，记一次触发（10 个交易日内不重复记）。历史测试口径按次日开盘价计入，涨至近 10 日最高价了结一半，收盘跌破近 10 日最低价则次日开盘退出，最多 20 个交易日。</li>' +
+      '<li><b>R2 突破（历史登记规则，检验未通过）</b>：收盘首次高于此前 60 日最高价，记一次触发。历史测试口径按次日开盘价计入，收盘跌回 60 日最高价下方 1.5 倍日均振幅以下则次日开盘退出，最多 20 个交易日。</li>' +
+      '<li><b>R3 反弹减仓（历史登记规则，检验未通过）</b>：收盘较近一年最高收盘回撤 35% 以上后，自低点反弹 15% 起算一段反弹；当本段幅度达到该股此前各段反弹中位数（至少 5 段）时记一次触发。历史测试观察触发后 20 个交易日涨跌。</li>' +
+      '<li><b>“本股历史”与检验状态</b>：透明列出该股过去触发次数、正收益次数（R3 为之后 20 日下跌次数）和平均涨跌；三条规则在 2022–2025 全市场测试段均检验未通过，已在数值旁明文标注。</li>' +
       '</ul>' +
       '<div class="pp-scroll"><table class="table pp-rules"><thead><tr><th>规则</th><th>触发条件</th><th>' + esc(L.date) + ' 收盘</th><th>本股历史</th></tr></thead><tbody>' +
-      ruleRow(RULES[0], '收盘在 ' + px(v.r1.low) + ' 至 ' + px(v.r1.band) + ' 之间且高于前一日收盘；下沿 ' + px(v.r1.low) + '，上沿 ' + px(v.r1.high), v.r1.on ? '满足' : '不满足', stat(h.R1)) +
-      ruleRow(RULES[1], '收盘首次高于 ' + px(v.r2.high) + '；下沿 ' + px(v.r2.floor), v.r2.on ? '满足' : '不满足', stat(h.R2)) +
+      ruleRow(RULES[0], '收盘在 ' + px(v.r1.low) + ' 至 ' + px(v.r1.band) + ' 之间且高于前一日收盘；下沿 ' + px(v.r1.low) + '，上沿 ' + px(v.r1.high) + '（检验未通过）', v.r1.on ? '满足' : '不满足', stat(h.R1)) +
+      ruleRow(RULES[1], '收盘首次高于 ' + px(v.r2.high) + '；下沿 ' + px(v.r2.floor) + '（检验未通过）', v.r2.on ? '满足' : '不满足', stat(h.R2)) +
       ruleRow(RULES[2], r3Cond, r3.fired ? '本段已达到' : '未达到', stat(h.R3), true) +
       '</tbody></table></div>' +
-      '<p class="note">三条规则在全市场测试段都没有通过预先写定的标准，这里只列价位和条件。</p>';
+      '<p class="note">三条历史登记规则在 2022–2025 全市场测试段均检验未通过；以上客观结构位与条件仅供结构观察，页面不提供仓位与操作建议。</p>';
   }
 
   function calc(v, cost, shares, capital) {

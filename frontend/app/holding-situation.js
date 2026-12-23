@@ -1,6 +1,6 @@
 /* 个股页“当前情况”：按 docs/preregistration_holding_situation.md 登记的固定算法，用已发布日线算
-   区间位置、日线笔和中枢，写出几种走法对应的价位，并列出同一种情况在历史上之后 20 日的涨跌（描述统计）。
-   四条登记规则 H1–H4 的检验结论来自 holding-situation-stats.js；没通过的只列条件和价位，不产生结论。 */
+   区间位置、日线笔和中枢，列出客观结构位与结构变化条件，并附同一种情况在历史上之后 20 日的涨跌描述统计。
+   四条登记规则 H1–H4 的历史检验结论来自 holding-situation-stats.js，未通过项明文标注；历史回放严格隐藏事后统计。 */
 (function (root, factory) {
   var stats = typeof module === 'object' && module.exports ? require('./holding-situation-stats.js') : root.HoldingSituationStats;
   var api = factory(stats || null);
@@ -175,23 +175,23 @@
     ].concat(v.since ? ['这一笔之后的 ' + v.since.days + ' 个交易日还没有确认成新的笔：最高到过 ' + px(v.since.high) + '（' + md(v.since.highDate) + '），最低到过 ' + px(v.since.low) + '（' + md(v.since.lowDate) + '）'] : []).concat(v.buy3 ? [md(v.buy3) + ' 确认出三买位置' + (plain ? '' : ruleTag('H1'))] : [], v.sell3 ? [md(v.sell3) + ' 确认出三卖位置' + (plain ? '' : ruleTag('H2'))] : []);
   }
 
-  /* 每条：收盘怎样 → 结构怎样变。只写条件、价位和结构，不写操作。 */
+  /* 每条：条件触发 → 客观结构位与结构变化说明，不提供买卖或仓位操作建议。 */
   function paths(v) {
     var c = v.close, out = [], add = function (cond, price, means, rule) { out.push({ cond: cond, price: price, gap: price / c - 1, means: means, rule: rule || null }); };
     if (v.centre === 'above') {
-      add('收盘跌回 ' + px(v.zg) + ' 以下', v.zg, '回到中枢内部，离开中枢的这一段没有站住', v.buy3 && v.buy3Zg ? 'H1' : null);
-      add('收盘跌破 ' + px(v.zd), v.zd, '从中枢上方落到中枢下方');
+      add('收盘跌回 ' + px(v.zg) + ' 以下', v.zg, '回到中枢内部，离开中枢的这一段未能站稳（中枢上沿 ZG 客观结构位）', v.buy3 && v.buy3Zg ? 'H1' : null);
+      add('收盘跌破 ' + px(v.zd), v.zd, '从中枢上方落到中枢下方（中枢下沿 ZD 客观结构位）');
     } else if (v.centre === 'inside') {
-      add('收盘高于 ' + px(v.zg), v.zg, '向上离开中枢；之后回落不破 ' + px(v.zg) + ' 并被确认，才算三买位置');
-      add('收盘跌破 ' + px(v.zd), v.zd, '向下离开中枢', 'H4');
+      add('收盘高于 ' + px(v.zg), v.zg, '向上离开中枢（中枢上沿 ZG 客观结构位）；后续回落不破 ' + px(v.zg) + ' 并经确认，才算三买结构');
+      add('收盘跌破 ' + px(v.zd), v.zd, '向下离开中枢（中枢下沿 ZD 客观结构位）', 'H4');
     } else if (v.centre === 'below') {
-      add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开没有延续');
-      add('收盘高于 ' + px(v.zg), v.zg, '从中枢下方回到中枢上方');
+      add('收盘回到 ' + px(v.zd) + ' 以上', v.zd, '回到中枢内部，向下离开未延续（中枢下沿 ZD 客观结构位）');
+      add('收盘高于 ' + px(v.zg), v.zg, '从中枢下方回到中枢上方（中枢上沿 ZG 客观结构位）');
     }
-    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的高点不再是这一段的最高点；之后出现更高的顶分型，这一段的终点才改到那里');
-    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的低点不再是这一段的最低点；之后出现更低的底分型，这一段的终点才改到那里');
-    if (v.high > c) add('最高价超过 ' + px(v.high), v.high, '创近 120 日新高，区间上移');
-    if (v.low < c) add('最低价跌破 ' + px(v.low), v.low, '创近 120 日新低，区间下移');
+    if (v.pending && v.pending.kind === 1 && v.pending.price > c) add('最高价超过 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的阶段高点不再是本段最高点；后续形成更高顶分型时本段终点上移');
+    if (v.pending && v.pending.kind === -1 && v.pending.price < c) add('最低价跌破 ' + px(v.pending.price), v.pending.price, md(v.pending.date) + ' 的阶段低点不再是本段最低点；后续形成更低底分型时本段终点下移');
+    if (v.high > c) add('最高价超过 ' + px(v.high), v.high, '超过近 120 日高点，区间上移');
+    if (v.low < c) add('最低价跌破 ' + px(v.low), v.low, '低于近 120 日低点，区间下移');
     return out.sort(function (a, b) { return b.price - a.price; });
   }
 
@@ -202,7 +202,7 @@
   }
 
   function ruleOf(id) { return STATS && STATS.rules ? STATS.rules.filter(function (r) { return r.id === id; })[0] : null; }
-  function ruleTag(id) { var r = ruleOf(id); return r ? '（' + id + ' ' + r.name + '的条件，' + r.verdict + '）' : ''; }
+  function ruleTag(id) { var r = ruleOf(id); return r ? '（' + id + ' ' + r.name + '条件，' + (r.passed ? r.verdict : '检验未通过') + '）' : ''; }
 
   // “持有看什么”里的“情况”一行
   function stance(v) {
@@ -210,7 +210,7 @@
     var lines = [v.date + '：' + now(v).join('；') + '。'];
     paths(v).forEach(function (p) { lines.push(p.cond + '（' + pct(p.gap) + '）：' + p.means + (p.rule ? ruleTag(p.rule) : '') + '。'); });
     lines.push(statText(v.stats, v.base));
-    lines.push('笔和中枢要等后面的 K 线确认，会比行情晚几天到十几天；这些是条件和历史统计。' + (v.adjusted ? '价位是前复权价。' : '价位用未复权日线算出。'));
+    lines.push('以上为中枢 ZG/ZD 客观结构位、结构变化条件与 24 格历史描述统计（笔与中枢需后续 K 线确认，具滞后性；H1–H4 规则均检验未通过），仅供客观结构观察，页面不提供仓位与操作建议。' + (v.adjusted ? '价位是前复权价。' : '价位用未复权日线算出。'));
     return lines.join('\n');
   }
 
@@ -226,24 +226,25 @@
     var rules = STATS && STATS.rules ? STATS.rules : [];
     if (replay) {
       return '<ul class="hs-now">' + now(v, true).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-        '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>说明结构变成</th></tr></thead><tbody>' +
+        '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>结构变化说明</th></tr></thead><tbody>' +
         paths(v).map(function (p) { return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<p class="note">这是 ' + esc(v.date) + ' 当天的结构。同样情况的历史统计和规则检验结论是事后算的，回放时不显示。</p>';
+        '<p class="note">这是 ' + esc(v.date) + ' 当天的客观结构位与结构变化条件。同样情况的历史统计和规则检验结论是事后算的，回放时不显示。</p>';
     }
     return '<ul class="hs-now">' + now(v).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>说明结构变成</th></tr></thead><tbody>' +
+      '<div class="hs-scroll"><table class="table hs-paths"><thead><tr><th>如果</th><th>距收盘</th><th>结构变化说明</th></tr></thead><tbody>' +
       paths(v).map(function (p) {
         var r = p.rule && ruleOf(p.rule);
-        return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + (r ? ' ' + badge(r.passed ? 'pass' : 'fail', { label: p.rule + ' ' + r.verdict, detail: r.detail, n: r.n }) : '') + '</td></tr>';
+        var failText = r && !r.passed ? '（' + p.rule + ' 检验未通过）' : '';
+        return '<tr><td>' + esc(p.cond) + '</td><td>' + pct(p.gap) + '</td><td>' + esc(p.means) + failText + (r ? ' ' + badge(r.passed ? 'pass' : 'fail', { label: p.rule + ' ' + r.verdict, detail: r.detail, n: r.n }) : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3 class="pp-sub">历史上同样情况之后 20 个交易日 ' + badge('descriptive', { detail: '全市场沪深 A 股 ' + range + ' 每个股票日按同一算法归入 24 种情况后的统计（后复权）。本页的情况是用这只股票已发布的日线（' + esc(v.first) + ' 起）算的，' + (v.adjusted ? '已按复权因子折成以当天价格为基准的前复权价，和检验用的后复权口径一致。' : '这只股票没有已发布的复权数据，用的是未复权日线，窗口内有除权除息时结构会有出入。'), n: s ? s.n : 0 }) + '</h3>' +
       (s && s.n ? '<div class="hs-scroll"><table class="table hs-stats"><thead><tr><th></th><th>股票日</th><th>涨跌中位数</th><th>中间一半</th><th>下跌占比</th><th>最大回撤超 15%</th><th>比同日全市场中位数</th></tr></thead><tbody>' +
         statRow('同样情况', s) + (v.regimes || []).map(function (r) { return statRow('其中' + r.name, r.stats); }).join('') + statRow('全部股票日', b) + (v.own && v.own.n >= 20 ? statRow('本股同样情况', v.own) : '<tr><td>本股同样情况</td><td>' + (v.own ? v.own.n : 0) + '</td><td colspan="5">不足 20 个，不列统计</td></tr>') + '</tbody></table></div>' +
-        '<p class="note">“本股同样情况”是这只股票自己在 ' + esc(v.date) + ' 以前处在同一种情况的日子（' + (v.own && v.own.n ? v.own.n : 0) + ' 个，相邻的日子互相重叠，不是独立样本）。各种情况之间差别不大，这张表描述位置，不能用来预测涨跌。</p>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
-      (rules.length ? '<h3 class="pp-sub">四条登记规则的检验结论</h3><div class="hs-scroll"><table class="table hs-rules"><thead><tr><th>规则</th><th>条件</th><th>判定段结果</th></tr></thead><tbody>' +
-        rules.map(function (r) { return '<tr><td>' + r.id + ' ' + esc(r.name) + ' ' + badge(r.passed ? 'pass' : 'fail', { label: r.verdict, detail: r.detail, n: r.n }) + '</td><td>' + esc(r.cond) + '</td><td>' + esc(r.result) + '</td></tr>'; }).join('') +
+        '<p class="note">“本股同样情况”是这只股票自己在 ' + esc(v.date) + ' 以前处在同一种情况的日子（' + (v.own && v.own.n ? v.own.n : 0) + ' 个，相邻的日子互相重叠，不是独立样本）。该表仅描述历史同类结构的收益分布，不构成投资或买卖建议。</p>' : '<p class="note">这种情况在历史样本里没有足够的记录。</p>') +
+      (rules.length ? '<h3 class="pp-sub">四条登记规则的检验结论（均检验未通过）</h3><div class="hs-scroll"><table class="table hs-rules"><thead><tr><th>规则</th><th>条件</th><th>判定段结果</th></tr></thead><tbody>' +
+        rules.map(function (r) { return '<tr><td>' + r.id + ' ' + esc(r.name) + (!r.passed ? ' <span class="muted">（检验未通过）</span>' : '') + ' ' + badge(r.passed ? 'pass' : 'fail', { label: r.passed ? r.verdict : '检验未通过', detail: r.detail, n: r.n }) + '</td><td>' + esc(r.cond) + '</td><td>' + esc(r.result) + (!r.passed ? '（检验未通过）' : '') + '</td></tr>'; }).join('') +
         '</tbody></table></div>' : '') +
-      '<p class="note">笔至少 5 根合并后的 K 线，中枢是连续三笔的重叠区间，只用已确认的笔，所以结构比行情晚几天到十几天；还没确认的这一段单独列在上面。' + (v.adjusted ? '价位是前复权价，除权除息之前的价位和当时的成交价不同。' : '') + (STATS && STATS.note ? esc(STATS.note) : '') + '</p>';
+      '<p class="note">笔至少 5 根合并后的 K 线，中枢是连续三笔的重叠区间，只用已确认的笔，所以结构比行情晚几天到十几天；还没确认的这一段单独列在上面。' + (v.adjusted ? '价位是前复权价，除权除息之前的价位和当时的成交价不同。' : '') + '以上客观结构位与历史统计仅供客观结构观察，页面不提供仓位与操作建议。</p>';
   }
 
   function render(el, bars, end, ph) {
