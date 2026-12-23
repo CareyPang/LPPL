@@ -31,8 +31,6 @@ def pool(tune_only, pre=None):
     if tune_only:
         r = r[r.date <= TUNE_END]
     p = r[~r.lim & ~r.isdn].copy()
-    # 结果落到 2025 年以后的信号日（2024 年最后两天）连“次日是否涨停”也不读
-    p["nlim"] = p.nlim.where(p.exit_date.notna() & (p.exit_date <= lab.DEV_END))
     if pre is not None:
         p = p[pre(p)]
     return p.sort_values("date")
