@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>临界点 · 持仓监控</title>
+<meta name="description" content="自己填写的计划价位到价监控：现价离每一档还有多远、今天有没有碰到。价位只存在本机浏览器，不产生买卖建议。">
+<meta name="theme-color" content="#f3f7fa">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { color: #131722; font: 400 14px/1.5 "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  background: linear-gradient(180deg, #EAF2FF 0, #F4F8FF 320px, #F7F9FD 100%); min-height: 100vh; }
+:focus-visible { outline: 2px solid #1F5FD6; outline-offset: 2px; }
+</style>
+<link rel="stylesheet" href="app/observatory-ui.css">
+<link rel="stylesheet" href="app/position-monitor.css">
+</head>
+<body>
+<script src="app/od-nav.js" data-section="monitor"></script>
+<main class="pm-wrap">
+  <header class="pm-head">
+    <h1>持仓监控</h1>
+    <p>你自己写的计划价位，对着实时行情看：离每一档还有多远、今天碰没碰到。只做到价提示，不给买卖建议。</p>
+  </header>
+  <div id="pm-root"><p class="pm-empty">正在加载…</p></div>
+  <noscript><p class="pm-warn">本页需要启用 JavaScript。</p></noscript>
+</main>
+<script src="app/lppl-data.js"></script>
+<script src="app/position-monitor-core.js"></script>
+<script src="app/position-monitor.js"></script>
+</body>
+</html>

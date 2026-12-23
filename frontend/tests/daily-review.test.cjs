@@ -102,3 +102,23 @@ test('candidate lists show both groups, backtest numbers and day-by-day history'
   assert.match(past, /这一天 1 只里次日涨停 1 只/);
   assert.match(candidates(data(), null), /还没有连板候选和首板候选/);
 });
+
+test('v2 candidates show the holdout range, style labels, miss reasons and mark old-rule records', () => {
+  const {candidates} = require('../app/daily-review.js');
+  const top5 = {dev: stats, test: {...stats, days: 471, hit: 0.5762, base: 0.24, range: ['2025-01-02', '2026-12-11']}, train_to: '2025-12-30'};
+  const d = data({
+    limit_version: 'limit_v2',
+    rules: [rule('Z1'), rule('Z2'), rule('L5', {picks: [pick({style: '换手2板'})], picked_total: 1}), rule('S5'), rule('E'), rule('F')],
+    candidates: [{key: 'L5', top_n: 5, ...top5}, {key: 'S5', top_n: 5, ...top5}],
+    history: [{date: '2026-12-21', picks: []}, {date: '2026-12-18', picks: [
+      {rule: 'L5', version: 'limit_v2', code: '000001', name: '甲', score: 0.7, next_limit: 0, miss: '触板未封住', style: '<b>一字连板', status: '已买入', entry_price: 9.8, r1: 0.01, recorded: '2026-12-18'},
+      {rule: 'S5', version: 'short_term_types_v1', code: '600002', name: '丙', score: 0.2, next_limit: 0, status: '已买入', entry_price: 9.8, r1: -0.0123, recorded: '2026-12-18'}]}],
+  });
+  const now = candidates(d, null);
+  assert.match(now, /2017–2024 年的数据上定版/); assert.match(now, /2025-01-02 至 2026-12-11，471 个交易日/);
+  assert.match(now, /只用 2025-12-30 以前的信号拟合/); assert.match(now, /换手2板<\/span>/); assert.match(now, /57\.6%/);
+  assert.doesNotMatch(now, /2021 年底以前/);
+  const past = candidates(d, '2026-12-18');
+  assert.match(past, /次日没涨停：触板未封住/); assert.match(past, /&lt;b&gt;一字连板/);
+  assert.equal((past.match(/旧规则<\/span>/g) || []).length, 1);
+});

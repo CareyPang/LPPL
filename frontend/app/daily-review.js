@@ -135,16 +135,17 @@
     if (!rule || !rule.picks.length) return '<p class="dr-empty">当天没有符合条件的股票。</p>';
     const top = Math.max(...rule.picks.map(p => finite(p.score) ? p.score : 0));
     return '<ol class="dr-cand">' + rule.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
-      '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + candState(c.key, p) + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + '</p>' +
+      '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + candState(c.key, p) + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
       (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
   }
-  function candPast(key, day) {
+  function candPast(key, day, current) {
+    const old = x => !!current && typeof x.version === 'string' && x.version !== current;
     const rows = day.picks.filter(x => x.rule === key);
     if (!rows.length) return '<p class="dr-empty">这一天没有记录。</p>';
     const top = Math.max(...rows.map(x => finite(x.score) ? x.score : 0));
     return '<ol class="dr-cand">' + rows.map((x, i) => {
-      const hit = x.next_limit === 1 ? '<span class="dr-tag" data-tone="hot">次日涨停</span>' : x.next_limit === 0 ? '<span class="dr-tag" data-tone="plain">次日没涨停</span>' : '<span class="dr-tag" data-tone="warn">待回填</span>';
-      return '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(x.code, x.name) + '</h4><p>' + hit + ' ' +
+      const hit = x.next_limit === 1 ? '<span class="dr-tag" data-tone="hot">次日涨停</span>' : x.next_limit === 0 ? '<span class="dr-tag" data-tone="plain">次日没涨停' + (x.miss ? '：' + esc(x.miss) : '') + '</span>' : '<span class="dr-tag" data-tone="warn">待回填</span>';
+      return '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(x.code, x.name) + '</h4><p>' + (x.style ? '<span class="dr-tag" data-tone="plain">' + esc(x.style) + '</span> ' : '') + (old(x) ? '<span class="dr-tag" data-tone="warn">旧规则</span> ' : '') + hit + ' ' +
         (x.status === '已买入' ? '次日开盘 ' + (finite(x.entry_price) ? x.entry_price.toFixed(2) : '—') + ' 买得到' + (finite(x.r1) ? '，再下一日收盘 <span class="' + tone(x.r1) + '">' + pct(x.r1) + '</span>' : '') : esc(x.status || '')) +
         (typeof x.recorded === 'string' && x.recorded > day.date ? ' <span class="dr-tag" data-tone="warn">' + esc(x.recorded) + ' 补记</span>' : '') + '</p></div>' + bar(x.score, top) + '</li>';
     }).join('') + '</ol>';
@@ -163,14 +164,15 @@
     const cols = d.candidates.filter(c => CAND[c.key]).map(c => {
       const rule = d.rules.find(r => r.key === c.key), f = rule ? rule.forward : null;
       return '<article class="dr-col"><header><h3>' + CAND[c.key][0] + '</h3><span>' + CAND[c.key][1] + '</span></header>' + candStats(c) +
-        (today ? candToday(c, rule) : '<p class="dr-line">' + candTally(c.key, day) + '。</p>' + candPast(c.key, day)) +
+        (today ? candToday(c, rule) : '<p class="dr-line">' + candTally(c.key, day) + '。</p>' + candPast(c.key, day, d.limit_version)) +
         '<p class="dr-src">' + (f && f.judged ? '留存以来已核对 ' + esc(f.judged) + ' 只，次日涨停 ' + esc(f.hits) + ' 只（' + share(f.hits / f.judged) + '）' + (f.unbuyable ? '，开盘就封住买不到 ' + esc(f.unbuyable) + ' 只' : '') + '。' : '留存从 ' + esc((f && f.since) || d.asof) + ' 开始，还没有到期的结果。') + '</p></article>';
     }).join('');
-    const days_n = d.candidates[0] && d.candidates[0].test ? d.candidates[0].test.days : null;
+    const t0 = d.candidates[0] && d.candidates[0].test, days_n = t0 ? t0.days : null;
+    const v2 = !!t0 && typeof d.limit_version === 'string' && Array.isArray(t0.range) && typeof d.candidates[0].train_to === 'string';
     return '<section class="dr-sec dr-final"><h3>明天的涨停候选<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
-      '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。</p>' +
+      '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。' + (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。每只股票后面的标签是按当天走势分的类型，不参与打分。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
       nav + '<div class="dr-cols">' + cols + '</div>' +
-      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。</p>' +
+      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p>' +
       '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
   }
   function pickBlock(d) {
