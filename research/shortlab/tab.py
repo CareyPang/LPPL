@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 rows = [json.loads(x) for x in open(Path(__file__).parent / "registry.jsonl")]
-last = {r["name"]: r for r in rows}
+last = {r["name"]: r for r in rows if not r.get("invalid")}
 print(
     f"{'name':16s} {'tuneBH5':>7s} {'valBH5':>7s} {'valBH3':>7s} {'valBH1':>7s} {'net5':>7s} {'win5':>5s} | thr.8: n days BH net | thr.9: n days BH net | 23/24"
 )
@@ -11,6 +11,9 @@ for r in last.values():
     if len(sys.argv) > 1 and not any(r["name"].startswith(a) for a in sys.argv[1:]):
         continue
     v = r["val"]
+    if "top5" not in v:  # 买入规则 / 不定只数的轮次：名单口径和买入口径各一组
+        print(f"{r['name']:16s} {json.dumps(v, ensure_ascii=False)}  {r['note']}")
+        continue
 
     def f(d, k):
         return (
