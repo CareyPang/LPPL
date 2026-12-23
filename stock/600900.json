@@ -1,8 +1,8 @@
 {
  "symbol": "sh600900",
  "name": "长江电力",
- "asof": "2026-12-22",
- "data_version": "vintage_20261222_tencent_sina_hfq_0bb5c87d",
+ "asof": "2026-12-23",
+ "data_version": "vintage_20261223_tencent_sina_hfq_0bb5c87d",
  "model_version": "prereg_v1.7_v2.2+stk_lite",
  "future_calendar": {
   "market": "cn",
@@ -39,12 +39,12 @@
    ]
   },
   "bubble": {
-   "start": "2025-04-29",
+   "start": "2025-04-30",
    "duration_days": 402,
    "scale": "12-24m",
    "t1_qualified_standard": false,
-   "size_model": 0.127,
-   "size_realized": 0.102,
+   "size_model": 0.124,
+   "size_realized": 0.107,
    "progress": null,
    "longest_qualified_scale": "12-24m",
    "rule": "FCO：Lagrange 起点 t1；大小=模型 t_c 价格/P(t1)−1；持续=t1→as-of；progress 公式未公开",
@@ -72,15 +72,15 @@
     "n_windows": 6,
     "confidence": {
      "box": 0.0,
-     "standard": 0.333,
+     "standard": 0.5,
      "early": 1.0,
      "end": 0.167,
      "pure": 0.333
     },
-    "n_qualified_standard": 2,
+    "n_qualified_standard": 3,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2026-02-27",
+    "best_t1": "2026-03-02",
     "t1_qualified": true,
     "boundary_share": {
      "m_lo": 0.0,
@@ -126,11 +126,11 @@
     "n_qualified_standard": 1,
     "n_qualified_box": 0,
     "rule": "standard",
-    "best_t1": "2025-04-29",
+    "best_t1": "2025-04-30",
     "t1_qualified": false,
     "boundary_share": {
      "m_lo": 0.0,
-     "m_hi": 0.5,
+     "m_hi": 0.6,
      "w_lo": 0.2,
      "w_hi": 0.0,
      "tc_lo": 0.0,
@@ -167,9 +167,9 @@
    "rule_note": "置信度=该尺度窗口中通过过滤集的比例（E1/E4 定义）；box=本项目纯形态框（无阻尼/振荡条件），standard/early/end/pure=FCO 公开四套；振荡数按 (ω/2)·ln[(t_c−t₁)/(t_c−t₂)]≥2.5（E7 写法，≈0.8 周期），FCO 'oscillations≥2.5' 的口径未公开核验"
   },
   "combo": {
-   "p0.1": 0.186,
-   "p1": 0.217,
-   "p10": 0.311,
+   "p0.1": 0.231,
+   "p1": 0.3,
+   "p10": 0.467,
    "set": "standard",
    "scales": [
     "6-12m",
@@ -195,14 +195,14 @@
     "rule": "standard"
    },
    "6-12m": {
-    "n": 2,
+    "n": 3,
     "bin_days": 5,
     "rule": "standard",
     "bins": [
      [
-      "2026-11-24",
-      "2026-12-01",
-      2
+      "2026-11-25",
+      "2026-12-02",
+      3
      ]
     ]
    },
@@ -212,8 +212,8 @@
     "rule": "standard",
     "bins": [
      [
-      "2027-05-26",
-      "2027-06-02",
+      "2027-05-27",
+      "2027-06-03",
       1
      ]
     ]
@@ -309,7 +309,7 @@
    "value": null,
    "evidence": "descriptive",
    "table_version": "p1_v20261031",
-   "table_asof": "2026-12-22",
+   "table_asof": "2026-12-23",
    "n_events": 58,
    "n_events_a": 28,
    "table": {
@@ -791,7 +791,7 @@
    },
    "bucket": "全部",
    "bucket_basis": {
-    "size_realized": 0.102,
+    "size_realized": 0.107,
     "duration_days": 402,
     "t1_qualified_standard": false,
     "note": "按 FCO 口径起点 t1 的实际涨幅与时长匹配；情景表的桶按前一谷→顶定义，口径近似"
@@ -838,8 +838,8 @@
   "top_conf_cleared": true,
   "omori_aftershock_active": false,
   "dead_cat_risk": false,
-  "drawdown_from_peak": -0.0444,
-  "elapsed_days_since_peak": 19,
+  "drawdown_from_peak": -0.0388,
+  "elapsed_days_since_peak": 20,
   "min_cooling_days": 20,
   "drawdown_bucket": "全部",
   "reentry_ready": true,
@@ -858,15 +858,15 @@
     {
      "id": "omori",
      "name": "冲击与止跌检查",
-     "value_text": "大阴线 1 次 · 波动比 0.85×",
+     "value_text": "大阴线 1 次 · 波动比 0.86×",
      "pct": null,
      "light": "gray",
      "active": false,
-     "drawdown_from_peak": -0.0444,
-     "elapsed_days_since_peak": 19,
+     "drawdown_from_peak": -0.0388,
+     "elapsed_days_since_peak": 20,
      "dead_cat_risk": false,
      "drop_threshold": -0.02,
-     "plain_text": "距年内高点回撤 -4.4%，未进入主震下跌相，无余震限制。",
+     "plain_text": "距年内高点回撤 -3.9%，未进入主震下跌相，无余震限制。",
      "bottom_rule": "大阴线衰减 + 波动比 ≤1.35× + 近 10 日不再创 60 日新低 + 冷却 ≥20 日",
      "top_rule": "高位剧烈波动放大提示筹码松动",
      "is_proxy": false
@@ -900,9 +900,9 @@
     {
      "id": "turnover",
      "name": "成交地量（换手代理）",
-     "value_text": "5/20日量比 0.85× · 年内分位 71%",
-     "pct": 0.7063,
-     "ratio20": 0.85,
+     "value_text": "5/20日量比 0.91× · 年内分位 48%",
+     "pct": 0.4841,
+     "ratio20": 0.91,
      "light": "gray",
      "passed_bottom": false,
      "passed_top": false,
@@ -927,7 +927,7 @@
     {
      "id": "right_side",
      "name": "右侧结构与宽度",
-     "value_text": "距 20 日线 -1.0%",
+     "value_text": "距 20 日线 -0.2%",
      "pct": null,
      "light": "red",
      "passed_bottom": false,
@@ -943,7 +943,6 @@
  },
  "price_history": {
   "dates": [
-   "2023-11-10",
    "2023-11-13",
    "2023-11-14",
    "2023-11-15",
@@ -1698,10 +1697,10 @@
    "2026-12-17",
    "2026-12-18",
    "2026-12-21",
-   "2026-12-22"
+   "2026-12-22",
+   "2026-12-23"
   ],
   "open": [
-   80.65,
    80.435,
    80.507,
    79.935,
@@ -2456,10 +2455,10 @@
    120.456,
    118.491,
    119.238,
-   117.98
+   117.98,
+   119.827
   ],
   "high": [
-   80.971,
    80.578,
    80.828,
    80.828,
@@ -3214,10 +3213,10 @@
    120.456,
    119.631,
    119.552,
-   120.22
+   120.22,
+   120.77
   ],
   "low": [
-   79.899,
    79.828,
    79.899,
    79.935,
@@ -3972,10 +3971,10 @@
    118.452,
    118.491,
    117.902,
-   117.705
+   117.705,
+   119.67
   ],
   "close": [
-   80.65,
    80.507,
    79.935,
    80.757,
@@ -4730,10 +4729,10 @@
    119.316,
    119.591,
    118.138,
-   119.984
+   119.984,
+   120.691
   ],
   "volume": [
-   437302,
    324293,
    477469,
    480396,
@@ -5488,7 +5487,8 @@
    1177884,
    881722,
    981664,
-   1255501
+   1255501,
+   976781
   ],
   "note": "对数轴显示；仅到 as-of 日"
  },
@@ -5542,7 +5542,7 @@
   "st": false,
   "in_stats": true,
   "ipo_in_range": true,
-  "n_bars": 5125,
+  "n_bars": 5126,
   "degenerate_share": 0.0,
   "trading_days_stale": 0,
   "dropped_unclosed_bar": false,
@@ -5572,23 +5572,23 @@
    "cutoff": "2026-11-03",
    "smoke": false,
    "n_events": 21122,
-   "reference_asof": "2026-12-22"
+   "reference_asof": "2026-12-23"
   },
   "state": {
-   "asof": "2026-12-22",
-   "close": 119.984149,
+   "asof": "2026-12-23",
+   "close": 120.691324,
    "peak_date": "2026-11-25",
    "runup": 0.29211,
-   "dd": -0.044431,
-   "td_since_peak": 19,
+   "dd": -0.038798,
+   "td_since_peak": 20,
    "low_date": "2026-12-21",
-   "bounce_from_low": 0.01563,
-   "ret20": -0.034766,
-   "ret60": 0.086833,
-   "rv20": 0.150822,
-   "rv20_pct5y": 0.485714,
-   "vol_d": 0.010087,
-   "well_dist_below": 0.033673
+   "bounce_from_low": 0.021616,
+   "ret20": -0.038798,
+   "ret60": 0.09636,
+   "rv20": 0.147153,
+   "rv20_pct5y": 0.457143,
+   "vol_d": 0.009878,
+   "well_dist_below": 0.039513
   },
   "in_structure": false,
   "depth_bucket": null,
@@ -5597,26 +5597,26 @@
    "fh60": {
     "hist": null,
     "rw": {
-     "U": 0.05875,
-     "L": 0.03345,
-     "none": 0.9078
+     "U": 0.05375,
+     "L": 0.0301,
+     "none": 0.91615
     }
    },
    "fh120": {
     "hist": null,
     "rw": {
-     "U": 0.01275,
-     "L": 0.04315,
-     "none": 0.9441
+     "U": 0.01085,
+     "L": 0.03955,
+     "none": 0.9496
     }
    }
   },
   "regime": {
-   "p_hi_filtered": 0.023529,
-   "hi_vol_ann": 0.362128,
-   "lo_vol_ann": 0.136144,
-   "hi_mean_wk": 0.017162,
-   "lo_mean_wk": 0.001449,
+   "p_hi_filtered": 0.025891,
+   "hi_vol_ann": 0.362728,
+   "lo_vol_ann": 0.136236,
+   "hi_mean_wk": 0.017143,
+   "lo_mean_wk": 0.001479,
    "weeks": 260,
    "status": "ok",
    "seed": 20261110,
@@ -5626,9 +5626,8 @@
   }
  },
  "fit_code_version": "428afbda1e48eca7967b1ec8048f6bd1eb946957c5b8a88df5b9c182a37802f3",
- "fit_input_hash": "35b87e83a625904bce393b6765a610ff4da11040c69d8dee411b0a095e01fa85",
+ "fit_input_hash": "ae1f2efac2894ce847368f939d2fd1d763f9ae0d10073b1e2fbfda1e3bdf5cb1",
  "history_input_hashes": {
-  "2023-12-19": "786250392366efd4cc276e770ca5e6c637ffa61316af893a48e6220686515ca0",
   "2023-12-20": "37a1d7166ad794f6825d4178be42c728aee7edd89636fd53abb0091077ad92b1",
   "2023-12-21": "87a07b6558a8e6f4df02a905ead3bef8ba4bc5d639651ff1aa4aedd7fea0e028",
   "2023-12-22": "f15a33daf386ea4d2806cd3d9e0c6fba9c97b7794479c54d4b4b1c7ed6672930",
@@ -6356,14 +6355,15 @@
   "2026-12-17": "0ede742ca6bba2ae2b8c7d0b6fb44cc3af9ba01dc1398a4d2aa55797d5cf35df",
   "2026-12-18": "9159144d4fcd389ea1d2885b6831e39adcb2ea0c13b4f729c92b4133c66c49d0",
   "2026-12-21": "3222210d3888ceded587169445b86f9b9c1167f0017c2554dd5b43e96a91a580",
-  "2026-12-22": "35b87e83a625904bce393b6765a610ff4da11040c69d8dee411b0a095e01fa85"
+  "2026-12-22": "35b87e83a625904bce393b6765a610ff4da11040c69d8dee411b0a095e01fa85",
+  "2026-12-23": "ae1f2efac2894ce847368f939d2fd1d763f9ae0d10073b1e2fbfda1e3bdf5cb1"
  },
  "code": "600900",
  "mode": "current",
  "schema_version": "stock_result_v1",
- "generated_at": "2026-12-22T17:28:06.905805+00:00",
- "job_id": "dc504814-d85c-42b4-87ce-b5ec2201f5e7",
- "requested_at": "2026-12-22T17:14:37.690785+00:00",
- "source_sha": "44ff48e46dd10d68a26eaef3b61483907b3b27fa",
- "batch_id": "30afd595-7e06-438f-a210-fb21825583fa"
+ "generated_at": "2026-12-23T17:03:33.342677+00:00",
+ "job_id": "fbfc5ce8-4fa4-4c5b-8200-ca782aa6adbc",
+ "requested_at": "2026-12-23T16:52:35.519003+00:00",
+ "source_sha": "9dc21c3c0edca43ddcf53ec5b1b68423c1c20f37",
+ "batch_id": "a948769f-81cb-4613-8e97-411c2e4cbc17"
 }
