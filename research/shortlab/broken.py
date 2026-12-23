@@ -29,6 +29,9 @@ def prev(a, k=1):
     return pd.Series(a).shift(k).to_numpy()
 
 
+NEXT: dict[str, str] = {}
+
+
 def one(g):
     code = g.code.iloc[0]
     fp = DATA / "turn" / f"{code}.csv"
@@ -80,8 +83,10 @@ def one(g):
 
     def trade(T, stop):
         e = T + 1
-        if e >= n:
+        if dates[T] not in NEXT:  # 开发段最后一个交易日，次日在留存段
             return None
+        if e >= n or dates[e] != NEXT[dates[T]]:  # 次日停牌，买不到，算没中
+            return dict(nlim=False, buy=False, bh=False, net=np.nan, stopped=False, days=np.nan)
         r = dict(
             nlim=bool(lim[e]),
             buy=not olim[e],
@@ -152,8 +157,10 @@ def one(g):
 
 if __name__ == "__main__":
     o = pd.read_parquet(DATA / "ohlc.parquet")
-    o = o[(o.tradestatus == 1) & (o.date <= "2025-01-15") & o.code.str.match(r"sh\.60|sz\.00")]
-    # 买卖要用到信号日后 6 个交易日，信号日本身 <= END
+    o = o[(o.tradestatus == 1) & (o.date <= END) & o.code.str.match(r"sh\.60|sz\.00")]
+    # 只读到 END：卖出日落在留存段的信号没有收益
+    cal = sorted(o.date.unique())
+    NEXT.update(zip(cal[:-1], cal[1:], strict=True))
     gs = [g.reset_index(drop=True) for _, g in o.sort_values("date").groupby("code")]
     print(len(gs), "stocks")
     with Pool(6) as pool:
