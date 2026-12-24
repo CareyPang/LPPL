@@ -36,16 +36,15 @@ def prev(a, k=1):
 NEXT: dict[str, str] = {}
 
 
-def one(g):
-    code = g.code.iloc[0]
-    fp = DATA / "turn" / f"{code}.csv"
-    if not fp.exists():
-        return None
-    t = pd.read_csv(fp, dtype={"date": str})
-    g = g.merge(t[["date", "turn", "amt_wan"]], on="date", how="left")
+FEAT = "n code o h lo c pc amt st turn cap ao ah al ac lim isdn olim pct streak nl250 pos box gap vol1 trace nl20 mem60 dates".split()
+
+
+def feat(g):
+    """一只股票的全部日线特征（g 要带 turn、amt_wan 两列）。回放和每日名单共用。"""
     n = len(g)
     if n < 300:
         return None
+    code = g.code.iloc[0]
     o, h, lo, c, pc, amt = (
         g[k].to_numpy(float) for k in ["open", "high", "low", "close", "preclose", "amount"]
     )
@@ -83,6 +82,24 @@ def one(g):
     reb = lim & ((prev(pct, 1) <= -0.05) | (prev(pct, 2) <= -0.05) | (prev(pct, 3) <= -0.05))
     mem60 = roll(reb.astype(float), 60, "sum") > 0
     dates = g.date.to_numpy()
+    v = locals()
+    return {k: v[k] for k in FEAT}
+
+
+def one(g):
+    code = g.code.iloc[0]
+    fp = DATA / "turn" / f"{code}.csv"
+    if not fp.exists():
+        return None
+    t = pd.read_csv(fp, dtype={"date": str})
+    g = g.merge(t[["date", "turn", "amt_wan"]], on="date", how="left")
+    v = feat(g)
+    if v is None:
+        return None
+    n, o, c, cap, ao, al, ac = (v[k] for k in ("n", "o", "c", "cap", "ao", "al", "ac"))
+    st, lim, isdn, olim, streak = (v[k] for k in ("st", "lim", "isdn", "olim", "streak"))
+    nl250, pos, box, gap, vol1 = (v[k] for k in ("nl250", "pos", "box", "gap", "vol1"))
+    trace, nl20, mem60, dates = (v[k] for k in ("trace", "nl20", "mem60", "dates"))
     out = []
 
     def trade(T, stop):
