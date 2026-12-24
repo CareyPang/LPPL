@@ -10,11 +10,11 @@
  "timezone": "Asia/Tokyo",
  "exchange": "东京证券交易所",
  "asof": "2026-12-16",
- "generated_at": "2026-12-24T02:58:48.566384+00:00",
+ "generated_at": "2026-12-24T15:02:21.863591+00:00",
  "first_visible_at": null,
  "model_version": "global_sparse27_v1_production_v2_box",
  "fit_code_version": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
- "source_sha": "9dc21c3c0edca43ddcf53ec5b1b68423c1c20f37",
+ "source_sha": "26bed54c343aa85deac9d44377e3b251b7c66dcb",
  "data_version": "fc821ffd80b2dc90da0fbe3b7677aedb11591c3a1027f90814e6f1ece8e1688f",
  "source": "Yahoo Finance",
  "source_meta": {
@@ -25,32 +25,36 @@
   "currency": "JPY",
   "timezone": "Asia/Tokyo",
   "exchange": "Osaka",
-  "fetched_at": "2026-12-24T02:54:35.610762+00:00",
+  "fetched_at": "2026-12-24T15:01:19.549050+00:00",
   "source": "Yahoo Finance v8 chart",
-  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EN225?period1=946684800&period2=1798080875&interval=1d&events=div%2Csplit",
-  "raw_sha256": "7d1d6e1d797d17132154a69f89f80b04b75232a12ade57e89c5e561165b252a9",
+  "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EN225?period1=946684800&period2=1798124479&interval=1d&events=div%2Csplit",
+  "raw_sha256": "e124e432d482eda76af6285f97a4228bfc18d77c002d43a5827a8213777872a5",
   "normalized_sha256": "fc821ffd80b2dc90da0fbe3b7677aedb11591c3a1027f90814e6f1ece8e1688f",
   "adjustment": "none",
   "volume_unit": "vendor_native",
   "history_vintage": "current_download_reconstruction",
   "normalizer_version": "global_yahoo_v3_raw_ohlcv",
-  "metadata_file": "7d1d6e1d797d17132154a69f89f80b04b75232a12ade57e89c5e561165b252a9-863a387ad37253eb10e8740fcee1a9a7344bd784f350e17fce4933829f3c756c.metadata.json",
-  "dropped_unclosed_bars": 1,
+  "metadata_file": "e124e432d482eda76af6285f97a4228bfc18d77c002d43a5827a8213777872a5-9a9abcfeadc39be8a3dc3923ccf0ddc64153bd07b1ee13d696f6b384cd287869.metadata.json",
+  "dropped_unclosed_bars": 0,
   "provider_currency": "JPY",
   "dropped_non_session_rows": 1,
   "dropped_non_session_dates": [
    "2018-07-16"
   ],
-  "missing_sessions_last_250": 0,
-  "missing_sessions_last_250_dates": [],
+  "missing_sessions_last_250": 1,
+  "missing_sessions_last_250_dates": [
+   "2026-12-24"
+  ],
   "cross_check": {
    "provider": "fredgraph_csv",
-   "overlap": 250,
+   "overlap": 249,
    "max_rel_diff": 5.663340252413504e-08,
    "missing_in_yahoo": 0,
    "missing_in_yahoo_dates": [],
-   "yahoo_lag_sessions": 0,
-   "yahoo_lag_session_dates": [],
+   "yahoo_lag_sessions": 1,
+   "yahoo_lag_session_dates": [
+    "2026-12-24"
+   ],
    "mismatches": [],
    "status": "ok"
   },
@@ -65,7 +69,7 @@
   "research_candidate": "国际市场稀疏窗口研究样本"
  },
  "params": {
-  "source_sha": "9dc21c3c0edca43ddcf53ec5b1b68423c1c20f37",
+  "source_sha": "26bed54c343aa85deac9d44377e3b251b7c66dcb",
   "math_hashes": {
    "research/pipeline/daily.py": "7e3561e73f977010c976c93f62d62cb06eabbc635b2c765406d8fad8247e158d",
    "research/features/lppls_scan.py": "1d4084ffd19230c267e7b9970c29fed5633f025d73f0c9fedf188ec9883cdaa4",
@@ -40083,8 +40087,8 @@
   "fit_input_hashes": {
    "18": "3b9357a6f5b6535bf80d2adf726cb0449e0ae7644ef1c3c7b9615e7309c9c52c",
    "10": "b0b2dd6f33c685fdc19dba9a7c0722809e1c1d206bc0e6ee1ba81875f3cfbc7d",
-   "21": "d95e5a04147024a704f69eb762282e5a167cde7016852b40ca17411dadd36e0d",
    "14": "351a3aea765acd1822fc1c50acf8950accdd7f58142265c933d47ac4ddab146f",
+   "21": "d95e5a04147024a704f69eb762282e5a167cde7016852b40ca17411dadd36e0d",
    "42": "b95952751105126e2319f149274437fe22a89012e0a75e1bda9d56bd4dfca4bc",
    "52": "cc9c0c3d2921555de899bdf33fe79ce70366ff6e9ea299a2099733a5bbb328e1",
    "63": "bb0a6c5777eb1daf6029097c2ffaeb8201255c50f47b362a0beef186ea0c3cf5",
@@ -40120,6 +40124,6 @@
   "failed": 0,
   "pending": 0
  },
- "record_version": "b23cac4ab2e2d19da6c095ce19c7314d4a54296d7558db305c620ae880624ff7",
- "archive_path": "global/archive/JP_N225/2026-12-16/b23cac4ab2e2d19da6c095ce19c7314d4a54296d7558db305c620ae880624ff7.json"
+ "record_version": "d74e166ad0a267cbddbc5b1707076d7368fb322cbcba9f5a10a6430038170bf0",
+ "archive_path": "global/archive/JP_N225/2026-12-16/d74e166ad0a267cbddbc5b1707076d7368fb322cbcba9f5a10a6430038170bf0.json"
 }
