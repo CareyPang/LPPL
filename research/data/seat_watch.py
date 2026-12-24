@@ -59,9 +59,14 @@ def events(asof: str, rows: list[dict], ledger: list[dict], payload: dict, watch
     for seat in payload.get("seats") or []:
         if not seat.get("alias") or seat["alias"] in watch or _normalize_seat_name(seat["seat"]) in watched:
             continue
+        buys: dict[str, dict[str, float]] = {}
         for trade in seat["trades"]:
             if trade["side"] == "in":
-                others.setdefault(trade["code"], []).append({"alias": seat["alias"], "amount": trade["amount"]})
+                kinds = buys.setdefault(trade["code"], {})
+                kinds[trade["list"]] = kinds.get(trade["list"], 0.0) + trade["amount"]
+        for code, kinds in buys.items():  # 多日榜含当天，两张榜都有时只算单日榜
+            amount = kinds["single"] if "single" in kinds else sum(kinds.values())
+            others.setdefault(code, []).append({"alias": seat["alias"], "amount": amount})
     merged: dict[tuple, dict] = {}
     for row in rows:
         item = merged.setdefault(
@@ -73,10 +78,11 @@ def events(asof: str, rows: list[dict], ledger: list[dict], payload: dict, watch
         item["multi"] |= row["list"] == "multi"
     out = []
     for (group, code), item in merged.items():
-        bought = sorted(
-            r["date"] for r in ledger
-            if r["group"] == group and r["code"] == code and since <= r["date"] < asof and float(r["buy"]) > float(r["sell"])
-        )
+        net: dict[str, float] = {}
+        for r in ledger:
+            if r["group"] == group and r["code"] == code and since <= r["date"] < asof:
+                net[r["date"]] = net.get(r["date"], 0.0) + float(r["buy"]) - float(r["sell"])
+        bought = sorted(day for day, value in net.items() if value > 0)
         if item["buy"] > item["sell"]:
             kind = "add" if bought else "new"
         elif item["sell"] > 0:
@@ -98,9 +104,11 @@ def events(asof: str, rows: list[dict], ledger: list[dict], payload: dict, watch
 def build(payload: dict, ledger: list[dict], watch: dict) -> tuple[dict, list[dict]]:
     asof = payload["asof"]
     rows = day_rows(payload, watch)
-    if any(r["date"] >= asof for r in ledger):
-        new_ledger = ledger  # 已记过的日子不重写
+    if any(r["date"] > asof for r in ledger):
+        new_ledger = ledger  # 账本已有更晚的日子，不回头改
     else:
+        # 当天可能先跑到一份不全的榜单，所以当天的行按最新榜单重写；更早的日子不动
+        ledger = [r for r in ledger if r["date"] < asof]
         new_ledger = ledger + [{k: str(v) for k, v in r.items()} for r in rows]
     latest = dict(
         schema="seat_watch.v1", asof=asof, source="东方财富龙虎榜", lookback_days=LOOKBACK,

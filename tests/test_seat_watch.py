@@ -30,8 +30,23 @@ def test_new_add_sell_and_append_only():
     assert got[("甲", "000002")]["kind"] == "sell" and got[("甲", "000002")]["last_buy"] is None
     assert got[("乙", "000001")]["kind"] == "sell"
     assert ledger2[: len(ledger)] == ledger and len(ledger2) == 4
-    # 同一天重跑不改账本
-    assert sw.build(day2, ledger2, WATCH)[1] == ledger2
+    # 同一天重跑：更早的日子不动，当天按最新榜单重写，变化不受当天旧行影响
+    again, ledger3 = sw.build(day2, ledger2, WATCH)
+    assert ledger3 == ledger2 and again["events"] == latest["events"]
+    assert sw.build(day1, ledger2, WATCH)[1] == ledger2
+
+
+def test_group_net_and_co_buyer_lists():
+    ledger = [
+        dict(date="2026-12-01", group="甲", seat="甲证券一部", code="000001", name="x", list="single", buy="10", sell="0"),
+        dict(date="2026-12-01", group="甲", seat="甲证券二部", code="000001", name="x", list="single", buy="0", sell="90"),
+    ]
+    day = _payload("2026-12-02", [
+        ("甲证券一部", "甲", [("000001", "in", 5.0, "single")]),
+        ("丙证券", "丙", [("000001", "in", 9.0, "single"), ("000001", "in", 20.0, "multi")]),
+    ])
+    event = sw.build(day, ledger, WATCH)[0]["events"][0]
+    assert event["kind"] == "new" and event["with_seats"] == [{"alias": "丙", "amount": 9.0}]
 
 
 def test_new_again_after_lookback(tmp_path):
