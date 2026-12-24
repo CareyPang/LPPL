@@ -113,15 +113,19 @@ def X1(d, pool):
 
 TUNE = ("2017", "2022")
 VAL = ("2023", "2024")
-DEV_END = "2024-12-31"
+HOLDOUT = os.environ.get("SHORTLAB_HOLDOUT") == "1"
+DEV_END = "9999-12-31" if HOLDOUT else "2024-12-31"
 _r = None
 
 
 def data():
     global _r
     if _r is None:
-        _r = pd.read_parquet(DATA / "dev.parquet")
-        assert _r.date.max() <= "2024-12-31"
+        if HOLDOUT:  # 只有 holdout.py 会设；留存段只验一次
+            _r = pd.read_parquet(DATA / "full.parquet")
+        else:
+            _r = pd.read_parquet(DATA / "dev.parquet")
+            assert _r.date.max() <= "2024-12-31"
         _r["buy"] = _r.nxt & ~_r.open_lim.fillna(False)
         known = _r.label_date.notna()
         # 次日停牌买不到，算没中；只有还没有次日的最后一天是未知
@@ -216,6 +220,8 @@ def run(
         )
     t = pd.concat(out)
     t["rk"] = t.groupby("date").cumcount() + 1
+    if HOLDOUT:  # 不写开发段的文件和登记表
+        return t
     t.to_parquet(DATA / f"lab_{name}.parquet")
     res = dict(
         name=name,
