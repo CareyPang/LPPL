@@ -1,4 +1,5 @@
 import { AI_SYSTEM_PROMPT, aiBlocked } from './ai-policy.js';
+import { INTRADAY_CRON, beijingNow, merge as mergeIntraday, parseMinute, watchlist } from './intraday.js';
 
 const DEFAULT_ORIGIN = 'https://careypang.github.io';
 const DEFAULT_REPO = 'CareyPang/LPPL';
@@ -33,13 +34,18 @@ const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const WORKER_CRON_SLOTS = [
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 15 * 60 + 45, eventTypes: ['market_daily', 'index_daily'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 17 * 60, eventTypes: ['dip_env', 'forward_log_seal'] },
-  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 16 * 60 + 30, eventTypes: ['market_daily'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 16 * 60 + 30, eventTypes: ['market_daily', 'intraday_archive'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 16 * 60 + 45, eventTypes: ['market_daily'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 17 * 60 + 30, eventTypes: ['market_daily'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 19 * 60, eventTypes: ['market_daily', 'index_daily'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 23 * 60 + 15, eventTypes: ['nt_etf_daily'] },
   { weekdays: [2, 3, 4, 5, 6], minuteOfDay: 6 * 60 + 30, eventTypes: ['macro_daily', 'growth_daily', 'us_nightly'] },
   { weekdays: [2, 3, 4, 5, 6], minuteOfDay: 9 * 60 + 15, eventTypes: ['nt_etf_daily'] },
+  // 事件预测：盘前、午间、收盘回填、收盘后。GitHub 自己的定时常晚几十分钟，会错过盘前和午间的时段。
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 8 * 60 + 45, eventTypes: ['event_forecast'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 11 * 60 + 45, eventTypes: ['event_forecast'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 15 * 60 + 15, eventTypes: ['event_forecast', 'intraday_archive'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 20 * 60 + 15, eventTypes: ['event_forecast'] },
 ];
 
 function beijingSlot(scheduledTimeMs) {
@@ -1234,7 +1240,53 @@ export class StockQueryState extends SerializedObject {
     if (path === '/query') return this.query(input);
     if (path === '/status') return this.status(input);
     if (path === '/result') return this.result(input);
+    if (path === '/intraday/tick') return this.intradayTick(input);
+    if (path === '/intraday/read') return this.intradayRead(input);
     return failure('NOT_FOUND', '接口不存在', 404);
+  }
+
+  async published(name) {
+    const response = await fetchJSON(`https://api.github.com/repos/${repo(this.env)}/contents/market/${name}?ref=stock-results`,
+      { headers: githubHeaders(this.env, 'application/vnd.github.raw') });
+    return response.status === 200 ? response.data : null;
+  }
+
+  // 每分钟一次：名单当天只取一次（取到买入日名单为止），之后只取这些股票的分钟线。
+  async intradayTick({ now = Date.now() } = {}) {
+    const { date, hhmm, weekday } = beijingNow(now);
+    const open = weekday >= 1 && weekday <= 5 && hhmm >= '0925' && hhmm <= '1502' && !(hhmm > '1131' && hhmm < '1300');
+    if (!open) return Response.json({ skipped: 'closed' });
+    let list = await this.ctx.storage.get(`intraday-list:${date}`);
+    if (!list) {
+      const [review, forecast] = await Promise.all([this.published('daily_review_latest.json'), this.published('event_forecast_latest.json')]);
+      const found = watchlist(review, forecast, date);
+      if (!found.some((x) => x.role === 'buy')) return Response.json({ skipped: 'no_list' });
+      list = found.slice(0, 30);
+      await this.ctx.storage.put(`intraday-list:${date}`, list);
+    }
+    const codes = [...new Set(list.map((x) => x.code))];
+    const fetched = {};
+    await Promise.all(codes.map(async (code) => {
+      const symbol = `${code.startsWith('6') ? 'sh' : 'sz'}${code}`;
+      try {
+        const response = await fetchJSON(`https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=${symbol}`, {}, 6000);
+        fetched[code] = response.status === 200 ? parseMinute(response.data, symbol) : null;
+      } catch { fetched[code] = null; }
+    }));
+    // 节假日腾讯返回的仍是上一个交易日的分时：没有任何一只是今天的行情就不建当天记录。
+    if (!Object.values(fetched).some((m) => m && m.date === date) && !(await this.ctx.storage.get(`intraday:${date}`))) {
+      return Response.json({ skipped: 'no_quotes_today' });
+    }
+    const state = mergeIntraday(await this.ctx.storage.get(`intraday:${date}`), list, fetched, now);
+    await this.ctx.storage.put(`intraday:${date}`, state);
+    await this.ctx.storage.put('intraday-latest', date);
+    return Response.json({ date, stocks: Object.keys(state.stocks).length });
+  }
+
+  async intradayRead({ date = null } = {}) {
+    const day = date || await this.ctx.storage.get('intraday-latest');
+    const state = day ? await this.ctx.storage.get(`intraday:${day}`) : null;
+    return state ? Response.json(state) : failure('INTRADAY_NOT_FOUND', '这一天没有盘中记录', 404);
   }
 
   async observeResult(data, kind) {
@@ -1493,6 +1545,12 @@ async function legacyStatus(request, env, code, since) {
 
 export default {
   async scheduled(event, env = {}, ctx) {
+    if (event?.cron === INTRADAY_CRON) {
+      if (!bindingsReady(env)) return;
+      ctx.waitUntil(internal(env.STOCK_JOBS, 'intraday', '/intraday/tick', { now: event.scheduledTime })
+        .catch(() => console.error('intraday tick failed')));
+      return;
+    }
     const eventTypes = dispatchesForSlot(event?.scheduledTime);
     if (!eventTypes.length) return;
     if (!env.GH_TOKEN) {
@@ -1541,10 +1599,26 @@ export default {
         ai_key: !!env.DEEPSEEK_API_KEY,
         repo: repo(env),
         allowed_origin: env.ALLOWED_ORIGIN || DEFAULT_ORIGIN,
-        routes: ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/query', '/status', '/result', '/replay', '/replay/result'],
+        routes: ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/intraday', '/query', '/status', '/result', '/replay', '/replay/result'],
       }, ok ? 200 : 503);
     }
     if (url.pathname === '/kline') return liveKline(request, env, url);
+    if (url.pathname === '/intraday') {
+      if (request.method !== 'GET') {
+        return jsonResponse(request, env, { error_code: 'METHOD_NOT_ALLOWED', error: '请求方法不支持' }, 405);
+      }
+      const date = url.searchParams.get('date');
+      if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return jsonResponse(request, env, { error_code: 'INVALID_DATE', error: '日期格式无效' }, 400);
+      }
+      if (!bindingsReady(env)) return jsonResponse(request, env, { error_code: 'SERVICE_UNAVAILABLE', error: '盘中记录服务尚未配置' }, 503);
+      try {
+        const response = await internal(env.STOCK_JOBS, 'intraday', '/intraday/read', { date });
+        return jsonResponse(request, env, await response.json(), response.status, response.status === 200 ? { 'Cache-Control': 'max-age=20' } : {});
+      } catch {
+        return jsonResponse(request, env, { error_code: 'UPSTREAM_UNAVAILABLE', error: '服务暂时不可用，请稍后重试' }, 502);
+      }
+    }
     if (url.pathname === '/news') {
       if (request.method !== 'GET') {
         return jsonResponse(request, env, { error_code: 'METHOD_NOT_ALLOWED', error: '请求方法不支持' }, 405);

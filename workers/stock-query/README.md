@@ -143,6 +143,18 @@ stock/jobs/JOB_ID/CODE_error.json
 
 有绑定但已没有该任务记录时，任务专属产物仍可按资产、job_id、mode及源码SHA格式读取；`identity_verified_against=artifact_metadata_only` 明示无法与原任务记录比较。保留任务时为 `retained_job`。二者都不把读取时间升级为公开首发证据。
 
+### `GET /intraday?date=YYYY-MM-DD`
+
+候选股当天的盘中记录（不带 `date` 返回最近一天）。第二条定时 `* 1-7 * * 1-5`（北京时间 09:00–15:59 每分钟）触发：
+
+- 名单当天只取一次：已发布的 `market/daily_review_latest.json` 里最近一个信号日的连板、首板候选是“买入日”名单，再前一个信号日的是“卖出日”名单；事件预测收盘后那一档（目标日是今天）也按买入日看。信号日超过 12 个自然日的名单不用。
+- 之后每分钟只取这些股票的腾讯分钟线（最多 30 只），按 `src/intraday.js` 里的条件判断。条件和 `research/data/pick_cards.py` 的 `PLAN`（`plan_v1`）一致，改一处必须同时改另一处并换版本号。
+- 每个条件只记第一次触发（时刻、价格、Worker 第一次看到的时间），之后不改。分钟线只有每分钟的收盘价，一分钟以内的开板看不到。
+- 行情日期不是今天、或分时没取到时写 `problem`，不给结论。
+- 买卖条件没有回测；接口只作记录，不是买入或卖出建议。
+
+收盘后 `intraday_archive` 工作流把这份记录和分钟线存到 `stock-results` 分支的 `intraday/`。
+
 ## 协调与额度
 
 - `STOCK_JOBS / StockQueryState`：每股票持久任务与序列化请求；不能用 KV 的先读后写冒充原子去重。

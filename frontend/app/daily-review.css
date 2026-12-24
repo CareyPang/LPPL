@@ -131,3 +131,13 @@
 .ev-sub { font-size: 14px; font-weight: 650; margin: 22px 0 4px; }
 .ev-day { margin-top: 8px; }
 .ev-day summary { cursor: pointer; padding: 8px 0; font-size: 13px; }
+.dr-card { margin-top: 6px; font-size: 13px; }
+.dr-card > summary { cursor: pointer; color: var(--brand, #1558b0); font-weight: 550; }
+.dr-card dl { margin: 6px 0 0; display: grid; gap: 6px; }
+.dr-card dl > div { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px; }
+.dr-card dt { color: var(--ink-3, #637087); }
+.dr-card dd { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.dr-card :is(ul, .dr-news) { margin: 0; padding-left: 1.1em; line-height: 1.7; }
+.dr-plan { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--grid, #eef1f6); border-radius: 8px; }
+.dr-plan h4 { margin: 8px 0 4px; font-size: 13px; }
+@media (max-width: 520px) { .dr-card dl > div { grid-template-columns: 1fr; gap: 0; } }

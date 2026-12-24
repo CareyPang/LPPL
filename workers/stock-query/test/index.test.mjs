@@ -89,7 +89,7 @@ test('health reports configured bindings without exposing the token', async () =
     assert.equal(health.ai_key, true);
     assert.equal(health.repo, 'example/stocks');
     assert.equal(health.allowed_origin, 'https://example.test');
-    assert.deepEqual(health.routes, ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/query', '/status', '/result', '/replay', '/replay/result']);
+    assert.deepEqual(health.routes, ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/intraday', '/query', '/status', '/result', '/replay', '/replay/result']);
   });
 });
 
@@ -1274,7 +1274,7 @@ test('dispatchesForSlot maps every configured Beijing slot', () => {
   const cases = [
     ['2026-11-16', '15:45', ['market_daily', 'index_daily']],
     ['2026-11-17', '17:00', ['dip_env', 'forward_log_seal']],
-    ['2026-11-18', '16:30', ['market_daily']],
+    ['2026-11-18', '16:30', ['market_daily', 'intraday_archive']],
     ['2026-11-19', '16:45', ['market_daily']],
     ['2026-11-20', '17:30', ['market_daily']],
     ['2026-11-23', '19:00', ['market_daily', 'index_daily']],

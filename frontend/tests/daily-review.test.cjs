@@ -122,3 +122,29 @@ test('v2 candidates show the holdout range, style labels, miss reasons and mark 
   assert.match(past, /次日没涨停：触板未封住/); assert.match(past, /&lt;b&gt;一字连板/);
   assert.equal((past.match(/旧规则<\/span>/g) || []).length, 1);
 });
+
+test('reason card lists facts, says what is missing, and the plan is marked as not backtested', () => {
+  const {card, plan} = require('../app/daily-review.js');
+  const c = {
+    theme: {tags: [{tag: '<b>机器人', sealed: 3, max_streak: 5, role: '跟随'}], first_seal: '09:31:00', last_seal: '14:00:00'},
+    news: [{time: '2026-12-23 10:00', title: '标题<x>', url: 'javascript:alert(1)'}, {time: '2026-12-23 11:00', title: '第二条', url: 'https://www.cls.cn/detail/1'}], news_kinds: ['并购重组'],
+    money: {amount: 2.8e8, amount_rank: 1020, volume_ratio: 3.95, seal_fund: null, break_times: 2, turnover: 13.09, dragon_tiger: null},
+    shape: {limits_10d: 2, limits_60d: 2, ret_20d: 0.33, from_ma60: 0.12, from_high20: 0, new_high_120d: false},
+    model: {score: 0.317, rank: 5, pool_n: 30, drivers: [{key: 'streak', label: '连板和涨停史', effect: 0.1}]},
+    peers: {style: '换手2板', dev: {picks: 1420, hit: 0.3829}, test: {picks: 258, hit: 0.4414}, miss: {'触板未封住': 0.378, '平开走弱': 0.3185}},
+    risks: ['当天全市场炸板率 42%，封板不稳'], next_limit_price: 11.03, missing: {notice: '减持、监管函等公告没有检查'},
+  };
+  const html = card({card: c});
+  assert.match(html, /&lt;b&gt;机器人（当天涨停 3 只，最高 5 板，它是跟随）/);
+  assert.doesNotMatch(html, /javascript:/); assert.match(html, /href="https:\/\/www\.cls\.cn\/detail\/1"/);
+  assert.match(html, /全市场第 1020/); assert.doesNotMatch(html, /封单/); assert.match(html, /龙虎榜净买卖前列里没有它/);
+  assert.match(html, /留存段 44\.1%（258 只），开发段 38\.3%（1420 只）/); assert.match(html, /触板未封住 38%、平开走弱 32%/);
+  assert.match(html, /排第 5/); assert.match(html, /不是涨停原因/); assert.match(html, /11\.03/); assert.match(html, /公告没有检查/);
+  const bare = card({card: {...c, theme: null, news: null, missing: {market: '当天盘后数据没有取到', news: '财联社电报没有取到'}}});
+  assert.match(bare, /当天盘后数据没有取到/); assert.match(bare, /财联社电报没有取到/); assert.match(bare, /龙虎榜缺/);
+  assert.equal(card({}), '');
+  const p = plan({version: 'plan_v1', note: '没有回测。', t1: '当天买入的股票下一个交易日才能卖出。', buy_day: 'A', sell_day: 'B',
+    buy: [{id: 'x', kind: 'skip', text: '不买<'}], sell: [{id: 'y', kind: 'sell', text: '卖'}]});
+  assert.match(p, /plan_v1，没有回测/); assert.match(p, /下一个交易日才能卖出/); assert.match(p, /不买&lt;/);
+  assert.equal(plan(null), '');
+});

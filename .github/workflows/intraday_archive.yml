@@ -1,0 +1,78 @@
+name: intraday_archive
+
+# 收盘后存档候选股当天的盘中记录（Worker 逐分钟的条件触发 + 这十几只股票的分钟线）和只追加的账本。
+# 腾讯分钟线只保留最近一两个交易日，错过就取不回来，所以多排几次；已存档的日期不改写。
+on:
+  schedule:
+    - cron: "20 7 * * 1-5"  # 15:20 Asia/Shanghai；GitHub 定时可能晚很多
+    - cron: "30 9 * * 1-5"  # 17:30 补一次
+  repository_dispatch:
+    types: [intraday_archive]
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "存档哪一天（YYYY-MM-DD），默认今天"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: intraday-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: research
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install 'pandas>=2.0' 'requests>=2.31'
+      - uses: actions/checkout@v4
+        with:
+          ref: stock-results
+          path: published
+          sparse-checkout: intraday
+      - name: Archive today's record
+        env:
+          DAY: ${{ inputs.date }}
+        run: |
+          mkdir -p published/intraday
+          python -m research.data.intraday_archive --previous published/intraday --out out/intraday ${DAY:+--date "$DAY"}
+      - name: Publish
+        if: hashFiles('out/intraday/intraday_ledger.csv') != ''
+        working-directory: published
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 已发布的日文件不覆盖；账本只能在末尾追加。
+          for file in ../out/intraday/*.json; do
+            [[ -e "intraday/$(basename "$file")" ]] || cp "$file" intraday/
+          done
+          if [[ -f intraday/intraday_ledger.csv ]]; then
+            old=$(wc -l < intraday/intraday_ledger.csv)
+            if ! cmp -s <(head -n "$old" ../out/intraday/intraday_ledger.csv) intraday/intraday_ledger.csv; then
+              echo "::error::账本已有的行被改动，停止发布"
+              exit 1
+            fi
+          fi
+          cp ../out/intraday/intraday_ledger.csv intraday/
+          git add -- intraday
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "intraday: 存档候选股盘中记录"
+          for attempt in 1 2 3; do
+            git push origin HEAD:stock-results && exit 0
+            git fetch --no-tags --depth=1 origin stock-results
+            git rebase --onto FETCH_HEAD HEAD^
+          done
+          exit 1

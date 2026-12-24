@@ -265,3 +265,61 @@ def test_payload_rejects_other_dates_and_never_emits_nan():
     assert payload["limit_version"] == limit_v2.VERSION and stale["candidates"] is None
     l5 = next(r for r in payload["rules"] if r["key"] == "L5")
     assert l5["picks"][0]["style"] == "一字连板" and l5["forward"]["picked"] == 2
+
+
+def test_reason_cards_state_facts_and_leave_missing_parts_empty():
+    from research.data import pick_cards
+
+    bars = _two_stocks()
+    asof = bars.date.max()
+    window = dr.window_features(bars, INDUSTRY, asof)
+    model = {"L": _stump(window, "L", "oneword"), "S": _stump(window, "S", "touch")}
+    cand, _ = dr.candidate_rows(window, {"asof": window.date.min(), "codes": {}}, asof)
+    rows = window[window.date == asof].copy()
+    chosen = dr.choose(rows, MODEL, cand, model)
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
+    market = {
+        "asof": asof,
+        "limit_pools": {
+            "date": asof.replace("-", ""),
+            "zt_rows": [
+                {"code": "000001", "streak": 2, "first_seal": "09:25:00", "seal_fund": 5e7, "reason": "甲+乙"},
+                {"code": "000002", "streak": 1, "first_seal": "10:00:00", "seal_fund": None, "reason": "甲"},
+            ],
+        },
+        "themes": {"tags": [{"tag": "甲", "codes": ["000001", "000002"]}, {"tag": "乙", "codes": ["000001"]}]},
+        "dragon_tiger": {"date": "2000-01-01", "top_buy": [{"code": "000001", "net": 1.0}]},
+    }  # fmt: skip
+    named = {"000001": {"kinds": ["并购重组"], "news": [{"id": "9", "time": f"{asof} 10:00", "title": "标题"}]}}
+    payload = dr.build(rows, chosen, ledger, RESULT, asof, market, None, V2_RESULT, cand, model, named)
+    json.dumps(payload, allow_nan=False)
+    picks = {p["code"]: p["card"] for p in next(r for r in payload["rules"] if r["key"] == "L5")["picks"]}
+    one, two = picks["000001"], picks["000002"]
+    assert [(x["tag"], x["role"]) for x in one["theme"]["tags"]] == [("甲", "最先封板"), ("乙", "题材内唯一涨停")]
+    assert two["theme"]["tags"][0]["role"] == "跟随"
+    assert one["news"][0]["url"].endswith("/9") and two["news"] == [] and one["news_kinds"] == ["并购重组"]
+    assert one["money"]["seal_fund"] == 5e7 and two["money"]["seal_fund"] is None
+    assert one["money"]["dragon_tiger"] is None and "dragon_tiger" in one["missing"]  # 日期对不上的龙虎榜不用
+    assert one["model"]["rank"] == 1 and one["model"]["drivers"][0]["key"] == "seal"
+    assert two["model"]["drivers"] == []
+    assert one["next_limit_price"] == pick_cards.limit_price(float(chosen["L5"].close.iloc[0]))
+    assert pick_cards.limit_price(2.18) == 2.40 and pick_cards.limit_price(9.55) == 10.51
+    assert payload["plan"]["backtested"] is False and payload["plan"]["frozen_for"] == asof
+    assert payload["rules"][0]["picks"][0]["card"] is None  # 只有两份候选名单有理由卡
+    bare = dr.build(rows, chosen, ledger, RESULT, asof, None, None, V2_RESULT, cand, model, None)
+    card = next(r for r in bare["rules"] if r["key"] == "L5")["picks"][0]["card"]
+    assert card["theme"] is None and card["news"] is None and card["money"]["seal_fund"] is None
+    assert {"market", "news", "notice"} <= set(card["missing"])
+
+
+def test_broken_board_draft_takes_highest_prior_streak_and_excludes_sealed_stocks():
+    from research.eval import broken_board
+
+    rows = pd.DataFrame(
+        {
+            "date": ["d"] * 5, "six": list("abcde"), "pstreak": [3, 2, 2, 1, 4], "amt": [1.0, 5.0, 9.0, 9.0, 1.0],
+            "lim": [False, False, False, False, True], "isdn": [False] * 5, "pct": [0.1, 0.1, 0.1, 0.1, 0.1],
+        }
+    )  # fmt: skip
+    assert list(broken_board.top(rows, 2).six) == ["a", "c"]
+    assert dr.version("R") == broken_board.VERSION and "不是任何人的原始规则" in dr.RULES["R"]["signal"]

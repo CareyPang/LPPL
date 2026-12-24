@@ -9,7 +9,7 @@
   const tone = v => finite(v) && v !== 0 ? (v > 0 ? 'dr-red' : 'dr-green') : '';
   const yi = v => finite(v) ? (v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(1) + ' 亿' : (Math.abs(v) / 1e4).toFixed(0) + ' 万') : '缺';
   const link = (code, name) => '<a href="stock.html?code=' + encodeURIComponent(code) + '">' + esc(name || code) + '</a> <small>' + esc(code) + '</small>';
-  const SCORED = ['Z1', 'Z2', 'L5', 'S5'];
+  const SCORED = ['Z1', 'Z2', 'L5', 'S5', 'R'];
   const CAND = { L5: ['连板候选', '今天已经涨停，明天可能继续涨停', '全部涨停股'], S5: ['首板候选', '今天没有涨停，明天可能涨停', '全部没涨停的股票'] };
   const SORTS = [['daymean', '每个交易日平均'], ['win', '合并胜率'], ['excess', '比当天全市场多']];
 
@@ -92,9 +92,9 @@
   function todayTable(d) {
     const reg = (d.registered || []).map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' + (r.names.length ? r.names.map(esc).join('、') : '当天没有') + '</td>' +
       '<td><span class="dr-tag" data-tone="warn">检验未通过</span> 扣成本后平均 <span class="' + tone(r.net_mean) + '">' + pct(r.net_mean) + '</span></td></tr>').join('');
-    const mine = d.rules.filter(r => r.key === 'E' || r.key === 'F').map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' +
+    const mine = d.rules.filter(r => r.key === 'E' || r.key === 'F' || r.key === 'R').map(r => '<tr><td>' + esc(r.key) + '　' + esc(r.name) + '</td><td class="dr-wrap">' +
       (r.picks.length ? r.picks.map(p => link(p.code, p.name)).join('、') + (r.picked_total > r.picks.length ? ' 等 ' + esc(r.picked_total) + ' 只' : '') : '当天没有') + '</td>' +
-      '<td><span class="dr-tag" data-tone="warn">探索，未登记</span> ' + (r.key === 'F' && !d.regime.weak ? '今天不满足“' + esc(d.regime.rule) + '”' : fwd(r.forward)) + '</td></tr>').join('');
+      '<td><span class="dr-tag" data-tone="warn">' + (r.key === 'R' ? '通用定义，开发段不赚钱' : '探索，未登记') + '</span> ' + (r.key === 'F' && !d.regime.weak ? '今天不满足“' + esc(d.regime.rule) + '”' : fwd(r.forward)) + '</td></tr>').join('');
     return (d.registered ? '' : '<p class="dr-miss">当天四种登记风格的选股没有取到。</p>') +
       '<div class="dr-scroll"><table><thead><tr><th>类型</th><th>当天选出</th><th>检验情况</th></tr></thead><tbody>' + reg + mine + '</tbody></table></div>';
   }
@@ -136,7 +136,35 @@
     const top = Math.max(...rule.picks.map(p => finite(p.score) ? p.score : 0));
     return '<ol class="dr-cand">' + rule.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
       '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + candState(c.key, p) + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
-      (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
+      (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + card(p) + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
+  }
+  const safeUrl = u => typeof u === 'string' && /^https:\/\//.test(u) ? u : '';
+  const row = (k, v) => v ? '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>' : '';
+  function card(p) {
+    const c = p.card;
+    if (!c) return '';
+    const miss = c.missing || {}, t = c.theme, m = c.money || {}, s = c.shape || {}, md = c.model || {}, pe = c.peers, dt = m.dragon_tiger;
+    const theme = t ? [(t.tags || []).map(x => esc(x.tag) + '（当天涨停 ' + esc(x.sealed) + ' 只，最高 ' + esc(x.max_streak) + ' 板，它是' + esc(x.role) + '）').join('；'),
+      t.first_seal ? '首次封板 ' + esc(t.first_seal) + (t.last_seal && t.last_seal !== t.first_seal ? '，最后封板 ' + esc(t.last_seal) : '') : ''].filter(Boolean).join('。') || '涨停池的题材统计里没有它' : esc(miss.market || '缺');
+    const news = c.news == null ? esc(miss.news || '缺') : c.news.length ? '<ul class="dr-news">' + c.news.map(n => '<li>' + esc(n.time) + ' ' + (safeUrl(n.url) ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + '</a>' : esc(n.title)) + '</li>').join('') + '</ul>' + ((c.news_kinds || []).length ? '<small>类别：' + c.news_kinds.map(esc).join('、') + '</small>' : '') : '近 3 天财联社电报没有点名它';
+    const money = ['成交 ' + yi(m.amount) + (finite(m.amount_rank) ? '（全市场第 ' + esc(m.amount_rank) + '）' : ''), finite(m.volume_ratio) ? '是 20 日均额的 ' + m.volume_ratio.toFixed(1) + ' 倍' : '',
+      finite(m.seal_fund) ? '封单 ' + yi(m.seal_fund) : '', finite(m.break_times) ? '开板 ' + esc(m.break_times) + ' 次' : '', finite(m.turnover) ? '换手 ' + m.turnover.toFixed(1) + '%' : '',
+      dt ? '龙虎榜净买 ' + yi(dt.net) + '（' + esc(dt.reason) + '）' : (miss.dragon_tiger || miss.market ? '龙虎榜缺' : '龙虎榜净买卖前列里没有它')].filter(Boolean).join('，');
+    const shape = [finite(s.limits_10d) ? '近 10 日涨停 ' + esc(s.limits_10d) + ' 次' : '', finite(s.limits_60d) ? '近 60 日 ' + esc(s.limits_60d) + ' 次' : '', finite(s.ret_20d) ? '近 20 日 ' + pct(s.ret_20d, 0) : '',
+      finite(s.from_ma60) ? '比 60 日均线' + (s.from_ma60 >= 0 ? '高 ' : '低 ') + share(Math.abs(s.from_ma60), 0) : '', finite(s.from_high20) ? (s.from_high20 >= 0 ? '收在 20 日最高' : '离 20 日高点 ' + pct(s.from_high20, 0)) : '', s.new_high_120d ? '创 120 日新高' : ''].filter(Boolean).join('，');
+    const model = '分数 ' + share(md.score, 0) + '，在当天 ' + esc(md.pool_n) + ' 只同类股票里排第 ' + esc(md.rank) + ((md.drivers || []).length ? '。排到前面主要因为：' + md.drivers.map(x => esc(x.label)).join('、') : '') + '<small>（只说明排序依据，不是涨停原因）</small>';
+    const seg = x => x && finite(x.hit) ? share(x.hit) + '（' + esc(x.picks) + ' 只）' : '缺';
+    const peers = pe ? '“' + esc(pe.style) + '”类候选次日涨停：留存段 ' + seg(pe.test) + '，开发段 ' + seg(pe.dev) + (pe.miss ? '。这份名单没涨停时：' + Object.entries(pe.miss).sort((a, b) => b[1] - a[1]).map(([k, v]) => esc(k) + ' ' + share(v, 0)).join('、') : '') : '';
+    const risks = ((c.risks || []).map(esc).join('；') || '没有命中已列出的风险项') + '<small>（' + esc(miss.notice || '') + '）</small>';
+    return '<details class="dr-card"><summary>理由卡</summary><dl>' + row('题材地位', theme) + row('消息', news) + row('资金', money) + row('形态位置', shape) + row('模型为什么选它', model) + row('同类历史', peers) + row('风险', risks) +
+      row('次日涨停价', finite(c.next_limit_price) ? c.next_limit_price.toFixed(2) : '') + '</dl></details>';
+  }
+  function plan(pl) {
+    if (!pl || !Array.isArray(pl.buy) || !Array.isArray(pl.sell)) return '';
+    const KIND = { skip: '不买', buy: '买点', watch: '观察', hold: '继续持有', sell: '卖点' };
+    const list = rows => '<ul>' + rows.map(x => '<li><span class="dr-tag" data-tone="' + (x.kind === 'buy' || x.kind === 'sell' ? 'warn' : 'plain') + '">' + esc(KIND[x.kind] || x.kind) + '</span> ' + esc(x.text) + '</li>').join('') + '</ul>';
+    return '<details class="dr-card dr-plan" open><summary>买卖条件（' + esc(pl.version) + '，没有回测）</summary><p class="dr-line">' + esc(pl.note) + ' ' + esc(pl.t1) + '</p>' +
+      '<div class="dr-cols"><div><h4>买入：' + esc(pl.buy_day) + '</h4>' + list(pl.buy) + '</div><div><h4>卖出：' + esc(pl.sell_day) + '</h4>' + list(pl.sell) + '</div></div></details>';
   }
   function candPast(key, day, current) {
     const old = x => !!current && typeof x.version === 'string' && x.version !== current;
@@ -171,7 +199,7 @@
     const v2 = !!t0 && typeof d.limit_version === 'string' && Array.isArray(t0.range) && typeof d.candidates[0].train_to === 'string';
     return '<section class="dr-sec dr-final"><h3>明天的涨停候选<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
       '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。' + (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。每只股票后面的标签是按当天走势分的类型，不参与打分。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
-      nav + '<div class="dr-cols">' + cols + '</div>' +
+      nav + '<div class="dr-cols">' + cols + '</div>' + (today ? plan(d.plan) : '') +
       '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p>' +
       '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
   }
@@ -235,7 +263,7 @@
     load();
     return load;
   }
-  if (typeof module !== 'undefined') module.exports = { valid, render, candidates, unavailable, MIN_FORWARD };
+  if (typeof module !== 'undefined') module.exports = { valid, render, candidates, card, plan, unavailable, MIN_FORWARD };
   if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
     const host = document.getElementById('daily-review');
     if (host && G.LPPL) mount(host, G.LPPL);
