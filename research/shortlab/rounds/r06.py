@@ -38,7 +38,9 @@ def flags(ac: np.ndarray) -> dict[str, np.ndarray]:
 
 
 if __name__ == "__main__":
+    # 验证段只给调参段过线的那一行看：val 后面必须写明 池:条件，例如 val H:above20
     val = len(sys.argv) > 1 and sys.argv[1] == "val"
+    only = tuple(sys.argv[2].split(":")) if val else None
     s = pd.read_parquet(DATA / "sig_px0.parquet")
     d = s[s.kind == "Draw"]
     d = d[(d.pos <= 0.6) & (d.box <= 0.4) & d.nl250.between(1, 6) & (d.wash <= -0.04)]
@@ -74,7 +76,7 @@ if __name__ == "__main__":
                 (np.nan, "") if r is None else (r[0], ds[r[1]] if r[1] < len(ds) else "9999")
             )
             rec.append(
-                dict(date=date, bh=bool(bh), net=net, used=used)
+                dict(date=date, bh=float(bh), net=net, used=used, nxt=nxt.get(date, "9999"))
                 | {k: bool(fl[k][T]) for k in FLAGS}
             )
         t = pd.DataFrame(rec)
@@ -82,7 +84,10 @@ if __name__ == "__main__":
         for seg, lo, hi, end in segs:
             m = t[(t.y >= lo) & (t.y <= hi)].copy()
             m["net"] = m.net.where(m.used <= end)  # 用到段外价格的不计收益
+            m["bh"] = m.bh.where(m.nxt <= end)  # 次日落在段外的不计涨停
             for k in FLAGS:
+                if seg == "val" and (name, k) != only:
+                    continue
                 yes, no = m[m[k]], m[~m[k]]
                 yr = [
                     (g[g[k]].bh.mean() - g[~g[k]].bh.mean(), g[g[k]].net.mean() - g[~g[k]].net.mean())
