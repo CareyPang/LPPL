@@ -96,7 +96,10 @@ def preclose(c: np.ndarray, q: np.ndarray) -> np.ndarray:
             continue
         pc[t] = round(m, 2)
         b2 = c[t - 1] / k - q[t - 1]  # 先当作只有现金分红
-        if t >= 2 and abs((q[t - 2] + b2) * k - c[t - 2]) > tol:
+        near = slice(
+            max(0, t - 6), t - 1
+        )  # 只看一天分不出送转和分红（前两天收盘相同时两种都对得上）
+        if t >= 2 and np.abs((q[near] + b2) * k - c[near]).max() > tol:
             lo = max(0, t - 15)
             if t - lo >= 2 and np.ptp(q[lo:t]) > 0:
                 k = max(float(np.polyfit(q[lo:t], c[lo:t], 1)[0]), 1e-6)
@@ -110,15 +113,19 @@ def frame(
 ) -> pd.DataFrame | None:
     """腾讯不复权日线 + 前复权日线 → broken.feat 要的列。"""
     qd = {r[0]: float(r[2]) for r in qfq}
-    raw = [r for r in raw if len(r) >= 9 and r[0] in qd and r[0] <= day]
+    raw = [r for r in raw if len(r) >= 9 and r[0] in qd]
     if len(raw) < 2:
         return None
+    # 前收盘用全部日线还原（前复权价是按最新一天调的），之后才截到信号日
     pc = preclose(np.array([float(r[2]) for r in raw]), np.array([qd[r[0]] for r in raw]))
     rows = [
         (r[0], code, float(r[1]), float(r[3]), float(r[4]), float(r[2]), float(p),
          float(r[8]) * 1e4, int(is_st), float(r[7]), float(r[8]))
         for r, p in zip(raw[1:], pc[1:], strict=True)
+        if r[0] <= day
     ]  # fmt: skip
+    if not rows:
+        return None
     cols = ["date", "code", "open", "high", "low", "close", "preclose", "amount", "isST", "turn", "amt_wan"]  # fmt: skip
     return pd.DataFrame(rows, columns=cols)
 

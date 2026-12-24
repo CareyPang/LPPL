@@ -64,6 +64,22 @@ def test_cash_dividend_later_does_not_turn_a_gain_into_a_limit_up():
     c = np.array([10.0, 10.9, 10.2, 10.3, 10.4])
     q = np.array([9.0, 9.9, 10.2, 10.3, 10.4])  # 第 3 天除息 1 元，除权参考价 9.90
     assert dh.preclose(c, q)[1:].tolist() == [10.0, 9.9, 10.2, 10.3]
+    # 送转前两天收盘相同：不能当成现金分红，否则更早的涨停（9.09 → 10.00）会被抹掉
+    c = np.array([9.0, 9.09, 10.0, 10.0, 5.0, 5.1])
+    q = np.array([4.5, 4.55, 5.0, 5.0, 5.0, 5.1])  # 第 5 天十送十
+    assert dh.preclose(c, q)[1:].tolist() == [9.0, 9.09, 10.0, 5.0, 5.0]
+
+
+def test_frame_rebuilds_preclose_before_cutting_to_the_signal_day():
+    days = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+    raw = [
+        [d, "0", c, "0", "0", "0", {}, "1.0", "100.0"]
+        for d, c in zip(days, ["10.00", "10.90", "10.20", "10.30"], strict=True)
+    ]
+    qfq = [
+        [d, "0", c] for d, c in zip(days, ["9.00", "9.90", "10.20", "10.30"], strict=True)
+    ]  # 12-03 除息 1 元
+    assert dh.frame(raw, qfq, "sh.600001", False, "2026-12-02").preclose.tolist() == [10.0]
 
 
 def test_signal_needs_a_recent_limit_up_and_no_limit_up_today():
