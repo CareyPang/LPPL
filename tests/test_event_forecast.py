@@ -219,3 +219,33 @@ def test_every_scored_stock_is_kept_and_noon_needs_lunch_break_quotes(tmp_path, 
     monkeypatch.setattr(ef, "fetch_quotes", lambda codes, http: ("2026-12-23", "130003", {"000008": _quote(10.0, True, True)}))
     late = ef.run(published, tmp_path / "out", _at("2026-12-23T12:59:50"))
     assert late["current"]["noon"] is None and "不在午间休市时段" in late["problems"][0]
+
+
+def test_negative_solo_news_is_left_out_of_the_list():
+    assert ef.negative("华之杰：终止发行股份及支付现金购买格丽明83.51%股权")
+    assert ef.negative("济高发展：主要银行账户被冻结且仍处于冻结状态 12月25日起复牌并被实施其他风险警示")
+    assert ef.negative("莎普爱思：公司未通过高新技术企业重新认定")
+    assert not ef.negative("ST远智：撤销其他风险警示 12月25日起证券简称变更")
+    assert not ef.negative("某公司：股东提前终止减持计划")
+    assert not ef.negative("北方稀土：控股股东拟6亿元-12亿元增持公司A股股份")
+    base = {"ctime": int(_at("2026-12-23T19:20:00").timestamp()), "content": ""}
+    items = [
+        {**base, "id": "a", "title": "甲：终止收购乙公司股权", "stock_list": [{"StockID": "sh600001", "name": "甲"}]},
+        {**base, "id": "b", "title": "机器人概念震荡回落 丙触及跌停",
+         "stock_list": [{"StockID": "sz000002", "name": "丙"}, {"StockID": "sz000003", "name": "丁"}]},
+    ]  # fmt: skip
+    when = ef.plan(_at("2026-12-23T21:58:00"))
+    stocks = ef.named(items, when["since"], when["until"])
+    assert stocks["600001"]["neg"] and not stocks["000002"]["neg"]  # 点名多只的盘面消息不算
+    frame = ef.freeze(stocks, _scores("2026-12-23", ["600001", "000002", "000003"]), None, when, "x").set_index("code")
+    assert frame.loc["600001", "status"] == "neg" and frame.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购")
+    assert set(frame[frame.status == "pick"].index) == {"000002", "000003"}
+    assert ef.negative("甲：终止重组并拟减持不超过3%股份") and ef.negative("甲：撤销退市风险警示并继续被实施其他风险警示")
+    # 只因利空不选的仍回填、仍计入全部点名；同时不在首板池的两条原因都写
+    done = ef.fill(frame.reset_index(), when["date"], "150500", {"600001": _quote(10.0, True, True)}, "t")
+    assert done.set_index("code").loc["600001", "limited"] == "1"
+    assert ef.tally(done)["close"]["named"]["n"] == 1 and ef.tally(done)["close"]["picks"]["n"] == 0
+    assert [s["code"] for s in ef._group(done)["out"]] == ["600001"]
+    both = ef.freeze(stocks, _scores("2026-12-23", ["000002"]), None, when, "x").set_index("code")
+    assert both.loc["600001", "status"] == "out"
+    assert both.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购乙公司股权；信号日不在首板池")
