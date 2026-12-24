@@ -16,7 +16,7 @@ BUYS, SELLS = "ABCDE", ["X0", "X1", "X2", "X3", "X4", "X5"]
 
 
 def sim(a, T, stop, buy, sell):
-    """a: 单只股票的数组；返回扣成本收益，买不到返回 None，数据不够返回 nan。"""
+    """a: 单只股票的数组。返回 (扣成本收益, 用到的最后一根 K 线下标)；买不到返回 None，数据不够收益为 nan。"""
     o, h, lo, c, lim, olim, ok = a
     e, n = T + 1, len(c)
     if e >= n or not ok[T]:
@@ -40,28 +40,36 @@ def sim(a, T, stop, buy, sell):
             return None
         px = c[e]
     last = e + HOLD - 1 if sell != "X3" else e + 1
+
+    def nxt_open(k):  # 次日开盘卖
+        return ((o[k + 1] / px - 1 - COST), k + 1) if k + 1 < n else (np.nan, n)
+
+    if sell == "X0" and c[e] < stop:  # 买入当天收盘就破位，和 broken.py 一样次日开盘卖
+        return nxt_open(e)
     for k in range(e + 1, last + 1):
         if k >= n:
-            return np.nan
+            return np.nan, n
+        if k == last and sell != "X1":
+            return c[k] / px - 1 - COST, k
         if sell == "X1":
             dn, up = px * 0.95, px * 1.08
             if o[k] <= dn or o[k] >= up:
-                return o[k] / px - 1 - COST
+                return o[k] / px - 1 - COST, k
             if lo[k] <= dn:
-                return -0.05 - COST
+                return -0.05 - COST, k
             if h[k] >= up:
-                return 0.08 - COST
-        elif sell == "X5" and (o[k] <= px * 0.95 or lo[k] <= px * 0.95):
-            return min(o[k], px * 0.95) / px - 1 - COST
+                return 0.08 - COST, k
+            if k == last:
+                return c[k] / px - 1 - COST, k
+        elif sell == "X5" and lo[k] <= px * 0.95:
+            return min(o[k], px * 0.95) / px - 1 - COST, k
         elif sell in ("X2", "X5") and not lim[k]:
-            return c[k] / px - 1 - COST
+            return c[k] / px - 1 - COST, k
         elif sell == "X4" and not lim[k]:
-            return (o[k + 1] / px - 1 - COST) if k + 1 < n else np.nan
-        elif sell == "X0" and k < last and c[k] < stop:
-            return (o[k + 1] / px - 1 - COST) if k + 1 < n else np.nan
-        if k == last:
-            return c[k] / px - 1 - COST
-    return np.nan
+            return nxt_open(k)
+        elif sell == "X0" and c[k] < stop:
+            return nxt_open(k)
+    return np.nan, n
 
 
 def stat(x):
@@ -99,37 +107,50 @@ if __name__ == "__main__":
         arr[code] = (
             dict(zip(ds, range(len(ds)), strict=True)),
             (
-                g.open.to_numpy(float) * f,
-                g.high.to_numpy(float) * f,
-                g.low.to_numpy(float) * f,
-                c * f,
-                c >= up - 1e-6,
-                g.open.to_numpy(float) >= up - 1e-6,
-                ok,
+                (
+                    g.open.to_numpy(float) * f,
+                    g.high.to_numpy(float) * f,
+                    g.low.to_numpy(float) * f,
+                    c * f,
+                    c >= up - 1e-6,
+                    g.open.to_numpy(float) >= up - 1e-6,
+                    ok,
+                ),
+                ds,
             ),
         )
     rows = []
+    segs = [("tune", "2017", "2022", "2022-12-31")] + (
+        [("val", "2023", "2024", END)] if val else []
+    )
     for name, p in pools.items():
         res = {(b, x): [] for b in BUYS for x in SELLS}
-        for date, code, gapT in zip(p.date, p.code, p.gapT, strict=True):
-            idx, a = arr[code]
+        for date, code, gapT, streak in zip(p.date, p.code, p.gapT, p.streak, strict=True):
+            idx, (a, ds) = arr[code]
             T = idx[date]
-            stop = a[2][T - gapT]
+            # D 的止损位是这一波第一个涨停日的最低价，H 是最近涨停日的最低价（同 broken.py）
+            stop = a[2][T - gapT - (streak - 1 if name == "D" else 0)]
             for key in res:
-                res[key].append(sim(a, T, stop, *key))
+                r = sim(a, T, stop, *key)
+                res[key].append(r if r is None else (r[0], ds[r[1]] if r[1] < len(ds) else "9999"))
         y = p.date.str[:4].to_numpy()
-        for (b, x), v in res.items():
-            v = pd.Series([np.nan if r is None else r for r in v], dtype=float)
-            filled = np.array([r is not None for r in res[(b, x)]])
-            for seg, lo, hi in [("tune", "2017", "2022")] + (
-                [("val", "2023", "2024")] if val else []
-            ):
+        for (b, x), raw in res.items():
+            filled = np.array([r is not None for r in raw])
+            ret = np.array([np.nan if r is None else r[0] for r in raw], dtype=float)
+            used = np.array(["" if r is None else r[1] for r in raw])
+            passed = False
+            for seg, lo, hi, end in segs:
+                if seg == "val" and not passed:  # 调参段没过门槛的不出验证段数字
+                    continue
                 m = (y >= lo) & (y <= hi)
-                yrs = {
-                    k: round(g.mean() * 100, 2)
-                    for k, g in v[m].groupby(y[m])
-                    if g.notna().sum() >= 10
-                }
+                v = pd.Series(np.where(used <= end, ret, np.nan)[m])  # 用到段外价格的不计收益
+                yrs = {k: g.mean() for k, g in v.groupby(y[m]) if g.notna().sum() >= 10}
+                npos = sum(q > 0 for q in yrs.values())
+                st = stat(v)
+                if seg == "tune":
+                    # X2 轮新增的买法 D/E、卖法 X4/X5 还要比 H/A/X2 的 +0.13% 高 0.3 点
+                    floor = 0.43 if (b in "DE" or x in ("X4", "X5")) else 0
+                    passed = st.get("net", -1) > floor and npos >= 4
                 rows.append(
                     dict(
                         pool=name,
@@ -139,8 +160,8 @@ if __name__ == "__main__":
                         sig=int(m.sum()),
                         fill=round(filled[m].mean() * 100, 1),
                     )
-                    | stat(v[m])
-                    | dict(pos_years=f"{sum(q > 0 for q in yrs.values())}/{len(yrs)}")
+                    | st
+                    | dict(pos_years=f"{npos}/{len(yrs)}")
                 )
     r = pd.DataFrame(rows)
     pd.set_option("display.width", 200)
