@@ -64,7 +64,10 @@ KINDS = {
 }
 KIND_RE = {k: re.compile(v) for k, v in KINDS.items()}
 # 利空：只看“只点名这一只股票”的消息标题。先去掉“撤销风险警示”“终止减持”这类反向说法再匹配。
-NEG_SKIP = re.compile(r"撤销[^，。；\s]*(?:风险警示|退市)|(?:终止|完成|完毕|届满)[^，。；\s]*减持|减持[^，。；\s]*(?:终止|完成|完毕|届满)|不存在[^，。；\s]*")
+NEG_SKIP = re.compile(
+    r"撤销(?:其他|退市)?风险警示|(?:终止|完成|完毕|届满)(?:本次|实施)?减持|"
+    r"减持(?:计划|股份)?(?:实施|期限|时间)?(?:提前)?(?:终止|完成|完毕|届满)|不存在[^，。；\s]*"
+)
 NEG_RE = re.compile(
     "终止|立案|处罚|退市|风险警示|冻结|未通过|未获|减持|预亏|亏损|下修|问询函|监管函|警示函|被调查|留置|"
     "违规|失败|取消|跌停|下滑|下降|预减|被执行|破产|被起诉"
@@ -262,8 +265,7 @@ def freeze(
             reason = "午间没有成交或没取到行情"
         elif q and q["limited"]:
             reason = "午间已经涨停"
-        elif info.get("neg"):
-            reason = f"利空消息，不选：{info['neg']}"
+        neg = f"利空消息，不选：{info['neg']}" if info.get("neg") else ""
         s = scores.loc[code] if code in scores.index else None
         rows.append(
             {
@@ -271,7 +273,8 @@ def freeze(
                 "session": when["session"],
                 "code": code,
                 "name": info["name"] or ("" if s is None else str(s["name"])),
-                "status": "out" if reason else "",
+                # neg：只因利空不选。仍回填结果、仍计入“全部点名”的统计，页面上和不能选的列在一起
+                "status": "out" if reason else "neg" if neg else "",
                 "score": "" if s is None else f"{float(s['score']):.5f}",
                 "score_rank": "" if s is None else str(int(s["rank"])),
                 "score_n": str(len(scores)),
@@ -283,7 +286,7 @@ def freeze(
                 "news": json.dumps(info["news"][-5:], ensure_ascii=False, separators=(",", ":")),
                 "ref_pct": f"{q['pct']:.2f}" if q else "",
                 "ref_touched": _flag(q["touched"]) if q else "",
-                "out_reason": reason,
+                "out_reason": "；".join(x for x in (neg, reason) if x),
                 "window_from": when["since"].strftime("%Y-%m-%d %H:%M"),
                 "window_to": when["until"].strftime("%Y-%m-%d %H:%M"),
                 "frozen_at": frozen_at,
@@ -297,7 +300,7 @@ def freeze(
     ok = ok.sort_values(["_s", "code"], ascending=[False, True]).drop(columns="_s")  # 有分数的全部留下，“全部点名”的统计才不偏
     ok["order"] = [str(i) for i in range(1, len(ok) + 1)]
     ok["status"] = ["pick" if i < PICKS else "watch" for i in range(len(ok))]
-    out = frame[frame.status == "out"].copy()
+    out = frame[frame.status.isin(["out", "neg"])].copy()
     out["_n"] = ~out.out_reason.str.startswith("利空")  # 利空的排前面，不被条数上限截掉
     out = out.sort_values(["_n", "code"]).drop(columns="_n").head(KEEP)
     return pd.concat([ok, out], ignore_index=True)
@@ -391,7 +394,7 @@ def _group(rows: pd.DataFrame) -> dict[str, Any]:
         "done": bool(picks) and all(p["limited"] is not None for p in picks),
         "picks": picks,
         "watch": part("watch"),
-        "out": part("out"),
+        "out": part("neg") + part("out"),
     }
 
 

@@ -238,5 +238,14 @@ def test_negative_solo_news_is_left_out_of_the_list():
     stocks = ef.named(items, when["since"], when["until"])
     assert stocks["600001"]["neg"] and not stocks["000002"]["neg"]  # 点名多只的盘面消息不算
     frame = ef.freeze(stocks, _scores("2026-12-23", ["600001", "000002", "000003"]), None, when, "x").set_index("code")
-    assert frame.loc["600001", "status"] == "out" and frame.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购")
+    assert frame.loc["600001", "status"] == "neg" and frame.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购")
     assert set(frame[frame.status == "pick"].index) == {"000002", "000003"}
+    assert ef.negative("甲：终止重组并拟减持不超过3%股份") and ef.negative("甲：撤销退市风险警示并继续被实施其他风险警示")
+    # 只因利空不选的仍回填、仍计入全部点名；同时不在首板池的两条原因都写
+    done = ef.fill(frame.reset_index(), when["date"], "150500", {"600001": _quote(10.0, True, True)}, "t")
+    assert done.set_index("code").loc["600001", "limited"] == "1"
+    assert ef.tally(done)["close"]["named"]["n"] == 1 and ef.tally(done)["close"]["picks"]["n"] == 0
+    assert [s["code"] for s in ef._group(done)["out"]] == ["600001"]
+    both = ef.freeze(stocks, _scores("2026-12-23", ["000002"]), None, when, "x").set_index("code")
+    assert both.loc["600001", "status"] == "out"
+    assert both.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购乙公司股权；信号日不在首板池")
