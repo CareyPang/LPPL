@@ -49,8 +49,6 @@ def sim(a, T, stop, buy, sell):
     for k in range(e + 1, last + 1):
         if k >= n:
             return np.nan, n
-        if k == last and sell != "X1":
-            return c[k] / px - 1 - COST, k
         if sell == "X1":
             dn, up = px * 0.95, px * 1.08
             if o[k] <= dn or o[k] >= up:
@@ -63,6 +61,8 @@ def sim(a, T, stop, buy, sell):
                 return c[k] / px - 1 - COST, k
         elif sell == "X5" and lo[k] <= px * 0.95:
             return min(o[k], px * 0.95) / px - 1 - COST, k
+        elif k == last:
+            return c[k] / px - 1 - COST, k
         elif sell in ("X2", "X5") and not lim[k]:
             return c[k] / px - 1 - COST, k
         elif sell == "X4" and not lim[k]:
