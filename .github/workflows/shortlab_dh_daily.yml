@@ -1,0 +1,67 @@
+name: shortlab_dh_daily
+
+# 断板反包两版（低位吸筹、辨识度）每日收盘名单 + 名单股票当天的 1 分钟线，只存档，不进页面。
+# 腾讯分时只保留当天，错过取不回。分时买点没有回测，攒够样本再检验。
+
+on:
+  schedule:
+    - cron: "40 7 * * 1-5"    # 北京时间 15:40（trading_date 15:30 后才把当天算作已收盘）
+    - cron: "25 10 * * 1-5"   # 北京时间 18:25，只补缺
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shortlab-dh-daily
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - name: Fetch previous archive
+        run: |
+          mkdir -p published out/shortlab
+          git fetch --no-tags origin stock-results
+          git archive origin/stock-results shortlab 2>/dev/null | tar -x -C published || mkdir -p published/shortlab
+      - name: Build list and save minute bars
+        run: |
+          set -euo pipefail
+          day="$(python -m research.data.trading_date)"
+          today="$(TZ=Asia/Shanghai date +%F)"
+          echo "DAY=$day" >> "$GITHUB_ENV"
+          if [[ "$day" != "$today" ]]; then echo "今天不是已收盘的交易日（最近收盘日 $day），不存档"; exit 0; fi
+          python -m research.shortlab.dh_daily --previous published/shortlab --out out/shortlab --date "$day"
+      - name: Publish to stock-results (append only)
+        run: |
+          set -euo pipefail
+          [[ -f out/shortlab/dh_ledger.csv ]] || exit 0
+          cp -r out/shortlab "$RUNNER_TEMP/shortlab"
+          git switch -c shortlab-dh-publish origin/stock-results
+          mkdir -p shortlab
+          for f in "$RUNNER_TEMP"/shortlab/dh_*.json; do
+            [[ -e "$f" ]] || continue
+            [[ -e "shortlab/$(basename "$f")" ]] || cp "$f" shortlab/   # 已有的日文件不改写
+          done
+          cp "$RUNNER_TEMP/shortlab/dh_ledger.csv" shortlab/dh_ledger.csv
+          git add shortlab
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "断板反包存档 ${DAY}"
+            pushed=false
+            for attempt in 1 2 3; do
+              if git push origin HEAD:stock-results; then pushed=true; break; fi
+              git fetch --no-tags origin stock-results
+              git rebase origin/stock-results
+            done
+            [[ "$pushed" == true ]] || { echo "三次推送都失败，没有发布"; exit 1; }
+          fi
