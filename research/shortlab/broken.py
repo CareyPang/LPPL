@@ -6,6 +6,7 @@
 输出 sig.parquet：每个信号一行，kind = Draw（D 的原始池）/ H / Hc（H 的对照）。
 """
 
+import json
 import os
 from multiprocessing import Pool
 from pathlib import Path
@@ -18,7 +19,10 @@ DATA = Path(os.environ.get("SHORTLAB_DATA", "."))
 END = "2024-12-31"
 COST = 0.003
 HOLD = 5
-P = dict(pos=0.6, box=0.4, wash=0.04, body=0.03, nl=3)
+P = dict(pos=0.6, box=0.4, wash=0.04, body=0.03, nl=3, win=3, stop="close", minpx=5)
+# 单因素轮次用：SHORTLAB_P='{"win": 5}' 覆盖默认值，SHORTLAB_OUT 另存结果
+P.update(json.loads(os.environ.get("SHORTLAB_P", "{}")))
+OUT = os.environ.get("SHORTLAB_OUT", "sig.parquet")
 
 
 def roll(a, n, f):
@@ -103,7 +107,7 @@ def one(g):
                 return r
             if k == last:
                 r["net"], r["days"] = ac[k] / ao[e] - 1 - COST, HOLD
-            elif ac[k] < stop:
+            elif P["stop"] == "close" and ac[k] < stop:
                 if k + 1 >= n:
                     return r
                 r["net"], r["stopped"], r["days"] = ao[k + 1] / ao[e] - 1 - COST, True, k + 2 - e
@@ -115,8 +119,8 @@ def one(g):
             continue
         if not (20 <= cap[T] <= 150):  # 缺失自动不入选
             continue
-        # 最近 3 日内最后一个涨停日
-        L = next((T - k for k in (1, 2, 3) if lim[T - k]), None)
+        # 最近 win 日内最后一个涨停日
+        L = next((T - k for k in range(1, P["win"] + 1) if lim[T - k]), None)
         if L is None:
             continue
         base = dict(date=dates[T], code=code, cap=cap[T], close=c[T], streak=streak[L], gapT=T - L)
@@ -135,7 +139,7 @@ def one(g):
                     }
                 )
         # ---- D ----
-        if L != T - 2 or c[T] < 5:
+        if L != T - 2 or c[T] < P["minpx"]:
             continue
         s = streak[L]
         A, B = L - s + 1, L + 1
@@ -167,5 +171,5 @@ if __name__ == "__main__":
         res = pool.map(one, gs, chunksize=20)
     print("有换手率数据", sum(r is not None for r in res))
     df = pd.DataFrame([x for r in res if r for x in r])
-    df.to_parquet(DATA / "sig.parquet")
+    df.to_parquet(DATA / OUT)
     print(df.kind.value_counts())
