@@ -46,13 +46,21 @@ D_COLS = [
     "c_small",
 ]
 LEDGER = ["date", "version", "kind", "rank", "code", "name", "close", "pct", "cap", "streak", "gap_days",
-          "dscore", "miss", "nl20", "h_bt", "saved_at"]  # fmt: skip
+          "dscore", "miss", "nl20", "h_bt", "above20", "trend", "macd0", "flow1", "flow3", "saved_at"]  # fmt: skip
+FLOW = (
+    "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_qsfx_zjlrqs"
+)
 
 
-def _get(url: str, params: dict, tries: int = 4):
+def _get(url: str, params: dict, tries: int = 4, referer: str = ""):
     for k in range(tries):
         try:
-            r = requests.get(url, params=params, headers=UA, timeout=15)
+            r = requests.get(
+                url,
+                params=params,
+                headers=UA | ({"Referer": referer} if referer else {}),
+                timeout=15,
+            )
             r.raise_for_status()
             return r.json()
         except Exception:  # noqa: BLE001
@@ -169,6 +177,14 @@ def signal(g: pd.DataFrame, day: str) -> dict | None:
         h_mem=bool(v["mem60"][T]),
         limit_low=float(v["lo"][L]),
     )
+    # 用户 2026-12-24 提出的叠加项，只记录和排序用（T1：只有 above20 在两段里涨停比例高 3 点以上，收益没有变好）
+    a = pd.Series(v["ac"])
+    m5, m10, m20 = (a.rolling(k).mean() for k in (5, 10, 20))
+    dif = a.ewm(span=12, adjust=False).mean() - a.ewm(span=26, adjust=False).mean()
+    dea = dif.ewm(span=9, adjust=False).mean()
+    d["above20"] = bool(a[T] > m20[T])
+    d["trend"] = bool(m20[T] > m20[T - 5] and m5[T] > m10[T])  # 20 日线向上且 5 日线在 10 日线上
+    d["macd0"] = bool(dif[T] > dea[T] and dif[T] > 0)
     d["dscore"] = sum(d[k] for k in D_COLS)
     d["miss"] = [k for k in D_COLS if not d[k]]
     d["H"] = d["h_trace"] and d["nl20"] >= 3 and d["h_mem"]
@@ -179,9 +195,26 @@ def signal(g: pd.DataFrame, day: str) -> dict | None:
 def lists(sigs: list[dict]) -> tuple[list[dict], list[dict]]:
     """D：10 项符合 9 项以上，符合越多越前；H：有资金痕迹 + 近 20 日涨停 ≥ 3 次 + 资金记忆，涨停次数多的在前。
     股价不作门槛（用户 2026-12-24 要求）。"""
-    d = sorted((s for s in sigs if s["dscore"] >= 9), key=lambda s: (-s["dscore"], s["code"]))
-    h = sorted((s for s in sigs if s["H"]), key=lambda s: (-s["nl20"], s["code"]))
+    d = sorted(
+        (s for s in sigs if s["dscore"] >= 9), key=lambda s: (-s["dscore"], -overlay(s), s["code"])
+    )
+    h = sorted((s for s in sigs if s["H"]), key=lambda s: (-s["nl20"], -overlay(s), s["code"]))
     return d, h
+
+
+def overlay(s: dict) -> int:
+    """叠加项符合几条：在 20 日线上、上升趋势加金叉、当天资金净流入。只在原来并列时分先后。"""
+    return int(s["above20"]) + int(s["trend"]) + int((s.get("flow1") or 0) > 0)
+
+
+def flow(sym: str, day: str) -> tuple[float, float] | None:
+    """新浪个股资金流向：day 当天和近 3 个交易日的净流入（元）。按成交单方向估算，不是交易所数据。"""
+    params = {"page": 1, "num": 5, "sort": "opendate", "asc": 0, "daima": sym}
+    rows = _get(FLOW, params, 3, "https://vip.stock.finance.sina.com.cn/") or []
+    rows = sorted((r["opendate"], float(r["netamount"])) for r in rows if r["opendate"] <= day)
+    if not rows or rows[-1][0] != day:
+        return None
+    return rows[-1][1], sum(x for _, x in rows[-3:])
 
 
 def minute(sym: str) -> dict | None:
@@ -208,6 +241,7 @@ def run(
     load: Callable[[tuple[str, str], str], pd.DataFrame | None] = _one,
     load_minute: Callable[[str], dict | None] = minute,
     now: datetime | None = None,
+    load_flow: Callable[[str, str], tuple[float, float] | None] = flow,
 ) -> dict | None:
     out.mkdir(parents=True, exist_ok=True)
     saved = (now or datetime.now(ZoneInfo("Asia/Shanghai"))).isoformat(timespec="seconds")
@@ -228,12 +262,20 @@ def run(
         sigs = [s for s in (signal(g, day) for g in got) if s]
         if sum(g.date.iloc[-1] == day for g in got) < 0.5 * len(got):
             raise RuntimeError(f"日线里没有 {day}，可能不是交易日或数据未更新")
-        d, h = lists(sigs)
-        for s in d + h:
+        for s in {x["code"]: x for pair in lists(sigs) for x in pair}.values():
+            try:
+                got_flow = load_flow(s["code"].replace(".", ""), day)
+            except Exception:  # noqa: BLE001 — 取不到记空，不当成 0
+                got_flow = None
+            s["flow1"], s["flow3"] = got_flow or (None, None)
             s["name"] = names.get(s["code"].replace(".", ""), "")
+            time.sleep(0.2)
+        d, h = lists(sigs)
         doc = dict(
-            date=day, version=VERSION, saved_at=saved, source="腾讯日线（不复权 + 前复权）、新浪 hs_a 名单",
-            note="只做记录，不是买入建议；分时买点没有回测。ST 按当天名称判断。",
+            date=day, version=VERSION, saved_at=saved, source="腾讯日线（不复权 + 前复权）、新浪 hs_a 名单、新浪个股资金流向（净流入，元）",
+            note="只做记录，不是买入建议；分时买点没有回测。ST 按当天名称判断。"
+            "叠加项（20 日线上、趋势加金叉、资金净流入）只在并列时分先后；资金流向没有回测。"
+            "当晚有没有被消息点名，见事件驱动账本的同日记录。",
             universe=len(names), loaded=len(got), pool=len(sigs), D=d, H=h,
         )  # fmt: skip
         (out / f"dh_{day}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))

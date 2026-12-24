@@ -8,6 +8,7 @@ import pytest
 
 from research.shortlab import dh_daily as dh
 
+FLOW = lambda sym, day: (1e6, -2e6)  # noqa: E731
 NOW = datetime(2026, 12, 23, 15, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
 
 
@@ -94,12 +95,16 @@ def test_signal_needs_a_recent_limit_up_and_no_limit_up_today():
 
 
 def test_lists_have_no_price_floor_and_rank_by_fit():
-    base = dict(H=False, nl20=0, miss=[])
+    base = dict(H=False, nl20=0, miss=[], above20=False, trend=False)
     sigs = [dict(base, code="b", dscore=9, close=3.2), dict(base, code="a", dscore=10, close=40.0),
             dict(base, code="c", dscore=8, close=9.0), dict(base, code="h1", dscore=2, H=True, nl20=3),
             dict(base, code="h2", dscore=2, H=True, nl20=7)]  # fmt: skip
     d, h = dh.lists(sigs)
     assert [s["code"] for s in d] == ["a", "b"] and [s["code"] for s in h] == ["h2", "h1"]
+    # 并列时叠加项（20 日线上、趋势加金叉、资金净流入）多的在前；取不到资金流向不算流入
+    tie = [dict(base, code="x", dscore=9, flow1=None), dict(base, code="y", dscore=9, above20=True),
+           dict(base, code="z", dscore=9, above20=True, trend=True, flow1=5.0)]  # fmt: skip
+    assert [s["code"] for s in dh.lists(tie)[0]] == ["z", "y", "x"]
 
 
 def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
@@ -119,8 +124,9 @@ def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
     try:
         dh.lists = lambda sigs: (sigs, [])  # 测试里把候选都放进 D
         prev, out = tmp_path / "prev", tmp_path / "out"
-        doc = dh.run("2026-12-23", prev, out, names, load, load_minute, NOW)
+        doc = dh.run("2026-12-23", prev, out, names, load, load_minute, NOW, FLOW)
         assert doc["pool"] == 1 and doc["D"][0]["name"] == "股1" and doc["loaded"] == 4
+        assert doc["D"][0]["flow1"] == 1e6 and doc["D"][0]["flow3"] == -2e6  # 资金流向记进名单
         ledger = pd.read_csv(out / "dh_ledger.csv", dtype=str)
         assert ledger[["date", "kind", "rank", "code"]].values.tolist() == [
             ["2026-12-23", "D", "1", "sh.600001"]
@@ -129,7 +135,7 @@ def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
         assert seen == ["sh600001"] and list(mins["minutes"]) == ["sh.600001"]
         # 第二次跑：已发布的不重算、账本不变
         out.rename(prev)
-        assert dh.run("2026-12-23", prev, out, names, load, load_minute, NOW) is None
+        assert dh.run("2026-12-23", prev, out, names, load, load_minute, NOW, FLOW) is None
         assert (out / "dh_ledger.csv").read_text() == (prev / "dh_ledger.csv").read_text()
         assert (
             not (out / "dh_2026-12-23.json").exists()
@@ -141,7 +147,7 @@ def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
         first["missing"] = ["sh.600009"]
         (prev / "dh_min_2026-12-23.json").write_text(json.dumps(first))
         seen.clear()
-        dh.run("2026-12-23", prev, tmp_path / "out2", names, load, load_minute, NOW)
+        dh.run("2026-12-23", prev, tmp_path / "out2", names, load, load_minute, NOW, FLOW)
         fill = json.loads((tmp_path / "out2" / "dh_min_2026-12-23_fill.json").read_text())
         assert seen == ["sh600009"] and list(fill["minutes"]) == ["sh.600009"]
         assert not (tmp_path / "out2" / "dh_min_2026-12-23.json").exists()
