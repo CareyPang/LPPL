@@ -179,6 +179,21 @@ jobs:
             python -m research.data.lhb_seats --date "${{ steps.fetch.outputs.asof }}" \
               --out out/market/lhb_seats_latest.json
           fi
+      - name: Record watched LHB seats (盯住的席位：新进、加仓、卖出，只追加)
+        id: seat_watch
+        if: always() && steps.lhb_seats.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          asof="${{ steps.fetch.outputs.asof }}"
+          if [[ -f out/previous-market/seat_watch_ledger.csv ]]; then
+            python -m research.data.seat_watch --lhb out/market/lhb_seats_latest.json \
+              --previous out/previous-market/seat_watch_ledger.csv --out out/market
+          else
+            # 第一次运行：补记此前 45 天，否则当天买的都会被算成新进
+            python -m research.data.seat_watch --backfill "$(date -d "$asof -45 days" +%F)" "$asof" --out out/market
+          fi
       - name: Restore market breadth cache
         id: breadth_cache
         if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
@@ -399,6 +414,10 @@ jobs:
           if [[ -f out/market/lhb_seats_latest.json ]]; then
             cp out/market/lhb_seats_latest.json market/lhb_seats_latest.json
             git add market/lhb_seats_latest.json
+          fi
+          if [[ -f out/market/seat_watch_ledger.csv && -f out/market/seat_watch_latest.json ]]; then
+            cp out/market/seat_watch_ledger.csv out/market/seat_watch_latest.json market/
+            git add market/seat_watch_ledger.csv market/seat_watch_latest.json
           fi
           if [[ "${{ steps.fetch.outputs.limit_ok }}" == "true" ]]; then
             publish_versioned market "$GITHUB_WORKSPACE/out/market/market_latest.json"
