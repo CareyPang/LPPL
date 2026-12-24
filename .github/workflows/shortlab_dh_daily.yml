@@ -5,7 +5,8 @@ name: shortlab_dh_daily
 
 on:
   schedule:
-    - cron: "25 7,10 * * 1-5"   # 北京时间 15:25 与 18:25，后一次只补缺
+    - cron: "40 7 * * 1-5"    # 北京时间 15:40（trading_date 15:30 后才把当天算作已收盘）
+    - cron: "25 10 * * 1-5"   # 北京时间 18:25，只补缺
   workflow_dispatch:
 
 permissions:
