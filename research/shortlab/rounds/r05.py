@@ -12,7 +12,7 @@ import pandas as pd
 
 DATA = Path(os.environ.get("SHORTLAB_DATA", "."))
 END, COST, HOLD = "2024-12-31", 0.003, 5
-BUYS, SELLS = "ABC", ["X0", "X1", "X2", "X3"]
+BUYS, SELLS = "ABCDE", ["X0", "X1", "X2", "X3", "X4", "X5"]
 
 
 def sim(a, T, stop, buy, sell):
@@ -30,6 +30,11 @@ def sim(a, T, stop, buy, sell):
         if lo[e] > want:
             return None
         px = min(o[e], want)
+    elif buy in "DE":
+        g = o[e] / c[T] - 1
+        if olim[e] or g < -0.02 or (buy == "E" and g > 0.03):
+            return None
+        px = o[e]
     else:
         if c[e] <= h[T] or lim[e]:
             return None
@@ -46,8 +51,12 @@ def sim(a, T, stop, buy, sell):
                 return -0.05 - COST
             if h[k] >= up:
                 return 0.08 - COST
-        elif sell == "X2" and not lim[k]:
+        elif sell == "X5" and (o[k] <= px * 0.95 or lo[k] <= px * 0.95):
+            return min(o[k], px * 0.95) / px - 1 - COST
+        elif sell in ("X2", "X5") and not lim[k]:
             return c[k] / px - 1 - COST
+        elif sell == "X4" and not lim[k]:
+            return (o[k + 1] / px - 1 - COST) if k + 1 < n else np.nan
         elif sell == "X0" and k < last and c[k] < stop:
             return (o[k + 1] / px - 1 - COST) if k + 1 < n else np.nan
         if k == last:
