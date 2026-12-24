@@ -3,7 +3,7 @@
 作者讲的买点在分时里（急砸后上拉横盘、第一波放量够流通市值 0.5%），历史分钟线取不到，没有回测。
 这里每天收盘后做两件事，攒够样本再检验：
   1. 用和回放同一套特征（broken.feat）算当天的 D、H 名单，写 dh_<日期>.json，并追加到 dh_ledger.csv；
-  2. 把最近 KEEP 个交易日名单里的股票当天的 1 分钟线存成 dh_min_<日期>.json（腾讯只留当天，错过取不回）。
+  2. 把最近 KEEP 个交易日名单里的股票当天的 1 分钟线存成 dh_min_<日期>.json（腾讯只留当天，错过取不回；第二次运行补缺写 dh_min_<日期>_fill.json）。
 已写出的日文件不改写，账本只在末尾追加。
 
   python -m research.shortlab.dh_daily --previous published/shortlab --out out/shortlab [--date YYYY-MM-DD]
@@ -81,24 +81,44 @@ def _bars(sym: str, fq: str) -> list[list]:
     return d.get("qfqday" if fq else "day") or d.get("day") or []
 
 
+def preclose(c: np.ndarray, q: np.ndarray) -> np.ndarray:
+    """每天的前收盘（除权日是除权参考价）。
+    腾讯前复权 = 不复权 ÷ k − b：送转改 k，现金分红改 b，所以前复权的涨跌幅在分红之前的日子是失真的，不能直接用。
+    从最后一天往前走，前一天按当前这段的 k、b 换算回来对不上不复权收盘，这一天就是除权日。"""
+    n = len(c)
+    pc = np.full(n, np.nan)
+    k, b = 1.0, 0.0
+    for t in range(n - 1, 0, -1):
+        tol = 0.02 * k + 0.02
+        m = (q[t - 1] + b) * k
+        if abs(m - c[t - 1]) <= tol:
+            pc[t] = c[t - 1]
+            continue
+        pc[t] = round(m, 2)
+        b2 = c[t - 1] / k - q[t - 1]  # 先当作只有现金分红
+        if t >= 2 and abs((q[t - 2] + b2) * k - c[t - 2]) > tol:
+            lo = max(0, t - 15)
+            if t - lo >= 2 and np.ptp(q[lo:t]) > 0:
+                k = max(float(np.polyfit(q[lo:t], c[lo:t], 1)[0]), 1e-6)
+            b2 = float(np.mean(c[lo:t] / k - q[lo:t]))
+        b = b2
+    return pc
+
+
 def frame(
     raw: list[list], qfq: list[list], code: str, is_st: bool, day: str = "9999"
 ) -> pd.DataFrame | None:
-    """腾讯不复权日线 + 前复权日线 → broken.feat 要的列。
-    前收盘 = 不复权收盘 ÷ 前复权口径的当日涨跌，除权日才不会把除权缺口当成跌幅。"""
-    q = {r[0]: float(r[2]) for r in qfq}
-    rows, pq, pc0 = [], None, None
-    for r in raw:
-        if len(r) < 9 or r[0] not in q or r[0] > day:
-            continue
-        c = float(r[2])
-        if pq is not None:
-            pc = pc0 if abs(q[r[0]] / pq - c / pc0) < 2e-3 else round(c / (q[r[0]] / pq), 2)
-            rows.append((r[0], code, float(r[1]), float(r[3]), float(r[4]), c, pc,
-                         float(r[8]) * 1e4, int(is_st), float(r[7]), float(r[8])))  # fmt: skip
-        pq, pc0 = q[r[0]], c
-    if not rows:
+    """腾讯不复权日线 + 前复权日线 → broken.feat 要的列。"""
+    qd = {r[0]: float(r[2]) for r in qfq}
+    raw = [r for r in raw if len(r) >= 9 and r[0] in qd and r[0] <= day]
+    if len(raw) < 2:
         return None
+    pc = preclose(np.array([float(r[2]) for r in raw]), np.array([qd[r[0]] for r in raw]))
+    rows = [
+        (r[0], code, float(r[1]), float(r[3]), float(r[4]), float(r[2]), float(p),
+         float(r[8]) * 1e4, int(is_st), float(r[7]), float(r[8]))
+        for r, p in zip(raw[1:], pc[1:], strict=True)
+    ]  # fmt: skip
     cols = ["date", "code", "open", "high", "low", "close", "preclose", "amount", "isST", "turn", "amt_wan"]  # fmt: skip
     return pd.DataFrame(rows, columns=cols)
 
@@ -222,25 +242,30 @@ def run(
     if old.exists() and not text.startswith(old.read_text()):
         raise RuntimeError("账本只能在末尾追加，已有的行被改动，不写")
     (out / "dh_ledger.csv").write_text(text)
-    # 分钟线：最近 KEEP 个名单日（含当天）里出现过的股票
-    if not (previous / f"dh_min_{day}.json").exists():
-        recent = sorted(d for d in set(ledger.date) if d <= day)[-(KEEP + 1) :]
-        codes = sorted(set(ledger.code[ledger.date.isin(recent)]))
-        mins, missing = {}, []
-        for code in codes:
-            try:
-                m = load_minute(code.replace(".", ""))
-            except Exception:  # noqa: BLE001
-                m = None
-            if m and m["date"] == day.replace("-", ""):
-                mins[code] = m["bars"]
-            else:
-                missing.append(code)
-            time.sleep(0.1)
-        if mins:
-            (out / f"dh_min_{day}.json").write_text(json.dumps(
-                dict(date=day, saved_at=saved, source="腾讯分时（时间 价格 累计成交量手 累计成交额元）",
-                     list_dates=recent, missing=missing, minutes=mins), ensure_ascii=False))  # fmt: skip
+    # 分钟线：最近 KEEP 个名单日（含当天）里出现过的股票。当天已有存档时只补上次没取到的，写进补缺文件
+    first, fill = previous / f"dh_min_{day}.json", previous / f"dh_min_{day}_fill.json"
+    recent = sorted(d for d in set(ledger.date) if d <= day)[-(KEEP + 1) :]
+    if not first.exists():
+        codes, target = sorted(set(ledger.code[ledger.date.isin(recent)])), first.name
+    elif not fill.exists():
+        codes, target = json.loads(first.read_text()).get("missing", []), fill.name
+    else:
+        codes = []
+    mins, missing = {}, []
+    for code in codes:
+        try:
+            m = load_minute(code.replace(".", ""))
+        except Exception:  # noqa: BLE001
+            m = None
+        if m and m["date"] == day.replace("-", ""):
+            mins[code] = m["bars"]
+        else:
+            missing.append(code)
+        time.sleep(0.1)
+    if mins:
+        (out / target).write_text(json.dumps(
+            dict(date=day, saved_at=saved, source="腾讯分时（时间 价格 累计成交量手 累计成交额元）",
+                 list_dates=recent, missing=missing, minutes=mins), ensure_ascii=False))  # fmt: skip
     return doc
 
 

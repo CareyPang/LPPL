@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -58,6 +59,13 @@ def test_frame_uses_adjusted_ratio_for_preclose_on_ex_dividend_days():
     ]  # 晚于信号日的不用
 
 
+def test_cash_dividend_later_does_not_turn_a_gain_into_a_limit_up():
+    # 腾讯前复权是减分红：10.00 → 10.90（+9%）在前复权里是 9.00 → 9.90（+10%），不能按前复权涨幅反推前收盘
+    c = np.array([10.0, 10.9, 10.2, 10.3, 10.4])
+    q = np.array([9.0, 9.9, 10.2, 10.3, 10.4])  # 第 3 天除息 1 元，除权参考价 9.90
+    assert dh.preclose(c, q)[1:].tolist() == [10.0, 9.9, 10.2, 10.3]
+
+
 def test_signal_needs_a_recent_limit_up_and_no_limit_up_today():
     s = dh.signal(_broken("sh.600001"), "2026-12-23")
     assert s and s["streak"] == 1 and s["gap_days"] == 1 and s["c_2b"] and s["limit_low"] == 10.0
@@ -110,7 +118,17 @@ def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
         assert (
             not (out / "dh_2026-12-23.json").exists()
             and not (out / "dh_min_2026-12-23.json").exists()
+            and not (out / "dh_min_2026-12-23_fill.json").exists()  # 第一次都取到了，没有要补的
         )
+        # 第一次有没取到的：第二次只补这几只，写进补缺文件，不动第一次的文件
+        first = json.loads((prev / "dh_min_2026-12-23.json").read_text())
+        first["missing"] = ["sh.600009"]
+        (prev / "dh_min_2026-12-23.json").write_text(json.dumps(first))
+        seen.clear()
+        dh.run("2026-12-23", prev, tmp_path / "out2", names, load, load_minute, NOW)
+        fill = json.loads((tmp_path / "out2" / "dh_min_2026-12-23_fill.json").read_text())
+        assert seen == ["sh600009"] and list(fill["minutes"]) == ["sh.600009"]
+        assert not (tmp_path / "out2" / "dh_min_2026-12-23.json").exists()
     finally:
         dh.lists = orig
 
