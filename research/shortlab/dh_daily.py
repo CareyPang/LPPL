@@ -1,0 +1,265 @@
+"""断板反包两版（D 低位吸筹、H 辨识度）每日收盘名单 + 分钟线存档。只做记录，不进页面，不是买入建议。
+
+作者讲的买点在分时里（急砸后上拉横盘、第一波放量够流通市值 0.5%），历史分钟线取不到，没有回测。
+这里每天收盘后做两件事，攒够样本再检验：
+  1. 用和回放同一套特征（broken.feat）算当天的 D、H 名单，写 dh_<日期>.json，并追加到 dh_ledger.csv；
+  2. 把最近 KEEP 个交易日名单里的股票当天的 1 分钟线存成 dh_min_<日期>.json（腾讯只留当天，错过取不回）。
+已写出的日文件不改写，账本只在末尾追加。
+
+  python -m research.shortlab.dh_daily --previous published/shortlab --out out/shortlab [--date YYYY-MM-DD]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import requests
+
+from research.shortlab.broken import feat
+
+VERSION = "dh-v1"
+KEEP = 3  # 名单出来后再跟 3 个交易日的分钟线
+BARS = 420  # feat 要 300 根以上，位置和涨停次数要 250 日
+KLINE = "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get"
+MINUTE = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"
+SINA = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData"
+UA = {"User-Agent": "Mozilla/5.0", "Referer": "https://finance.sina.com.cn/"}
+D_COLS = [
+    "c_cap",
+    "c_2b",
+    "c_gap",
+    "c_vol",
+    "c_pos",
+    "c_box",
+    "c_act",
+    "c_wash",
+    "c_hold",
+    "c_small",
+]
+LEDGER = ["date", "version", "kind", "rank", "code", "name", "close", "pct", "cap", "streak", "gap_days",
+          "dscore", "miss", "nl20", "h_bt", "saved_at"]  # fmt: skip
+
+
+def _get(url: str, params: dict, tries: int = 4):
+    for k in range(tries):
+        try:
+            r = requests.get(url, params=params, headers=UA, timeout=15)
+            r.raise_for_status()
+            return r.json()
+        except Exception:  # noqa: BLE001
+            if k == tries - 1:
+                raise
+            time.sleep(1 + 2 * k)
+
+
+def universe() -> dict[str, str]:
+    """沪深主板（60、00 开头），代码 → 名称。来源：新浪行情中心 hs_a。"""
+    out: dict[str, str] = {}
+    for page in range(1, 120):
+        rows = _get(SINA, {"node": "hs_a", "sort": "symbol", "asc": 1, "page": page, "num": 100})
+        for r in rows or []:
+            sym = str(r.get("symbol", ""))
+            if sym[:4] in ("sh60", "sz00"):
+                out[sym] = str(r.get("name", ""))
+        if not rows or len(rows) < 100:
+            break
+        time.sleep(0.2)
+    return out
+
+
+def _bars(sym: str, fq: str) -> list[list]:
+    d = _get(KLINE, {"param": f"{sym},day,,,{BARS},{fq}"})["data"][sym]
+    return d.get("qfqday" if fq else "day") or d.get("day") or []
+
+
+def frame(
+    raw: list[list], qfq: list[list], code: str, is_st: bool, day: str = "9999"
+) -> pd.DataFrame | None:
+    """腾讯不复权日线 + 前复权日线 → broken.feat 要的列。
+    前收盘 = 不复权收盘 ÷ 前复权口径的当日涨跌，除权日才不会把除权缺口当成跌幅。"""
+    q = {r[0]: float(r[2]) for r in qfq}
+    rows, pq, pc0 = [], None, None
+    for r in raw:
+        if len(r) < 9 or r[0] not in q or r[0] > day:
+            continue
+        c = float(r[2])
+        if pq is not None:
+            pc = pc0 if abs(q[r[0]] / pq - c / pc0) < 2e-3 else round(c / (q[r[0]] / pq), 2)
+            rows.append((r[0], code, float(r[1]), float(r[3]), float(r[4]), c, pc,
+                         float(r[8]) * 1e4, int(is_st), float(r[7]), float(r[8])))  # fmt: skip
+        pq, pc0 = q[r[0]], c
+    if not rows:
+        return None
+    cols = ["date", "code", "open", "high", "low", "close", "preclose", "amount", "isST", "turn", "amt_wan"]  # fmt: skip
+    return pd.DataFrame(rows, columns=cols)
+
+
+def signal(g: pd.DataFrame, day: str) -> dict | None:
+    """day 收盘后这只股票是不是断板反包候选：近 3 日涨停过、当天没涨停也没跌停、不是 ST。"""
+    if g is None or not len(g) or g.date.iloc[-1] != day:
+        return None
+    v = feat(g)
+    if v is None:
+        return None
+    T = v["n"] - 1
+    lim, c, o, al, streak = v["lim"], v["c"], v["o"], v["al"], v["streak"]
+    if v["st"][T] or lim[T] or v["isdn"][T]:
+        return None
+    L = next((T - k for k in (1, 2, 3) if lim[T - k]), None)
+    if L is None:
+        return None
+    s = int(streak[L])
+    A, B = L - s + 1, L + 1
+    cap = float(v["cap"][T])
+    d = dict(
+        code=v["code"],
+        close=float(c[T]),
+        pct=round(float(v["pct"][T]) * 100, 2),
+        cap=round(cap, 1) if np.isfinite(cap) else None,
+        streak=s,
+        gap_days=T - L,
+        c_cap=bool(20 <= cap <= 150),
+        c_2b=s <= 2,
+        c_gap=bool(v["gap"][A]),
+        c_vol=bool(v["vol1"][A]),
+        c_pos=bool(v["pos"][A] <= 0.6),
+        c_box=bool(v["box"][A] <= 0.4),
+        c_act=bool(v["nl250"][A] >= 3),
+        c_wash=bool(c[B] / o[B] - 1 <= -0.04),
+        c_hold=bool(min(al[k] for k in range(B, T + 1)) >= al[A]),
+        c_small=bool(T > B and all(abs(c[k] / o[k] - 1) <= 0.03 for k in range(B + 1, T + 1))),
+        nl20=int(v["nl20"][T]) if np.isfinite(v["nl20"][T]) else 0,
+        h_trace=bool(v["trace"][T]),
+        h_mem=bool(v["mem60"][T]),
+        limit_low=float(v["lo"][L]),
+    )
+    d["dscore"] = sum(d[k] for k in D_COLS)
+    d["miss"] = [k for k in D_COLS if not d[k]]
+    d["H"] = d["h_trace"] and d["nl20"] >= 3 and d["h_mem"]
+    d["h_bt"] = d["H"] and d["c_cap"] and bool(v["vol1"][L])  # 回放里的 H 还要求市值和涨停量
+    return d
+
+
+def lists(sigs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """D：10 项符合 9 项以上，符合越多越前；H：有资金痕迹 + 近 20 日涨停 ≥ 3 次 + 资金记忆，涨停次数多的在前。
+    股价不作门槛（用户 2026-12-24 要求）。"""
+    d = sorted((s for s in sigs if s["dscore"] >= 9), key=lambda s: (-s["dscore"], s["code"]))
+    h = sorted((s for s in sigs if s["H"]), key=lambda s: (-s["nl20"], s["code"]))
+    return d, h
+
+
+def minute(sym: str) -> dict | None:
+    d = _get(MINUTE, {"code": sym})["data"][sym]
+    rows = d["data"]["data"]
+    return {"date": d["data"]["date"], "bars": rows} if rows else None
+
+
+def _one(item: tuple[str, str], day: str = "9999") -> pd.DataFrame | None:
+    sym, name = item
+    try:
+        return frame(
+            _bars(sym, ""), _bars(sym, "qfq"), f"{sym[:2]}.{sym[2:]}", "ST" in name.upper(), day
+        )
+    except Exception:  # noqa: BLE001 — 单只取不到不影响其余，数量写进日文件
+        return None
+
+
+def run(
+    day: str,
+    previous: Path,
+    out: Path,
+    names: dict[str, str] | None = None,
+    load: Callable[[tuple[str, str], str], pd.DataFrame | None] = _one,
+    load_minute: Callable[[str], dict | None] = minute,
+    now: datetime | None = None,
+) -> dict | None:
+    out.mkdir(parents=True, exist_ok=True)
+    saved = (now or datetime.now(ZoneInfo("Asia/Shanghai"))).isoformat(timespec="seconds")
+    names = universe() if names is None else names
+    old = previous / "dh_ledger.csv"
+    ledger = (
+        pd.read_csv(old, dtype=str, keep_default_na=False)
+        if old.exists()
+        else pd.DataFrame(columns=LEDGER)
+    )
+    doc = None
+    if not (previous / f"dh_{day}.json").exists() and day not in set(ledger.date):
+        with ThreadPoolExecutor(8) as ex:
+            frames = list(ex.map(lambda it: load(it, day), names.items()))
+        got = [g for g in frames if g is not None]
+        if len(got) < 0.9 * len(names):
+            raise RuntimeError(f"日线只取到 {len(got)} / {len(names)} 只，不写名单")
+        sigs = [s for s in (signal(g, day) for g in got) if s]
+        if sum(g.date.iloc[-1] == day for g in got) < 0.5 * len(got):
+            raise RuntimeError(f"日线里没有 {day}，可能不是交易日或数据未更新")
+        d, h = lists(sigs)
+        for s in d + h:
+            s["name"] = names.get(s["code"].replace(".", ""), "")
+        doc = dict(
+            date=day, version=VERSION, saved_at=saved, source="腾讯日线（不复权 + 前复权）、新浪 hs_a 名单",
+            note="只做记录，不是买入建议；分时买点没有回测。ST 按当天名称判断。",
+            universe=len(names), loaded=len(got), pool=len(sigs), D=d, H=h,
+        )  # fmt: skip
+        (out / f"dh_{day}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+        rows = [
+            {**{k: s.get(k) for k in LEDGER}, "date": day, "version": VERSION, "kind": kind,
+             "rank": i + 1, "miss": "|".join(s["miss"]), "saved_at": saved}
+            for kind, lst in (("D", d), ("H", h)) for i, s in enumerate(lst)
+        ]  # fmt: skip
+        ledger = pd.concat(
+            [ledger, pd.DataFrame(rows, columns=LEDGER).astype(str)], ignore_index=True
+        )
+    text = ledger.to_csv(index=False)
+    if old.exists() and not text.startswith(old.read_text()):
+        raise RuntimeError("账本只能在末尾追加，已有的行被改动，不写")
+    (out / "dh_ledger.csv").write_text(text)
+    # 分钟线：最近 KEEP 个名单日（含当天）里出现过的股票
+    if not (previous / f"dh_min_{day}.json").exists():
+        recent = sorted(d for d in set(ledger.date) if d <= day)[-(KEEP + 1) :]
+        codes = sorted(set(ledger.code[ledger.date.isin(recent)]))
+        mins, missing = {}, []
+        for code in codes:
+            try:
+                m = load_minute(code.replace(".", ""))
+            except Exception:  # noqa: BLE001
+                m = None
+            if m and m["date"] == day.replace("-", ""):
+                mins[code] = m["bars"]
+            else:
+                missing.append(code)
+            time.sleep(0.1)
+        if mins:
+            (out / f"dh_min_{day}.json").write_text(json.dumps(
+                dict(date=day, saved_at=saved, source="腾讯分时（时间 价格 累计成交量手 累计成交额元）",
+                     list_dates=recent, missing=missing, minutes=mins), ensure_ascii=False))  # fmt: skip
+    return doc
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--previous", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--date", default="")
+    a = ap.parse_args()
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    day = a.date or now.date().isoformat()
+    if not a.date and now.strftime("%H:%M") < "15:05":
+        print("收盘前不存档")
+        return 0
+    doc = run(day, a.previous, a.out)
+    if doc:
+        print(day, "D", [s["name"] for s in doc["D"]], "H", [s["name"] for s in doc["H"]])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

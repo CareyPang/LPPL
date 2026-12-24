@@ -29,3 +29,13 @@ python -m research.shortlab.tab            # 汇总表；可加名字前缀筛�
 ```
 
 模型训练会用满所有 CPU，两个进程同时跑会互相拖慢，一次只跑一个。
+
+## 断板反包每日存档（dh_daily）
+
+`python -m research.shortlab.dh_daily --previous <已发布目录> --out <输出目录>`，由 `.github/workflows/shortlab_dh_daily.yml` 每个交易日 15:25、18:25（北京时间）各跑一次，结果发布到 `stock-results` 分支的 `shortlab/`：
+
+- `dh_<日期>.json`：当天收盘的 D、H 名单和每项条件是否符合。股价不作门槛，条件符合越多排越前。
+- `dh_ledger.csv`：只在末尾追加的名单账本。
+- `dh_min_<日期>.json`：最近 4 个名单日里出现过的股票当天的 1 分钟线。
+
+特征和回放共用 `broken.feat`。只做记录：分时买点没有回测，攒够 60 个交易日再登记假设、检验。ST 按当天名称判断，历史回放用的是当时的 ST 标记。

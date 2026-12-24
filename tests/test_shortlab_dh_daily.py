@@ -1,0 +1,132 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.shortlab import dh_daily as dh
+
+NOW = datetime(2026, 12, 23, 15, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
+
+
+def _frame(code, days, closes, turn=5.0, amt_wan=30000.0):
+    c = np.array(closes, dtype=float)
+    pc = np.r_[c[0], c[:-1]]
+    return pd.DataFrame(
+        dict(date=days, code=code, open=pc, high=np.maximum(c, pc), low=np.minimum(c, pc), close=c, preclose=pc,
+             amount=amt_wan * 1e4, isST=0, turn=turn, amt_wan=amt_wan)
+    )  # fmt: skip
+
+
+def _days(n):
+    return [d.date().isoformat() for d in pd.bdate_range(end="2026-12-23", periods=n)]
+
+
+def _broken(code, washes=1):
+    """横盘 → 一个涨停 → 断板回落 washes 天。"""
+    days = _days(330)
+    closes = [10.0] * (330 - 1 - washes) + [11.0] + [10.6 - 0.05 * k for k in range(washes)]
+    return _frame(code, days, closes)
+
+
+def test_frame_uses_adjusted_ratio_for_preclose_on_ex_dividend_days():
+    raw = [
+        [d, "0", c, "0", "0", "0", {}, "1.0", "100.0"]
+        for d, c in (
+            ("2026-12-01", "10.00"),
+            ("2026-12-02", "11.00"),
+            ("2026-12-03", "5.50"),
+            ("2026-12-04", "5.61"),
+        )
+    ]
+    qfq = [
+        [d, "0", c]
+        for d, c in (
+            ("2026-12-01", "5.00"),
+            ("2026-12-02", "5.50"),
+            ("2026-12-03", "5.50"),
+            ("2026-12-04", "5.61"),
+        )
+    ]  # d3 十送十
+    g = dh.frame(raw, qfq, "sh.600001", False)
+    assert g.preclose.tolist() == [10.0, 5.5, 5.5]  # 除权日的前收盘是 5.50，不是 11.00
+    assert g.amount.tolist() == [1e6] * 3 and g.turn.tolist() == [1.0] * 3
+    assert dh.frame(raw, qfq, "sh.600001", False, "2026-12-03").date.tolist() == [
+        "2026-12-02",
+        "2026-12-03",
+    ]  # 晚于信号日的不用
+
+
+def test_signal_needs_a_recent_limit_up_and_no_limit_up_today():
+    s = dh.signal(_broken("sh.600001"), "2026-12-23")
+    assert s and s["streak"] == 1 and s["gap_days"] == 1 and s["c_2b"] and s["limit_low"] == 10.0
+    assert dh.signal(_broken("sh.600001"), "2026-12-22") is None  # 最后一根不是信号日
+    flat = _frame("sh.600002", _days(330), [10.0] * 330)
+    assert dh.signal(flat, "2026-12-23") is None
+    up = _frame("sh.600003", _days(330), [10.0] * 329 + [11.0])
+    assert dh.signal(up, "2026-12-23") is None  # 当天涨停不算断板
+    assert dh.signal(_broken("sh.600004", washes=4), "2026-12-23") is None  # 超过 3 天
+
+
+def test_lists_have_no_price_floor_and_rank_by_fit():
+    base = dict(H=False, nl20=0, miss=[])
+    sigs = [dict(base, code="b", dscore=9, close=3.2), dict(base, code="a", dscore=10, close=40.0),
+            dict(base, code="c", dscore=8, close=9.0), dict(base, code="h1", dscore=2, H=True, nl20=3),
+            dict(base, code="h2", dscore=2, H=True, nl20=7)]  # fmt: skip
+    d, h = dh.lists(sigs)
+    assert [s["code"] for s in d] == ["a", "b"] and [s["code"] for s in h] == ["h2", "h1"]
+
+
+def test_run_appends_ledger_keeps_day_files_and_saves_minutes(tmp_path):
+    names = {f"sh60000{i}": f"股{i}" for i in range(1, 5)}
+    frames = {
+        "sh600001": _broken("sh.600001"),
+        **{f"sh60000{i}": _frame(f"sh.60000{i}", _days(330), [10.0] * 330) for i in (2, 3, 4)},
+    }
+    load = lambda item, day: frames[item[0]]  # noqa: E731
+    seen = []
+
+    def load_minute(sym):
+        seen.append(sym)
+        return {"date": "20261223", "bars": ["0930 10.60 100 106000.00"]}
+
+    orig = dh.lists
+    try:
+        dh.lists = lambda sigs: (sigs, [])  # 测试里把候选都放进 D
+        prev, out = tmp_path / "prev", tmp_path / "out"
+        doc = dh.run("2026-12-23", prev, out, names, load, load_minute, NOW)
+        assert doc["pool"] == 1 and doc["D"][0]["name"] == "股1" and doc["loaded"] == 4
+        ledger = pd.read_csv(out / "dh_ledger.csv", dtype=str)
+        assert ledger[["date", "kind", "rank", "code"]].values.tolist() == [
+            ["2026-12-23", "D", "1", "sh.600001"]
+        ]
+        mins = pd.read_json(out / "dh_min_2026-12-23.json", typ="series")
+        assert seen == ["sh600001"] and list(mins["minutes"]) == ["sh.600001"]
+        # 第二次跑：已发布的不重算、账本不变
+        out.rename(prev)
+        assert dh.run("2026-12-23", prev, out, names, load, load_minute, NOW) is None
+        assert (out / "dh_ledger.csv").read_text() == (prev / "dh_ledger.csv").read_text()
+        assert (
+            not (out / "dh_2026-12-23.json").exists()
+            and not (out / "dh_min_2026-12-23.json").exists()
+        )
+    finally:
+        dh.lists = orig
+
+
+def test_run_refuses_when_the_day_is_missing_or_too_few_loaded(tmp_path):
+    names = {f"sh60000{i}": "" for i in range(1, 5)}
+    stale = lambda item, day: _frame("sh.600001", _days(330)[:-1], [10.0] * 329)  # noqa: E731
+    with pytest.raises(RuntimeError, match="没有 2026-12-23"):
+        dh.run("2026-12-23", tmp_path / "p", tmp_path / "o", names, stale, lambda s: None, NOW)
+    with pytest.raises(RuntimeError, match="只取到"):
+        dh.run(
+            "2026-12-23",
+            tmp_path / "p",
+            tmp_path / "o2",
+            names,
+            lambda item, day: None,
+            lambda s: None,
+            NOW,
+        )
