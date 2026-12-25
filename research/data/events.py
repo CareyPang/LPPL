@@ -18,9 +18,7 @@ DESCRIPTIVE_NOTE = (
     "公告事件是事实记录，仅作描述，不进入 LPPLS 报警或任何模型。"
 )
 UNITS_NOTE = (
-    "单位核对：CURRENT_FREE_SHARES 按东财原始值直接作为万股；FREE_SHARES 保留原值，口径未核实；"
-    "LIFT_MARKET_CAP 为万元，实测 002202、002209 与 CURRENT_FREE_SHARES（万股）乘对应股价吻合，"
-    "但不与 FREE_SHARES 乘股价吻合。PRETAX_BONUS_RMB 为元/10股，与 IMPL_PLAN_PROFILE 文本相符。"
+    "单位说明：解禁股数按万股、解禁市值按亿元（原始字段万元）、派息按元/10股展示，仅供事件日历参考。"
 )
 
 LIFT_SORT_COLUMNS = (

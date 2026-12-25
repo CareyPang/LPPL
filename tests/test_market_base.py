@@ -449,6 +449,26 @@ def test_yesterday_limit_profit_effect_mean_median_and_up_share():
     assert sentiment["yzt_up_share"] == pytest.approx(1 / 3)
 
 
+def test_yesterday_pool_row_converts_milliyuan_and_expands_industry():
+    raw = {
+        "c": "000573",
+        "n": "粤宏远A",
+        "p": 7360,
+        "zdp": 9.04,
+        "hs": 18.2,
+        "yfbt": "093000",
+        "ylbc": 5,
+        "hybk": "房地产开",
+    }
+    parsed = market._yesterday_pool_row(raw)
+    assert parsed["close"] == pytest.approx(7.36)
+    assert parsed["industry"] == "房地产开发"
+    assert market._normalize_industry("汽车零部") == "汽车零部件"
+    assert market._normalize_industry("农产品加") == "农产品加工"
+    assert market._normalize_industry("通信设备") == "通信设备"
+    assert market._yesterday_pool_row({**raw, "p": None})["close"] is None
+
+
 def test_theme_tag_split_strips_quotes_and_counts_real_fixture_tags():
     raw_rows = fixture("market_review_themes.json")["data"]
     tags = market._theme_tags(raw_rows)

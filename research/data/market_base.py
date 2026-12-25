@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import math
@@ -11,6 +12,7 @@ import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
@@ -731,6 +733,41 @@ def _limit_display_row(row: dict, pool: str) -> dict:
     }
 
 
+SW_INDUSTRY_CODES_PATH = Path(__file__).resolve().parents[2] / "data" / "market" / "sw_industry_codes.csv"
+
+
+@lru_cache(maxsize=1)
+def _sw_industry_prefix_map() -> tuple[frozenset[str], dict[str, str]]:
+    """从申万行业表构建 4 字截断前缀到全称的唯一映射（修复东财 hybk 4 字截断）。"""
+    names: set[str] = set()
+    if SW_INDUSTRY_CODES_PATH.is_file():
+        with SW_INDUSTRY_CODES_PATH.open("r", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                raw = (row.get("l2") or "").strip().rstrip("ⅡⅢ")
+                if raw:
+                    names.add(raw)
+    exact = frozenset(names)
+    buckets: dict[str, list[str]] = {}
+    for name in sorted(exact):
+        if len(name) > 4:
+            buckets.setdefault(name[:4], []).append(name)
+    unique_prefixes = {k: v[0] for k, v in buckets.items() if len(v) == 1 and k not in exact}
+    return exact, unique_prefixes
+
+
+def _normalize_industry(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if len(text) == 4:
+        exact, unique_prefixes = _sw_industry_prefix_map()
+        if text not in exact and text in unique_prefixes:
+            return unique_prefixes[text]
+    return text
+
+
 def _limit_zt_row(row: dict) -> dict:
     required = {"c", "n", "lbc", "fbt", "lbt", "fund", "zbc", "hybk", "zdp", "amount", "hs"}
     missing = required - set(row)
@@ -744,7 +781,7 @@ def _limit_zt_row(row: dict) -> dict:
         "last_seal": _fmt_limit_time(row["lbt"]),
         "seal_fund": _number(row["fund"]),
         "break_times": _int(row["zbc"], "zbc"),
-        "industry": str(row["hybk"]) if row["hybk"] is not None else None,
+        "industry": _normalize_industry(row["hybk"]),
         "pct": _number(row["zdp"]),
         "amount": _number(row["amount"]),
         "turnover": _number(row["hs"]),
@@ -773,7 +810,7 @@ def _limit_zb_row(row: dict) -> dict:
         "amount": _number(row.get("amount")),
         "turnover": _number(row.get("hs")),
         "amplitude": _number(row.get("zf")),
-        "industry": str(row["hybk"]) if row.get("hybk") is not None else None,
+        "industry": _normalize_industry(row.get("hybk")),
         **_limit_zttj_fields(row),
     }
 
@@ -790,7 +827,7 @@ def _limit_dt_row(row: dict) -> dict:
         "open_times": _int(row["oc"], "oc") if row.get("oc") is not None else None,
         "amount": _number(row.get("amount")),
         "turnover": _number(row.get("hs")),
-        "industry": str(row["hybk"]) if row.get("hybk") is not None else None,
+        "industry": _normalize_industry(row.get("hybk")),
     }
 
 
@@ -799,15 +836,18 @@ def _yesterday_pool_row(row: dict) -> dict:
     missing = required - set(row)
     if missing:
         raise RuntimeError("Eastmoney yesterday-ZT fields missing: " + ", ".join(sorted(missing)))
+    raw_price = _number(row["p"])
+    # 东财涨停/昨涨停接口价格字段 p 单位为厘（0.001 元），转为元保留 3 位小数。
+    close = round(raw_price / 1000.0, 3) if raw_price is not None else None
     return {
         "code": str(row["c"]),
         "name": str(row["n"]),
-        "close": _number(row["p"]),
+        "close": close,
         "pct": _number(row["zdp"]),
         "turnover": _number(row["hs"]),
         "first_seal": _fmt_limit_time(row["yfbt"]),
         "level": _int(row["ylbc"], "ylbc"),
-        "industry": str(row["hybk"]) if row["hybk"] is not None else None,
+        "industry": _normalize_industry(row["hybk"]),
     }
 
 

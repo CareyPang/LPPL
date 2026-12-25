@@ -124,7 +124,7 @@ def plan(now: datetime) -> dict[str, Any] | None:
         return None
     before, after = neighbours(day)
     at = lambda d, t: datetime.fromisoformat(f"{d}T{t}:00").replace(tzinfo=CN)  # noqa: E731
-    if hm < "09:15":
+    if "07:45" <= hm < "09:15":
         return {"session": "pre", "date": day, "score_date": before, "since": at(before, "15:00"), "until": local}
     if "11:30" <= hm < "13:00":
         return {"session": "noon", "date": day, "score_date": before, "since": at(day, "09:15"), "until": local}

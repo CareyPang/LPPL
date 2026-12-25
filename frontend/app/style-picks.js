@@ -45,8 +45,14 @@
     return rule.key === 'A' ? (p.sealed ? '封住' : '炸板') + ' · 昨 ' + esc(p.prev_streak) + ' 板'
       : rule.key === 'C' ? '此前 ' + esc(p.prev_streak) + ' 连板' : rule.key === 'D' ? '重新涨停' : '回到 10 日线';
   }
+  const INDUSTRY_FULL = {
+    '农产品加': '农产品加工', '家电零部': '家电零部件', '房地产开': '房地产开发',
+    '摩托车及': '摩托车及其他', '汽车零部': '汽车零部件', '炼化及贸': '炼化及贸易',
+    '自动化设': '自动化设备', '计算机设': '计算机设备', '调味发酵': '调味发酵品'
+  };
+  const fullIndustry = v => (v && INDUSTRY_FULL[v]) || v;
   function sameIndustry(c) {
-    return finite(c.industry_sealed) && c.industry ? '同行业（' + esc(c.industry) + '）当天涨停 ' + esc(c.industry_sealed) + ' 只。' : '';
+    return finite(c.industry_sealed) && c.industry ? '同行业（' + esc(fullIndustry(c.industry)) + '）当天涨停 ' + esc(c.industry_sealed) + ' 只。' : '';
   }
   function reasonBlock(c) {
     if (!c || !c.pool) return '<p class="sp-miss">当天不在涨停或炸板名单里，数据源没有给涨停原因。</p>';

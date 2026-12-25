@@ -57,7 +57,7 @@
   /* 圆标内部的 HTML：交易所标志图片或转义后的文字 */
   function badgeInner(b) {
     var m = /^img:([a-z0-9]+)$/.exec(b.mark || '');
-    return m ? '<img src="' + IMG_BASE + m[1] + '.png" alt="" width="100%" height="100%" loading="lazy" decoding="async">' : esc(b.text);
+    return m ? '<img src="' + IMG_BASE + m[1] + '.png" alt="" width="36" height="36">' : esc(b.text);
   }
 
   /* 已发布的周度帧 → [{d, c, a, dd}]，按日期升序；缺日期或收盘的帧跳过 */

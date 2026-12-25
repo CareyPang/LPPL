@@ -112,7 +112,7 @@ a { color: var(--ink-2); text-decoration: none; }
 .tk-star { color: var(--real); margin-right: 2px; }
 
 .chead { grid-area: head; border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3); --od-gap: var(--s3); min-height: 48px; }
-.sym-n { font: 600 16px/1.2 var(--f-u); white-space: nowrap; }
+.sym-n { margin: 0; font: 600 16px/1.2 var(--f-u); white-space: nowrap; }
 .sym-c { font: 400 12px/1.2 var(--f-m); color: var(--ink-3); white-space: nowrap; }
 .mode { font: 600 11px/1 var(--f-u); padding: var(--s1) var(--s2); border: 1px solid var(--real); color: var(--real); letter-spacing: 0.06em; white-space: nowrap; }
 .mode.live { border-color: var(--ink-3); color: var(--ink-2); }
@@ -422,7 +422,7 @@ footer p { margin: 0; max-width: 110ch; }
 
   <div class="chead od-row">
     <div class="od-fixed">
-      <div class="sym-n" id="sym-n">—</div>
+      <h1 class="sym-n" id="sym-n">—</h1>
       <div class="sym-c" id="sym-c">日线 · 对数坐标</div>
     </div>
     <span class="mode od-fixed" id="mode" hidden></span>
@@ -901,7 +901,8 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
       if (st.show.wave && rm.crash && vis(rm.crash.botHi, rm.crash.botHi + 25)) hi = Math.max(hi, rm.crash.wave2);
       if (!isFinite(lo)) { lo = bars[T].close * 0.9; hi = bars[T].close * 1.1; }
       const ly = [Math.log(lo), Math.log(hi)], lp = (ly[1] - ly[0]) * 0.07 || 0.02;
-      ly[0] -= lp; ly[1] += lp;
+      const topPad = (ly[1] - ly[0]) * (st.ma.length ? 0.16 : 0.11) || 0.03;
+      ly[0] -= lp; ly[1] += topPad;
       const [pt, pb] = g.price;
       let selectedLabelY = pt + 14;
       const Y = (v) => pb - (Math.log(v) - ly[0]) / (ly[1] - ly[0]) * (pb - pt);
@@ -985,11 +986,17 @@ window.CP = { dateAt: CPTradingDays.dateAt, PHASES: [], RULES: {} };
           ctx.stroke();
         });
         ctx.font = '11px ' + fm; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        let lx = 8;
-        st.ma.forEach((n, k) => {
+        const maY = pt + (g.W < 480 ? 40 : 24);
+        const maParts = st.ma.map((n, k) => {
           const v = tl.ma[n][Math.min(st.hover >= 0 ? st.hover : lastShown, lastShown)];
-          const text = 'MA' + n + ' ' + (v == null ? '—' : v.toFixed(0));
-          ctx.fillStyle = CPChartTools.MA_COLORS[k % 5]; ctx.fillText(text, lx, pt + (g.W < 480 ? 40 : 24)); lx += ctx.measureText(text).width + 12;
+          return { text: 'MA' + n + ' ' + (v == null ? '—' : v.toFixed(0)), color: CPChartTools.MA_COLORS[k % 5] };
+        });
+        const totalW = maParts.reduce((acc, p) => acc + ctx.measureText(p.text).width + 12, 4);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.fillRect(6, maY - 2, totalW, 15);
+        let lx = 10;
+        maParts.forEach((p) => {
+          ctx.fillStyle = p.color; ctx.fillText(p.text, lx, maY); lx += ctx.measureText(p.text).width + 12;
         });
         ctx.lineWidth = 1;
       }

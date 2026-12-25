@@ -52,6 +52,9 @@ def _quote(pct=1.0, limited=False, touched=False, open_pct=0.5):
 
 def test_plan_windows_never_reach_past_the_freeze_time():
     assert ef.plan(_at("2026-12-26T08:30:00")) is None  # 周六
+    assert ef.plan(_at("2026-12-23T02:26:00")) is None  # 凌晨延迟触发不应过早冻结盘前
+    assert ef.plan(_at("2026-12-23T07:44:00")) is None
+    assert ef.plan(_at("2026-12-23T07:45:00"))["session"] == "pre"
     assert ef.plan(_at("2026-12-23T09:15:00")) is None
     assert ef.plan(_at("2026-12-23T13:00:00")) is None
     assert ef.plan(_at("2026-12-23T15:10:00")) is None
