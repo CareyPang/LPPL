@@ -16,7 +16,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..data.global_terminal import ASSETS, fetch_snapshot
+from ..data.global_terminal import ASSETS, fetch_snapshot, require_stock_fit_basis
 from .global_jobs import GlobalJobs
 from .global_terminal import ROOT, atomic_json, method_identity
 
@@ -147,6 +147,7 @@ def _run_locked(config, fetcher, job_factory, sleeper):
                 previous_loaded = True
                 frame, metadata = fetcher(symbol, config["source_root"], refresh=True,
                                          full_history=True, minimum_rows=config["minimum_rows"][symbol])
+                require_stock_fit_basis(symbol, frame, metadata)
                 asof = str(frame.date.iloc[-1].date())
                 if metadata.get("id") != symbol or metadata.get("asof") != asof:
                     raise ValueError("Refreshed source asset or cutoff mismatch")

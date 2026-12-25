@@ -7,6 +7,7 @@ qfq：前复权价 = 不复权价 ÷ factor；hfq：后复权价 = 不复权价 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 
@@ -118,11 +119,24 @@ def sina_factors(symbol: str, kind: str = "qfq", timeout: float = 10) -> pd.Data
     return f.sort_values("date").reset_index(drop=True)
 
 
-def apply_factors(raw: pd.DataFrame, factors: pd.DataFrame, kind: str = "qfq") -> pd.DataFrame:
-    fd = pd.to_datetime(factors.date).dt.strftime("%Y-%m-%d").to_numpy()
+def apply_factors(
+    raw: pd.DataFrame, factors: pd.DataFrame, kind: str = "qfq", *, for_fit: bool = False
+) -> pd.DataFrame:
+    """Historical helper retains its legacy backfill. Fit paths require an as-of factor."""
+    if kind not in ("hfq", "qfq"):
+        raise SourceError(f"unsupported adjustment: {kind}")
+    dates = pd.to_datetime(factors.date).dt.normalize()
+    if for_fit:
+        values = factors.factor.to_numpy(dtype=float)
+        if (not len(values) or not np.isfinite(values).all() or (values <= 0).any()
+                or dates.isna().any() or dates.duplicated().any() or not dates.is_monotonic_increasing):
+            raise SourceError("复权因子为空、非正、非有限、重复或未按日排序")
+    fd = dates.dt.strftime("%Y-%m-%d").to_numpy()
     raw_dates = pd.to_datetime(raw.date).dt.strftime("%Y-%m-%d").to_numpy()
     idx = np.searchsorted(fd, raw_dates, side="right") - 1
-    fac = np.where(idx >= 0, factors.factor.to_numpy()[np.maximum(idx, 0)], np.nan)
+    if for_fit and (idx < 0).any():
+        raise SourceError("复权因子未覆盖最早交易日，不以未来因子回填")
+    fac = np.where(idx >= 0, factors.factor.to_numpy(dtype=float)[np.maximum(idx, 0)], np.nan)
     if np.isnan(fac).any():
         fac = pd.Series(fac).bfill().to_numpy()
     out = raw.copy()
@@ -139,6 +153,9 @@ def fetch_tencent_sina(market: str, six: str, is_index: bool, adjust: str = "qfq
     if is_index or adjust == "":
         out = _norm(raw)
     else:
-        out = _norm(apply_factors(raw, sina_factors(symbol, adjust, timeout), adjust))
+        factors = sina_factors(symbol, adjust, timeout)
+        out = _norm(apply_factors(raw, factors, adjust, for_fit=True))
+        out.attrs["adjustment"] = adjust
+        out.attrs["factor_hash"] = hashlib.sha1(factors.to_csv(index=False).encode("utf-8")).hexdigest()[:8]
     out.attrs["source"] = raw.attrs.get("source", "tencent_fqkline")
     return out

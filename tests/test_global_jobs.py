@@ -113,6 +113,24 @@ def test_start_rejects_invalid_parameters_without_enqueuing(service, body):
     assert service.active == {}
 
 
+@pytest.mark.parametrize("stale", [False, True])
+def test_unverified_stock_never_starts_a_fit_or_reuses_a_fit(service, execution, monkeypatch, stale):
+    def quote(*_args, **_kwargs):
+        return frame(), {"adjustment": "供应商原始价格口径，未另行复权"}
+
+    def failed(*_args, **_kwargs):
+        raise RuntimeError("unreachable")
+
+    monkeypatch.setattr(jobs, "fetch_snapshot", failed if stale else quote)
+    monkeypatch.setattr(jobs, "load_cached_snapshot", quote)
+    monkeypatch.setattr(jobs, "fit_key", lambda *_: pytest.fail("must not access fit cache"))
+    job = service.start({"symbol": "KR_SKHYNIX"})
+    service._run(job["job_id"], True)
+    result = service.get(job["job_id"])
+    assert result["status"] == "failed" and "复权" in result["error"]
+    assert not execution["fit"] and not execution["make"]
+
+
 def test_start_deduplicates_same_asset_and_cutoff(service):
     first = service.start({"symbol": "us_ndx", "asof": "2026-11-20", "refresh": False})
     again = service.start({"symbol": "US_NDX", "asof": "2026-11-20", "refresh": True})
