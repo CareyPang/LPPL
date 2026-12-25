@@ -31,6 +31,7 @@ SCORES = "limit_v2_scores.csv"
 LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit", "style", "miss"]
 MIN_DAYS = types.MIN_DAYS
 WEAK_M20 = -0.10
+LIQUIDITY_MIN_YUAN = 3e8
 RULES = {
     "Z1": {
         "name": "次日涨停打分第一（含一字板）",
@@ -39,6 +40,11 @@ RULES = {
     "Z2": {
         "name": "次日涨停打分第一（不含一字板）",
         "signal": "同上，但去掉当天一字板的股票",
+    },
+    "L3": {
+        "name": "连板精选（L-R7 过门槛，最多 3 只，可空仓）",
+        "signal": "当天收盘涨停、涨跌幅限制 10% 的股票里，按 L_bh（买得到且涨停）模型打分 ≥ 0.265 最多取 3 只；"
+        "配次日 09:25 高开 +2%~+6%（L-R8）与次日收盘不封板离场（X2）纪律观察",
     },
     "L5": {
         "name": "连板候选（打分前 5）",
@@ -59,13 +65,15 @@ RULES = {
     },
 }
 ENTRY = "次日开盘价"
-SCORED = ("Z1", "Z2", "L5", "S5")
+SCORED = ("Z1", "Z2", "L3", "L5", "S5")
 CANDIDATES = (("L5", "L"), ("S5", "S"))
 HISTORY_DAYS = 30
 SEED_DAYS = 10
 
 
 def version(key: str) -> str:
+    if key == "L3":
+        return limit_v2.LBH_VERSION
     return limit_v2.VERSION if key in dict(CANDIDATES) else types.VERSION
 
 
@@ -118,12 +126,21 @@ def choose(
     model: dict[str, Any],
     candidates: pd.DataFrame | None = None,
     v2_model: dict[str, Any] | None = None,
+    lbh_model: dict[str, Any] | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """各规则当天选出的行；Z1、Z2 各一只并带分数。candidates 为空时两份候选名单当天留空。"""
+    """各规则当天选出的行；Z1、Z2 各一只并带分数。candidates 为空时候选名单当天留空。"""
     out = {}
     for key, name in (("Z1", "all"), ("Z2", "open")):
         pool = types.limit_pool(rows, key == "Z1")
         out[key] = types.top_pick(pool, model[name]) if len(pool) else pool.assign(p=np.nan)
+    lbh_tree = (lbh_model or {}).get("L_bh")
+    lbh_thr = float((lbh_model or {}).get("threshold", limit_v2.LBH_THRESHOLD))
+    lbh_top = int((lbh_model or {}).get("max_picks", limit_v2.LBH_TOP_N))
+    out["L3"] = (
+        rows.iloc[0:0].assign(p=np.nan, style="")
+        if candidates is None or lbh_tree is None
+        else limit_v2.top_r7(candidates, lbh_tree, threshold=lbh_thr, n=lbh_top)
+    )
     for key, pool in CANDIDATES:
         out[key] = (
             rows.iloc[0:0].assign(p=np.nan, style="")
@@ -194,7 +211,7 @@ def update_ledger(
             hit = next_day(bars, row.code, row.signal_date)
             if hit is not None:
                 ledger.at[idx, "next_limit"] = float(hit[0])  # 和重新读入后的写法一致
-                if row.version == limit_v2.VERSION:
+                if row.version in (limit_v2.VERSION, limit_v2.LBH_VERSION):
                     ledger.at[idx, "miss"] = hit[1]
         if pd.notna(row.r5) or row.status in ("次日停牌", "开盘涨停买不到"):
             continue
@@ -340,7 +357,73 @@ def history(ledger: pd.DataFrame, asof: str) -> list[dict[str, Any]]:
     return out
 
 
-def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
+def outcomes_x2(bars: pd.DataFrame, code: str, signal_date: str, max_hold: int = 5) -> dict[str, Any]:
+    """按 X2 卖点纪律与 L-R8 开盘区间核算次日开盘后的真实结果（含一字跌停卖不出顺延）。"""
+    g = bars[bars.code == code].sort_values("date").reset_index(drop=True)
+    hit = g.index[g.date == signal_date]
+    if not len(hit):
+        return {}
+    i = int(hit[0])
+    days = sorted(bars.date.unique())
+    pos = {d: k for k, d in enumerate(days)}
+    if pos[signal_date] + 1 >= len(days):
+        return {}
+    e = i + 1
+    if e >= len(g) or pos[g.date[e]] != pos[signal_date] + 1:
+        return {"status": "次日停牌"}
+    adj = np.cumprod((g.close / g.prev_close).to_numpy(float))
+    scale = adj / g.close.to_numpy(float)
+    up_e, _ = styles.limit_prices(g.prev_close[e], styles.limit_pct(f"x.{code}", g.date[e]))
+    open_e = float(g.open[e])
+    open_pct = open_e / float(g.prev_close[e]) - 1
+    if open_e >= up_e - styles.EPS:
+        return {"status": "开盘涨停买不到", "open_pct": round(open_pct, 5), "in_r8": False}
+    lo, hi = limit_v2.LBH_OPEN_WINDOW
+    in_r8 = lo <= open_pct < hi
+    entry_adj = open_e * scale[e]
+    out: dict[str, Any] = {
+        "status": "已买入",
+        "open_pct": round(open_pct, 5),
+        "in_r8": in_r8,
+    }
+    # X2 卖出：从买入次日（e+1）起最多持有 max_hold 天；收盘未封涨停当天收盘走（一字跌停卖不出则顺延）
+    last = min(e + max_hold - 1, len(g) - 1)
+    for k in range(e + 1, last + 1):
+        up_k, dn_k = styles.limit_prices(g.prev_close[k], styles.limit_pct(f"x.{code}", g.date[k]))
+        sealed_up = float(g.close[k]) >= up_k - styles.EPS
+        locked_down = (
+            float(g.close[k]) <= dn_k + styles.EPS
+            and float(g.high[k]) <= dn_k + styles.EPS
+        )
+        if locked_down and k < last:
+            continue  # 一字跌停当日卖不出，顺延下一交易日
+        if not sealed_up or k == last:
+            out["r_x2"] = round(float(adj[k] / entry_adj - 1), 5)
+            out["x2_days"] = int(k - e)
+            out["x2_locked_down"] = bool(locked_down)
+            break
+    return out
+
+
+def _pick(
+    r: Any,
+    reasons: dict[str, str],
+    abnormal: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    ab = (abnormal or {}).get(r.six)
+    amt = float(r.amt)
+    flags: list[str] = []
+    if bool(r.oneword):
+        flags.append("一字无量（次日可能买不到）")
+    if amt < LIQUIDITY_MIN_YUAN:
+        flags.append("成交额<3亿（防滑点）")
+    if int(r.ind_lim) <= 1 and int(r.streak) >= 1:
+        flags.append("同业独苗（缺板块共振）")
+    if ab and (ab.get("near") or ab.get("triggered")):
+        rem = ab.get("remaining_pp")
+        flags.append(
+            "已触发异动" if ab.get("triggered") else f"距异动红线约 {float(rem):.1f}pp" if rem is not None else "临近异动红线"
+        )
     return {
         "code": r.six,
         "name": r.stock_name,
@@ -351,12 +434,66 @@ def _pick(r: Any, reasons: dict[str, str]) -> dict[str, Any]:
         "touched": bool(r.touch),
         "oneword": bool(r.oneword),
         "industry_sealed": int(r.ind_lim),
-        "amount": float(r.amt),
+        "amount": amt,
         "volume_ratio": round(float(r.vr), 2) if np.isfinite(r.vr) else None,
         "last_limit_days": int(r.lastlim) if r.lastlim < 999 else None,
         "score": round(float(r.p), 4) if np.isfinite(r.p) else None,
         "style": getattr(r, "style", None) or None,
         "reason": reasons.get(r.six),
+        "liquidity_ok": amt >= LIQUIDITY_MIN_YUAN,
+        "lone_wolf": int(r.ind_lim) <= 1,
+        "abnormal_near": bool(ab and (ab.get("near") or ab.get("triggered"))),
+        "risk_flags": flags,
+    }
+
+
+def _abnormal_index(payload: dict[str, Any] | None, asof: str) -> dict[str, dict[str, Any]]:
+    if not payload or payload.get("asof") != asof:
+        return {}
+    return {str(it.get("code")): it for it in (payload.get("items") or []) if it.get("code")}
+
+
+def _l_r7_summary(
+    chosen_l3: pd.DataFrame | None,
+    ledger: pd.DataFrame,
+    lbh_model: dict[str, Any] | None,
+    reasons: dict[str, str],
+    abnormal: dict[str, dict[str, Any]],
+    bars: pd.DataFrame | None = None,
+) -> dict[str, Any] | None:
+    if lbh_model is None or chosen_l3 is None:
+        return None
+    l3_rows = ledger[(ledger.rule == "L3") & (ledger.version == limit_v2.LBH_VERSION)]
+    r8_rets: list[float] = []
+    x2_rets: list[float] = []
+    if bars is not None and not bars.empty and not l3_rows.empty:
+        for r in l3_rows.itertuples():
+            res = outcomes_x2(bars, str(r.code), str(r.signal_date))
+            if res.get("status") == "已买入" and res.get("r_x2") is not None:
+                x2_rets.append(float(res["r_x2"]))
+                if res.get("in_r8"):
+                    r8_rets.append(float(res["r_x2"]))
+    return {
+        "key": "L3",
+        "version": lbh_model.get("version", limit_v2.LBH_VERSION),
+        "threshold": float(lbh_model.get("threshold", limit_v2.LBH_THRESHOLD)),
+        "max_picks": int(lbh_model.get("max_picks", limit_v2.LBH_TOP_N)),
+        "open_window": list(lbh_model.get("open_window", limit_v2.LBH_OPEN_WINDOW)),
+        "open_rule": "L-R8 执行观察：次日 09:25 开盘涨幅 +2%（含）至 +6%（不含），规避一字无量与低开弱势",
+        "exit_rule": "X2 卖点纪律：买入次日（T+1）收盘未封涨停当日离场，封板续拿（最多 5 日，防不板过夜核按钮）",
+        "slippage_note": "短线实盘须按双边 0.5%–0.8% 含滑点口径评估，成交额 < 3 亿或临近异动红线标的滑点与回撤显著放大。",
+        "train_to": (lbh_model.get("L_bh") or {}).get("train_to"),
+        "holdout": lbh_model.get("holdout"),
+        "empty_day": len(chosen_l3) == 0,
+        "picks": [_pick(r, reasons, abnormal) for r in chosen_l3.itertuples()],
+        "forward": forward(ledger, "L3"),
+        "x2_forward": {
+            "completed": len(x2_rets),
+            "mean_net_03": round(float(np.mean([v - types.COST for v in x2_rets])), 5) if x2_rets else None,
+            "mean_net_06": round(float(np.mean([v - 0.006 for v in x2_rets])), 5) if x2_rets else None,
+            "r8_completed": len(r8_rets),
+            "r8_mean_net_03": round(float(np.mean([v - types.COST for v in r8_rets])), 5) if r8_rets else None,
+        },
     }
 
 
@@ -369,6 +506,9 @@ def build(
     market: dict[str, Any] | None = None,
     styles_payload: dict[str, Any] | None = None,
     v2_result: dict[str, Any] | None = None,
+    lbh_model: dict[str, Any] | None = None,
+    abnormal_payload: dict[str, Any] | None = None,
+    bars: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     view = market_view(market or {}, asof)
     reasons = {
@@ -376,16 +516,19 @@ def build(
         for r in ((market or {}).get("limit_pools") or {}).get("zt_rows") or []
         if view and r.get("reason")
     }
+    abnormal = _abnormal_index(abnormal_payload, asof)
     m20 = float(rows.m20.iloc[0]) if len(rows) and np.isfinite(rows.m20.iloc[0]) else None
     model = result["limit_model"]
     rules = []
     for key, rule in RULES.items():
+        if key not in chosen:
+            continue
         recent = ledger[(ledger.rule == key) & (ledger.signal_date < asof)].tail(40)
         rules.append(
             {
                 "key": key,
                 **rule,
-                "picks": [_pick(r, reasons) for r in chosen[key].head(12).itertuples()],
+                "picks": [_pick(r, reasons, abnormal) for r in chosen[key].head(12).itertuples()],
                 "picked_total": int(len(chosen[key])),
                 "forward": forward(ledger, key),
                 "recent": json.loads(
@@ -425,6 +568,7 @@ def build(
         ]
         if v2_result
         else None,
+        "l_r7": _l_r7_summary(chosen.get("L3"), ledger, lbh_model, reasons, abnormal, bars=bars),
         "history": history(ledger, asof),
         "registered": registered,
         "backtest": {
@@ -456,7 +600,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--previous", type=Path, help="上一份留存账本；不存在时从空账本开始")
     parser.add_argument("--market", type=Path, help="当天的 market_latest.json")
     parser.add_argument("--styles", type=Path, help="当天的 style_picks_latest.json")
+    parser.add_argument("--abnormal", type=Path, help="当天的 abnormal_latest.json（异动红线提醒）")
     parser.add_argument("--state", type=Path, help="上一份涨停史状态表；不存在时用仓库里的初始表")
+    parser.add_argument("--lbh-model", type=Path, default=V2_DIR / "model_lbh.json", help="L_bh（L-R7）模型文件")
     parser.add_argument("--out", type=Path, default=Path("out/review"))
     args = parser.parse_args(argv)
     bars = style_picks.collect(args.asof, args.cache_dir)
@@ -464,6 +610,7 @@ def main(argv: list[str] | None = None) -> int:
     result = json.loads(RESULT.read_text(encoding="utf-8"))
     v2_model = json.loads((V2_DIR / "model.json").read_text(encoding="utf-8"))
     v2_result = json.loads((V2_DIR / "result.json").read_text(encoding="utf-8"))
+    lbh_model = style_picks._load(args.lbh_model) or None
     state = (args.state and limit_v2.read_state(args.state)) or limit_v2.read_state(
         V2_DIR / "state_seed.csv"
     )
@@ -487,7 +634,7 @@ def main(argv: list[str] | None = None) -> int:
         earlier = bars[bars.date <= day]
         window = window_features(earlier, industry, day)
         cand, state = candidate_rows(window, state, day)
-        past = choose(window[window.date == day], result["limit_model"], cand, v2_model)
+        past = choose(window[window.date == day], result["limit_model"], cand, v2_model, lbh_model)
         if day not in missed:  # 新加的候选规则第一次运行：只补这两条，其余规则不动
             past = {k: v if k in new else v.iloc[0:0] for k, v in past.items()}
         ledger = update_ledger(ledger, past, earlier, day, today)
@@ -497,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     cand, state = candidate_rows(window, state, args.asof)
     if cand is None:
         print(f"::warning::涨停史状态表（截至 {state and state['asof']}）接不上 {args.asof}，当天不出候选")
-    chosen = choose(rows, result["limit_model"], cand, v2_model)
+    chosen = choose(rows, result["limit_model"], cand, v2_model, lbh_model)
     ledger = update_ledger(ledger, chosen, bars, args.asof, today)
     payload = build(
         rows,
@@ -508,6 +655,9 @@ def main(argv: list[str] | None = None) -> int:
         style_picks._load(args.market),
         style_picks._load(args.styles),
         v2_result,
+        lbh_model=lbh_model,
+        abnormal_payload=style_picks._load(args.abnormal),
+        bars=bars,
     )
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)

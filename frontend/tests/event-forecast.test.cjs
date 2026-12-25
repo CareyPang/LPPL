@@ -67,3 +67,41 @@ test('unavailable states do not look like an empty list', () => {
   assert.match(unavailable('unpublished'), /尚未发布/);
   assert.match(unavailable('network'), /读取不到/);
 });
+
+test('renders polarity badges, blocked negative count, and channel-2 sector catalyst pioneers', () => {
+  const pre = group({
+    date: '2026-12-25', session: 'pre', label: '盘前', target: '当天', neg_blocked: 2,
+    picks: [
+      stock({code: '600215', name: '派斯林', polarity: 'hard_positive', grade: 'A'}),
+      stock({code: '001296', name: '长江材料', order: 2, polarity: 'recap', grade: 'C', kinds: ['盘面异动']}),
+    ],
+    sector_events: [{
+      theme_id: 'nuclear', theme_name: '核电与可控核聚变', grade: 'S', ceiling_score: 88,
+      axes: {authority: 30, scale: 30, novelty: 20, resonance: 8},
+      concepts: ['核能核电', '核污染防治'], n_news: 2, max_level: 'A', pool_total: 42,
+      auction_rule: '次日 09:25 竞价高开 +2%~+6% 确认，非买入建议。',
+      news: [{id: '901', time: '2026-12-24 20:15', level: 'A', title: '国常会正式核准<b>十台核电机组</b>'}],
+      picks: [{
+        code: '000881', name: '中广核技', order: 1, score: 0.123, rank_score: 0.168, score_rank: 18,
+        style: '近10日涨停过', matched_concepts: ['核能核电', '核污染防治'], direct_mention: false,
+        memory_zt: 3, memory_max_streak: 2, memory_early: 2, limited: null, touched: null, pct: null,
+      }],
+    }],
+  });
+  const html = render(data({
+    current: {pre, noon: null, close: null},
+    sector_tally: {pre: {days: 1, themes: 1, picks: {n: 6, hit: 2, touched: 1}}, noon: {days: 0, themes: 0}, close: {days: 0, themes: 0}},
+  }));
+  assert.match(html, /已拦利空 2 只/);
+  assert.match(html, /硬催化 A/);
+  assert.match(html, /盘面复述·已降权/);
+  assert.match(html, /通道 2 · 行业\/政策大题材 → 首板先锋映射池/);
+  assert.match(html, /核电与可控核聚变/);
+  assert.match(html, /S 级 · 天花板 88 分/);
+  assert.match(html, /stock\.html\?code=000881/);
+  assert.match(html, /PIT历史涨停 3 次 · 最高 2 板 · 早盘封板 2 次/);
+  assert.match(html, /通道 2 行业\/政策首板映射前瞻统计/);
+  assert.ok(!html.includes('<b>十台核电机组</b>'));
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
+});
+

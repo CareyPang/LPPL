@@ -24,10 +24,12 @@ import requests
 from research.eval import limit_v2
 
 from . import market_base as market
+from . import theme_catalyst as tc
 from .leader_capture import CN, SH_SZ
 from .trading_calendar import cn_sessions
 
 LATEST, LEDGER, SCORES = "event_forecast_latest.json", "event_forecast_ledger.csv", "limit_v2_scores.csv"
+SECTOR_LEDGER = "event_sector_ledger.csv"
 QUOTE_URL = "https://qt.gtimg.cn/q="
 PROBE = "sh000001"
 PICKS, KEEP, HISTORY = 5, 30, 30
@@ -40,6 +42,14 @@ FROZEN = [
 FILLED = ["am_limited", "am_touched", "pct", "limited", "touched", "open_pct", "miss", "filled_at"]
 AM = ["am_limited", "am_touched"]
 COLUMNS = KEY + FROZEN + FILLED
+SECTOR_KEY = ["date", "session", "theme_id", "code"]
+SECTOR_FROZEN = [
+    "theme_name", "grade", "ceiling_score", "axes", "concepts", "n_news", "max_level", "news",
+    "pool_total", "order", "name", "score", "rank_score", "score_rank", "score_date", "style",
+    "matched_concepts", "direct_mention", "memory_zt", "memory_max_streak", "memory_early",
+    "ref_pct", "window_from", "window_to", "frozen_at",
+]  # fmt: skip
+SECTOR_COLUMNS = SECTOR_KEY + SECTOR_FROZEN + FILLED
 SESSIONS = {
     "pre": ("盘前", "当天"),
     "noon": ("午间", "当天下午"),
@@ -63,19 +73,13 @@ KINDS = {
     "盘面异动": "涨停|封板|连板|拉升|大涨|走强|异动|活跃",
 }
 KIND_RE = {k: re.compile(v) for k, v in KINDS.items()}
-# 利空：只看“只点名这一只股票”的消息标题。先去掉“撤销风险警示”“终止减持”这类反向说法再匹配。
-NEG_SKIP = re.compile(
-    r"撤销(?:其他|退市)?风险警示|(?:终止|完成|完毕|届满)(?:本次|实施)?减持|"
-    r"减持(?:计划|股份)?(?:实施|期限|时间)?(?:提前)?(?:终止|完成|完毕|届满)|不存在[^，。；\s]*"
-)
-NEG_RE = re.compile(
-    "终止|立案|处罚|退市|风险警示|冻结|未通过|未获|减持|预亏|亏损|下修|问询函|监管函|警示函|被调查|留置|"
-    "违规|失败|取消|跌停|下滑|下降|预减|被执行|破产|被起诉"
-)
+# 利空：扩充覆盖项目延期、火情事故、停产、解禁、减值、澄清、监管问询等；先剥离反向说法再匹配。
+NEG_SKIP = tc.NEG_SKIP
+NEG_RE = tc.NEG_RE
 
 
-def negative(title: str) -> bool:
-    return bool(NEG_RE.search(NEG_SKIP.sub("", title)))
+def negative(title: str, content: str = "") -> bool:
+    return tc.negative(title, content)
 BACKTEST = {
     "range": "2024-02 至 2025-06，336 个交易日",
     "note": "逐日回放，每个时点只用当时以前的电报和行情，每天取 5 只，看下一交易日收盘是否涨停；"
@@ -88,12 +92,15 @@ BACKTEST = {
     ],
 }
 NOTE = (
-    "名单在时点冻结，之后只回填结果。排序只看行情打分，消息只作理由；回放里这样选（约 11%）不如不看消息的"
-    "行情打分前 5（16.4%），午间时点没有回测。2026-12-24 起，只点名一只股票且标题是利空的消息"
-    "（终止重组、立案、处罚、退市、冻结、减持、预亏等，按关键词判断）不进名单，这条排除没有回测。"
-    "只作记录和检验，不是买入建议。"
+    "名单在时点冻结，之后只回填结果。通道 1（直接点名）已升级全文利空黑名单（拦截终止、延期、火情事故、解禁、减值、澄清、减持、预亏等）"
+    "并将真实正向催化（订单/重组/业绩/政策/获批等）排在盘面异动复述之前；同时新增通道 2（行业/政策大题材 → 首板先锋映射池，"
+    "捕获未直接点名个股的核电/水电/消费/鸿蒙等重磅催化并结合 PIT 题材记忆排序）。上述极性过滤升级与通道 2 尚未回测，"
+    "回放基线（约 11%）仍低于纯行情打分（16.4%）。只作前瞻记录和检验，不是买入建议。"
 )
-SOURCE = "财联社电报（消息与点名股票）、每日复盘的 v2 行情打分（首板池）、腾讯行情（冻结时和事后的涨跌、涨停）"
+SOURCE = (
+    "财联社电报（个股点名与行业/政策催化）、东方财富概念成分表与历史涨停记忆（严格 PIT）、"
+    "每日复盘 v2 行情打分（首板池）、腾讯行情（冻结与事后回填）"
+)
 
 
 def trading_days(start: str, end: str) -> list[str]:
@@ -174,16 +181,26 @@ def named(items: list[dict], since: datetime, until: datetime) -> dict[str, dict
         title = str(item.get("title") or "") or content[:40]
         text = f"{title} {content}"
         kinds = [k for k, pattern in KIND_RE.items() if pattern.search(text)]
+        recap = tc.is_recap_text(title, content)
         for s in stocks:
+            sname = str(s.get("name") or "")
             row = out.setdefault(
-                s["StockID"][2:], {"name": str(s.get("name") or ""), "n_news": 0, "solo": False, "kinds": [], "news": [], "neg": ""}
+                s["StockID"][2:],
+                {"name": sname, "n_news": 0, "solo": False, "kinds": [], "news": [], "neg": ""},
             )
-            if len(stocks) == 1 and negative(title):
+            if len(stocks) == 1 and negative(title, content):
                 row["neg"] = title[:60]
+            elif len(stocks) > 1:
+                hit = tc.multi_stock_negative(title, content, sname, recap)
+                if hit:
+                    row["neg"] = f"{hit}｜{title[:50]}"
             row["n_news"] += 1
             row["solo"] |= len(stocks) == 1
             row["kinds"] += [k for k in kinds if k not in row["kinds"]]
             row["news"].append({"id": str(item["id"]), "time": stamp.strftime("%Y-%m-%d %H:%M"), "title": title[:80]})
+    for row in out.values():
+        pol, grade, tier = tc.classify_stock_catalyst(row)
+        row["polarity"], row["grade"], row["tier"] = pol, grade, tier
     return out
 
 
@@ -247,6 +264,12 @@ def read_ledger(path: Path | None) -> pd.DataFrame:
     return pd.DataFrame(columns=COLUMNS)
 
 
+def read_sector_ledger(path: Path | None) -> pd.DataFrame:
+    if path and path.is_file():
+        return pd.read_csv(path, dtype=str, keep_default_na=False).reindex(columns=SECTOR_COLUMNS).fillna("")
+    return pd.DataFrame(columns=SECTOR_COLUMNS)
+
+
 def _flag(value: bool | None) -> str:
     return "" if value is None else "1" if value else "0"
 
@@ -297,13 +320,108 @@ def freeze(
         return frame
     ok = frame[frame.status == ""].copy()
     ok["_s"] = ok.score.astype(float)
-    ok = ok.sort_values(["_s", "code"], ascending=[False, True]).drop(columns="_s")  # 有分数的全部留下，“全部点名”的统计才不偏
+    # 催化分层：真实正向催化（tier=2）> 一般中性（tier=1）> 纯盘面复述（tier=0），同层内按行情分数降序
+    tiers = {}
+    for code, info in stocks.items():
+        if "tier" in info:
+            tiers[code] = int(info["tier"])
+        else:
+            tiers[code] = tc.classify_stock_catalyst(info)[2]
+    ok["_tier"] = ok.code.map(tiers).fillna(1).astype(int)
+    ok = ok.sort_values(["_tier", "_s", "code"], ascending=[False, False, True]).drop(columns=["_tier", "_s"])  # 有分数的全部留下，“全部点名”的统计才不偏
     ok["order"] = [str(i) for i in range(1, len(ok) + 1)]
     ok["status"] = ["pick" if i < PICKS else "watch" for i in range(len(ok))]
     out = frame[frame.status.isin(["out", "neg"])].copy()
     out["_n"] = ~out.out_reason.str.startswith("利空")  # 利空的排前面，不被条数上限截掉
     out = out.sort_values(["_n", "code"]).drop(columns="_n").head(KEEP)
     return pd.concat([ok, out], ignore_index=True)
+
+
+def freeze_sector(
+    sector_events: list[dict[str, Any]], when: dict[str, Any], frozen_at: str
+) -> pd.DataFrame:
+    """将通道 2（行业/政策大题材映射首板先锋）冻结到独立追加账本。"""
+    rows = []
+    for ev in sector_events:
+        axes_json = json.dumps(ev["axes"], ensure_ascii=False, separators=(",", ":"))
+        concepts_str = "|".join(ev["concepts"])
+        news_json = json.dumps(ev["news"], ensure_ascii=False, separators=(",", ":"))
+        for idx, p in enumerate(ev["picks"], start=1):
+            rows.append(
+                {
+                    "date": when["date"],
+                    "session": when["session"],
+                    "theme_id": ev["theme_id"],
+                    "code": p["code"],
+                    "theme_name": ev["theme_name"],
+                    "grade": ev["grade"],
+                    "ceiling_score": str(ev["ceiling_score"]),
+                    "axes": axes_json,
+                    "concepts": concepts_str,
+                    "n_news": str(ev["n_news"]),
+                    "max_level": ev.get("max_level") or "",
+                    "news": news_json,
+                    "pool_total": str(ev["pool_total"]),
+                    "order": str(idx),
+                    "name": p["name"],
+                    "score": f"{float(p['score']):.5f}",
+                    "rank_score": f"{float(p['rank_score']):.5f}",
+                    "score_rank": str(p["score_rank"]),
+                    "score_date": when["score_date"],
+                    "style": p.get("style") or "",
+                    "matched_concepts": "|".join(p.get("matched_concepts") or []),
+                    "direct_mention": _flag(bool(p.get("direct_mention"))),
+                    "memory_zt": str(p.get("memory_zt", 0)),
+                    "memory_max_streak": str(p.get("memory_max_streak", 0)),
+                    "memory_early": str(p.get("memory_early", 0)),
+                    "ref_pct": f"{p['ref_pct']:.2f}" if p.get("ref_pct") is not None else "",
+                    "window_from": when["since"].strftime("%Y-%m-%d %H:%M"),
+                    "window_to": when["until"].strftime("%Y-%m-%d %H:%M"),
+                    "frozen_at": frozen_at,
+                }
+            )
+    return pd.DataFrame(rows, columns=SECTOR_COLUMNS, dtype=object).fillna("")
+
+
+def fill_sector(
+    ledger: pd.DataFrame, day: str, clock: str, quotes: dict[str, dict], filled_at: str
+) -> pd.DataFrame:
+    """回填通道 2 行业催化先锋的午间和收盘结果。"""
+    if ledger.empty:
+        return ledger
+    ledger = ledger.copy()
+    live = ledger.date == day
+    if "113000" <= clock < "130000":
+        for i in ledger.index[live & (ledger.session == "pre") & (ledger.am_limited == "")]:
+            q = quotes.get(ledger.at[i, "code"])
+            if q:
+                ledger.loc[i, AM] = [_flag(q["limited"]), _flag(q["touched"])]
+    if clock >= "150000":
+        for i in ledger.index[live & (ledger.limited == "")]:
+            q = quotes.get(ledger.at[i, "code"])
+            if not q:
+                continue
+            miss = "" if q["limited"] else limit_v2.miss(q["open_pct"] / 100, q["touched"])
+            ledger.loc[i, ["pct", "limited", "touched", "open_pct", "miss", "filled_at"]] = [
+                f"{q['pct']:.2f}", _flag(q["limited"]), _flag(q["touched"]), f"{q['open_pct']:.2f}", miss, filled_at,
+            ]  # fmt: skip
+    return ledger
+
+
+def lost_sector(old: pd.DataFrame, new: pd.DataFrame) -> list[str]:
+    if old.empty:
+        return []
+    merged = old.merge(new, on=SECTOR_KEY, how="left", suffixes=("", "_new"), indicator=True)
+    problems = ["缺少行业催化 " + "/".join(r[k] for k in SECTOR_KEY) for _, r in merged[merged._merge == "left_only"].iterrows()]
+    both = merged[merged._merge == "both"]
+    for column in SECTOR_FROZEN + FILLED:
+        changed = both[column] != both[f"{column}_new"]
+        if column in FILLED:
+            changed &= both[column] != ""
+        problems += [f"改写行业催化 {'/'.join(r[k] for k in SECTOR_KEY)} 的 {column}" for _, r in both[changed].iterrows()]
+    if new.duplicated(SECTOR_KEY).any():
+        problems.append("同一时点同一题材同一只股票出现两次")
+    return problems
 
 
 def fill(ledger: pd.DataFrame, day: str, clock: str, quotes: dict[str, dict], filled_at: str) -> pd.DataFrame:
@@ -353,6 +471,12 @@ def _float(value: str) -> float | None:
 
 
 def _stock(r: pd.Series) -> dict[str, Any]:
+    kinds = [k for k in r.kinds.split("|") if k]
+    news_items = json.loads(r.news) if r.news else []
+    is_neg = str(r.out_reason or "").startswith("利空") or r.status == "neg"
+    polarity, grade, _ = tc.classify_stock_catalyst(
+        {"kinds": kinds, "news": news_items, "solo": _bool(r.solo), "neg": "1" if is_neg else ""}
+    )
     return {
         "code": r.code,
         "name": r["name"],
@@ -362,8 +486,10 @@ def _stock(r: pd.Series) -> dict[str, Any]:
         "style": r["style"] or None,
         "n_news": int(r.n_news),
         "solo": _bool(r.solo),
-        "kinds": [k for k in r.kinds.split("|") if k],
-        "news": json.loads(r.news) if r.news else [],
+        "kinds": kinds,
+        "polarity": polarity,
+        "grade": grade,
+        "news": news_items,
         "ref_pct": _float(r.ref_pct),
         "out_reason": r.out_reason or None,
         "am_limited": _bool(r.am_limited),
@@ -376,11 +502,68 @@ def _stock(r: pd.Series) -> dict[str, Any]:
     }
 
 
-def _group(rows: pd.DataFrame) -> dict[str, Any]:
+def _sector_events_for(sector_ledger: pd.DataFrame | None, date: str, session: str) -> list[dict[str, Any]]:
+    if sector_ledger is None or sector_ledger.empty:
+        return []
+    sub = sector_ledger[(sector_ledger.date == date) & (sector_ledger.session == session)]
+    if sub.empty:
+        return []
+    out: list[dict[str, Any]] = []
+    for theme_id, g in sub.groupby("theme_id", sort=False):
+        first = g.iloc[0]
+        g = g.copy()
+        g["_ord"] = pd.to_numeric(g.order, errors="coerce").fillna(999)
+        g = g.sort_values("_ord")
+        out.append(
+            {
+                "theme_id": str(theme_id),
+                "theme_name": first["theme_name"],
+                "grade": first["grade"],
+                "ceiling_score": int(first["ceiling_score"]) if first["ceiling_score"] else 0,
+                "axes": json.loads(first["axes"]) if first["axes"] else {},
+                "concepts": [c for c in first["concepts"].split("|") if c],
+                "n_news": int(first["n_news"]) if first["n_news"] else 0,
+                "max_level": first["max_level"] or None,
+                "news": json.loads(first["news"]) if first["news"] else [],
+                "pool_total": int(first["pool_total"]) if first["pool_total"] else len(g),
+                "auction_rule": tc.AUCTION_RULE_TEXT,
+                "picks": [
+                    {
+                        "code": r["code"],
+                        "name": r["name"],
+                        "order": int(r["order"]) if r["order"] else None,
+                        "score": _float(r["score"]),
+                        "rank_score": _float(r["rank_score"]),
+                        "score_rank": int(r["score_rank"]) if r["score_rank"] else None,
+                        "style": r["style"] or None,
+                        "matched_concepts": [c for c in r["matched_concepts"].split("|") if c],
+                        "direct_mention": _bool(r["direct_mention"]),
+                        "memory_zt": int(r["memory_zt"]) if r["memory_zt"] else 0,
+                        "memory_max_streak": int(r["memory_max_streak"]) if r["memory_max_streak"] else 0,
+                        "memory_early": int(r["memory_early"]) if r["memory_early"] else 0,
+                        "ref_pct": _float(r["ref_pct"]),
+                        "am_limited": _bool(r["am_limited"]),
+                        "am_touched": _bool(r["am_touched"]),
+                        "pct": _float(r["pct"]),
+                        "limited": _bool(r["limited"]),
+                        "touched": _bool(r["touched"]),
+                        "open_pct": _float(r["open_pct"]),
+                        "miss": r["miss"] or None,
+                    }
+                    for _, r in g.iterrows()
+                ],
+            }
+        )
+    out.sort(key=lambda x: (-x["ceiling_score"], x["theme_id"]))
+    return out
+
+
+def _group(rows: pd.DataFrame, sector_ledger: pd.DataFrame | None = None) -> dict[str, Any]:
     first = rows.iloc[0]
     label, target = SESSIONS[first.session]
     part = lambda status: [_stock(r) for _, r in rows[rows.status == status].iterrows()]  # noqa: E731
     picks = part("pick")
+    neg_blocked = sum(1 for _, r in rows.iterrows() if r.status == "neg" or str(r.out_reason or "").startswith("利空"))
     return {
         "date": first.date,
         "session": first.session,
@@ -392,9 +575,11 @@ def _group(rows: pd.DataFrame) -> dict[str, Any]:
         "frozen_at": first.frozen_at,
         "tested": first.session != "noon",
         "done": bool(picks) and all(p["limited"] is not None for p in picks),
+        "neg_blocked": int(neg_blocked),
         "picks": picks,
         "watch": part("watch"),
         "out": part("neg") + part("out"),
+        "sector_events": _sector_events_for(sector_ledger, first.date, first.session),
     }
 
 
@@ -431,8 +616,56 @@ def tally(ledger: pd.DataFrame) -> dict[str, Any]:
     return out
 
 
-def build(ledger: pd.DataFrame, generated: str, problems: list[str]) -> dict[str, Any]:
-    groups = [_group(g) for _, g in ledger.groupby(["date", "session"], sort=False)]
+def sector_tally(sector_ledger: pd.DataFrame | None) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for session in SESSIONS:
+        if sector_ledger is None or sector_ledger.empty:
+            out[session] = {"days": 0, "themes": 0, "picks": {"n": 0, "hit": 0, "touched": 0}}
+            continue
+        rows = sector_ledger[sector_ledger.session == session]
+        done = rows[rows.limited != ""]
+        out[session] = {
+            "days": int(done.date.nunique()),
+            "themes": int(rows.groupby(["date", "theme_id"]).ngroups) if len(rows) else 0,
+            "picks": _rate(rows),
+        }
+    return out
+
+
+def build(
+    ledger: pd.DataFrame,
+    generated: str,
+    problems: list[str],
+    sector_ledger: pd.DataFrame | None = None,
+) -> dict[str, Any]:
+    groups = [_group(g, sector_ledger) for _, g in ledger.groupby(["date", "session"], sort=False)]
+    seen_ds = {(g["date"], g["session"]) for g in groups}
+    if sector_ledger is not None and not sector_ledger.empty:
+        for (date, session), sg in sector_ledger.groupby(["date", "session"], sort=False):
+            if (date, session) in seen_ds:
+                continue
+            first = sg.iloc[0]
+            label, target = SESSIONS[session]
+            sev = _sector_events_for(sector_ledger, date, session)
+            groups.append(
+                {
+                    "date": date,
+                    "session": session,
+                    "label": label,
+                    "target": target,
+                    "score_date": first.score_date,
+                    "score_n": None,
+                    "window": [first.window_from, first.window_to],
+                    "frozen_at": first.frozen_at,
+                    "tested": False,
+                    "done": all(p["limited"] is not None for ev in sev for p in ev["picks"]),
+                    "neg_blocked": 0,
+                    "picks": [],
+                    "watch": [],
+                    "out": [],
+                    "sector_events": sev,
+                }
+            )
     order = {s: i for i, s in enumerate(SESSIONS)}
     groups.sort(key=lambda g: (g["frozen_at"], order[g["session"]]), reverse=True)
     current = {s: next((g for g in groups if g["session"] == s), None) for s in SESSIONS}
@@ -447,52 +680,91 @@ def build(ledger: pd.DataFrame, generated: str, problems: list[str]) -> dict[str
         "current": current,
         "history": [g for g in groups if id(g) not in shown][:HISTORY],
         "tally": tally(ledger),
+        "sector_tally": sector_tally(sector_ledger),
         "problems": problems,
     }
 
 
-def run(previous: Path | None, out: Path, now: datetime) -> dict | None:
+def run(
+    previous: Path | None,
+    out: Path,
+    now: datetime,
+    concepts_path: Path | None = None,
+) -> dict | None:
     old = read_ledger(previous / LEDGER if previous else None)
+    old_sector = read_sector_ledger(previous / SECTOR_LEDGER if previous else None)
     when = plan(now)
-    if when and ((old.date == when["date"]) & (old.session == when["session"])).any():
+    already_frozen = bool(
+        when
+        and (
+            ((old.date == when["date"]) & (old.session == when["session"])).any()
+            or ((old_sector.date == when["date"]) & (old_sector.session == when["session"])).any()
+        )
+    )
+    if already_frozen:
         when = None  # 这个时点已经冻结过，不重选
     generated = now.astimezone(CN).isoformat(timespec="seconds")
-    problems, ledger = [], old
+    problems, ledger, sector_ledger = [], old, old_sector
     with requests.Session() as http:
         stocks: dict[str, dict] = {}
+        raw_items: list[dict] = []
+        sector_catalysts: list[dict[str, Any]] = []
+        concepts = tc.load_concepts(concepts_path)
         scores = None
         if when:
             scores = read_scores(previous / SCORES if previous else None, when["score_date"])
             if scores is None:
                 problems.append(f"{SESSIONS[when['session']][0]}名单没有生成：没有 {when['score_date']} 收盘的行情打分")
             else:
-                stocks = named(fetch_news(when["since"] - timedelta(minutes=1), http), when["since"], when["until"])
+                raw_items = fetch_news(when["since"] - timedelta(minutes=1), http)
+                stocks = named(raw_items, when["since"], when["until"])
+                stocks = tc.verify_polarity_llm(stocks, http)
+                sector_catalysts = tc.detect_sector_catalysts(raw_items, when["since"], when["until"])
         today = now.astimezone(CN).date().isoformat()
         open_rows = old[(old.status != "out") & (old.limited == "") & (old.date <= today)]
         open_rows = open_rows[open_rows.date >= neighbours(today)[0]]
-        codes = sorted({*open_rows.code, *stocks})
+        open_sec = old_sector[(old_sector.limited == "") & (old_sector.date <= today)]
+        if not open_sec.empty:
+            open_sec = open_sec[open_sec.date >= neighbours(today)[0]]
+        sector_codes: set[str] = set()
+        if sector_catalysts and not concepts.empty:
+            theme_concepts = {c for ev in sector_catalysts for c in ev["concepts"]}
+            sector_codes = set(concepts[concepts["concept"].isin(theme_concepts)]["code"])
+            if scores is not None:
+                sector_codes &= set(scores.index)
+        codes = sorted({*open_rows.code, *open_sec.code, *stocks, *sector_codes})
         day = clock = ""
         quotes: dict[str, dict] = {}
         if codes or when:
             day, clock, quotes = fetch_quotes(codes, http)
             ledger = fill(old, day, clock, quotes, generated)
+            sector_ledger = fill_sector(old_sector, day, clock, quotes, generated)
         if when and scores is not None:
             noon = when["session"] == "noon"
             if noon and not (day == when["date"] and "113000" <= clock < "130000"):
                 problems.append("午间名单没有生成：取到的行情不在午间休市时段")
             else:
                 new = freeze(stocks, scores, quotes if noon else None, when, generated)
-                if new.empty:
-                    problems.append(f"{SESSIONS[when['session']][0]}消息窗口内没有点名沪深股票的电报")
+                memory = tc.build_theme_memory(previous, when["score_date"])
+                mapped = tc.map_sector_pioneers(
+                    sector_catalysts, concepts, scores, memory=memory, quotes=quotes if noon else None
+                )
+                new_sector = freeze_sector(mapped, when, generated)
+                if new.empty and new_sector.empty:
+                    problems.append(f"{SESSIONS[when['session']][0]}消息窗口内没有点名沪深股票或重磅行业催化的电报")
                 ledger = pd.concat([ledger, new], ignore_index=True)
-    damaged = lost(old, ledger)
+                if not new_sector.empty:
+                    sector_ledger = pd.concat([sector_ledger, new_sector], ignore_index=True)
+    damaged = lost(old, ledger) + lost_sector(old_sector, sector_ledger)
     if damaged:
         raise RuntimeError("留存记录被改写：" + "；".join(damaged[:5]))
-    if ledger.equals(old) and not problems:
+    if ledger.equals(old) and sector_ledger.equals(old_sector) and not problems:
         return None
-    payload = build(ledger, generated, problems)
+    payload = build(ledger, generated, problems, sector_ledger)
     out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(out / LEDGER, index=False)
+    if not sector_ledger.empty or (previous and (previous / SECTOR_LEDGER).is_file()):
+        sector_ledger.to_csv(out / SECTOR_LEDGER, index=False)
     (out / LATEST).write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     return payload
 
@@ -500,9 +772,10 @@ def run(previous: Path | None, out: Path, now: datetime) -> dict | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", type=Path, help="已发布的 market 目录")
+    parser.add_argument("--concepts", type=Path, default=tc.DEFAULT_CONCEPTS, help="东方财富概念成分表")
     parser.add_argument("--out", type=Path, default=Path("out/events"))
     args = parser.parse_args(argv)
-    payload = run(args.previous, args.out, datetime.now(CN))
+    payload = run(args.previous, args.out, datetime.now(CN), concepts_path=args.concepts)
     if payload is None:
         print("没有新的名单，也没有可回填的结果。")
         return 0

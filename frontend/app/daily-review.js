@@ -9,7 +9,7 @@
   const tone = v => finite(v) && v !== 0 ? (v > 0 ? 'dr-red' : 'dr-green') : '';
   const yi = v => finite(v) ? (v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(1) + ' 亿' : (Math.abs(v) / 1e4).toFixed(0) + ' 万') : '缺';
   const link = (code, name) => '<a href="stock.html?code=' + encodeURIComponent(code) + '">' + esc(name || code) + '</a> <small>' + esc(code) + '</small>';
-  const SCORED = ['Z1', 'Z2', 'L5', 'S5'];
+  const SCORED = ['Z1', 'Z2', 'L3', 'L5', 'S5'];
   const CAND = { L5: ['连板候选', '今天已经涨停，明天可能继续涨停', '全部涨停股'], S5: ['首板候选', '今天没有涨停，明天可能涨停', '全部没涨停的股票'] };
   const SORTS = [['daymean', '每个交易日平均'], ['win', '合并胜率'], ['excess', '比当天全市场多']];
 
@@ -131,12 +131,42 @@
       '<div><dt>次日开盘买得到</dt><dd>' + share(t.buyable) + '</dd></div>' +
       '<div><dt>开盘买、再下一日收盘卖，扣成本后平均</dt><dd class="' + tone(t.net_mean) + '">' + pct(t.net_mean) + '<small>（胜率 ' + share(t.net_win) + '）</small></dd></div></dl>';
   }
+  function riskFlags(p) {
+    const flags = Array.isArray(p.risk_flags) ? p.risk_flags : [];
+    return flags.length ? '<p class="dr-flags">' + flags.map(f => '<span class="dr-tag" data-tone="warn">' + esc(f) + '</span>').join(' ') + '</p>' : '';
+  }
   function candToday(c, rule) {
     if (!rule || !rule.picks.length) return '<p class="dr-empty">当天没有符合条件的股票。</p>';
     const top = Math.max(...rule.picks.map(p => finite(p.score) ? p.score : 0));
     return '<ol class="dr-cand">' + rule.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
       '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + candState(c.key, p) + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
-      (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
+      (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + riskFlags(p) + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>';
+  }
+  function lR7Block(d) {
+    const r7 = d.l_r7;
+    if (!r7) return '';
+    const ho = r7.holdout || {}, s7 = ho.L_R7 || {}, s8 = ho.L_R8 || {}, st8 = (ho.slippage_stress || {})['L-R8'] || {};
+    const top = r7.picks && r7.picks.length ? Math.max(...r7.picks.map(p => finite(p.score) ? p.score : 0)) : 0;
+    const statsHtml = ho.range ? '<dl class="dr-kv dr-kv4">' +
+      '<div><dt>留存段 L-R7 买得到且涨停（可买 ' + share(s7.buyable) + '）</dt><dd>' + share(s7.BH) + '<small>（' + esc(s7.days ?? '—') + ' / ' + esc(ho.days ?? '—') + ' 天出手）</small></dd></div>' +
+      '<div><dt>L-R8（次日 9:25 +2%~+6%）买入后涨停</dt><dd>' + share(s8.BHb) + '<small>（样本 ' + esc(s8.bought ?? '—') + ' 只）</small></dd></div>' +
+      '<div><dt>L-R8 扣 0.3% 平均收益（胜率 ' + share(s8.win_03) + '）</dt><dd class="' + tone(s8.net_03) + '">' + pct(s8.net_03) + '<small>（亏损均值 ' + pct(s8.loss_03, 1) + '）</small></dd></div>' +
+      '<div><dt>含滑点压力测试（双边 0.6% / 0.8%）</dt><dd><span class="' + tone(st8['0.6%'] && st8['0.6%'].mean) + '">' + pct(st8['0.6%'] && st8['0.6%'].mean) + '</span> / <span class="' + tone(st8['0.8%'] && st8['0.8%'].mean) + '">' + pct(st8['0.8%'] && st8['0.8%'].mean) + '</span></dd></div></dl>' : '';
+    const listHtml = r7.picks && r7.picks.length
+      ? '<ol class="dr-cand">' + r7.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
+        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
+        (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + riskFlags(p) + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>'
+      : '<p class="dr-empty">今日无达到门槛（L_bh ≥ ' + esc(r7.threshold) + '）的连板标的——按规则空仓观察，不硬凑名单。</p>';
+    const f = r7.forward || {}, xf = r7.x2_forward || {};
+    const fwdLine = f.judged
+      ? 'L-R7 前瞻已核对 ' + esc(f.judged) + ' 只，次日涨停 ' + esc(f.hits) + ' 只（' + share(f.hits / f.judged) + '）' + (xf.completed ? '；X2 纪律已完结 ' + esc(xf.completed) + ' 笔' : '') + '。'
+      : 'L-R7 前瞻从 ' + esc(f.since || d.asof) + ' 开始留存，样本不足前不下结论。';
+    return '<article class="dr-col dr-r7"><header><h3>连板精选（L-R7 / L-R8 · 过门槛才出）</h3>' +
+      '<span class="dr-tag" data-tone="hot">留存段通过（L_bh ≥ ' + esc(r7.threshold) + '，最多 ' + esc(r7.max_picks) + ' 只）</span>' +
+      '<span class="dr-tag" data-tone="warn">非买入建议</span></header>' +
+      statsHtml + listHtml +
+      '<p class="dr-line"><b>执行与 T+1 纪律</b>：' + esc(r7.open_rule || '') + '；' + esc(r7.exit_rule || '') + '</p>' +
+      '<p class="dr-src">' + esc(r7.slippage_note || '') + ' ' + fwdLine + '</p></article>';
   }
   function candPast(key, day, current) {
     const old = x => !!current && typeof x.version === 'string' && x.version !== current;
@@ -171,7 +201,7 @@
     const v2 = !!t0 && typeof d.limit_version === 'string' && Array.isArray(t0.range) && typeof d.candidates[0].train_to === 'string';
     return '<section class="dr-sec dr-final"><h3>明天的涨停候选<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
       '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。' + (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。每只股票后面的标签是按当天走势分的类型，不参与打分。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
-      nav + '<div class="dr-cols">' + cols + '</div>' +
+      nav + (today ? lR7Block(d) : '') + '<div class="dr-cols">' + cols + '</div>' +
       '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p>' +
       '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
   }

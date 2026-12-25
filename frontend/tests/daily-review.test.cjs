@@ -122,3 +122,42 @@ test('v2 candidates show the holdout range, style labels, miss reasons and mark 
   assert.match(past, /次日没涨停：触板未封住/); assert.match(past, /&lt;b&gt;一字连板/);
   assert.equal((past.match(/旧规则<\/span>/g) || []).length, 1);
 });
+
+test('l_r7 block renders holdout stats, slippage stress, risk flags, and empty-day notice safely', () => {
+  const {candidates} = require('../app/daily-review.js');
+  const top5 = {dev: stats, test: {...stats, days: 471, hit: 0.5762, base: 0.24, range: ['2025-01-02', '2026-12-11']}, train_to: '2025-12-30'};
+  const l_r7 = {
+    key: 'L3', version: 'limit_lbh_r7_v1', threshold: 0.265, max_picks: 3, open_window: [0.02, 0.06],
+    open_rule: 'L-R8 执行观察：次日 09:25 开盘涨幅 +2%（含）至 +6%（不含）',
+    exit_rule: 'X2 卖点纪律：买入次日收盘未封涨停当日离场',
+    slippage_note: '实盘按双边 0.5%–0.8% 评估。',
+    holdout: {
+      range: ['2025-01-02', '2026-12-11'], days: 471,
+      L_R7: {days: 421, n: 961, buyable: 0.8907, BH: 0.283},
+      L_R8: {bought: 215, BHb: 0.493, net_03: 0.0088, win_03: 0.5189, loss_03: -0.0858},
+      slippage_stress: {'L-R8': {'0.6%': {mean: 0.0058}, '0.8%': {mean: 0.0038}}},
+    },
+    empty_day: false,
+    picks: [pick({code: '603122', name: '合富中国', streak: 2, oneword: false, score: 0.31, risk_flags: ['同业独苗（缺板块共振）', '距异动红线约 4.5pp']})],
+    forward: {since: '2026-12-25', picked: 1, judged: 0, hits: 0},
+    x2_forward: {completed: 0},
+  };
+  const d = data({
+    limit_version: 'limit_v2',
+    rules: [rule('Z1'), rule('Z2'), rule('L5'), rule('S5'), rule('E'), rule('F')],
+    candidates: [{key: 'L5', top_n: 5, ...top5}, {key: 'S5', top_n: 5, ...top5}],
+    l_r7,
+    history: [{date: '2026-12-21', picks: []}],
+  });
+  const html = candidates(d, null);
+  assert.match(html, /连板精选（L-R7 \/ L-R8 · 过门槛才出）/);
+  assert.match(html, /49\.3%/);
+  assert.match(html, /含滑点压力测试/);
+  assert.match(html, /同业独苗（缺板块共振）/);
+  assert.match(html, /距异动红线约 4\.5pp/);
+  assert.match(html, /X2 卖点纪律/);
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨|NaN|undefined/);
+  const emptyHtml = candidates({...d, l_r7: {...l_r7, empty_day: true, picks: []}}, null);
+  assert.match(emptyHtml, /按规则空仓观察，不硬凑名单/);
+});
+

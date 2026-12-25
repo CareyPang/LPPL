@@ -47,7 +47,9 @@ jobs:
           path: published
           sparse-checkout: market
       - name: Freeze forecast or fill results
-        run: python -m research.data.event_forecast --previous published/market --out out
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: python -m research.data.event_forecast --previous published/market --concepts data/market/concept_members.csv --out out
       - name: Publish appended records
         if: hashFiles('out/event_forecast_latest.json') != ''
         working-directory: published
@@ -58,6 +60,10 @@ jobs:
           set -euo pipefail
           cp ../out/event_forecast_latest.json ../out/event_forecast_ledger.csv market/
           git add -- market/event_forecast_latest.json market/event_forecast_ledger.csv
+          if [[ -f ../out/event_sector_ledger.csv ]]; then
+            cp ../out/event_sector_ledger.csv market/
+            git add -- market/event_sector_ledger.csv
+          fi
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

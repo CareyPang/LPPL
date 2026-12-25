@@ -81,3 +81,10 @@ def test_published_model_only_uses_signals_before_it_starts():
         assert len(model[pool]["trees"]) == v.GBM["max_iter"]
     state = v.read_state(ROOT / "reports/limit_v2/state_seed.csv")
     assert state["asof"] == result["L"]["test"]["range"][1] or state["asof"] > model["L"]["start"]
+    lbh_path = ROOT / "reports/limit_v2/model_lbh.json"
+    assert lbh_path.is_file()
+    lbh = json.loads(lbh_path.read_text(encoding="utf-8"))
+    assert lbh["version"] == v.LBH_VERSION and lbh["threshold"] == v.LBH_THRESHOLD and lbh["max_picks"] == v.LBH_TOP_N
+    assert lbh["L_bh"]["train_to"] < lbh["L_bh"]["start"]
+    assert len(lbh["L_bh"]["trees"]) == v.GBM["max_iter"]
+

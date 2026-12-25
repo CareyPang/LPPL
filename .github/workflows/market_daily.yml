@@ -281,6 +281,7 @@ jobs:
             --state out/previous-market/limit_v2_state.csv \
             --market out/market/market_latest.json \
             --styles out/styles/style_picks_latest.json \
+            --abnormal out/abnormal/abnormal_latest.json \
             --out out/review
           if ! python -m research.data.style_picks_guard out/previous-market/daily_review_ledger.csv out/review/daily_review_ledger.csv; then
             echo "::warning::每日复盘留存账本缺少或改写了已发布的记录，本次不发布"
