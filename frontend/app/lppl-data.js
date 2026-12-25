@@ -81,7 +81,24 @@
     return SYMS.find((x) => x.sym.toLowerCase() === s.toLowerCase() || x.code.toLowerCase() === s.toLowerCase() || x.name === s || x.alias.some(a => a.toLowerCase() === s.toLowerCase())) || null;
   }
 
+  /* 只读请求遇到断网、502/503/504 时自动重试两次；超时和其余错误（400、404、429 等）原样抛出。 */
+  const RETRY_WAITS = [400, 1200];
+  function retryable(error, options) {
+    if (String(options.method || 'GET').toUpperCase() !== 'GET') return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (error && [502, 503, 504].includes(error.status)) return true;
+    return error instanceof TypeError || (error && error.name === 'TypeError');
+  }
   async function fetchJSONBounded(url, options = {}, allowMissing = false, deadlineMs = 12000) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await fetchJSONOnce(url, options, allowMissing, deadlineMs); }
+      catch (error) {
+        if (attempt >= RETRY_WAITS.length || !retryable(error, options)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_WAITS[attempt]));
+      }
+    }
+  }
+  async function fetchJSONOnce(url, options = {}, allowMissing = false, deadlineMs = 12000) {
     const controller = new AbortController();
     let timeout;
     const timeoutError = () => {
