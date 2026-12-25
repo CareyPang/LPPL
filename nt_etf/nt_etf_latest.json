@@ -1,15 +1,15 @@
 {
-  "asof": "2026-12-24",
-  "generated_at": "2026-12-25T01:18:57.867057+00:00",
+  "asof": "2026-12-25",
+  "generated_at": "2026-12-25T07:55:26.202132+00:00",
   "sources": {
     "prices": {
       "ok": true,
       "error": null
     },
     "sse_shares": {
-      "ok": true,
+      "ok": false,
       "latest_day": "2026-12-24",
-      "error": null
+      "error": "2026-12-25: RuntimeError: SSE has no ETF shares for trading date 2026-12-25"
     },
     "szse_shares": {
       "ok": true,
@@ -29,27 +29,27 @@
       "error": null
     },
     "cffex": {
-      "ok": true,
-      "error": null
+      "ok": false,
+      "error": "RuntimeError: CFFEX rank CSV header changed"
     },
     "cffex_futures": {
-      "ok": true,
-      "error": null
+      "ok": false,
+      "error": "RuntimeError: CFFEX HTTP 302: http://www.cffex.com.cn/sj/hqsj/rtj/202612/25/20261225_1.csv"
     },
     "margin": {
-      "ok": true,
+      "ok": false,
       "latest_day": "2026-12-24",
-      "error": null
+      "error": "RuntimeError: 上交所 2026-12-25 融资融券明细未发布或分页不完整"
     },
     "theme_turnover": {
       "ok": true,
-      "latest_day": "2026-12-24",
+      "latest_day": "2026-12-25",
       "error": null
     },
     "etf_options": {
-      "ok": false,
-      "latest_day": "2026-12-24",
-      "error": "510050: ValueError: 510050 现价行情日不是 2026-12-24; 510300: ValueError: 510300 现价行情日不是 2026-12-24; 510500: ValueError: 510500 现价行情日不是 2026-12-24; 588000: ValueError: 588000 现价行情日不是 2026-12-24; 159915: ValueError: 159915 现价行情日不是 2026-12-24"
+      "ok": true,
+      "latest_day": "2026-12-25",
+      "error": null
     },
     "indices": {
       "ok": true,
@@ -57,7 +57,7 @@
     },
     "minute": {
       "ok": true,
-      "latest_day": "2026-12-24",
+      "latest_day": "2026-12-25",
       "error": null
     },
     "divergence": {
@@ -3103,29 +3103,41 @@
             "median_mult": 1.828537,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          3.978,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 678.028877,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 7.335000000000036,
-        "flow_yi": 29.38401000000015,
-        "flow_5d": 286.9363170000001,
-        "flow_21d": 481.28616900000014,
-        "flow_120d": 2048.382882,
+        "flow_yi": null,
+        "flow_5d": 174.04096500000017,
+        "flow_21d": 474.23123100000004,
+        "flow_120d": 2041.7480819999998,
         "flow_ytd": -1342.2273569999998,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 83.3467,
-        "amount_share": 0.12274819570680945,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 37.4361,
+        "amount_share": 0.056827553669607164,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.010936,
-          "median_mult": 1.828537,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -6046,29 +6058,41 @@
             "median_mult": 0.506072,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          3.869,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 374.64044,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.6299999999999955,
-        "flow_yi": 2.4494399999999823,
-        "flow_5d": 146.39688,
-        "flow_21d": 260.6429610000002,
-        "flow_120d": 1041.7544280000002,
+        "flow_yi": null,
+        "flow_5d": 149.92167600000008,
+        "flow_21d": 241.24400100000008,
+        "flow_120d": 1065.839778,
         "flow_ytd": -1497.6756720000003,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 8.6678,
-        "amount_share": 0.0127654341533316,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 10.9387,
+        "amount_share": 0.01660481624222961,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.001684,
-          "median_mult": 0.506072,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -8995,29 +9019,41 @@
             "median_mult": 0.424051,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          4.151,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 233.948498,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.16200000000000614,
-        "flow_yi": -0.6761880000000257,
-        "flow_5d": -2.086335000000019,
-        "flow_21d": -1.8891269999999536,
-        "flow_120d": 682.638003,
+        "flow_yi": null,
+        "flow_5d": -0.4057109999999556,
+        "flow_21d": -3.4510230000000126,
+        "flow_120d": 680.042736,
         "flow_ytd": -1309.3354530000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 5.6684,
-        "amount_share": 0.008348091436667303,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 83.5443,
+        "amount_share": 0.1268192517927819,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.000692,
-          "median_mult": 0.424051,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -11938,29 +11974,41 @@
             "median_mult": 0.0,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          4.158,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 212.852166,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.0,
-        "flow_yi": 0.0,
-        "flow_5d": -2.2238280000000246,
+        "flow_yi": null,
+        "flow_5d": -1.1156220000000427,
         "flow_21d": -1.9916010000000774,
-        "flow_120d": 623.323143,
+        "flow_120d": 635.256981,
         "flow_ytd": -1092.1535640000002,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 7.5678,
-        "amount_share": 0.011145417820621483,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 9.9055,
+        "amount_share": 0.015036430954995144,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.0,
-          "median_mult": 0.0,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -14887,29 +14935,41 @@
             "median_mult": 0.892788,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.309,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 1070.126682,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -8.6099999999999,
-        "flow_yi": -11.502959999999867,
-        "flow_5d": 14.415659999999924,
-        "flow_21d": 24.077400000000203,
-        "flow_120d": 1160.49888,
+        "flow_yi": null,
+        "flow_5d": 15.09533999999995,
+        "flow_21d": 21.784020000000044,
+        "flow_120d": 1135.7701500000003,
         "flow_ytd": 741.9364650000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 80.1838,
-        "amount_share": 0.11809005965341961,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 81.6068,
+        "amount_share": 0.12387814988219654,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.007982,
-          "median_mult": 0.892788,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -17817,29 +17877,41 @@
             "median_mult": 15.679097,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.264,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 850.2162810000001,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 58.11000000000013,
-        "flow_yi": 75.02001000000016,
-        "flow_5d": 133.99221000000009,
-        "flow_21d": 471.15399000000014,
-        "flow_120d": 916.2884400000002,
+        "flow_yi": null,
+        "flow_5d": 118.52733000000013,
+        "flow_21d": 469.79283000000015,
+        "flow_120d": 903.1402800000002,
         "flow_ytd": 401.6480100000002,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 108.8916,
-        "amount_share": 0.16036924590448826,
-        "flag": "large_in",
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 39.9689,
+        "amount_share": 0.060672313885932604,
+        "flag": null,
         "flag_basis": {
-          "share_pct": 0.073361,
-          "median_mult": 15.679097,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -20760,29 +20832,41 @@
             "median_mult": 0.495371,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.265,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 66.732413,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.2400000000000091,
-        "flow_yi": -0.3098400000000117,
-        "flow_5d": -1.6615200000000045,
-        "flow_21d": -2.880390000000007,
-        "flow_120d": 40.599969999999985,
+        "flow_yi": null,
+        "flow_5d": -1.29108000000001,
+        "flow_21d": -3.2033100000000023,
+        "flow_120d": 39.128289999999986,
         "flow_ytd": -21.47781,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 3.2435,
-        "amount_share": 0.0047768390683138795,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 3.4114,
+        "amount_share": 0.005178464545946235,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.003584,
-          "median_mult": 0.495371,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -23697,29 +23781,41 @@
             "median_mult": 0.016525,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.206,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 636.874549,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.12000000000000455,
-        "flow_yi": -0.2706000000000102,
-        "flow_5d": 22.869850000000046,
-        "flow_21d": 203.89030999999997,
-        "flow_120d": 1409.62113,
+        "flow_yi": null,
+        "flow_5d": 9.110649999999993,
+        "flow_21d": 157.31114,
+        "flow_120d": 1390.61157,
         "flow_ytd": 695.94274,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 74.4498,
-        "amount_share": 0.10964535633363794,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 91.4456,
+        "amount_share": 0.1388133310320634,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.000188,
-          "median_mult": 0.016525,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -26640,29 +26736,41 @@
             "median_mult": 0.234445,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.339,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 180.279849,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.40800000000001546,
-        "flow_yi": 0.5581440000000212,
-        "flow_5d": 17.929730000000035,
-        "flow_21d": 43.18664700000002,
-        "flow_120d": 230.34235,
+        "flow_yi": null,
+        "flow_5d": 11.933558000000016,
+        "flow_21d": 38.247076,
+        "flow_120d": 228.54993800000003,
         "flow_ytd": 152.93995600000002,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 11.8577,
-        "amount_share": 0.01746333424397888,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 16.8992,
+        "amount_share": 0.02565278421025228,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.002268,
-          "median_mult": 0.234445,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -29583,29 +29691,41 @@
             "median_mult": 0.44082,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.145,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 72.978728,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.28000000000000114,
-        "flow_yi": 0.32760000000000133,
-        "flow_5d": 3.58426,
-        "flow_21d": 8.265940000000006,
-        "flow_120d": 60.77474,
+        "flow_yi": null,
+        "flow_5d": 2.486259999999993,
+        "flow_21d": 6.778740000000009,
+        "flow_120d": 60.18786,
         "flow_ytd": 20.672,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 2.6355,
-        "amount_share": 0.003881411858961378,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 4.6369,
+        "amount_share": 0.007038758941519053,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.003852,
-          "median_mult": 0.44082,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -32520,29 +32640,41 @@
             "median_mult": 1.142456,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.422,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 312.272176,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -5.339999999999975,
-        "flow_yi": -13.205819999999937,
-        "flow_5d": -43.82381999999994,
-        "flow_21d": 121.05332000000007,
-        "flow_120d": 725.37604,
+        "flow_yi": null,
+        "flow_5d": -32.7738199999999,
+        "flow_21d": 77.64762000000005,
+        "flow_120d": 711.9706,
         "flow_ytd": -36.24999999999987,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 29.0669,
-        "amount_share": 0.04280804794659248,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 24.4102,
+        "amount_share": 0.037054392700784665,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.016813,
-          "median_mult": 1.142456,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -35463,29 +35595,41 @@
             "median_mult": 1.030855,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.48,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 73.326217,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.980000000000004,
-        "flow_yi": -2.48234000000001,
-        "flow_5d": -7.340920000000005,
-        "flow_21d": 123.49504,
-        "flow_120d": 143.96836,
+        "flow_yi": null,
+        "flow_5d": -5.75310000000003,
+        "flow_21d": 126.91088,
+        "flow_120d": 153.6842,
         "flow_ytd": -186.63084999999998,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 14.7089,
-        "amount_share": 0.021662416578363503,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 24.1169,
+        "amount_share": 0.03660916679607515,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.013189,
-          "median_mult": 1.030855,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -38406,29 +38550,41 @@
             "median_mult": 8.008569,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.485,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 41.824256,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 11.099999999999998,
-        "flow_yi": 28.149599999999996,
-        "flow_5d": 25.535159999999994,
-        "flow_21d": 45.59969999999999,
-        "flow_120d": 92.06674,
+        "flow_yi": null,
+        "flow_5d": 28.920959999999997,
+        "flow_21d": 46.63694999999999,
+        "flow_120d": 84.2231,
         "flow_ytd": -421.59668000000005,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 45.8468,
-        "amount_share": 0.06752051345681295,
-        "flag": "large_in",
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 16.093,
+        "amount_share": 0.0244289822178322,
+        "flag": null,
         "flag_basis": {
-          "share_pct": 0.361278,
-          "median_mult": 8.008569,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -41349,29 +41505,41 @@
             "median_mult": 0.346815,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.494,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 12.292525999999999,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.11999999999999922,
-        "flow_yi": 0.305519999999998,
-        "flow_5d": 3.7880399999999987,
-        "flow_21d": 10.884179999999999,
-        "flow_120d": 25.522379999999995,
+        "flow_yi": null,
+        "flow_5d": 3.5304399999999996,
+        "flow_21d": 11.577779999999999,
+        "flow_120d": 24.803179999999998,
         "flow_ytd": -107.89800000000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 5.3603,
-        "amount_share": 0.007894339589296405,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 6.8709,
+        "amount_share": 0.010429944318679132,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.009858,
-          "median_mult": 0.346815,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -44298,29 +44466,41 @@
             "median_mult": 0.709569,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          6.365,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 143.901686,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -1.103999999999985,
-        "flow_yi": -7.117487999999903,
-        "flow_5d": -22.622516000000086,
-        "flow_21d": 45.48907600000004,
-        "flow_120d": 678.029524,
+        "flow_yi": null,
+        "flow_5d": -11.022256000000077,
+        "flow_21d": 44.52344399999995,
+        "flow_120d": 656.8273200000001,
         "flow_ytd": -599.7165880000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 16.4134,
-        "amount_share": 0.02417270552300386,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 19.8794,
+        "amount_share": 0.03017669229485947,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.007613,
-          "median_mult": 0.709569,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -47247,29 +47427,41 @@
             "median_mult": 0.486257,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.584,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 72.846767,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.23000000000000398,
-        "flow_yi": -0.6016800000000104,
-        "flow_5d": 21.149929999999976,
-        "flow_21d": 110.58196000000001,
-        "flow_120d": 140.26175,
+        "flow_yi": null,
+        "flow_5d": 23.34528000000001,
+        "flow_21d": 110.39076,
+        "flow_120d": 132.69375,
         "flow_ytd": 38.52218,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 3.312,
-        "amount_share": 0.0048777219035781,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 2.5335,
+        "amount_share": 0.0038458228079834636,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.003147,
-          "median_mult": 0.486257,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -50184,29 +50376,41 @@
             "median_mult": 2.019723,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          3.597,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 39.512088,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.3359999999999985,
-        "flow_yi": -1.2263999999999946,
-        "flow_5d": 60.71125599999999,
-        "flow_21d": 71.128672,
-        "flow_120d": 90.041648,
+        "flow_yi": null,
+        "flow_5d": 32.98446399999999,
+        "flow_21d": 70.54206399999998,
+        "flow_120d": 87.52311999999999,
         "flow_ytd": -41.93314400000003,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 4.4262,
-        "amount_share": 0.006518651174401385,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 5.1553,
+        "amount_share": 0.007825683963685475,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.008432,
-          "median_mult": 2.019723,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -53127,29 +53331,41 @@
             "median_mult": 0.219062,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.826,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 268.323668,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.4410000000000309,
-        "flow_yi": -1.2480300000000875,
-        "flow_5d": 52.779167999999935,
-        "flow_21d": 39.668408999999905,
-        "flow_120d": 587.429928,
+        "flow_yi": null,
+        "flow_5d": 46.61020799999995,
+        "flow_21d": 38.79202499999995,
+        "flow_120d": 578.808315,
         "flow_ytd": -978.880005,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 17.7106,
-        "amount_share": 0.026083146601905288,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 14.4753,
+        "amount_share": 0.021973332896152765,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.001641,
-          "median_mult": 0.219062,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -56070,29 +56286,41 @@
             "median_mult": 1.733331,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.842,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 9.293068,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.1980000000000004,
-        "flow_yi": 0.5621220000000011,
-        "flow_5d": 0.8705610000000027,
-        "flow_21d": -0.6364529999999982,
-        "flow_120d": -5.084135999999997,
+        "flow_yi": null,
+        "flow_5d": 0.8963820000000037,
+        "flow_21d": -0.4841729999999974,
+        "flow_120d": -6.012755999999996,
         "flow_ytd": -19.127096999999996,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 1.8776,
-        "amount_share": 0.002765220605724107,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 2.6614,
+        "amount_share": 0.004039973483784168,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.02177,
-          "median_mult": 1.733331,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -59007,29 +59235,41 @@
             "median_mult": 0.162215,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.138,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 53.18674,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.25,
-        "flow_yi": 0.294,
-        "flow_5d": -11.066375,
-        "flow_21d": 8.257925000000004,
-        "flow_120d": 39.78675000000001,
+        "flow_yi": null,
+        "flow_5d": -0.8038500000000033,
+        "flow_21d": 9.09725,
+        "flow_120d": 39.30735000000001,
         "flow_ytd": 43.026525000000014,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 3.6988,
-        "amount_share": 0.005447378555843804,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 4.2673,
+        "amount_share": 0.006477710546085586,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.004723,
-          "median_mult": 0.162215,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -61937,29 +62177,41 @@
             "median_mult": 0.578069,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.052,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 294.271017,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -1.1400000000000432,
-        "flow_yi": -1.2049800000000457,
-        "flow_5d": -4.9254900000000355,
-        "flow_21d": -15.467670000000046,
-        "flow_120d": 98.72303999999995,
+        "flow_yi": null,
+        "flow_5d": 1.5950699999999682,
+        "flow_21d": -10.625790000000007,
+        "flow_120d": 97.27043999999998,
         "flow_ytd": -126.23907000000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 48.9254,
-        "amount_share": 0.07205449734943238,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 51.4893,
+        "amount_share": 0.07816014379597512,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.003859,
-          "median_mult": 0.578069,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -64867,29 +65119,41 @@
             "median_mult": 0.395067,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.028,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 248.720902,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.6599999999999966,
-        "flow_yi": 0.6837599999999965,
-        "flow_5d": 2.1977399999999943,
-        "flow_21d": -18.95226000000002,
-        "flow_120d": 69.9858,
+        "flow_yi": null,
+        "flow_5d": 3.4941599999999835,
+        "flow_21d": -17.68344000000003,
+        "flow_120d": 66.14751,
         "flow_ytd": -43.00197,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 31.7307,
-        "amount_share": 0.046731138407568124,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 33.573,
+        "amount_share": 0.05096341390662278,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.002661,
-          "median_mult": 0.395067,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -67797,29 +68061,41 @@
             "median_mult": 0.266528,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.007,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 254.210866,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.6599999999999966,
-        "flow_yi": -0.6685799999999965,
-        "flow_5d": 0.5698499999999923,
-        "flow_21d": -18.14580000000001,
-        "flow_120d": 88.36737000000004,
+        "flow_yi": null,
+        "flow_5d": 5.182889999999992,
+        "flow_21d": -11.246669999999998,
+        "flow_120d": 80.59737000000004,
         "flow_ytd": -83.74331999999998,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 51.2111,
-        "amount_share": 0.07542074401459194,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 53.3038,
+        "amount_share": 0.08091453317236588,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.00259,
-          "median_mult": 0.266528,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -70727,29 +71003,41 @@
             "median_mult": 0.41077,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          0.956,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 268.727851,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -1.079999999999984,
-        "flow_yi": -1.0594799999999844,
-        "flow_5d": 11.465300000000038,
-        "flow_21d": 16.645530000000004,
-        "flow_120d": 188.51357,
+        "flow_yi": null,
+        "flow_5d": 9.463890000000031,
+        "flow_21d": 13.018260000000009,
+        "flow_120d": 193.46564999999998,
         "flow_ytd": 58.23976999999999,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 13.5244,
-        "amount_share": 0.019917953536458838,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 14.8578,
+        "amount_share": 0.022553963337855417,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.004003,
-          "median_mult": 0.41077,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -73657,29 +73945,41 @@
             "median_mult": 1.011121,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.083,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 52.894372,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.22500000000000142,
-        "flow_yi": -0.24547500000000155,
-        "flow_5d": -1.3826249999999978,
-        "flow_21d": 13.596345,
-        "flow_120d": 26.822429999999997,
+        "flow_yi": null,
+        "flow_5d": -0.9346949999999965,
+        "flow_21d": 12.690899999999996,
+        "flow_120d": 26.639505,
         "flow_ytd": 9.41292,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 0.8578,
-        "amount_share": 0.001263318191089763,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 1.4489,
+        "amount_share": 0.002199412933288826,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.004236,
-          "median_mult": 1.011121,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -76594,29 +76894,41 @@
             "median_mult": 0.55011,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          2.609,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 12.144349,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.05599999999999916,
-        "flow_yi": 0.14811999999999778,
-        "flow_5d": -0.025179000000002956,
-        "flow_21d": -2.741906999999997,
-        "flow_120d": 8.624083999999998,
+        "flow_yi": null,
+        "flow_5d": -0.06334300000000118,
+        "flow_21d": -2.3361170000000024,
+        "flow_120d": 8.157366,
         "flow_ytd": -33.956923,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 2.1203,
-        "amount_share": 0.0031226551184047845,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 2.1452,
+        "amount_share": 0.0032563880354000894,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.004633,
-          "median_mult": 0.55011,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -79543,29 +79855,41 @@
             "median_mult": 1.186529,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          3.618,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 44.600577,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.015000000000000568,
-        "flow_yi": -0.054435000000002065,
-        "flow_5d": -0.21893500000000832,
-        "flow_21d": 0.1025950000000038,
-        "flow_120d": -0.12788999999999803,
+        "flow_yi": null,
+        "flow_5d": -0.20059499999999894,
+        "flow_21d": -0.16478000000000634,
+        "flow_120d": 0.31903999999999966,
         "flow_ytd": -51.00203500000001,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 0.5235,
-        "amount_share": 0.0007709805001579515,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 0.6436,
+        "amount_share": 0.000976977130143342,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.000336,
-          "median_mult": 1.186529,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -82480,29 +82804,41 @@
             "median_mult": 0.238186,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          1.388,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 5.65808,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": -0.020000000000000462,
-        "flow_yi": -0.027420000000000635,
-        "flow_5d": 0.2587899999999993,
-        "flow_21d": 0.2905599999999999,
-        "flow_120d": -3.94461,
+        "flow_yi": null,
+        "flow_5d": 0.1366599999999995,
+        "flow_21d": 0.40199999999999997,
+        "flow_120d": -3.3963700000000006,
         "flow_ytd": -34.43318,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 0.8599,
-        "amount_share": 0.0012664109495431185,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 0.8427,
+        "amount_share": 0.001279208557445299,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.003522,
-          "median_mult": 0.238186,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -85417,29 +85753,41 @@
             "median_mult": 0.0,
             "n_obs": 60
           }
+        ],
+        [
+          "2026-12-25",
+          null,
+          0.905,
+          null,
+          null,
+          {
+            "share_pct": null,
+            "median_mult": null,
+            "n_obs": 60
+          }
         ]
       ],
       "latest": {
         "shares_yi": 20.874344,
         "shares_date": "2026-12-24",
         "shares_asof": "2026-12-24",
-        "shares_stale": false,
+        "shares_stale": true,
         "chg_yi": 0.0,
-        "flow_yi": 0.0,
-        "flow_5d": -0.06934999999999936,
-        "flow_21d": -0.24037500000000003,
-        "flow_120d": -2.2452,
+        "flow_yi": null,
+        "flow_5d": 0.04615000000000064,
+        "flow_21d": -0.3085499999999994,
+        "flow_120d": -2.382825,
         "flow_ytd": -18.9165,
         "flow_ytd_n_days": 237,
-        "flow_5d_n_days": 5,
-        "flow_21d_n_days": 21,
-        "flow_120d_n_days": 120,
-        "amount_yi": 0.3183,
-        "amount_share": 0.0004687738170014824,
+        "flow_5d_n_days": 4,
+        "flow_21d_n_days": 20,
+        "flow_120d_n_days": 119,
+        "amount_yi": 0.2058,
+        "amount_share": 0.0003124019474572713,
         "flag": null,
         "flag_basis": {
-          "share_pct": 0.0,
-          "median_mult": 0.0,
+          "share_pct": null,
+          "median_mult": null,
           "n_obs": 60
         }
       },
@@ -85498,9 +85846,9 @@
     {
       "category": "MSCI A50",
       "n": 1,
-      "today": 0.0,
-      "d5": -0.06934999999999936,
-      "d21": -0.24037500000000003,
+      "today": null,
+      "d5": 0.04615000000000064,
+      "d21": -0.3085499999999994,
       "report_shares_yi": 4.53089,
       "latest_shares_yi": 20.874344,
       "nt_value_yi": null,
@@ -85509,9 +85857,9 @@
     {
       "category": "上证180",
       "n": 1,
-      "today": -0.054435000000002065,
-      "d5": -0.21893500000000832,
-      "d21": 0.1025950000000038,
+      "today": null,
+      "d5": -0.20059499999999894,
+      "d21": -0.16478000000000634,
       "report_shares_yi": 52.3157,
       "latest_shares_yi": 44.600577,
       "nt_value_yi": null,
@@ -85520,9 +85868,9 @@
     {
       "category": "上证180金融",
       "n": 1,
-      "today": -0.027420000000000635,
-      "d5": 0.2587899999999993,
-      "d21": 0.2905599999999999,
+      "today": null,
+      "d5": 0.1366599999999995,
+      "d21": 0.40199999999999997,
       "report_shares_yi": 25.6356,
       "latest_shares_yi": 5.65808,
       "nt_value_yi": null,
@@ -85531,9 +85879,9 @@
     {
       "category": "上证50",
       "n": 2,
-      "today": -0.6859080000000863,
-      "d5": 53.64972899999994,
-      "d21": 39.03195599999991,
+      "today": null,
+      "d5": 47.50658999999995,
+      "d21": 38.307851999999954,
       "report_shares_yi": 488.507582,
       "latest_shares_yi": 277.616736,
       "nt_value_yi": null,
@@ -85542,9 +85890,9 @@
     {
       "category": "中证1000",
       "n": 4,
-      "today": 12.766960000000047,
-      "d5": -21.841539999999952,
-      "d21": 301.03224000000006,
+      "today": null,
+      "d5": -6.075519999999934,
+      "d21": 262.77323000000007,
       "report_shares_yi": 500.947287,
       "latest_shares_yi": 439.715175,
       "nt_value_yi": null,
@@ -85553,9 +85901,9 @@
     {
       "category": "中证500",
       "n": 3,
-      "today": -8.945567999999907,
-      "d5": 59.238669999999885,
-      "d21": 227.19970800000004,
+      "today": null,
+      "d5": 45.30748799999992,
+      "d21": 225.45626799999994,
       "report_shares_yi": 195.71770999999998,
       "latest_shares_yi": 256.260541,
       "nt_value_yi": null,
@@ -85564,9 +85912,9 @@
     {
       "category": "中证800",
       "n": 1,
-      "today": -0.24547500000000155,
-      "d5": -1.3826249999999978,
-      "d21": 13.596345,
+      "today": null,
+      "d5": -0.9346949999999965,
+      "d21": 12.690899999999996,
       "report_shares_yi": 13.0763,
       "latest_shares_yi": 52.894372,
       "nt_value_yi": null,
@@ -85575,9 +85923,9 @@
     {
       "category": "中证A500",
       "n": 4,
-      "today": -0.8958000000000457,
-      "d5": -13.22427500000005,
-      "d21": -44.30780500000007,
+      "today": null,
+      "d5": 9.46826999999994,
+      "d21": -30.458650000000034,
       "report_shares_yi": 0,
       "latest_shares_yi": 850.3895249999999,
       "nt_value_yi": null,
@@ -85586,9 +85934,9 @@
     {
       "category": "创业板",
       "n": 3,
-      "today": 0.6151440000000123,
-      "d5": 44.38384000000008,
-      "d21": 255.342897,
+      "today": null,
+      "d5": 23.530468000000003,
+      "d21": 202.33695600000001,
       "report_shares_yi": 186.33014999999997,
       "latest_shares_yi": 890.1331260000001,
       "nt_value_yi": null,
@@ -85597,9 +85945,9 @@
     {
       "category": "创业板50",
       "n": 1,
-      "today": -1.0594799999999844,
-      "d5": 11.465300000000038,
-      "d21": 16.645530000000004,
+      "today": null,
+      "d5": 9.463890000000031,
+      "d21": 13.018260000000009,
       "report_shares_yi": 0,
       "latest_shares_yi": 268.727851,
       "nt_value_yi": null,
@@ -85608,9 +85956,9 @@
     {
       "category": "沪深300",
       "n": 4,
-      "today": 31.157262000000106,
-      "d5": 429.02303400000005,
-      "d21": 738.0484020000004,
+      "today": null,
+      "d5": 322.4413080000003,
+      "d21": 710.032608,
       "report_shares_yi": 2073.11702,
       "latest_shares_yi": 1499.469981,
       "nt_value_yi": null,
@@ -85619,9 +85967,9 @@
     {
       "category": "深证100",
       "n": 1,
-      "today": 0.14811999999999778,
-      "d5": -0.025179000000002956,
-      "d21": -2.741906999999997,
+      "today": null,
+      "d5": -0.06334300000000118,
+      "d21": -2.3361170000000024,
       "report_shares_yi": 9.585283,
       "latest_shares_yi": 12.144349,
       "nt_value_yi": null,
@@ -85630,9 +85978,9 @@
     {
       "category": "科创50",
       "n": 3,
-      "today": 63.20721000000028,
-      "d5": 146.74635,
-      "d21": 492.35100000000034,
+      "today": null,
+      "d5": 132.33159000000006,
+      "d21": 488.3735400000002,
       "report_shares_yi": 225.76488000000003,
       "latest_shares_yi": 1987.0753760000002,
       "nt_value_yi": null,
@@ -85640,18 +85988,18 @@
     }
   ],
   "totals": {
-    "today": 95.98061000000041,
+    "today": null,
     "d5": {
-      "flow_yi": 708.0038089999999,
-      "n_days": 5
+      "flow_yi": 582.9582610000002,
+      "n_days": 4
     },
     "d21": {
-      "flow_yi": 2036.3511460000007,
-      "n_days": 21
+      "flow_yi": 1920.1235170000002,
+      "n_days": 20
     },
     "d120": {
-      "flow_yi": 11206.341544,
-      "n_days": 120
+      "flow_yi": 11110.92153,
+      "n_days": 119
     },
     "ytd": {
       "flow_yi": -5883.854652,
@@ -86609,6 +86957,10 @@
       [
         "2026-12-24",
         95.98061000000041
+      ],
+      [
+        "2026-12-25",
+        null
       ]
     ]
   },
@@ -87564,48 +87916,15 @@
     [
       "2026-12-24",
       95.98061000000041
+    ],
+    [
+      "2026-12-25",
+      null
     ]
   ],
   "cffex": {
-    "date": "2026-12-24",
-    "products": [
-      {
-        "product": "IF",
-        "long": 32469.0,
-        "long_chg": -1791.0,
-        "short": 52487.0,
-        "short_chg": -1679.0,
-        "net_short": 20018.0,
-        "net_short_chg": 112.0
-      },
-      {
-        "product": "IH",
-        "long": 11302.0,
-        "long_chg": 80.0,
-        "short": 18499.0,
-        "short_chg": 289.0,
-        "net_short": 7197.0,
-        "net_short_chg": 209.0
-      },
-      {
-        "product": "IC",
-        "long": 40428.0,
-        "long_chg": -3210.0,
-        "short": 58085.0,
-        "short_chg": -3503.0,
-        "net_short": 17657.0,
-        "net_short_chg": -293.0
-      },
-      {
-        "product": "IM",
-        "long": 73767.0,
-        "long_chg": -6712.0,
-        "short": 102876.0,
-        "short_chg": -6917.0,
-        "net_short": 29109.0,
-        "net_short_chg": -205.0
-      }
-    ]
+    "date": "2026-12-25",
+    "products": []
   },
   "futures": {
     "schema": "nt_futures_v1",
@@ -104006,131 +104325,131 @@
   },
   "themes": {
     "schema": "nt_theme_v1",
-    "asof": "2026-12-24",
+    "asof": "2026-12-25",
     "avg_days": 5,
-    "total_yi": 72.1842,
-    "broad_total_yi": 679.0055,
+    "total_yi": 73.2821,
+    "broad_total_yi": 658.7667,
     "latest": [
       {
         "code": "588200",
         "exchange": "SH",
         "name": "嘉实科创芯片ETF",
         "theme": "芯片",
-        "amount_yi": 21.0012,
-        "chg_pct": -0.06797202300646177,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.29093901435494196
+        "amount_yi": 21.5068,
+        "chg_pct": 0.024074814772489184,
+        "vs_avg5": 0.9875452520061492,
+        "n_days": 6,
+        "share": 0.2934795809617901
       },
       {
         "code": "159819",
         "exchange": "SZ",
         "name": "易方达人工智能ETF",
         "theme": "人工智能",
-        "amount_yi": 5.389,
-        "chg_pct": 0.2986793907846539,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.07465622670889198
+        "amount_yi": 3.0488,
+        "chg_pct": -0.43425496381517914,
+        "vs_avg5": 0.679995360829341,
+        "n_days": 6,
+        "share": 0.04160361125022345
       },
       {
         "code": "515880",
         "exchange": "SH",
         "name": "国泰通信ETF",
         "theme": "通信",
-        "amount_yi": 14.0115,
-        "chg_pct": -0.3475315023329887,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.19410757478783444
+        "amount_yi": 14.1431,
+        "chg_pct": 0.009392284908825044,
+        "vs_avg5": 0.643822209273742,
+        "n_days": 6,
+        "share": 0.19299528807171193
       },
       {
         "code": "512880",
         "exchange": "SH",
         "name": "国泰证券ETF",
         "theme": "证券",
-        "amount_yi": 7.0833,
-        "chg_pct": -0.09362763915547023,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.09812812222065216
+        "amount_yi": 11.8411,
+        "chg_pct": 0.6716925726709302,
+        "vs_avg5": 1.550503212019474,
+        "n_days": 6,
+        "share": 0.16158243281783682
       },
       {
         "code": "512800",
         "exchange": "SH",
         "name": "华宝银行ETF",
         "theme": "银行",
-        "amount_yi": 8.9619,
-        "chg_pct": -0.2331145548985547,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.12415320804275727
+        "amount_yi": 7.7036,
+        "chg_pct": -0.14040549437061345,
+        "vs_avg5": 0.912076644937025,
+        "n_days": 6,
+        "share": 0.10512253333351528
       },
       {
         "code": "512170",
         "exchange": "SH",
         "name": "华宝医疗ETF",
         "theme": "医疗",
-        "amount_yi": 3.3903,
-        "chg_pct": 0.09981833517160843,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.04696734188368091
+        "amount_yi": 3.0442,
+        "chg_pct": -0.10208536117747691,
+        "vs_avg5": 0.7746923319659199,
+        "n_days": 6,
+        "share": 0.04154084012330433
       },
       {
         "code": "512660",
         "exchange": "SH",
         "name": "国泰军工ETF",
         "theme": "军工",
-        "amount_yi": 1.7973,
-        "chg_pct": 0.07487590455116311,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.02489880056854547
+        "amount_yi": 2.0144,
+        "chg_pct": 0.12079229956045201,
+        "vs_avg5": 1.0085211627231674,
+        "n_days": 6,
+        "share": 0.027488295231714158
       },
       {
         "code": "159755",
         "exchange": "SZ",
         "name": "广发电池ETF",
         "theme": "电池",
-        "amount_yi": 1.5223,
-        "chg_pct": -0.011942623482832482,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.021089102601400306
+        "amount_yi": 1.3788,
+        "chg_pct": -0.09426525651973983,
+        "vs_avg5": 0.8583274194150823,
+        "n_days": 6,
+        "share": 0.01881496299914986
       },
       {
         "code": "515790",
         "exchange": "SH",
         "name": "华泰柏瑞光伏ETF",
         "theme": "光伏",
-        "amount_yi": 0.9665,
-        "chg_pct": -0.3021660649819494,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.013389356673621096
+        "amount_yi": 1.0354,
+        "chg_pct": 0.07128815312985015,
+        "vs_avg5": 0.8572753316001259,
+        "n_days": 6,
+        "share": 0.014128961915665627
       },
       {
         "code": "512690",
         "exchange": "SH",
         "name": "鹏华酒ETF",
         "theme": "酒",
-        "amount_yi": 4.6782,
-        "chg_pct": -0.3087357408830308,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.06480919647235822
+        "amount_yi": 3.9523,
+        "chg_pct": -0.155166517036467,
+        "vs_avg5": 0.6943263507768416,
+        "n_days": 6,
+        "share": 0.05393267933096896
       },
       {
         "code": "510880",
         "exchange": "SH",
         "name": "华泰柏瑞红利ETF",
         "theme": "红利",
-        "amount_yi": 3.3827,
-        "chg_pct": -0.17456870256948342,
-        "vs_avg5": null,
-        "n_days": 5,
-        "share": 0.04686205568531617
+        "amount_yi": 3.6136,
+        "chg_pct": 0.06825908298105077,
+        "vs_avg5": 1.0193339463930087,
+        "n_days": 6,
+        "share": 0.049310813964119474
       }
     ],
     "rows": [
@@ -104213,12 +104532,28 @@
           "512690": 4.6782,
           "510880": 3.3827
         }
+      },
+      {
+        "date": "2026-12-25",
+        "amounts": {
+          "588200": 21.5068,
+          "159819": 3.0488,
+          "515880": 14.1431,
+          "512880": 11.8411,
+          "512800": 7.7036,
+          "512170": 3.0442,
+          "512660": 2.0144,
+          "159755": 1.3788,
+          "515790": 1.0354,
+          "512690": 3.9523,
+          "510880": 3.6136
+        }
       }
     ]
   },
   "options": {
     "schema": "nt_options_v1",
-    "asof": "2026-12-24",
+    "asof": "2026-12-25",
     "rate": 0.015,
     "wall_band": 0.15,
     "underlyings": [
@@ -104226,241 +104561,241 @@
         "code": "510050",
         "name": "50ETF",
         "index": "sh000016",
-        "spot": 2.83,
+        "spot": 2.826,
         "expiries": [
           {
             "month": "2027-01",
             "expire_day": "2027-01-27",
-            "days": 34,
-            "call_oi": 350969.0,
-            "put_oi": 324717.0,
-            "put_call_oi": 0.9252013710612618,
-            "call_volume": 188942.0,
-            "put_volume": 169029.0,
+            "days": 33,
+            "call_oi": 361293.0,
+            "put_oi": 335743.0,
+            "put_call_oi": 0.9292817740725672,
+            "call_volume": 180431.0,
+            "put_volume": 147668.0,
             "atm_strike": 2.849,
-            "atm_iv": 0.10671542548367338,
-            "range_pct": 0.03257018508994263,
+            "atm_iv": 0.105290539285438,
+            "range_pct": 0.03165919645566037,
             "call_walls": [
               {
                 "strike": 2.85,
-                "oi": 71928.0
+                "oi": 75181.0
               },
               {
                 "strike": 2.9,
-                "oi": 58518.0
+                "oi": 60395.0
               },
               {
                 "strike": 2.95,
-                "oi": 46491.0
+                "oi": 47400.0
               }
             ],
             "put_walls": [
               {
                 "strike": 2.75,
-                "oi": 95112.0
+                "oi": 98830.0
               },
               {
                 "strike": 2.8,
-                "oi": 62381.0
+                "oi": 63832.0
               },
               {
                 "strike": 2.85,
-                "oi": 53959.0
+                "oi": 56308.0
               }
             ],
             "strikes": [
               [
                 2.603,
-                1653.0,
-                8889.0
+                1764.0,
+                9386.0
               ],
               [
                 2.65,
-                1618.0,
-                7406.0
+                1570.0,
+                7821.0
               ],
               [
                 2.653,
-                486.0,
-                5796.0
+                517.0,
+                6010.0
               ],
               [
                 2.7,
-                2894.0,
-                23542.0
+                2533.0,
+                24004.0
               ],
               [
                 2.702,
-                952.0,
-                6621.0
+                918.0,
+                6199.0
               ],
               [
                 2.75,
-                9209.0,
-                95112.0
+                9503.0,
+                98830.0
               ],
               [
                 2.751,
-                3221.0,
-                7759.0
+                3075.0,
+                7997.0
               ],
               [
                 2.8,
-                39041.0,
-                62381.0
+                40247.0,
+                63832.0
               ],
               [
                 2.849,
-                17744.0,
-                9572.0
+                18473.0,
+                10332.0
               ],
               [
                 2.85,
-                71928.0,
-                53959.0
+                75181.0,
+                56308.0
               ],
               [
                 2.898,
-                12586.0,
-                4638.0
+                12186.0,
+                4992.0
               ],
               [
                 2.9,
-                58518.0,
-                25133.0
+                60395.0,
+                26126.0
               ],
               [
                 2.947,
-                12901.0,
-                1844.0
+                12697.0,
+                1620.0
               ],
               [
                 2.95,
-                46491.0,
-                5357.0
+                47400.0,
+                5294.0
               ],
               [
                 3.0,
-                18566.0,
-                2757.0
+                20069.0,
+                2837.0
               ],
               [
                 3.045,
-                9947.0,
-                922.0
+                10113.0,
+                996.0
               ],
               [
                 3.1,
-                17848.0,
-                1607.0
+                18698.0,
+                1693.0
               ],
               [
                 3.144,
-                5367.0,
-                624.0
+                5269.0,
+                665.0
               ],
               [
                 3.2,
-                11307.0,
-                512.0
+                11900.0,
+                514.0
               ],
               [
                 3.242,
-                8692.0,
-                286.0
+                8785.0,
+                287.0
               ]
             ]
           },
           {
             "month": "2027-02",
             "expire_day": "2027-02-24",
-            "days": 62,
-            "call_oi": 17052.0,
-            "put_oi": 19146.0,
-            "put_call_oi": 1.1228008444757214,
-            "call_volume": 21714.0,
-            "put_volume": 29957.0,
+            "days": 61,
+            "call_oi": 29551.0,
+            "put_oi": 30618.0,
+            "put_call_oi": 1.0361070691347163,
+            "call_volume": 24966.0,
+            "put_volume": 27621.0,
             "atm_strike": 2.85,
-            "atm_iv": 0.11112679576025758,
-            "range_pct": 0.04580028753957727,
+            "atm_iv": 0.11315327386968063,
+            "range_pct": 0.04625786765019099,
             "call_walls": [
               {
-                "strike": 2.9,
-                "oi": 3805.0
-              },
-              {
                 "strike": 2.85,
-                "oi": 3202.0
+                "oi": 7255.0
               },
               {
                 "strike": 2.95,
-                "oi": 3131.0
+                "oi": 5384.0
+              },
+              {
+                "strike": 2.9,
+                "oi": 5072.0
               }
             ],
             "put_walls": [
               {
                 "strike": 2.75,
-                "oi": 5691.0
+                "oi": 7969.0
               },
               {
                 "strike": 2.8,
-                "oi": 4380.0
+                "oi": 7184.0
               },
               {
                 "strike": 2.7,
-                "oi": 2463.0
+                "oi": 3926.0
               }
             ],
             "strikes": [
               [
                 2.65,
-                96.0,
-                2414.0
+                142.0,
+                3322.0
               ],
               [
                 2.7,
-                1167.0,
-                2463.0
+                1324.0,
+                3926.0
               ],
               [
                 2.75,
-                784.0,
-                5691.0
+                1687.0,
+                7969.0
               ],
               [
                 2.8,
-                2469.0,
-                4380.0
+                4865.0,
+                7184.0
               ],
               [
                 2.85,
-                3202.0,
-                1633.0
+                7255.0,
+                3916.0
               ],
               [
                 2.9,
-                3805.0,
-                1802.0
+                5072.0,
+                3128.0
               ],
               [
                 2.95,
-                3131.0,
-                621.0
+                5384.0,
+                897.0
               ],
               [
                 3.0,
-                872.0,
-                68.0
+                1764.0,
+                134.0
               ],
               [
                 3.1,
-                1526.0,
-                74.0
+                2058.0,
+                142.0
               ]
             ]
           }
         ],
-        "asof": "2026-12-24",
+        "asof": "2026-12-25",
         "history": [
           [
             "2026-12-18",
@@ -104486,6 +104821,11 @@
             "2026-12-24",
             0.10671542548367338,
             0.9252013710612618
+          ],
+          [
+            "2026-12-25",
+            0.105290539285438,
+            0.9292817740725672
           ]
         ]
       },
@@ -104493,196 +104833,191 @@
         "code": "510300",
         "name": "300ETF",
         "index": "sh000300",
-        "spot": 4.006,
+        "spot": 3.978,
         "expiries": [
           {
             "month": "2027-01",
             "expire_day": "2027-01-27",
-            "days": 34,
-            "call_oi": 286101.0,
-            "put_oi": 247054.0,
-            "put_call_oi": 0.863520225374955,
-            "call_volume": 143061.0,
-            "put_volume": 114208.0,
+            "days": 33,
+            "call_oi": 293186.0,
+            "put_oi": 262396.0,
+            "put_call_oi": 0.8949813429017757,
+            "call_volume": 158177.0,
+            "put_volume": 127888.0,
             "atm_strike": 4.0,
-            "atm_iv": 0.1504706373576204,
-            "range_pct": 0.045924537030395146,
+            "atm_iv": 0.147607595007882,
+            "range_pct": 0.04438326444537832,
             "call_walls": [
               {
                 "strike": 4.1,
-                "oi": 92594.0
+                "oi": 89086.0
               },
               {
                 "strike": 4.2,
-                "oi": 56180.0
+                "oi": 60458.0
               },
               {
                 "strike": 4.0,
-                "oi": 46602.0
+                "oi": 48747.0
               }
             ],
             "put_walls": [
               {
-                "strike": 4.0,
-                "oi": 61709.0
+                "strike": 3.9,
+                "oi": 65519.0
               },
               {
-                "strike": 3.9,
-                "oi": 55873.0
+                "strike": 4.0,
+                "oi": 64843.0
               },
               {
                 "strike": 4.1,
-                "oi": 48179.0
+                "oi": 48013.0
               }
             ],
             "strikes": [
               [
                 3.6,
-                496.0,
-                11645.0
+                521.0,
+                12191.0
               ],
               [
                 3.7,
-                2375.0,
-                17537.0
+                2379.0,
+                18462.0
               ],
               [
                 3.8,
-                6530.0,
-                26008.0
+                6900.0,
+                28333.0
               ],
               [
                 3.9,
-                13690.0,
-                55873.0
+                15523.0,
+                65519.0
               ],
               [
                 4.0,
-                46602.0,
-                61709.0
+                48747.0,
+                64843.0
               ],
               [
                 4.1,
-                92594.0,
-                48179.0
+                89086.0,
+                48013.0
               ],
               [
                 4.2,
-                56180.0,
-                10726.0
+                60458.0,
+                9991.0
               ],
               [
                 4.3,
-                30855.0,
-                6789.0
+                31289.0,
+                6645.0
               ],
               [
                 4.4,
-                19641.0,
-                4583.0
+                20148.0,
+                4352.0
               ],
               [
                 4.5,
-                8540.0,
-                1732.0
-              ],
-              [
-                4.6,
-                8598.0,
-                2273.0
+                9487.0,
+                1784.0
               ]
             ]
           },
           {
             "month": "2027-02",
             "expire_day": "2027-02-24",
-            "days": 62,
-            "call_oi": 11118.0,
-            "put_oi": 8973.0,
-            "put_call_oi": 0.8070696168375607,
-            "call_volume": 13510.0,
-            "put_volume": 11476.0,
+            "days": 61,
+            "call_oi": 18683.0,
+            "put_oi": 16812.0,
+            "put_call_oi": 0.8998554835947118,
+            "call_volume": 13877.0,
+            "put_volume": 13781.0,
             "atm_strike": 4.0,
-            "atm_iv": 0.14964811329803784,
-            "range_pct": 0.06167663318208036,
+            "atm_iv": 0.14860463087225406,
+            "range_pct": 0.0607506359472303,
             "call_walls": [
               {
                 "strike": 4.2,
-                "oi": 2315.0
+                "oi": 4491.0
+              },
+              {
+                "strike": 4.1,
+                "oi": 3284.0
               },
               {
                 "strike": 4.0,
-                "oi": 1775.0
-              },
-              {
-                "strike": 4.3,
-                "oi": 1499.0
+                "oi": 2976.0
               }
             ],
             "put_walls": [
               {
+                "strike": 3.8,
+                "oi": 3503.0
+              },
+              {
                 "strike": 3.6,
-                "oi": 2091.0
+                "oi": 3332.0
               },
               {
                 "strike": 4.0,
-                "oi": 1604.0
-              },
-              {
-                "strike": 3.9,
-                "oi": 1566.0
+                "oi": 3175.0
               }
             ],
             "strikes": [
               [
                 3.6,
-                1153.0,
-                2091.0
+                1412.0,
+                3332.0
               ],
               [
                 3.7,
-                176.0,
-                1188.0
+                292.0,
+                2314.0
               ],
               [
                 3.8,
-                479.0,
-                1461.0
+                969.0,
+                3503.0
               ],
               [
                 3.9,
-                1179.0,
-                1566.0
+                1674.0,
+                2762.0
               ],
               [
                 4.0,
-                1775.0,
-                1604.0
+                2976.0,
+                3175.0
               ],
               [
                 4.1,
-                1413.0,
-                729.0
+                3284.0,
+                1257.0
               ],
               [
                 4.2,
-                2315.0,
-                217.0
+                4491.0,
+                319.0
               ],
               [
                 4.3,
-                1499.0,
-                24.0
+                1912.0,
+                53.0
               ],
               [
                 4.4,
-                1129.0,
-                93.0
+                1673.0,
+                97.0
               ]
             ]
           }
         ],
-        "asof": "2026-12-24",
+        "asof": "2026-12-25",
         "history": [
           [
             "2026-12-18",
@@ -104708,6 +105043,11 @@
             "2026-12-24",
             0.1504706373576204,
             0.863520225374955
+          ],
+          [
+            "2026-12-25",
+            0.147607595007882,
+            0.8949813429017757
           ]
         ]
       },
@@ -104715,176 +105055,176 @@
         "code": "510500",
         "name": "500ETF",
         "index": "sh000905",
-        "spot": 6.447,
+        "spot": 6.365,
         "expiries": [
           {
             "month": "2027-01",
             "expire_day": "2027-01-27",
-            "days": 34,
-            "call_oi": 298427.0,
-            "put_oi": 300638.0,
-            "put_call_oi": 1.0074088470547236,
-            "call_volume": 336807.0,
-            "put_volume": 328909.0,
-            "atm_strike": 6.5,
-            "atm_iv": 0.2625618625282312,
-            "range_pct": 0.08013544828542996,
+            "days": 33,
+            "call_oi": 326847.0,
+            "put_oi": 309377.0,
+            "put_call_oi": 0.9465499147919363,
+            "call_volume": 394668.0,
+            "put_volume": 379607.0,
+            "atm_strike": 6.25,
+            "atm_iv": 0.2669719358125928,
+            "range_pct": 0.080274229967856,
             "call_walls": [
               {
                 "strike": 6.5,
-                "oi": 73063.0
+                "oi": 81636.0
               },
               {
                 "strike": 6.75,
-                "oi": 66030.0
+                "oi": 70663.0
               },
               {
                 "strike": 7.0,
-                "oi": 46916.0
+                "oi": 52035.0
               }
             ],
             "put_walls": [
               {
                 "strike": 6.5,
-                "oi": 73752.0
+                "oi": 75376.0
               },
               {
                 "strike": 6.25,
-                "oi": 51349.0
+                "oi": 51661.0
               },
               {
                 "strike": 6.0,
-                "oi": 50019.0
+                "oi": 48824.0
               }
             ],
             "strikes": [
               [
                 5.5,
-                993.0,
-                23468.0
+                1075.0,
+                25515.0
               ],
               [
                 5.75,
-                1698.0,
-                42750.0
+                1540.0,
+                48801.0
               ],
               [
                 6.0,
-                13919.0,
-                50019.0
+                15272.0,
+                48824.0
               ],
               [
                 6.25,
-                27811.0,
-                51349.0
+                34023.0,
+                51661.0
               ],
               [
                 6.5,
-                73063.0,
-                73752.0
+                81636.0,
+                75376.0
               ],
               [
                 6.75,
-                66030.0,
-                19696.0
+                70663.0,
+                18038.0
               ],
               [
                 7.0,
-                46916.0,
-                9817.0
+                52035.0,
+                9609.0
               ],
               [
                 7.25,
-                30044.0,
-                3656.0
+                28905.0,
+                3689.0
               ]
             ]
           },
           {
             "month": "2027-02",
             "expire_day": "2027-02-24",
-            "days": 62,
-            "call_oi": 9284.0,
-            "put_oi": 8592.0,
-            "put_call_oi": 0.925463162429987,
-            "call_volume": 15423.0,
-            "put_volume": 16620.0,
-            "atm_strike": 6.5,
-            "atm_iv": 0.2536121915383671,
-            "range_pct": 0.10452484674406161,
+            "days": 61,
+            "call_oi": 15009.0,
+            "put_oi": 14648.0,
+            "put_call_oi": 0.9759477646745286,
+            "call_volume": 18066.0,
+            "put_volume": 19051.0,
+            "atm_strike": 6.25,
+            "atm_iv": 0.25773405792884896,
+            "range_pct": 0.1053635262409664,
             "call_walls": [
               {
                 "strike": 6.5,
-                "oi": 2078.0
+                "oi": 2663.0
+              },
+              {
+                "strike": 7.0,
+                "oi": 2544.0
               },
               {
                 "strike": 6.75,
-                "oi": 1570.0
-              },
-              {
-                "strike": 6.25,
-                "oi": 1368.0
+                "oi": 2522.0
               }
             ],
             "put_walls": [
               {
-                "strike": 6.25,
-                "oi": 2017.0
-              },
-              {
                 "strike": 6.0,
-                "oi": 1886.0
+                "oi": 3539.0
               },
               {
-                "strike": 5.75,
-                "oi": 1577.0
+                "strike": 6.25,
+                "oi": 3135.0
+              },
+              {
+                "strike": 5.5,
+                "oi": 2875.0
               }
             ],
             "strikes": [
               [
                 5.5,
-                6.0,
-                1480.0
+                38.0,
+                2875.0
               ],
               [
                 5.75,
-                512.0,
-                1577.0
+                607.0,
+                2056.0
               ],
               [
                 6.0,
-                475.0,
-                1886.0
+                973.0,
+                3539.0
               ],
               [
                 6.25,
-                1368.0,
-                2017.0
+                1476.0,
+                3135.0
               ],
               [
                 6.5,
-                2078.0,
-                1036.0
+                2663.0,
+                1766.0
               ],
               [
                 6.75,
-                1570.0,
-                499.0
+                2522.0,
+                894.0
               ],
               [
                 7.0,
-                760.0,
-                27.0
+                2544.0,
+                228.0
               ],
               [
                 7.25,
-                1149.0,
-                22.0
+                1999.0,
+                59.0
               ]
             ]
           }
         ],
-        "asof": "2026-12-24",
+        "asof": "2026-12-25",
         "history": [
           [
             "2026-12-18",
@@ -104910,6 +105250,11 @@
             "2026-12-24",
             0.2625618625282312,
             1.0074088470547236
+          ],
+          [
+            "2026-12-25",
+            0.2669719358125928,
+            0.9465499147919363
           ]
         ]
       },
@@ -104917,176 +105262,176 @@
         "code": "588000",
         "name": "科创50ETF",
         "index": "sh000688",
-        "spot": 1.336,
+        "spot": 1.309,
         "expiries": [
           {
             "month": "2027-01",
             "expire_day": "2027-01-27",
-            "days": 34,
-            "call_oi": 651721.0,
-            "put_oi": 479981.0,
-            "put_call_oi": 0.736482329094812,
-            "call_volume": 626359.0,
-            "put_volume": 471633.0,
-            "atm_strike": 1.35,
-            "atm_iv": 0.40116978099158995,
-            "range_pct": 0.12243941267316462,
+            "days": 33,
+            "call_oi": 735233.0,
+            "put_oi": 510461.0,
+            "put_call_oi": 0.6942846689416824,
+            "call_volume": 741181.0,
+            "put_volume": 606470.0,
+            "atm_strike": 1.3,
+            "atm_iv": 0.41169944106074874,
+            "range_pct": 0.12379149706787061,
             "call_walls": [
               {
                 "strike": 1.4,
-                "oi": 108116.0
+                "oi": 118979.0
               },
               {
                 "strike": 1.45,
-                "oi": 104000.0
+                "oi": 111152.0
               },
               {
                 "strike": 1.5,
-                "oi": 82155.0
+                "oi": 92719.0
               }
             ],
             "put_walls": [
               {
                 "strike": 1.25,
-                "oi": 66590.0
-              },
-              {
-                "strike": 1.4,
-                "oi": 62924.0
+                "oi": 69610.0
               },
               {
                 "strike": 1.3,
-                "oi": 62565.0
+                "oi": 63266.0
+              },
+              {
+                "strike": 1.2,
+                "oi": 61583.0
               }
             ],
             "strikes": [
               [
                 1.15,
-                3160.0,
-                37028.0
+                3216.0,
+                44343.0
               ],
               [
                 1.2,
-                9278.0,
-                54476.0
+                14746.0,
+                61583.0
               ],
               [
                 1.25,
-                17255.0,
-                66590.0
+                23056.0,
+                69610.0
               ],
               [
                 1.3,
-                43736.0,
-                62565.0
+                55094.0,
+                63266.0
               ],
               [
                 1.35,
-                68600.0,
-                61263.0
+                76976.0,
+                59286.0
               ],
               [
                 1.4,
-                108116.0,
-                62924.0
+                118979.0,
+                58912.0
               ],
               [
                 1.45,
-                104000.0,
-                36414.0
+                111152.0,
+                32969.0
               ],
               [
                 1.5,
-                82155.0,
-                18123.0
+                92719.0,
+                16610.0
               ]
             ]
           },
           {
             "month": "2027-02",
             "expire_day": "2027-02-24",
-            "days": 62,
-            "call_oi": 14333.0,
-            "put_oi": 16542.0,
-            "put_call_oi": 1.1541198632526337,
-            "call_volume": 26813.0,
-            "put_volume": 31071.0,
-            "atm_strike": 1.35,
-            "atm_iv": 0.3971297936639705,
-            "range_pct": 0.1636748240233853,
+            "days": 61,
+            "call_oi": 21831.0,
+            "put_oi": 21675.0,
+            "put_call_oi": 0.9928541981585818,
+            "call_volume": 23724.0,
+            "put_volume": 24691.0,
+            "atm_strike": 1.3,
+            "atm_iv": 0.4116949649677918,
+            "range_pct": 0.16830384619417535,
             "call_walls": [
               {
-                "strike": 1.5,
-                "oi": 3627.0
-              },
-              {
-                "strike": 1.4,
-                "oi": 2658.0
-              },
-              {
                 "strike": 1.35,
-                "oi": 2272.0
+                "oi": 3532.0
+              },
+              {
+                "strike": 1.45,
+                "oi": 3415.0
+              },
+              {
+                "strike": 1.5,
+                "oi": 3374.0
               }
             ],
             "put_walls": [
               {
                 "strike": 1.3,
-                "oi": 4251.0
+                "oi": 5868.0
               },
               {
                 "strike": 1.25,
-                "oi": 3104.0
+                "oi": 4786.0
               },
               {
-                "strike": 1.15,
-                "oi": 1736.0
+                "strike": 1.2,
+                "oi": 2243.0
               }
             ],
             "strikes": [
               [
                 1.15,
-                294.0,
-                1736.0
+                333.0,
+                1884.0
               ],
               [
                 1.2,
-                200.0,
-                1499.0
+                281.0,
+                2243.0
               ],
               [
                 1.25,
-                1130.0,
-                3104.0
+                1243.0,
+                4786.0
               ],
               [
                 1.3,
-                1918.0,
-                4251.0
+                3156.0,
+                5868.0
               ],
               [
                 1.35,
-                2272.0,
-                1354.0
+                3532.0,
+                2091.0
               ],
               [
                 1.4,
-                2658.0,
-                429.0
+                3099.0,
+                501.0
               ],
               [
                 1.45,
-                1883.0,
-                24.0
+                3415.0,
+                52.0
               ],
               [
                 1.5,
-                3627.0,
-                73.0
+                3374.0,
+                129.0
               ]
             ]
           }
         ],
-        "asof": "2026-12-24",
+        "asof": "2026-12-25",
         "history": [
           [
             "2026-12-18",
@@ -105112,6 +105457,11 @@
             "2026-12-24",
             0.40116978099158995,
             0.736482329094812
+          ],
+          [
+            "2026-12-25",
+            0.41169944106074874,
+            0.6942846689416824
           ]
         ]
       },
@@ -105119,201 +105469,196 @@
         "code": "159915",
         "name": "创业板ETF",
         "index": "sz399006",
-        "spot": 2.255,
+        "spot": 2.206,
         "expiries": [
           {
             "month": "2027-01",
             "expire_day": "2027-01-27",
-            "days": 34,
-            "call_oi": 516476.0,
-            "put_oi": 379164.0,
-            "put_call_oi": 0.7341367265855528,
-            "call_volume": 582414.0,
-            "put_volume": 455846.0,
-            "atm_strike": 2.25,
-            "atm_iv": 0.3288046663024683,
-            "range_pct": 0.10035314755453645,
+            "days": 33,
+            "call_oi": 562667.0,
+            "put_oi": 404160.0,
+            "put_call_oi": 0.7182934133332859,
+            "call_volume": 783496.0,
+            "put_volume": 540272.0,
+            "atm_strike": 2.2,
+            "atm_iv": 0.33960793488046914,
+            "range_pct": 0.10211472370878893,
             "call_walls": [
               {
                 "strike": 2.4,
-                "oi": 69777.0
+                "oi": 72228.0
               },
               {
                 "strike": 2.5,
-                "oi": 58116.0
+                "oi": 60642.0
               },
               {
                 "strike": 2.35,
-                "oi": 55338.0
+                "oi": 56848.0
               }
             ],
             "put_walls": [
               {
                 "strike": 2.0,
-                "oi": 55503.0
+                "oi": 63878.0
               },
               {
                 "strike": 2.25,
-                "oi": 39763.0
+                "oi": 45082.0
               },
               {
                 "strike": 2.1,
-                "oi": 39188.0
+                "oi": 43069.0
               }
             ],
             "strikes": [
               [
                 2.0,
-                4633.0,
-                55503.0
+                5444.0,
+                63878.0
               ],
               [
                 2.05,
-                3161.0,
-                31595.0
+                3582.0,
+                35465.0
               ],
               [
                 2.1,
-                6929.0,
-                39188.0
+                8629.0,
+                43069.0
               ],
               [
                 2.15,
-                8213.0,
-                35589.0
+                11692.0,
+                39426.0
               ],
               [
                 2.2,
-                17155.0,
-                37663.0
+                26627.0,
+                43033.0
               ],
               [
                 2.25,
-                34781.0,
-                39763.0
+                43857.0,
+                45082.0
               ],
               [
                 2.3,
-                44979.0,
-                38659.0
+                50128.0,
+                36457.0
               ],
               [
                 2.35,
-                55338.0,
-                29545.0
+                56848.0,
+                28586.0
               ],
               [
                 2.4,
-                69777.0,
-                29931.0
+                72228.0,
+                29348.0
               ],
               [
                 2.45,
-                48408.0,
-                13425.0
+                56112.0,
+                13478.0
               ],
               [
                 2.5,
-                58116.0,
-                10469.0
-              ],
-              [
-                2.55,
-                28230.0,
-                5306.0
+                60642.0,
+                9398.0
               ]
             ]
           },
           {
             "month": "2027-02",
             "expire_day": "2027-02-24",
-            "days": 62,
-            "call_oi": 11522.0,
-            "put_oi": 10147.0,
-            "put_call_oi": 0.8806630793265058,
-            "call_volume": 18198.0,
-            "put_volume": 19912.0,
-            "atm_strike": 2.25,
-            "atm_iv": 0.3267909004259115,
-            "range_pct": 0.13468504245469137,
+            "days": 61,
+            "call_oi": 20318.0,
+            "put_oi": 15021.0,
+            "put_call_oi": 0.7392952062210848,
+            "call_volume": 23425.0,
+            "put_volume": 23962.0,
+            "atm_strike": 2.2,
+            "atm_iv": 0.33512478127214507,
+            "range_pct": 0.1370014074558729,
             "call_walls": [
               {
                 "strike": 2.45,
-                "oi": 3530.0
+                "oi": 5445.0
               },
               {
                 "strike": 2.4,
-                "oi": 2031.0
+                "oi": 3370.0
               },
               {
                 "strike": 2.25,
-                "oi": 1827.0
+                "oi": 3151.0
               }
             ],
             "put_walls": [
               {
                 "strike": 2.05,
-                "oi": 3132.0
+                "oi": 4715.0
               },
               {
                 "strike": 2.25,
-                "oi": 2012.0
+                "oi": 2512.0
               },
               {
                 "strike": 2.2,
-                "oi": 1526.0
+                "oi": 2441.0
               }
             ],
             "strikes": [
               [
                 2.05,
-                305.0,
-                3132.0
+                912.0,
+                4715.0
               ],
               [
                 2.1,
-                264.0,
-                1447.0
+                366.0,
+                1857.0
               ],
               [
                 2.15,
-                365.0,
-                828.0
+                714.0,
+                1511.0
               ],
               [
                 2.2,
-                1260.0,
-                1526.0
+                2151.0,
+                2441.0
               ],
               [
                 2.25,
-                1827.0,
-                2012.0
+                3151.0,
+                2512.0
               ],
               [
                 2.3,
-                686.0,
-                618.0
+                2502.0,
+                1404.0
               ],
               [
                 2.35,
-                1254.0,
-                308.0
+                1707.0,
+                304.0
               ],
               [
                 2.4,
-                2031.0,
-                110.0
+                3370.0,
+                142.0
               ],
               [
                 2.45,
-                3530.0,
-                166.0
+                5445.0,
+                135.0
               ]
             ]
           }
         ],
-        "asof": "2026-12-24",
+        "asof": "2026-12-25",
         "history": [
           [
             "2026-12-18",
@@ -105339,6 +105684,11 @@
             "2026-12-24",
             0.3288046663024683,
             0.7341367265855528
+          ],
+          [
+            "2026-12-25",
+            0.33960793488046914,
+            0.7182934133332859
           ]
         ]
       }
@@ -105352,6 +105702,13 @@
         "high": 8998.16,
         "low": 8947.36,
         "close": 8991.72
+      },
+      {
+        "date": "2026-12-25",
+        "open": 8966.48,
+        "high": 9032.07,
+        "low": 8928.59,
+        "close": 8936.56
       }
     ],
     "sh000016": [
@@ -105361,6 +105718,13 @@
         "high": 2765.29,
         "low": 2745.39,
         "close": 2759.22
+      },
+      {
+        "date": "2026-12-25",
+        "open": 2751.58,
+        "high": 2776.43,
+        "low": 2748.99,
+        "close": 2751.7
       }
     ],
     "sh000018": [
@@ -105370,6 +105734,13 @@
         "high": 5609.57,
         "low": 5558.09,
         "close": 5580.93
+      },
+      {
+        "date": "2026-12-25",
+        "open": 5582.01,
+        "high": 5655.66,
+        "low": 5582.01,
+        "close": 5631.36
       }
     ],
     "sh000300": [
@@ -105379,6 +105750,13 @@
         "high": 3936.96,
         "low": 3915.14,
         "close": 3929.5
+      },
+      {
+        "date": "2026-12-25",
+        "open": 3918.15,
+        "high": 3945.18,
+        "low": 3900.68,
+        "close": 3902.84
       }
     ],
     "sh000510": [
@@ -105388,6 +105766,13 @@
         "high": 4739.8,
         "low": 4708.6,
         "close": 4726.73
+      },
+      {
+        "date": "2026-12-25",
+        "open": 4713.86,
+        "high": 4748.12,
+        "low": 4684.14,
+        "close": 4686.13
       }
     ],
     "sh000688": [
@@ -105397,6 +105782,13 @@
         "high": 1266.48,
         "low": 1233.85,
         "close": 1263.06
+      },
+      {
+        "date": "2026-12-25",
+        "open": 1250.21,
+        "high": 1266.81,
+        "low": 1219.84,
+        "close": 1234.62
       }
     ],
     "sh000852": [
@@ -105406,6 +105798,13 @@
         "high": 6100.74,
         "low": 5998.51,
         "close": 6064.37
+      },
+      {
+        "date": "2026-12-25",
+        "open": 6056.47,
+        "high": 6102.57,
+        "low": 5921.39,
+        "close": 5930.48
       }
     ],
     "sh000905": [
@@ -105415,6 +105814,13 @@
         "high": 6453.49,
         "low": 6374.5,
         "close": 6411.65
+      },
+      {
+        "date": "2026-12-25",
+        "open": 6403.93,
+        "high": 6459.3,
+        "low": 6317.42,
+        "close": 6317.77
       }
     ],
     "sh000906": [
@@ -105424,6 +105830,13 @@
         "high": 4364.4,
         "low": 4336.29,
         "close": 4351.52
+      },
+      {
+        "date": "2026-12-25",
+        "open": 4340.81,
+        "high": 4369.99,
+        "low": 4311.71,
+        "close": 4313.31
       }
     ],
     "sh000985": [
@@ -105433,6 +105846,13 @@
         "high": 4914.91,
         "low": 4870.22,
         "close": 4895.36
+      },
+      {
+        "date": "2026-12-25",
+        "open": 4885.08,
+        "high": 4912.29,
+        "low": 4816.08,
+        "close": 4817.3
       }
     ],
     "sz399006": [
@@ -105442,6 +105862,13 @@
         "high": 2259.64,
         "low": 2224.06,
         "close": 2238.04
+      },
+      {
+        "date": "2026-12-25",
+        "open": 2226.02,
+        "high": 2250.14,
+        "low": 2189.33,
+        "close": 2189.33
       }
     ],
     "sz399330": [
@@ -105451,6 +105878,13 @@
         "high": 4426.95,
         "low": 4377.32,
         "close": 4393.46
+      },
+      {
+        "date": "2026-12-25",
+        "open": 4377.36,
+        "high": 4402.48,
+        "low": 4338.81,
+        "close": 4338.95
       }
     ],
     "sz399673": [
@@ -105460,6 +105894,13 @@
         "high": 2202.93,
         "low": 2163.18,
         "close": 2178.45
+      },
+      {
+        "date": "2026-12-25",
+        "open": 2164.28,
+        "high": 2189.18,
+        "low": 2125.21,
+        "close": 2125.21
       }
     ]
   },
@@ -105479,32 +105920,7 @@
     "MSCI A50": "sh000985"
   },
   "all_share_index": "sh000985",
-  "flags_latest": [
-    {
-      "code": "588080",
-      "name": "易方达科创板50ETF",
-      "category": "科创50",
-      "flow_yi": 75.02001000000016,
-      "flag": "large_in",
-      "flag_basis": {
-        "share_pct": 0.073361,
-        "median_mult": 15.679097,
-        "n_obs": 60
-      }
-    },
-    {
-      "code": "159845",
-      "name": "华夏中证1000ETF",
-      "category": "中证1000",
-      "flow_yi": 28.149599999999996,
-      "flag": "large_in",
-      "flag_basis": {
-        "share_pct": 0.361278,
-        "median_mult": 8.008569,
-        "n_obs": 60
-      }
-    }
-  ],
+  "flags_latest": [],
   "flag_rule": "|单日流量|≥5亿元，且（|份额变化|/前一日份额≥3%，或超过前60个非空流量中位数的5倍，中位数样本至少20个）；缺失流量不标记且不计入中位数。",
   "notes": [
     "汇金重仓 ETF 份额变化（申赎估算）。全市场申赎合计，不能全部归因于国家队；不进入模型。",
@@ -105513,7 +105929,7 @@
   ],
   "minute": {
     "schema": "etf_minute_v1",
-    "asof": "2026-12-24",
+    "asof": "2026-12-25",
     "unit": "亿元",
     "n_etfs": 29,
     "minutes": [
@@ -107956,6 +108372,250 @@
         0.0917,
         0.0,
         2.5581
+      ],
+      "2026-12-25": [
+        1.1129,
+        5.6463,
+        3.9605,
+        3.7356,
+        3.5994,
+        3.0448,
+        3.0317,
+        2.0517,
+        5.0512,
+        7.3738,
+        3.5398,
+        4.4834,
+        3.6238,
+        4.2304,
+        2.2578,
+        3.9859,
+        3.5111,
+        3.886,
+        2.1833,
+        1.9702,
+        2.3243,
+        2.0216,
+        2.3811,
+        1.6286,
+        1.1838,
+        2.438,
+        3.7828,
+        2.7444,
+        2.1236,
+        1.936,
+        1.2886,
+        1.442,
+        3.5417,
+        2.1066,
+        2.9102,
+        2.0209,
+        2.6544,
+        2.1086,
+        1.9983,
+        2.2342,
+        2.5606,
+        1.231,
+        1.6735,
+        2.328,
+        2.7715,
+        3.9739,
+        2.9028,
+        1.7205,
+        3.192,
+        2.9424,
+        2.3127,
+        1.7855,
+        1.5305,
+        1.8377,
+        1.8412,
+        1.82,
+        1.6666,
+        1.621,
+        1.1539,
+        2.2762,
+        2.2136,
+        1.3053,
+        2.2848,
+        2.9612,
+        7.8318,
+        3.1027,
+        1.942,
+        1.4763,
+        1.194,
+        1.2236,
+        1.096,
+        2.3545,
+        2.7591,
+        3.4948,
+        1.3836,
+        1.1834,
+        1.1997,
+        0.7533,
+        0.6404,
+        1.2307,
+        2.013,
+        2.6243,
+        1.618,
+        1.3132,
+        2.7739,
+        2.7897,
+        2.0648,
+        1.3213,
+        2.0985,
+        2.4569,
+        1.6151,
+        1.5427,
+        0.8798,
+        0.7938,
+        2.7999,
+        1.4197,
+        2.241,
+        0.9304,
+        2.6356,
+        1.7127,
+        1.0361,
+        1.0882,
+        0.7716,
+        1.9092,
+        1.763,
+        1.7817,
+        1.9014,
+        1.7039,
+        1.2708,
+        2.0251,
+        1.3578,
+        0.612,
+        1.5107,
+        1.73,
+        3.5898,
+        0.853,
+        1.4754,
+        1.3168,
+        2.8266,
+        3.8166,
+        2.3855,
+        0.0,
+        4.6522,
+        1.8721,
+        1.8832,
+        2.3788,
+        1.696,
+        3.4834,
+        2.838,
+        2.5524,
+        5.3252,
+        4.4627,
+        5.8224,
+        2.7886,
+        2.399,
+        3.6936,
+        9.5355,
+        7.503,
+        4.0867,
+        1.3923,
+        1.1297,
+        0.7501,
+        1.1472,
+        0.7344,
+        1.511,
+        2.044,
+        1.7569,
+        3.216,
+        1.4751,
+        2.7534,
+        1.4073,
+        1.9811,
+        3.0943,
+        1.7696,
+        1.9454,
+        1.8536,
+        0.9606,
+        1.2846,
+        1.8695,
+        2.9779,
+        1.0185,
+        1.6102,
+        3.6027,
+        3.4659,
+        2.1077,
+        2.1715,
+        2.7724,
+        2.6959,
+        1.786,
+        1.8707,
+        2.2264,
+        1.5578,
+        1.8243,
+        1.5229,
+        1.074,
+        1.8996,
+        2.0767,
+        1.1067,
+        8.6025,
+        8.3714,
+        5.7226,
+        5.8087,
+        2.2156,
+        2.0095,
+        1.1168,
+        3.3911,
+        3.3555,
+        1.3073,
+        2.2263,
+        2.0631,
+        2.3508,
+        1.5634,
+        1.3676,
+        1.9807,
+        1.1218,
+        1.0199,
+        1.3197,
+        2.1241,
+        1.5426,
+        3.7088,
+        1.513,
+        4.649,
+        1.727,
+        7.023,
+        3.9045,
+        1.7665,
+        1.1677,
+        1.312,
+        3.835,
+        5.7658,
+        3.8192,
+        6.8284,
+        7.6455,
+        4.8754,
+        4.3987,
+        1.7672,
+        2.3143,
+        3.6067,
+        1.8152,
+        1.1183,
+        1.4302,
+        2.3397,
+        7.5975,
+        8.2189,
+        9.3281,
+        5.347,
+        3.8578,
+        5.1827,
+        3.9771,
+        4.6971,
+        6.9156,
+        4.0418,
+        5.03,
+        7.1053,
+        2.4079,
+        9.7246,
+        6.4472,
+        5.431,
+        4.4135,
+        0.0641,
+        0.0,
+        3.3599
       ]
     },
     "source": "腾讯行情分钟数据（不复权）",
@@ -118912,8 +119572,8 @@
   },
   "version": {
     "kind": "nt_etf",
-    "asof": "2026-12-24",
-    "file": "versions/nt_etf/2026-12-24/20261225T011857Z_c8d9c317.json.gz",
-    "sha256": "c8d9c3179d73d2d8a5006f7547767f69d481af26d619abd3979650c03fe62938"
+    "asof": "2026-12-25",
+    "file": "versions/nt_etf/2026-12-25/20261225T075526Z_c39d8227.json.gz",
+    "sha256": "c39d82279f5287aa8e87bf3bd767f031304818f614efe585897742f30897ffdb"
   }
 }
