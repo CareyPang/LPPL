@@ -18,6 +18,10 @@ import pandas as pd
 from research.eval import short_term_types as types
 
 VERSION = "limit_v2"
+LBH_VERSION = "limit_lbh_r7_v1"
+LBH_THRESHOLD = 0.265
+LBH_TOP_N = 3
+LBH_OPEN_WINDOW = (0.02, 0.06)
 TOP_N = types.TOP_N
 SPAN = 250
 STATE_COLS = ["code", "pair", "pl", "ages"]
@@ -352,6 +356,21 @@ def top(r: pd.DataFrame, model: dict, pool: str, n: int = TOP_N) -> pd.DataFrame
         return p.assign(p=np.nan, style="")
     p = p.assign(p=predict(model, X(p, pool)), style=style(p, pool))
     return p.sort_values(["date", "p", "amt"], ascending=[True, False, False]).groupby("date").head(n)
+
+
+def top_r7(
+    r: pd.DataFrame,
+    model: dict,
+    threshold: float = LBH_THRESHOLD,
+    n: int = LBH_TOP_N,
+) -> pd.DataFrame:
+    """L-R7 精选连板：用 L_bh（买得到且涨停）模型打分，只保留 >= threshold 且每天最多 n 只（允许空仓）。"""
+    p = pool_of(r, "L")
+    if p.empty:
+        return p.assign(p=np.nan, style="")
+    p = p.assign(p=predict(model, X(p, "L")), style=style(p, "L"))
+    p = p.sort_values(["date", "p", "amt"], ascending=[True, False, False]).groupby("date").head(n)
+    return p[p["p"] >= threshold]
 
 
 def fit(r: pd.DataFrame, pool: str, start: str) -> dict:

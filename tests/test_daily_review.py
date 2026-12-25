@@ -265,3 +265,29 @@ def test_payload_rejects_other_dates_and_never_emits_nan():
     assert payload["limit_version"] == limit_v2.VERSION and stale["candidates"] is None
     l5 = next(r for r in payload["rules"] if r["key"] == "L5")
     assert l5["picks"][0]["style"] == "一字连板" and l5["forward"]["picked"] == 2
+
+
+def test_l_r7_threshold_empty_day_risk_flags_and_x2_exit():
+    bars = _two_stocks()
+    asof = bars.date.max()
+    window = dr.window_features(bars, INDUSTRY, asof)
+    cand, _ = dr.candidate_rows(window, {"asof": window.date.min(), "codes": {}}, asof)
+    v2_model = {"L": _stump(window, "L", "oneword"), "S": _stump(window, "S", "touch")}
+    # 高门槛 0.99 强制空仓
+    lbh_empty = {"version": limit_v2.LBH_VERSION, "threshold": 0.99, "max_picks": 3, "L_bh": v2_model["L"]}
+    chosen_empty = dr.choose(window[window.date == asof], MODEL, cand, v2_model, lbh_empty)
+    assert len(chosen_empty["L3"]) == 0
+    # 正常门槛 0.265 选中符合阈值标的并产出 l_r7 块与风险标记
+    lbh_ok = {"version": limit_v2.LBH_VERSION, "threshold": 0.265, "max_picks": 3, "L_bh": v2_model["L"]}
+    chosen_ok = dr.choose(window[window.date == asof], MODEL, cand, v2_model, lbh_ok)
+    assert len(chosen_ok["L3"]) >= 1
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen_ok, bars, asof)
+    abnormal = {"asof": asof, "items": [{"code": "000001", "near": True, "triggered": False, "remaining_pp": 4.2}]}
+    payload = dr.build(
+        window[window.date == asof], chosen_ok, ledger, RESULT, asof, None, None, V2_RESULT, lbh_ok, abnormal, bars
+    )
+    assert payload["l_r7"] is not None and payload["l_r7"]["empty_day"] is False
+    p0 = payload["l_r7"]["picks"][0]
+    assert p0["abnormal_near"] is True and any("异动红线" in f for f in p0["risk_flags"])
+    assert any("一字无量" in f for f in p0["risk_flags"])
+

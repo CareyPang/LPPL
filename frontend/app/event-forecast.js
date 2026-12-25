@@ -25,14 +25,45 @@
     return '<ul class="ef-news">' + s.news.map(n => '<li><time>' + esc(String(n.time).slice(5)) + '</time> <a href="https://www.cls.cn/detail/' + encodeURIComponent(n.id) +
       '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + '</a></li>').join('') + (s.n_news > s.news.length ? '<li><small>共 ' + esc(s.n_news) + ' 条，只列最近 ' + s.news.length + ' 条</small></li>' : '') + '</ul>';
   }
+  function polarityBadge(s) {
+    if (s.polarity === 'hard_positive') return tag('硬催化 ' + (s.grade || 'B'), 'hot') + ' ';
+    if (s.polarity === 'recap') return tag('盘面复述·已降权', 'warn') + ' ';
+    return '';
+  }
   function row(s, g) {
     const why = '直接点名' + (s.solo ? '（有只点名它一只的消息）' : '') + '；' + esc(g.score_date) + ' 收盘行情打分在首板池第 ' + esc(s.score_rank ?? '—') + ' 名' + (g.score_n ? '（共 ' + esc(g.score_n) + ' 只）' : '');
     return '<tr><td class="r">' + esc(s.order ?? '—') + '</td>' +
       '<td><a href="stock.html?code=' + encodeURIComponent(s.code) + '">' + esc(s.name || s.code) + '</a><br><small>' + esc(s.code) + (s.style ? ' · ' + esc(s.style) : '') + '</small></td>' +
       '<td class="r">' + (finite(s.score) ? (s.score * 100).toFixed(1) : '—') + '</td>' +
-      '<td>' + (s.kinds.length ? s.kinds.map(k => tag(k)).join(' ') : '<small>未归类</small>') + news(s) + '<small>' + why + '</small></td>' +
+      '<td>' + polarityBadge(s) + (s.kinds.length ? s.kinds.map(k => tag(k)).join(' ') : '<small>未归类</small>') + news(s) + '<small>' + why + '</small></td>' +
       (g.session === 'noon' ? '<td class="r">' + (finite(s.ref_pct) ? '<span class="' + tone(s.ref_pct) + '">' + pct(s.ref_pct) + '</span>' : '缺') + '</td>' : '') +
       '<td>' + outcome(s, g) + '</td></tr>';
+  }
+  function sectorEvents(g) {
+    const list = Array.isArray(g.sector_events) ? g.sector_events : [];
+    if (!list.length) return '';
+    return '<div class="ef-sector-wrap"><h5 class="ef-sector-h">通道 2 · 行业/政策大题材 → 首板先锋映射池 ' + tag('未回测·前瞻观察', 'warn') + '</h5>' +
+      list.map(ev => {
+        const ax = ev.axes || {};
+        const gradeTone = ev.grade === 'S' || ev.grade === 'A' ? 'hot' : 'warn';
+        const headlines = (ev.news || []).map(n => '<li><time>' + esc(String(n.time || '').slice(5)) + '</time> ' +
+          (n.level ? tag('CLS-' + n.level, 'hot') + ' ' : '') +
+          '<a href="https://www.cls.cn/detail/' + encodeURIComponent(n.id) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + '</a></li>').join('');
+        const rows = (ev.picks || []).map((p, idx) => '<tr><td class="r">' + esc(p.order ?? (idx + 1)) + '</td>' +
+          '<td><a href="stock.html?code=' + encodeURIComponent(p.code) + '">' + esc(p.name || p.code) + '</a><br><small>' + esc(p.code) + (p.style ? ' · ' + esc(p.style) : '') + '</small></td>' +
+          '<td class="r">' + (finite(p.score) ? (p.score * 100).toFixed(1) : '—') + '</td>' +
+          '<td>' + (p.matched_concepts || []).map(c => tag(c)).join(' ') + (p.direct_mention ? ' ' + tag('电报同提', 'hot') : '') +
+          '<br><small>PIT历史涨停 ' + esc(p.memory_zt ?? 0) + ' 次' + (p.memory_max_streak ? ' · 最高 ' + esc(p.memory_max_streak) + ' 板' : '') +
+          (p.memory_early ? ' · 早盘封板 ' + esc(p.memory_early) + ' 次' : '') + '</small></td>' +
+          '<td>' + outcome(p, g) + '</td></tr>').join('');
+        return '<article class="ef-sector-card"><header><strong>' + esc(ev.theme_name) + '</strong> ' +
+          tag(ev.grade + ' 级 · 天花板 ' + esc(ev.ceiling_score) + ' 分', gradeTone) +
+          ' <small>权威 ' + esc(ax.authority ?? '—') + ' · 容量 ' + esc(ax.scale ?? '—') + ' · 首次 ' + esc(ax.novelty ?? '—') + ' · 共振 ' + esc(ax.resonance ?? '—') +
+          '（映射首板池共 ' + esc(ev.pool_total ?? 0) + ' 只）</small></header>' +
+          (headlines ? '<ul class="ef-news">' + headlines + '</ul>' : '') +
+          '<p class="dr-line"><small>' + esc(ev.auction_rule || '') + '</small></p>' +
+          '<div class="dr-scroll"><table class="ef-table"><thead><tr><th class="r">序</th><th>首板先锋候选</th><th class="r">首板分</th><th>匹配概念与历史记忆</th><th>结果（' + esc(g.date.slice(5)) + '）</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+      }).join('') + '</div>';
   }
   function table(rows, g) {
     return '<div class="dr-scroll"><table class="ef-table"><thead><tr><th class="r">序</th><th>股票</th><th class="r">行情分</th><th>消息和理由</th>' +
@@ -45,10 +76,12 @@
   }
   function group(g, past) {
     const hits = g.picks.filter(s => s.limited === true).length;
+    const negTag = finite(g.neg_blocked) && g.neg_blocked > 0 ? tag('已拦利空 ' + g.neg_blocked + ' 只', 'warn') : '';
     const state = !g.picks.length ? tag('没有可选的股票') : g.done ? tag('已回填：' + hits + ' / ' + g.picks.length + ' 只涨停', hits ? 'hot' : 'plain') : tag('已冻结，待回填', 'warn');
-    const head = '<header><h4>' + esc(g.label) + '名单 → 预测 ' + esc(g.date) + (g.session === 'noon' ? ' 下午' : '') + '</h4>' + state + (g.tested ? '' : tag('没有回测', 'warn')) + '</header>' +
+    const head = '<header><h4>' + esc(g.label) + '名单 → 预测 ' + esc(g.date) + (g.session === 'noon' ? ' 下午' : '') + '</h4>' + state + negTag + (g.tested ? '' : tag('没有回测', 'warn')) + '</header>' +
       '<p class="dr-line">消息窗口 ' + esc(g.window[0]) + ' 至 ' + esc(g.window[1]) + '；' + esc(String(g.frozen_at).slice(0, 16).replace('T', ' ')) + ' 冻结；行情打分用 ' + esc(g.score_date) + ' 收盘。</p>';
     const body = (g.picks.length ? table(g.picks, g) : '<p class="dr-empty">窗口内被点名的股票都不在可选范围。</p>') +
+      sectorEvents(g) +
       (g.watch.length ? '<details class="ef-more"><summary>名单以外、被点名且有分数的 ' + g.watch.length + ' 只（只观察，计入“全部点名”的统计）</summary>' + table(g.watch, g) + '</details>' : '') + excluded(g);
     return past ? '<details class="ev-day"><summary>' + esc(g.date) + ' ' + esc(g.label) + '名单：' + (g.done ? hits + ' / ' + g.picks.length + ' 只涨停' : '待回填') + '</summary>' + head + body + '</details>'
       : '<article class="ef-group">' + head + body + '</article>';
@@ -61,7 +94,12 @@
         '<td class="r">' + (s.key === 'pre' ? share(am.hit || 0, am.n || 0) : '—') + '</td><td class="r">' + share(n.hit || 0, n.n || 0) + '</td></tr>';
     }).join('');
     const kinds = d.sessions.flatMap(s => ((d.tally[s.key] || {}).kinds || []).map(k => '<tr><td>' + esc(s.label) + '</td><td>' + esc(k.kind) + '</td><td class="r">' + share(k.hit, k.n) + '</td></tr>')).join('');
+    const secRows = d.sector_tally ? d.sessions.map(s => {
+      const st = d.sector_tally[s.key] || {}, p = st.picks || {};
+      return st.themes ? '<tr><td>' + esc(s.label) + '</td><td class="r">' + esc(st.themes) + '</td><td class="r">' + share(p.hit || 0, p.n || 0) + '</td><td class="r">' + esc(p.touched ?? 0) + '</td></tr>' : '';
+    }).join('') : '';
     return '<h4 class="ev-sub">留存至今（冻结后回填，样本少时不能下结论）</h4><div class="dr-scroll"><table class="ef-table"><thead><tr><th>时点</th><th class="r">已回填天数</th><th class="r">名单收盘涨停</th><th class="r">触板未封</th><th class="r">午间收盘封板</th><th class="r">全部点名收盘涨停</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (secRows ? '<details class="ef-more"><summary>通道 2 行业/政策首板映射前瞻统计</summary><div class="dr-scroll"><table class="ef-table"><thead><tr><th>时点</th><th class="r">触发题材次</th><th class="r">映射先锋收盘涨停</th><th class="r">触板未封</th></tr></thead><tbody>' + secRows + '</tbody></table></div></details>' : '') +
       (kinds ? '<details class="ef-more"><summary>按消息类别（全部有分数的点名股票，一只股票可属于多类）</summary><div class="dr-scroll"><table class="ef-table"><thead><tr><th>时点</th><th>类别</th><th class="r">收盘涨停</th></tr></thead><tbody>' + kinds + '</tbody></table></div></details>' : '');
   }
   function backtest(b) {

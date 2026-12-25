@@ -249,3 +249,56 @@ def test_negative_solo_news_is_left_out_of_the_list():
     both = ef.freeze(stocks, _scores("2026-12-23", ["000002"]), None, when, "x").set_index("code")
     assert both.loc["600001", "status"] == "out"
     assert both.loc["600001", "out_reason"].startswith("利空消息，不选：甲：终止收购乙公司股权；信号日不在首板池")
+
+
+def test_delay_fire_blocked_and_hard_positive_ranks_above_recap():
+    assert ef.negative("格尔软件：将数据安全管理平台项目延期至2028年12月")
+    assert ef.negative("长电科技：江阴厂区一厂房屋顶发生火情 未造成人员伤亡")
+    base = {"ctime": int(_at("2026-12-23T19:20:00").timestamp()), "content": ""}
+    items = [
+        {**base, "id": "n1", "title": "格尔软件：将项目延期至2028年12月", "stock_list": [{"StockID": "sh603232", "name": "格尔软件"}]},
+        {**base, "id": "n2", "title": "3D打印概念午后再度拉升", "stock_list": [{"StockID": "sz001296", "name": "长江材料"}]},
+        {**base, "id": "n3", "title": "派斯林：签订约5.09亿元仓储自动化销售订单", "stock_list": [{"StockID": "sh600215", "name": "派斯林"}]},
+    ]
+    when = ef.plan(_at("2026-12-23T21:58:00"))
+    stocks = ef.named(items, when["since"], when["until"])
+    assert stocks["603232"]["neg"]
+    # 即使盘面复述 001296 的行情分更高，真实订单硬催化 600215 仍排在第 1 位
+    scores = _scores("2026-12-23", ["603232", "001296", "600215"])
+    frame = ef.freeze(stocks, scores, None, when, "x").set_index("code")
+    assert frame.loc["603232", "status"] == "neg"
+    picks = frame[frame.status == "pick"].sort_values("order")
+    assert list(picks.index) == ["600215", "001296"]
+
+
+def test_channel2_sector_catalyst_freezes_and_backfills_without_stock_list(tmp_path, monkeypatch):
+    published = tmp_path / "market"
+    published.mkdir()
+    _scores("2026-12-22", ["000881", "000777"]).reset_index().to_csv(published / ef.SCORES, index=False)
+    items = [
+        {
+            "id": 901,
+            "ctime": int(_at("2026-12-22T20:10:00").timestamp()),
+            "title": "国务院常务会议正式核准十台核电机组，加快核电重大工程落地",
+            "content": "核能核电千亿级投资加速释放",
+            "level": "A",
+            "stock_list": [],
+        }
+    ]
+    state = {"day": "2026-12-22", "clock": "150000", "quotes": {}}
+    monkeypatch.setattr(ef, "fetch_news", lambda since, http: items)
+    monkeypatch.setattr(ef, "fetch_quotes", lambda codes, http: (state["day"], state["clock"], state["quotes"]))
+    out = tmp_path / "out"
+    first = ef.run(published, out, _at("2026-12-23T08:40:00"))
+    sev = first["current"]["pre"]["sector_events"]
+    assert len(sev) == 1 and sev[0]["theme_id"] == "nuclear" and sev[0]["grade"] == "S"
+    assert "000881" in [p["code"] for p in sev[0]["picks"]]
+    assert (out / ef.SECTOR_LEDGER).is_file()
+    (published / ef.LEDGER).write_text((out / ef.LEDGER).read_text(encoding="utf-8"), encoding="utf-8")
+    (published / ef.SECTOR_LEDGER).write_text((out / ef.SECTOR_LEDGER).read_text(encoding="utf-8"), encoding="utf-8")
+    state.update(day="2026-12-23", clock="150500", quotes={"000881": _quote(10.0, True, True, 3.0), "000777": _quote(2.0)})
+    filled = ef.run(published, out, _at("2026-12-23T15:10:00"))
+    sev_done = filled["current"]["pre"]["sector_events"][0]
+    by_code = {p["code"]: p for p in sev_done["picks"]}
+    assert by_code["000881"]["limited"] is True and filled["sector_tally"]["pre"]["picks"]["hit"] == 1
+
