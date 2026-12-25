@@ -214,7 +214,8 @@
 '.odn-sub .tk .tk-v span{margin-left:6px!important}' +
 '.odn-sub .tk[aria-current=true] .tk-v.up,.odn-sub .tk[aria-current=true] .tk-v .up{color:#c2101f!important}.odn-sub .tk[aria-current=true] .tk-v.dn,.odn-sub .tk[aria-current=true] .tk-v .dn{color:#0a7d5e!important}' +
 '.odn-tools{flex:none;display:flex;align-items:center;gap:8px;max-width:55%;overflow-x:auto;scrollbar-width:none}' +
-'.odn-tools .cmd{min-width:400px;border-radius:999px;overflow:hidden}' +
+'.odn-tools .cmd{min-width:min(360px,100%);border-radius:999px;overflow:hidden}' +
+'@media (max-width:1480px){.odn-l2:has(.odn-tools){flex-wrap:wrap;padding:6px 16px;gap:6px 12px}.odn-l2:has(.odn-tools) .odn-subw{flex:1 1 100%}.odn-l2:has(.odn-tools) .odn-tools{flex:1 1 100%;max-width:100%}.odn-l2:has(.odn-tools) .odn-tools .cmd{min-width:0;width:100%;max-width:540px}}' +
 '.odn-tools .strip-k{font-size:12px;color:#8c8c8c;white-space:nowrap}' +
 '.odn-tools .chips{display:flex;gap:4px;padding:0!important}' +
 '.odn-tools .chip{border-radius:999px!important}' +
@@ -644,17 +645,25 @@
     '<kbd aria-hidden="true">Ctrl K</kbd>';
   right.appendChild(srch);
   var qi = srch.querySelector('input');
-  srch.addEventListener('submit', function (e) { e.preventDefault(); openSearch(''); });
+  function handoffTopSearch(extra) {
+    var seed = (qi.value || '') + (extra || '');
+    qi.value = '';
+    openSearch(seed.trim());
+  }
+  srch.addEventListener('submit', function (e) { e.preventDefault(); handoffTopSearch(''); });
   // Tabbing through the toolbar must not open a dialog or steal focus.
   qi.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if (e.key === 'Enter' || e.key.length === 1) {
       e.preventDefault();
       e.stopPropagation();
-      openSearch(e.key.length === 1 ? e.key.trim() : '');
+      handoffTopSearch(e.key.length === 1 ? e.key : '');
     }
   });
-  qi.addEventListener('click', function () { openSearch(''); });
+  qi.addEventListener('input', function () {
+    if (qi.value) handoffTopSearch('');
+  });
+  qi.addEventListener('click', function () { handoffTopSearch(''); });
   function appendIndexChartLink() {
     if (section !== 'terminal' || !/(?:^|\/)index\.html$/.test(location.pathname)) return;
     var chartLink = el('a', 'odn-chart-link', '完整图表 ›');

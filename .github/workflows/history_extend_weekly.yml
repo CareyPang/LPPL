@@ -2,7 +2,9 @@ name: history_extend_weekly
 
 on:
   schedule:
-    - cron: "30 12 * * 5" # UTC 12:30 / 20:30 Asia/Shanghai 每周五盘后自动补扫延续 7 大指数历史回测
+    - cron: "30 12 * * 1-5" # UTC 12:30 / 20:30 Asia/Shanghai 每个交易日盘后兜底延续 7 大指数历史回测与 overview_latest.json
+  repository_dispatch:
+    types: [history_extend_weekly]
   workflow_dispatch:
     inputs:
       opt:

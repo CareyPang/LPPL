@@ -230,3 +230,5 @@ jobs:
           gh workflow run pages.yml --ref main
           # 封存刚发布的这份文件（同一 as-of 已封存则不做任何事）
           gh workflow run forward_log_seal.yml --ref main
+          # 同步刷新 7 指数 *_history.json 最新日临时帧与 overview_latest.json（复用已有同口径周帧，仅补算最新交易日）
+          gh workflow run history_extend_weekly.yml --ref main

@@ -51,6 +51,9 @@ def test_daily_workflows_accept_worker_repository_dispatch():
         "macro_daily",
         "growth_daily",
         "us_nightly",
+        "market_leaders",
+        "event_forecast",
+        "history_extend_weekly",
     )
     for name in names:
         workflow = _workflow(f"{name}.yml")

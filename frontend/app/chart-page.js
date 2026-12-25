@@ -519,6 +519,12 @@
     el('index-replay').href = 'index.html?code=' + encodeURIComponent(data.symbol) +
       (context.asof ? '&asof=' + encodeURIComponent(context.asof) : '');
     el('index-replay').textContent = '完整诊断';
+    var stockLink = el('stock-workbench-link');
+    if (stockLink) {
+      var showStockLink = data.assetType === 'stock' && context.market === 'cn' && !!context.stockCode;
+      stockLink.hidden = !showStockLink;
+      if (showStockLink) stockLink.href = 'stock.html?code=' + encodeURIComponent(context.stockCode);
+    }
   }
 
   function renderAsofNotice(data) {
@@ -645,7 +651,7 @@
       if (request !== sequence || run !== modelRequest) return;
       activeModel = model;
       modelStatus = model ? 'ok' : 'missing';
-      moduleState('model-status', model ? '模型已读取' : '模型当前不可用');
+      moduleState('model-status', model ? '模型已读取' : '尚未发布模型 · 可点右上角「个股诊断 / 发起计算」');
     } catch (error) {
       if (request !== sequence || run !== modelRequest) return;
       modelStatus = 'error'; modelError = error;
@@ -785,6 +791,8 @@
   var drawer = el('evidence-panel');
   var identityStrip = el('identity-strip');
   var identityFrame = 0;
+  var lastObservedWidth = 0;
+  var lastObservedHeight = 0;
   function updateIdentityStrip() {
     if (!identityStrip) return;
     var anchor = page.querySelector('.asset-line');
@@ -794,10 +802,15 @@
     // The floating strip must never cover price readouts, drawing tools or study controls.
     var graph = el('chart-card').getBoundingClientRect();
     var overlaps = graph.bottom > navBottom && graph.top < root.innerHeight;
-    identityStrip.hidden = !current || !anchor || overlaps || anchor.getBoundingClientRect().bottom > navBottom;
-    identityStrip.style.top = (navBottom + 8) + 'px';
-    identityStrip.style.left = Math.max(12, bounds.left + 20) + 'px';
-    identityStrip.style.width = Math.max(280, Math.min(780, bounds.width - 40)) + 'px';
+    var nextHidden = !current || !anchor || overlaps || anchor.getBoundingClientRect().bottom > navBottom;
+    if (identityStrip.hidden !== nextHidden) identityStrip.hidden = nextHidden;
+    if (nextHidden) return;
+    var topVal = (navBottom + 8) + 'px';
+    var leftVal = Math.max(12, bounds.left + 20) + 'px';
+    var widthVal = Math.max(280, Math.min(780, bounds.width - 40)) + 'px';
+    if (identityStrip.style.top !== topVal) identityStrip.style.top = topVal;
+    if (identityStrip.style.left !== leftVal) identityStrip.style.left = leftVal;
+    if (identityStrip.style.width !== widthVal) identityStrip.style.width = widthVal;
   }
   function scheduleIdentityStrip() {
     if (identityFrame) return;
@@ -805,7 +818,17 @@
   }
   root.addEventListener('scroll', scheduleIdentityStrip, { passive: true });
   root.addEventListener('resize', scheduleIdentityStrip, { passive: true });
-  if (root.ResizeObserver) new root.ResizeObserver(scheduleIdentityStrip).observe(page);
+  if (root.ResizeObserver) {
+    new root.ResizeObserver(function (entries) {
+      var rect = entries && entries[0] && entries[0].contentRect;
+      var w = rect ? Math.round(rect.width) : 0;
+      var h = rect ? Math.round(rect.height) : 0;
+      if (w === lastObservedWidth && h === lastObservedHeight) return;
+      lastObservedWidth = w;
+      lastObservedHeight = h;
+      scheduleIdentityStrip();
+    }).observe(page);
+  }
   el('micro-toggle').addEventListener('click', function () {
     var open = el('micro-panel').hidden;
     el('micro-panel').hidden = !open;

@@ -6,7 +6,7 @@
   if (!C || !root) return;
   var INDEX = [['sh000001', '上证指数'], ['sz399006', '创业板指'], ['sh000688', '科创50'], ['sh000852', '中证1000']];
   var state = { config: read(C.KEY, { items: [] }), log: read(C.LOG_KEY, []), quotes: {}, daily: {}, intra: {}, names: {},
-    errors: {}, quoteError: '', fetchedAt: null, editing: null, panel: null, notice: '', timer: null, busy: false };
+    errors: {}, quoteError: '', quoteRetries: 0, fetchedAt: null, editing: null, panel: null, notice: '', timer: null, busy: false };
   state.config = C.normalize(state.config);
   if (!Array.isArray(state.log)) state.log = [];
   state.seen = {}; state.log.forEach(function (r) { if (r && r.key) state.seen[r.key] = 1; });
@@ -33,9 +33,10 @@
     if (!L || typeof L.quote !== 'function') { state.quoteError = '行情接口不可用'; return Promise.resolve(); }
     return L.quote(symbols).then(function (res) {
       state.quotes = Object.assign({}, state.quotes, (res && res.quotes) || {});
-      state.missing = (res && res.missing) || []; state.quoteError = '';
-      state.missing.forEach(function (sym) { delete state.quotes[sym]; });   // 这次没取到的不沿用旧价 state.fetchedAt = new Date();
-    }).catch(function (e) { state.quoteError = '行情没有取到：' + (e && e.message || '网络错误') + '。下面是上一次取到的数据。'; });
+      state.missing = (res && res.missing) || []; state.quoteError = ''; state.quoteRetries = 0;
+      state.missing.forEach(function (sym) { delete state.quotes[sym]; });   // 这次没取到的不沿用旧价
+      state.fetchedAt = new Date();
+    }).catch(function (e) { state.quoteError = '行情没有取到：' + (e && e.message || '网络错误') + '。正在自动重试，下面是上一次取到的数据。'; });
   }
   function loadBars(item, force) {
     var jobs = [];
@@ -77,7 +78,14 @@
   }
   function schedule() {
     clearTimeout(state.timer);
-    var s = C.session(new Date()), ms = s === 'open' ? 15000 : s === 'closed' ? 300000 : 60000;
+    var ms;
+    if (state.quoteError && state.quoteRetries < 2) {
+      ms = state.quoteRetries === 0 ? 1500 : 3000;
+      state.quoteRetries += 1;
+    } else {
+      var s = C.session(new Date());
+      ms = s === 'open' ? 15000 : s === 'closed' ? 300000 : 60000;
+    }
     state.timer = setTimeout(function () { if (!document.hidden) refresh(false); else schedule(); }, ms);
   }
   function notify(rows) {
