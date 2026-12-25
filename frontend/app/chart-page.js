@@ -133,6 +133,11 @@
     note.replaceChildren();
     ruleSource.hidden = true;
     ruleSource.textContent = '';
+    if (data.modelStatus === 'unverified') {
+      state.textContent = data.modelMessage;
+      note.textContent = '请核对原档的日线复权来源。切换图表周期不会改变拟合依据。';
+      return;
+    }
     if (data.modelStatus && data.modelStatus !== 'ok') {
       state.textContent = data.modelStatus === 'loading' ? '行情可先浏览，模型结果独立读取中…' : data.modelStatus === 'error'
         ? '模型结果读取失败：' + (data.modelMessage || '未知错误')
@@ -300,6 +305,8 @@
     var data = context.assetType === 'index' ? Core.assembleIndexData(context.code, result) :
       Core.assembleStockData(context.code, result.raw,
         Object.assign({}, result.market, {price:result.bars, asof:day, cutoff:day}), null);
+    data = checkArchiveBasis(data);
+    if (data.modelStatus === 'unverified') throw new Error(data.modelMessage);
     var rows = [];
     var evidenceNames = {dev:'开发样本', cal:'校准样本', test:'检验样本', cal_fragile:'校准不稳定',
       research_candidate:'研究候选', descriptive:'描述统计'};
@@ -473,13 +480,27 @@
     var metadata = Core.marketMetadata(data, selectedPeriod, activeIntradayMetadata);
     setMetaField('market-date', metadata.marketDate);
     setMetaField('data-source', metadata.dataSource);
-    var basis = ({ qfq:'前复权', hfq:'后复权', none:'未复权' })[data.adjustment] ||
-      Core.modelAdjustmentLabel(data.adjustment, data.assetType);
     if (playing()) return;
+    var basis = Core.modelAdjustmentLabel(data.adjustment, data.assetType);
+    var stock = context.assetType === 'stock';
+    var adjustedChart = stock && !isMinute(selectedPeriod) && Core.adjustedStockBasis(data.adjustment);
+    var priceLabel = ['hfq', 'qfq'].includes(data.adjustment) ? basis + '价' : '复权价';
+    setText('studio-symbol', (data.name || data.symbol || '') + (adjustedChart ? ' · ' + priceLabel : ''));
+    if (basis === '供应商原价（复权未核实）') basis = '供应商原价';
     var unit = isMinute(selectedPeriod) ? selectedPeriod + ' 分钟 · 不复权' :
-      context.assetType === 'stock' ? basis || '分析序列 · 复权口径未标注' : '';
+      context.assetType === 'stock' ? basis || '复权口径未标注' : '';
     var info = ['w','m'].includes(selectedPeriod) ? '末根按已有日线合成' : '';
-    setText('studio-basis', [futureBars ? '后来走势' : '', info, unit].filter(Boolean).join(' · '));
+    setText('studio-basis', [futureBars ? '后来走势' : '', info, unit && '图上行情 ' + unit].filter(Boolean).join(' · '));
+    if (unit) {
+      var divider = document.createElement('span');
+      divider.className = 'basis-divider';
+      divider.textContent = ' ｜ ';
+      var inputs = document.createElement('span');
+      inputs.className = 'basis-fit';
+      inputs.textContent = data.modelStatus === 'unverified' ? 'LPPLS 暂停 · 复权待核实' :
+        'LPPLS 日线拟合 ' + Core.fitBasisLabel(data);
+      el('studio-basis').append(divider, inputs);
+    }
   }
 
   function drawHeader(data) {
@@ -495,13 +516,14 @@
     setText('asset-code', data.displayCode || data.symbol);
     setOptionalText('asset-exchange', data.exchange);
     setOptionalText('asset-type', Core.assetTypeLine(data));
-    setOptionalText('trading-status', data.tradingStatus ? '交易状态：' + data.tradingStatus : '');
+    var trading = data.tradingStatus ? '交易状态：' + data.tradingStatus : '交易状态：未知（源未提供）';
+    setOptionalText('trading-status', trading);
     setText('identity-strip-name', data.name);
     setText('identity-strip-code', data.displayCode || data.symbol);
-    setOptionalText('identity-strip-meta', [data.exchange, data.quoteUnit,
-      data.tradingStatus ? '交易状态：' + data.tradingStatus : ''].filter(Boolean).join(' · '));
+    setOptionalText('identity-strip-meta', [data.exchange, data.quoteUnit, trading].filter(Boolean).join(' · '));
     updateIdentityStrip();
-    setOptionalText('model-date', data.modelStatus === 'loading' ? '模型日期 读取中' :
+    setOptionalText('model-date', data.modelStatus === 'unverified' ? '待核实原档 ' + (data.modelAsOf || '') :
+      data.modelStatus === 'loading' ? '模型日期 读取中' :
       data.modelStatus !== 'ok' ? '模型日期 未读到' : data.modelAsOf ? '模型日期 ' + data.modelAsOf : '');
     var asofTag = el('asof-tag');
     asofTag.hidden = !context.asof;
@@ -511,8 +533,8 @@
     setMetaField('model-version', Core.modelVersionLabel(data.modelVersion));
     setMetaField('prediction-id', data.predictionId);
     setMetaField('volume-unit', Core.volumeUnitLabel(data.volumeUnit));
-    setMetaField('model-adjustment', Core.modelAdjustmentLabel(data.modelAdjustment, data.assetType));
-    setMetaField('first-visible', data.firstVisibleAt);
+    setMetaField('model-adjustment', Core.fitBasisLabel(data));
+    setMetaField('first-visible', Share.visibility(data) || '未知');
     setMetaField('stale-state', data.stale ? '已过期' + (data.staleReason ? '：' + data.staleReason : '') :
       data.freshness === 'not_established' ? '' : '按已发布截止日查看；不代表实时行情');
     el('index-replay').hidden = data.assetType !== 'index' || context.market !== 'cn';
@@ -556,8 +578,15 @@
 
   function moduleState(id, text) { el(id).textContent = text; }
 
+  function checkArchiveBasis(data) {
+    if (data.assetType === 'stock' && !data.modelAdjustment && data.market === 'cn' && Reader.stockAdjustment)
+      data = Object.assign({}, data, { modelAdjustment: Reader.stockAdjustment(data.raw) });
+    return Core.checkStockFit(data);
+  }
+
   function present(data, preserveView) {
-    data = Core.withRule(data, context.rule);
+    data = Core.withRule(checkArchiveBasis(data), context.rule);
+    if (data.modelStatus === 'unverified') moduleState('model-status', '复权依据待核实，已保留行情');
     var view = preserveView && chart.getVisibleRange ? chart.getVisibleRange() : null;
     current = data;
     if (longHorizon) longHorizon.render(data);
@@ -600,8 +629,6 @@
   function presentStock() {
     if (!activeMarket) return;
     var data = Core.assembleStockData(context.code, activeModel, activeMarket, null, modelError);
-    if (!data.modelAdjustment && context.market==='cn' && Reader.stockAdjustment)
-      data.modelAdjustment=Reader.stockAdjustment(data.raw);
     if (data.modelStatus !== 'error') data.modelStatus = modelStatus;
     else moduleState('model-status', '模型读取失败；行情仍可用');
     data.eventRows = activeEvents;
@@ -628,8 +655,10 @@
         activeMarket = Reader.stockMarketFromArchive(saved, context);
         moduleState('market-status', '行情更新失败；显示原档 ' + activeMarket.asof);
         presentStock();
-        el('error-message').textContent = '更新行情未成功：' + (error.message === 'Failed to fetch' ? '暂时无法连接行情服务' : error.message) +
-          '。已保留 ' + activeMarket.asof + ' 的真实行情原档。';
+        var archivedBasis = Core.modelAdjustmentLabel(activeMarket.adjustment, 'stock');
+        var archiveLabel = ['后复权','前复权'].includes(archivedBasis) ? archivedBasis + '原档' : '行情原档';
+        el('error-message').textContent = '暂时无法更新行情，显示 ' + activeMarket.asof + ' ' + archiveLabel + '。';
+        el('error-message').title = error.message === 'Failed to fetch' ? '暂时无法连接行情服务' : String(error.message || '');
         el('error-panel').hidden = false; el('retry-button').hidden = false;
         return;
       } catch (_) { /* Preserve the original quote failure if no archive exists. */ }
@@ -898,8 +927,10 @@
 
   function researchCard() {
     var record = Share.record(current, context, evidenceFor(current, context.scale), intervalRows(current, context.scale), Core.bandEvidencePolicy, Core.bandEvidenceCode);
+    Object.assign(record, Share.marketFields(current, selectedPeriod, activeIntradayMetadata, Core));
+    record.fitBasis = Core.fitBasisLabel(current);
     record.rule = current.researchRule; record.ruleLabel = current.ruleLabel;
-    record.note += '；' + current.ruleLabel;
+    if (record.note && current.ruleLabel) record.note += ' · ' + current.ruleLabel;
     return record;
   }
   function download(blob, suffix) {
@@ -925,17 +956,10 @@
       var shot = chart.takeScreenshot(includeDrawings);
       if (includeDrawings && drawing) drawing.composeScreenshot(shot);
       var lines = Share.lines(researchCard());
-      if (root.LPPLChartContext) lines.push([!isMinute(selectedPeriod) ? root.LPPLChartContext.period : '', el('studio-basis').textContent,
+      if (root.LPPLChartContext) lines.push([!isMinute(selectedPeriod) ? root.LPPLChartContext.period : '',
         root.LPPLChartContext.indicators, '行情工具，不作信号'].filter(Boolean).join(' · '));
       if (futureBars) lines.push('后来走势：当前行情版本至 ' + futureBars[futureBars.length - 1].date + '；模型仍固定于 ' + context.asof);
-      var width = Math.max(1280, shot.width), header = 100 + lines.length * 38;
-      var canvas = document.createElement('canvas'); canvas.width = width; canvas.height = header + shot.height;
-      var ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#172033'; ctx.font = '24px Microsoft YaHei, sans-serif';
-      ctx.fillText(includeDrawings ? 'LPPL · 研究截图（含个人标注）' : 'LPPL · 匿名研究截图', 32, 45);
-      ctx.font = '17px Microsoft YaHei, sans-serif';
-      lines.forEach(function (line, i) { ctx.fillText(line, 32, 90 + 38 * i, width - 64); });
-      ctx.drawImage(shot, 0, header);
+      var canvas = Share.screenshot(shot, lines, includeDrawings);
       var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
       if (!blob) throw new Error('图片编码失败');
       download(blob, '-chart.png');
