@@ -8,6 +8,10 @@
     squeeze:['Squeeze Momentum · 动量释放','布林带进入肯特纳通道后，第一次完全向外释放且动量为正时买入。持有时动量减弱或非正就卖出。20 日，BB 2 倍，KC 1.5 倍。'],
     ema:['EMA 20 / 60 · 趋势交叉','20 日 EMA 上穿 60 日 EMA 时买入，下穿时卖出。只在交叉当天发信号。'],
     breakout:['通道 20 / 10 · 突破','收盘突破此前 20 日最高价时买入，跌破此前 10 日最低价时卖出。通道不含当天。'],
+    boll_wr_r8a:['布林威廉 V2 · R8a 破下轨底背离防守','近8日破下轨+底背离+WRMA>0.72拐头+收阳入场；2.5ATR止损+过中轨保本+冲上轨骑行+25日超时。'],
+    boll_wr_r8b:['布林威廉 V2 · R8b 底背离高胜率版','同 R8a 入场，关闭中轨保本洗盘、3.0ATR止损+冲上轨骑行+35日超时。'],
+    boll_wr_r6:['布林威廉 V2 · R6 指数反抽防守','近6日破下轨+WRMA>0.75拐头+收阳入场；2.5ATR止损+过中轨保本+冲上轨骑行，适合宽基/ETF。'],
+    boll_wr_t1:['布林威廉 V2 · T1 龙头突破（限大市值）','BOLLB上穿0.90+C>MA60上行+WRMA<0.30+放量入场，3ATR追踪；仅限大市值流动龙头，小盘慎用。'],
     numericFile:['导入 CSV · 数字信号','自有或获授权的日线信号须有 time 和 LPPL_BS 列，日期 YYYY-MM-DD，1 买、−1 卖、0 跳过。成交记录不能用作信号。'],
     csv:['导入 CSV · 收盘信号','仅接受自有或获授权的日线收盘决定。不能导入 Pine 源码或把已成交的时间当成信号日。']
   };
@@ -78,9 +82,69 @@
     }
     return {signals,points:[]};
   }
+  const BOLL_WR_IDS = { boll_wr_r8a:'r8a', boll_wr_r8b:'r8b', boll_wr_r6:'r6', boll_wr_t1:'t1' };
+  function getBollWrEngine() {
+    if (root.BollWrMatch) return root.BollWrMatch;
+    if (typeof require === 'function') {
+      try { return require('./boll-wr-match.js'); } catch { return null; }
+    }
+    return null;
+  }
+  function bollWrStudy(id, bars) {
+    const engine = getBollWrEngine();
+    const variant = BOLL_WR_IDS[id];
+    if (!engine || !variant) throw new Error('策略不可用。');
+    const clean = engine.normalizeBars(bars);
+    const ind = engine.computeIndicators(clean);
+    const sigArr = engine.generateEntrySignals(ind, variant);
+    const cfg = engine.PRESETS[variant];
+    const signals = [];
+    let inPos = false, entryPx = 0, entryIdx = -1, stopPx = 0, peakPx = 0, hitMid = false, hitUpper = false;
+    for (let i = 1; i < ind.n; i += 1) {
+      if (!inPos && sigArr[i]) {
+        signals.push({ day: ind.dates[i], side: 'buy', note: defs[id][0] });
+        if (i + 1 < ind.n) {
+          inPos = true;
+          entryPx = ind.open[i + 1];
+          entryIdx = i + 1;
+          const ar = Number.isFinite(ind.atr14[i]) && ind.atr14[i] > 0 ? ind.atr14[i] : entryPx * 0.03;
+          stopPx = cfg.stopAtr > 0 ? entryPx - cfg.stopAtr * ar : 0;
+          peakPx = ind.high[i + 1];
+          hitMid = false; hitUpper = false;
+        }
+        continue;
+      }
+      if (inPos && i >= entryIdx) {
+        if (ind.high[i] > peakPx) peakPx = ind.high[i];
+        const c = ind.close[i];
+        const ar = Number.isFinite(ind.atr14[i]) && ind.atr14[i] > 0 ? ind.atr14[i] : c * 0.03;
+        const hold = i - entryIdx;
+        if (Number.isFinite(ind.bollb[i]) && ind.bollb[i] >= 0.55) hitMid = true;
+        if (Number.isFinite(ind.bollb[i]) && ind.bollb[i] >= 0.95) hitUpper = true;
+        let exitNote = '';
+        if (cfg.exitMode === 'trend_3atr') {
+          if (c < Math.max(stopPx, peakPx - cfg.trailAtr * ar)) exitNote = '3ATR 追踪离场';
+        } else if (cfg.exitMode === 'mr_ride') {
+          if (cfg.useBeMid && hitMid) stopPx = Math.max(stopPx, entryPx * 0.995);
+          if (c < stopPx) exitNote = (cfg.useBeMid && hitMid) ? '中轨保本离场' : 'ATR 防守离场';
+          else if (hitUpper && (c < peakPx - cfg.trailAtr * ar || (Number.isFinite(ind.ma10[i]) && c < ind.ma10[i] && ind.md[i] < ind.md[i - 1]))) {
+            exitNote = '冲上轨后骑行离场';
+          } else if (cfg.maxHold > 0 && hold >= cfg.maxHold && c < entryPx * 1.03) {
+            exitNote = '超时离场';
+          }
+        }
+        if (exitNote) {
+          signals.push({ day: ind.dates[i], side: 'sell', note: exitNote });
+          inPos = false;
+        }
+      }
+    }
+    return { signals, points: [] };
+  }
   function study(id,bars) {
     if (id==='squeeze') return squeeze(bars);
     if (id==='ema' || id==='breakout') return trend(bars,id);
+    if (BOLL_WR_IDS[id]) return bollWrStudy(id,bars);
     throw new Error('策略不可用。');
   }
   // Read the last decision before inventory filtering, so both hypothetical
@@ -105,6 +169,10 @@
       exitReady=prior.length===20 && prior.slice(-10).every(hasLow);
       label='收盘高于前 20 日高点'+(entryReady?' '+Math.max(...prior.map(b=>b.high)).toFixed(2):'');
       exit='收盘跌破前 10 日低点'+(exitReady?' '+Math.min(...prior.slice(-10).map(b=>b.low)).toFixed(2):'');
+    } else if (BOLL_WR_IDS[id]) {
+      label = defs[id][0];
+      exit = id === 'boll_wr_t1' ? '跌破 2ATR 初始止损或 3ATR 移动追踪' : 'ATR防守 / 过中轨保本 / 冲上轨骑行 / 超时离场';
+      entryReady = exitReady = bars.length >= 60;
     } else {
       label='文件标记买入';exit='文件标记卖出';external=true;
     }
