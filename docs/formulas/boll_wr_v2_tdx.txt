@@ -1,0 +1,80 @@
+{====== 布林威廉·升级版 V2 (通达信 / 同花顺 副图公式) ======}
+{研究说明：对应 reports/boll_wr_v2_iteration_report.md 多轮迭代结果，仅供研究复盘，不构成投资建议。}
+{开关参数：保本开关=1 为 R8a 高盈亏比防守版；保本开关=0 为 R8b 高胜率宽容版}
+保本开关:=1;
+止损倍数:=IF(保本开关=1, 2.5, 3.0);
+超时天数:=IF(保本开关=1, 25, 35);
+
+{1. 原版核心指标保留}
+MID:=MA(CLOSE,20);
+TMP:=STD(CLOSE,20);
+UPPER:=MID+2*TMP;
+LOWER:=MID-2*TMP;
+BOLLB:(CLOSE-LOWER)/MAX(UPPER-LOWER,0.0001),COLORRED,LINETHICK2;
+WIDTH:0.6*(UPPER-LOWER)/MID,COLORMAGENTA,LINETHICK1;
+
+N:=14;
+M:=5;
+WR:=(HHV(H,N)-C)/MAX(HHV(H,N)-LLV(L,N),0.0001);
+WRMA:MA(WR,M),COLORGREEN,LINETHICK1;
+
+DIF:=EMA(CLOSE,12)-EMA(CLOSE,26);
+DEA:=EMA(DIF,9);
+MD:=2*(DIF-DEA);
+
+{2. 波动率 ATR(14) 用于动态止损与移动止盈}
+TR1:=MAX(MAX(H-L,ABS(H-REF(C,1))),ABS(L-REF(C,1)));
+ATR14:=MA(TR1,14);
+
+{3. 修复买点：激活「破下轨 + 威廉WRMA拐头 + 底背离 + 收回下轨阳线」}
+破下轨:=CLOSE<LOWER;
+近8日破:=EXIST(破下轨,8);
+近6日破:=EXIST(破下轨,6);
+
+{严格过去窗口底背离：近5日处于30日低位区，同时 MACD DIF 抬高 或 WRMA 低于前高}
+低位区:=LLV(C,5)<=REF(LLV(C,25),5)*1.01;
+底背离:=低位区 AND (DIF>REF(LLV(DIF,25),5) OR WRMA<REF(HHV(WRMA,25),5)-0.06);
+
+{R6标准反抽买点：适合宽基指数/ETF}
+B反抽:=近6日破 AND REF(WRMA,1)>0.75 AND WRMA<REF(WRMA,1)
+       AND MD>REF(MD,1) AND C>LOWER AND BOLLB<0.45 AND C>O;
+
+{R8a精选主买点：叠加底背离，适合个股与全球标的}
+B精选:=近8日破 AND 底背离 AND REF(WRMA,1)>0.72 AND WRMA<REF(WRMA,1)
+       AND MD>REF(MD,1) AND C>LOWER AND BOLLB<0.45 AND C>O;
+
+{T1大市值龙头顺势突破副买点：仅限沪深300级流动龙头/多头市，严禁用于小盘题材股}
+MA60:=MA(C,60);
+B突破:=CROSS(BOLLB,0.90) AND C>MA60 AND MA60>=REF(MA60,10)
+       AND DIF>0 AND MD>0 AND WRMA<0.30 AND V>MA(V,20)*1.10;
+
+{4. 修复卖点：ATR硬止损 + 过中轨保本移损 + 冲上轨骑行追踪 + 时间止损}
+T:=BARSLAST(B精选);
+入场价:=REF(C,T);
+入场ATR:=REF(ATR14,T);
+过中轨:=HHV(BOLLB,T+1)>=0.55;
+过上轨:=HHV(BOLLB,T+1)>=0.95;
+持仓最高:=HHV(H,T+1);
+
+初始止损:=入场价-止损倍数*入场ATR;
+防守止损:=IF(保本开关=1 AND 过中轨, MAX(初始止损, 入场价*0.995), 初始止损);
+
+S止损:=T>=1 AND C<防守止损;
+S骑行:=T>=1 AND 过上轨 AND (C<持仓最高-2.2*ATR14 OR (C<MA(C,10) AND MD<REF(MD,1)));
+S超时:=T>=超时天数 AND NOT(过上轨) AND C<入场价*1.03;
+S条件:=(S止损 OR S骑行 OR S超时);
+S首现:=T>=1 AND S条件 AND COUNT(S条件,MAX(T,1))=1;
+
+{5. 图形标注与参考线}
+DRAWTEXT(B精选, BOLLB-0.08, 'B背'), COLORRED;
+DRAWTEXT(B反抽 AND NOT(B精选), BOLLB-0.08, 'B'), COLORYELLOW;
+DRAWTEXT(B突破, BOLLB-0.12, '突'), COLORMAGENTA;
+DRAWTEXT(S首现, BOLLB+0.08, 'S'), COLORGREEN;
+DRAWTEXT(破下轨, BOLLB-0.15, '破'), COLORCYAN;
+
+0, COLORGRAY, DOTLINE;
+0.5, COLORGRAY, DOTLINE;
+1, COLORGRAY, DOTLINE;
+DRAWTEXT(ISLASTBAR, 0, ' 0'), COLORGRAY;
+DRAWTEXT(ISLASTBAR, 0.5, ' 0.5'), COLORGRAY;
+DRAWTEXT(ISLASTBAR, 1, ' 1'), COLORGRAY;
