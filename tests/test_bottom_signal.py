@@ -304,3 +304,56 @@ def test_ebs_falls_back_to_raw_fields_when_akshare_expects_removed_column(monkey
 def test_ebs_frame_rejects_missing_spread_field():
     with pytest.raises(ValueError, match="peSpread"):
         bottom_signal._ebs_frame([{"date": "2026-12-04", "close": 4005.79}])
+
+
+def test_pbn_table_summarizes_percentiles_recent_and_milestones():
+    pbn = pd.DataFrame(
+        {
+            "date": ["2005-06-06", "2005-07-19", "2019-01-04", "2024-02-05", "2026-12-28"],
+            "below_net_asset": [182, 333, 419, 828, 651],
+            "total_company": [1365, 1365, 3568, 5105, 5225],
+            "below_net_asset_ratio": [0.1333, 0.2440, 0.1174, 0.1622, 0.1246],
+        }
+    )
+    ebs = pd.DataFrame(
+        {
+            "日期": ["2019-01-04", "2024-02-05", "2026-12-28"],
+            "沪深300指数": [3035.0, 3200.0, 3900.0],
+            "股债利差": [0.0667, 0.0743, 0.0635],
+        }
+    )
+    table = bottom_signal.build_pbn_table(pbn, ebs)
+    assert table["latest"]["date"] == "2026-12-28"
+    assert table["latest"]["below_net_asset"] == 651
+    assert table["latest"]["total_company"] == 5225
+    assert table["latest"]["ratio"] == pytest.approx(0.1246)
+    assert table["latest"]["pct_all"] == pytest.approx(0.4)
+    assert table["latest"]["erp"] == pytest.approx(0.0635)
+    assert table["stats"]["max_date"] == "2005-07-19"
+    assert table["stats"]["max_ratio"] == pytest.approx(0.244)
+    assert [row["date"] for row in table["recent_20"]][0] == "2026-12-28"
+    assert [m["date"] for m in table["milestones"]] == [
+        "2005-06-06",
+        "2005-07-19",
+        "2019-01-04",
+        "2024-02-05",
+    ]
+    assert table["milestones"][-1]["erp"] == pytest.approx(0.0743)
+    assert "0 < PB < 1" in table["definition"]
+    assert "ST" in table["definition"]
+
+
+def test_extract_bond_yields_computes_cn_us_10y_spread():
+    rates = pd.DataFrame(
+        {
+            "日期": ["2026-12-25", "2026-12-28"],
+            "中国国债收益率10年": [1.56, 1.5456],
+            "美国国债收益率10年": [5.01, 5.04],
+        }
+    )
+    out = bottom_signal.extract_bond_yields(rates)
+    assert out is not None
+    assert out["date"] == "2026-12-28"
+    assert out["cn_10y"] == pytest.approx(1.5456)
+    assert out["us_10y"] == pytest.approx(5.04)
+    assert out["spread_bp"] == pytest.approx(-349.4)

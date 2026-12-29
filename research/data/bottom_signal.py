@@ -30,6 +30,28 @@ NOTES = (
     "历史回测",
     "2011–2013 熊市中提前约一年触发，之后再跌 12–18%",
 )
+# A 股历次标志性底部及对应破净峰值（供破净率历史对比表从真实序列中抽取，不臆造数值）
+PBN_MILESTONES: tuple[tuple[str, str, float], ...] = (
+    ("2005 998点当日", "2005-06-06", 998.23),
+    ("2005 历史破净峰值", "2005-07-19", 1004.08),
+    ("2008 1664点当日", "2008-10-28", 1664.93),
+    ("2008 阶段破净峰值", "2008-11-05", 1760.61),
+    ("2013 1849点当日", "2013-06-25", 1849.65),
+    ("2016 2638点当日", "2016-01-27", 2638.30),
+    ("2018 阶段破净峰值", "2018-10-19", 2449.20),
+    ("2019 2440点当日", "2019-01-04", 2440.91),
+    ("2020 2646点当日", "2020-03-19", 2646.80),
+    ("2022 2863点当日", "2022-04-27", 2863.65),
+    ("2024-02 2635点当日", "2024-02-05", 2635.09),
+    ("2024-02 阶段破净峰值", "2024-02-07", 2829.70),
+    ("2024-09 2689点当日", "2024-09-18", 2689.70),
+    ("2025-04 关税低点", "2025-04-07", 3096.58),
+)
+PBN_DEFINITION = (
+    "乐咕乐股统计市净率 0 < PB < 1 的股票数量及占比："
+    "负净资产（PB ≤ 0，资不抵债）不计入破净分子，但保留在分母总家数内；"
+    "「全部A股」口径为沪深两市全部 A 股（包含 ST/*ST 股票，不含北交所）。"
+)
 
 
 def _numeric(values: pd.Series) -> pd.Series:
@@ -122,6 +144,167 @@ def _json_safe(value: object) -> object:
     if hasattr(value, "item"):
         return _json_safe(value.item())
     return value
+
+
+def _int_or_none(value: object) -> int | None:
+    number = _finite(value)
+    return int(round(number)) if number is not None else None
+
+
+def build_pbn_table(pbn: pd.DataFrame, ebs: pd.DataFrame | None = None) -> dict:
+    """从乐咕全历史破净序列汇总最新破净率、全历史分位、近 20 日明细与历次大底对照表。"""
+    if pbn is None or pbn.empty or "date" not in pbn or "below_net_asset_ratio" not in pbn:
+        return {
+            "definition": PBN_DEFINITION,
+            "latest": None,
+            "stats": None,
+            "recent_20": [],
+            "milestones": [],
+        }
+    frame = pd.DataFrame(
+        {
+            "date": pd.to_datetime(pbn["date"], errors="coerce"),
+            "ratio": _numeric(pbn["below_net_asset_ratio"]),
+            "below_net_asset": (
+                _numeric(pbn["below_net_asset"]) if "below_net_asset" in pbn else pd.NA
+            ),
+            "total_company": (
+                _numeric(pbn["total_company"]) if "total_company" in pbn else pd.NA
+            ),
+        }
+    ).dropna(subset=["date", "ratio"])
+    if frame.empty:
+        return {
+            "definition": PBN_DEFINITION,
+            "latest": None,
+            "stats": None,
+            "recent_20": [],
+            "milestones": [],
+        }
+    frame = (
+        frame.sort_values("date", kind="stable")
+        .drop_duplicates("date", keep="last")
+        .reset_index(drop=True)
+    )
+    frame["d"] = frame["date"].dt.strftime("%Y-%m-%d")
+
+    erp_map: dict[str, float] = {}
+    if ebs is not None and not ebs.empty and "日期" in ebs and "股债利差" in ebs:
+        erp_series = _dated_series(ebs, "日期", "股债利差", "erp").dropna()
+        erp_map = {day.date().isoformat(): float(val) for day, val in erp_series.items()}
+
+    ratios = frame["ratio"]
+    last = frame.iloc[-1]
+    last_ratio = float(last["ratio"])
+    last_date = last["date"]
+    cut_5y = last_date - pd.DateOffset(years=5)
+    sub_5y = frame.loc[frame["date"] >= cut_5y, "ratio"]
+    sub_3y = ratios.tail(LOOKBACK_DAYS)
+    max_idx = int(ratios.idxmax())
+    max_row = frame.loc[max_idx]
+
+    latest = {
+        "date": last["d"],
+        "below_net_asset": _int_or_none(last["below_net_asset"]),
+        "total_company": _int_or_none(last["total_company"]),
+        "ratio": _finite(last_ratio),
+        "pct_all": _finite(float((ratios <= last_ratio).mean())),
+        "pct_5y": _finite(float((sub_5y <= last_ratio).mean())) if len(sub_5y) else None,
+        "pct_3y": _finite(float((sub_3y <= last_ratio).mean())) if len(sub_3y) else None,
+        "erp": _finite(erp_map.get(last["d"])),
+    }
+    stats = {
+        "since": frame.iloc[0]["d"],
+        "n_days": int(len(frame)),
+        "median": _finite(float(ratios.median())),
+        "p90": _finite(float(ratios.quantile(0.90))),
+        "p95": _finite(float(ratios.quantile(0.95))),
+        "max_ratio": _finite(float(max_row["ratio"])),
+        "max_date": max_row["d"],
+    }
+    recent_20 = [
+        {
+            "date": row["d"],
+            "below_net_asset": _int_or_none(row["below_net_asset"]),
+            "total_company": _int_or_none(row["total_company"]),
+            "ratio": _finite(row["ratio"]),
+            "erp": _finite(erp_map.get(row["d"])),
+        }
+        for _, row in frame.tail(20).iloc[::-1].iterrows()
+    ]
+    by_date = frame.set_index("d").to_dict("index")
+    milestones = []
+    for label, day_str, sh_point in PBN_MILESTONES:
+        row = by_date.get(day_str)
+        if not row:
+            continue
+        ratio = float(row["ratio"])
+        milestones.append(
+            {
+                "label": label,
+                "date": day_str,
+                "sh_point": sh_point,
+                "below_net_asset": _int_or_none(row["below_net_asset"]),
+                "total_company": _int_or_none(row["total_company"]),
+                "ratio": _finite(ratio),
+                "pct_all": _finite(float((ratios <= ratio).mean())),
+                "erp": _finite(erp_map.get(day_str)),
+            }
+        )
+    return {
+        "definition": PBN_DEFINITION,
+        "latest": latest,
+        "stats": stats,
+        "recent_20": recent_20,
+        "milestones": milestones,
+    }
+
+
+def extract_bond_yields(
+    rates: pd.DataFrame | None, source: str = "ak.bond_zh_us_rate"
+) -> dict | None:
+    """提取最新中国/美国 10 年期国债收益率及中美 10Y 利差（单位：bp）。"""
+    if rates is None or rates.empty:
+        return None
+    try:
+        cn_series = _source_series(rates, ("日期", "date"), "中国国债收益率10年").dropna()
+    except ValueError:
+        return None
+    if cn_series.empty:
+        return None
+    cn_date = cn_series.index[-1].date().isoformat()
+    cn_val = _finite(cn_series.iloc[-1])
+    if cn_val is None:
+        return None
+    us_val: float | None = None
+    us_date: str | None = None
+    if "美国国债收益率10年" in rates:
+        us_series = _source_series(rates, ("日期", "date"), "美国国债收益率10年").dropna()
+        if not us_series.empty:
+            us_date = us_series.index[-1].date().isoformat()
+            us_val = _finite(us_series.iloc[-1])
+    spread_bp = round((cn_val - us_val) * 100.0, 1) if us_val is not None else None
+    return {
+        "date": cn_date,
+        "cn_10y": round(cn_val, 4),
+        "us_10y": round(us_val, 4) if us_val is not None else None,
+        "us_date": us_date,
+        "spread_bp": spread_bp,
+        "source": source,
+    }
+
+
+def _fetch_bond_yields(ak) -> dict | None:
+    for name in ("bond_zh_us_rate", "bond_zh_us_yield_em"):
+        fetcher = getattr(ak, name, None)
+        if fetcher is None:
+            continue
+        start = (pd.Timestamp.today() - pd.Timedelta(days=120)).strftime("%Y%m%d")
+        rates = fetcher(start_date=start)
+        result = extract_bond_yields(rates, source=f"ak.{name}")
+        if result is not None:
+            return result
+    return None
 
 
 def compute_bottom_signal(ebs: pd.DataFrame, pbn: pd.DataFrame) -> dict:
@@ -247,6 +430,7 @@ def compute_bottom_signal(ebs: pd.DataFrame, pbn: pd.DataFrame) -> dict:
             "erp_and_close": ERP_SOURCE,
             "pbn_ratio": PBN_SOURCE,
         },
+        "pbn_table": build_pbn_table(pbn, ebs),
     }
     return _json_safe(payload)
 
@@ -395,6 +579,10 @@ def fetch_live(
     ebs = _fetch_ebs(ak)
     pbn = ak.stock_a_below_net_asset_statistics(symbol="全部A股")
     payload = compute_bottom_signal(ebs, pbn)
+    try:
+        payload["bond_yields"] = _fetch_bond_yields(ak)
+    except Exception:
+        payload["bond_yields"] = None
     if not no_a500:
         _add_a500(payload, ak, pbn, a500_hist, a500_out)
     return payload

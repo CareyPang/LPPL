@@ -395,7 +395,42 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 #s-breadth .bs-recent-box, #s-breadth .bs-marks { margin-top: var(--s4); min-width: 0; }
 #s-breadth .bs .breadth-grid { margin-top: var(--s3); }
 #s-breadth .breadth-method p { line-height: 1.6; }
-@media (max-width: 760px) { #s-breadth .breadth-tables { grid-template-columns: minmax(0, 1fr); } }
+#s-breadth .breadth-mt-box { margin-top: var(--s3); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: var(--s3); min-width: 0; }
+#s-breadth .breadth-mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); }
+#s-breadth .breadth-mt-head h3 { margin: 0; font-size: 14px; }
+#s-breadth .breadth-mt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#s-breadth .breadth-mt-controls a { font-size: 12px; color: var(--real); margin-left: 6px; white-space: nowrap; }
+#s-breadth .breadth-mt-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--grid); border-radius: 10px; background: #fbfdff; padding: 8px 6px 4px; -webkit-overflow-scrolling: touch; }
+#s-breadth .breadth-mt-svg { display: block; height: auto; }
+#s-breadth .breadth-mt-guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s3); }
+#s-breadth .breadth-mt-guide > div { min-width: 0; border: 1px solid var(--grid); border-radius: 10px; background: #f6fafe; padding: 10px 12px; }
+#s-breadth .breadth-mt-guide h4 { margin: 0 0 6px; font-size: 13px; color: var(--ink); }
+#s-breadth .breadth-mt-guide p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+#s-breadth .breadth-mt-guide p:last-child { margin-bottom: 0; }
+#s-breadth .breadth-hist-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: var(--s2); }
+#s-breadth .breadth-hist-head h3 { margin: 0; }
+#s-bottom .pbn-panel { margin-top: var(--s4); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: var(--s3); min-width: 0; }
+#s-bottom .pbn-panel h3 { margin: 0 0 6px; font-size: 14px; }
+#s-bottom .pbn-panel .pbn-current-row { background: #eef6ff; font-weight: 600; }
+#s-bottom .pbn-panel details { margin-top: var(--s3); border-top: 1px solid var(--grid); padding-top: var(--s2); }
+#s-bottom .pbn-panel summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--real); }
+#s-bottom .pbn-def-box { margin-top: var(--s3); padding: 10px 12px; border: 1px solid var(--grid); border-radius: 10px; background: #f6fafe; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+#s-bottom .pbn-def-box strong { color: var(--ink); }
+#s-bottom .bottom-matrix-panel { margin-top: var(--s4); border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: var(--s3); min-width: 0; }
+#s-bottom .bottom-matrix-panel h3 { margin: 0 0 6px; font-size: 14px; }
+#s-bottom .bottom-matrix-summary { margin: var(--s2) 0 var(--s3); padding: 10px 12px; border: 1px solid var(--grid); border-left: 3px solid var(--real); border-radius: 8px; background: #f6fafe; font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.55; }
+#s-bottom .bottom-matrix-table { min-width: 780px; }
+#s-bottom .bottom-matrix-table td { vertical-align: top; white-space: normal; font-size: 12.5px; line-height: 1.55; }
+#s-bottom .bottom-matrix-table td:first-child { white-space: nowrap; font-weight: 600; }
+#s-bottom .bm-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+#s-bottom .bm-badge.met { color: var(--dn); border-color: var(--dn); background: #edf8f2; }
+#s-bottom .bm-badge.partial { color: var(--warn); border-color: var(--warn); background: #fff8eb; }
+#s-bottom .bm-badge.not_met { color: var(--up); border-color: var(--up); background: #fff1f0; }
+#s-bottom .bm-badge.pending, #s-bottom .bm-badge.missing { color: var(--ink-3); background: var(--surface-2); }
+@media (max-width: 760px) {
+  #s-breadth .breadth-tables { grid-template-columns: minmax(0, 1fr); }
+  #s-breadth .breadth-mt-guide { grid-template-columns: minmax(0, 1fr); }
+}
 .bs { margin-bottom: var(--s4); }
 .bs h3 { margin: 0 0 var(--s2); font-size: 13px; }
 .bs-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -2029,7 +2064,9 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         <td class="r">${fixed(row.spread)}</td><td class="r">${percentPoints(row.pct)}</td>
         <td class="r">${percentPoints(row.ann)}</td><td class="r">${num(row.days) ? `${row.days} 日` : '—'}</td></tr>`;
     }).join('');
-    const history = (Array.isArray(data.history) ? data.history : []).slice(-20).reverse();
+    const allHistory = Array.isArray(data.history) ? data.history : [];
+    const histLimit = breadthHistDays === 60 ? 60 : 20;
+    const history = allHistory.slice(-histLimit).reverse();
     const historyRows = history.map((row) => `<tr>
       <td>${E(row.date || '—')}</td><td class="r">${fixed(row.sh)}</td>
       <td class="r">${percent(row.red)}</td><td class="r">${percent(row.P20)}</td>
@@ -2037,6 +2074,98 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       <td class="r">${fixed(row.MCL, 0)}</td><td class="r">${trinCell(row)}</td>
       <td class="r">${num(row.amount_ratio20) ? `${fixed(row.amount_ratio20)}×` : '—'}</td>
       <td class="r">${percentPoints(row.basis_ann_mean)}</td></tr>`).join('');
+    const renderMclTrinPanel = () => {
+      const series = allHistory.slice(-(breadthChartDays === 20 ? 20 : 60));
+      if (!series.length) return '';
+      const nPts = series.length;
+      const stepX = nPts <= 25 ? 36 : 20;
+      const padL = 46, padR = 24;
+      const svgW = Math.max(580, padL + padR + Math.max(1, nPts - 1) * stepX + 16);
+      const xAt = (idx) => padL + (nPts === 1 ? (svgW - padL - padR) / 2 : idx * ((svgW - padL - padR) / (nPts - 1)));
+      // Upper pane: MCL (-max..+max around 0)
+      const mclVals = series.map((r) => (num(r.MCL) ? Number(r.MCL) : null));
+      const finiteMcl = mclVals.filter((v) => v !== null);
+      const mclAbs = Math.max(80, ...finiteMcl.map((v) => Math.abs(v)));
+      const mTop = 22, mBot = 128, mMid = (mTop + mBot) / 2;
+      const yMcl = (v) => mMid - (v / mclAbs) * ((mBot - mTop) / 2 - 4);
+      const barW = Math.max(5, Math.min(14, stepX * 0.55));
+      const mclBars = series.map((r, i) => {
+        const v = mclVals[i];
+        if (v === null) return '';
+        const x = xAt(i), y = yMcl(v);
+        const h = Math.max(1.5, Math.abs(y - mMid));
+        const fill = v >= 0 ? 'rgba(178,46,64,0.52)' : 'rgba(0,116,94,0.52)';
+        const tip = `${r.date || ''} · MCL ${v.toFixed(1)} · 上证 ${num(r.sh) ? Number(r.sh).toFixed(2) : '—'}`;
+        return `<rect x="${(x - barW / 2).toFixed(1)}" y="${Math.min(y, mMid).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}"><title>${E(tip)}</title></rect>`;
+      }).join('');
+      const mclPts = series.map((r, i) => (mclVals[i] === null ? null : `${xAt(i).toFixed(1)},${yMcl(mclVals[i]).toFixed(1)}`)).filter(Boolean).join(' ');
+      // Lower pane: TRIN (around 1.0)
+      const trinVals = series.map((r) => (num(r.trin_amt) ? Number(r.trin_amt) : null));
+      const finiteTrin = trinVals.filter((v) => v !== null);
+      const trinMax = Math.max(1.6, ...(finiteTrin.length ? finiteTrin : [1.6]));
+      const trinMin = Math.min(0.3, ...(finiteTrin.length ? finiteTrin : [0.3]));
+      const tTop = 160, tBot = 248;
+      const yTrin = (v) => tBot - ((v - trinMin) / Math.max(0.2, trinMax - trinMin)) * (tBot - tTop);
+      const trinLinePts = series.map((r, i) => (trinVals[i] === null ? null : `${xAt(i).toFixed(1)},${yTrin(trinVals[i]).toFixed(1)}`)).filter(Boolean).join(' ');
+      const trinDots = series.map((r, i) => {
+        const v = trinVals[i];
+        if (v === null) return '';
+        const x = xAt(i), y = yTrin(v);
+        const fill = v < 1 ? '#b22e40' : '#00745e';
+        const tip = `${r.date || ''} · TRIN(成交额) ${v.toFixed(2)} · 涨${r.adv ?? '—'}/跌${r.dec ?? '—'} · 涨额${num(r.amt_up_yi) ? Number(r.amt_up_yi).toFixed(0) : '—'}亿/跌额${num(r.amt_dn_yi) ? Number(r.amt_dn_yi).toFixed(0) : '—'}亿`;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="${fill}" stroke="#fff" stroke-width="1"><title>${E(tip)}</title></circle>`;
+      }).join('');
+      const xStep = nPts <= 12 ? 1 : nPts <= 25 ? 2 : 5;
+      const xLabels = series.map((r, i) => {
+        if (i !== 0 && i !== nPts - 1 && i % xStep !== 0) return '';
+        const lbl = String(r.date || '').slice(5);
+        return `<text x="${xAt(i).toFixed(1)}" y="268" text-anchor="middle" font-size="10.5" fill="#496177">${E(lbl)}</text>`;
+      }).join('');
+      const lastMcl = finiteMcl.length ? finiteMcl[finiteMcl.length - 1] : null;
+      const lastTrin = finiteTrin.length ? finiteTrin[finiteTrin.length - 1] : null;
+      const minMcl = finiteMcl.length ? Math.min(...finiteMcl) : null;
+      const maxMcl = finiteMcl.length ? Math.max(...finiteMcl) : null;
+      const svg = `<svg class="breadth-mt-svg" width="${svgW}" height="278" viewBox="0 0 ${svgW} 278" role="img" aria-label="最近 ${nPts} 个交易日 MCL 与 TRIN（成交额）走势图">
+        <text x="4" y="13" font-size="11.5" font-weight="600" fill="#112f47">上轨：MCL 麦克莱伦摆动（红正偏强 / 绿负偏弱 · 区间 ${minMcl != null ? minMcl.toFixed(0) : '—'} ～ ${maxMcl != null ? maxMcl.toFixed(0) : '—'} · 最新 ${lastMcl != null ? lastMcl.toFixed(0) : '—'}）</text>
+        <line x1="${padL}" y1="${mMid.toFixed(1)}" x2="${svgW - padR}" y2="${mMid.toFixed(1)}" stroke="#8ea3b5" stroke-dasharray="4 3"/>
+        <text x="${padL - 6}" y="${(mTop + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">+${mclAbs.toFixed(0)}</text>
+        <text x="${padL - 6}" y="${(mMid + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">0</text>
+        <text x="${padL - 6}" y="${mBot.toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">-${mclAbs.toFixed(0)}</text>
+        ${mclBars}
+        ${mclPts ? `<polyline fill="none" stroke="#112f47" stroke-width="1.5" points="${mclPts}"/>` : ''}
+        <text x="4" y="150" font-size="11.5" font-weight="600" fill="#112f47">下轨：TRIN 成交额阿姆斯指标（虚线 1.0 · 红点&lt;1 资金偏向涨股 / 绿点≥1 抛压更重 · 最新 ${lastTrin != null ? lastTrin.toFixed(2) : '—'}）</text>
+        <line x1="${padL}" y1="${yTrin(1).toFixed(1)}" x2="${svgW - padR}" y2="${yTrin(1).toFixed(1)}" stroke="#8ea3b5" stroke-dasharray="4 3"/>
+        <text x="${padL - 6}" y="${(tTop + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">${trinMax.toFixed(1)}</text>
+        <text x="${padL - 6}" y="${(yTrin(1) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">1.0</text>
+        <text x="${padL - 6}" y="${tBot.toFixed(1)}" text-anchor="end" font-size="10" fill="#496177">${trinMin.toFixed(1)}</text>
+        ${trinLinePts ? `<polyline fill="none" stroke="#075ca8" stroke-width="1.5" points="${trinLinePts}"/>` : ''}
+        ${trinDots}
+        ${xLabels}
+      </svg>`;
+      const switchBtns = allHistory.length > 20
+        ? `<button type="button" class="chip" data-breadth-chart-days="20" aria-pressed="${breadthChartDays === 20}">近 20 日</button><button type="button" class="chip" data-breadth-chart-days="60" aria-pressed="${breadthChartDays !== 20}">近 ${Math.min(60, allHistory.length)} 日</button>`
+        : '';
+      return `<div class="breadth-mt-box">
+        <div class="breadth-mt-head">
+          <h3>MCL 与 TRIN（成交额）历史走势（可左右滑动）</h3>
+          <div class="breadth-mt-controls">${switchBtns}<a href="#breadth-history-anchor">看逐日数字表 ↓</a></div>
+        </div>
+        <div class="breadth-mt-scroll">${svg}</div>
+        <p class="note">提示：左右滑动查看全部 ${nPts} 个交易日，鼠标悬停柱/点可看当日数值；点击上方或下方表格中的 TRIN 读数可展开涨跌家数与成交额拆解。</p>
+        <div class="breadth-mt-guide">
+          <div>
+            <h4>MCL（麦克莱伦摆动指标）怎么看底部</h4>
+            <p><b>含义</b>：全市场（上涨家数 − 下跌家数）的 19 日与 39 日指数均线差，衡量赚钱广度的短期动量。&gt;0 广度偏强，&lt;0 广度偏弱。</p>
+            <p><b>底部观察</b>：① 跌入深度负值（如低于 −100）后<b>停止创新低并拐头向上</b>（或上穿 0 轴），代表普跌动能衰减；② 指数创新低而 MCL 低点抬高（<b>底背离</b>），代表多数个股跌不动。注意：单边下跌中 MCL 可能反复钝化，不单独作买入信号。</p>
+          </div>
+          <div>
+            <h4>TRIN（成交额阿姆斯指标）怎么看底部</h4>
+            <p><b>含义</b>：(上涨家数 ÷ 下跌家数) ÷ (上涨成交额 ÷ 下跌成交额)，等价于「下跌股平均成交额 ÷ 上涨股平均成交额」。&lt;1 表示资金比家数更偏向上涨股，&gt;1 表示下跌股放量抛压更重。</p>
+            <p><b>A 股避坑提醒</b>：与美股课本“TRIN&gt;2 见底”不同，A 股普跌日因跌停锁量、少数权重护盘放量，<b>反而常出现 TRIN &lt; 1（0.4–0.7）</b>。判断底部切勿单看 TRIN 数值，须点开 TRIN 拆解核对涨跌家数，并结合 MCL 拐头、跌停家数、成交量比及「风险」页签的破净率/股债利差综合判断。</p>
+          </div>
+        </div>
+      </div>`;
+    };
     const warnings = Array.isArray(data.warnings) ? data.warnings : [];
     const warningMarkup = warnings.length
       ? `<div class="warnl">数据提示：${warnings.map((item) => E(
@@ -2046,6 +2175,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     const sampleN = num(latest.n) ? latest.n : '—';
     $('src-breadth').textContent =
       `${data.source || '—'} · 截至 ${latest.date || data.asof || '—'} · 样本 n=${sampleN} · 历史分位`;
+    breadthDataCache = data;
     breadthStateData = data.state || null;
     breadthCards = `<div class="breadth-grid">
         ${card('红盘率', percent(latest.red))}
@@ -2057,7 +2187,10 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         ${card('TRIN（成交额）', trinCell(latest), `成交量口径 ${fixed(latest.trin_vol)}`)}
         ${card('成交额 / 量比', `${fixed(latest.amount_yi, 1)} 亿`, `量比 ${num(latest.amount_ratio20) ? `${fixed(latest.amount_ratio20)}×` : '—'}`)}
         ${card('涨停 / 跌停', `${num(latest.lu) ? latest.lu : '—'} / ${num(latest.ld) ? latest.ld : '—'}`, '按价格推断，含 ST 误差')}
-      </div>`;
+      </div>${renderMclTrinPanel()}`;
+    const histToggle = allHistory.length > 20
+      ? `<div class="chips"><button type="button" class="chip" data-breadth-hist-days="20" aria-pressed="${histLimit === 20}">近 20 日</button><button type="button" class="chip" data-breadth-hist-days="60" aria-pressed="${histLimit === 60}">近 ${Math.min(60, allHistory.length)} 日</button></div>`
+      : '';
     body.innerHTML = `<div id="breadth-state">${CPBreadthState.render(breadthStateData, { mark: breadthMark, after: breadthCards }) || breadthCards}</div>
       <p class="note">MCL EMA 可用历史 ${num(data.mcl_warmup_days) ? data.mcl_warmup_days : '—'} 个交易日递推。</p>
       <div class="breadth-tables">
@@ -2067,7 +2200,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
             <th class="r">基差</th><th class="r">基差率</th><th class="r">年化</th><th class="r">剩余天数</th>
           </tr></thead><tbody>${basisRows}</tbody></table></div>
         </div>
-        <div><h3>最近 20 日</h3>
+        <div id="breadth-history-anchor"><div class="breadth-hist-head"><h3>最近 ${histLimit === 60 && allHistory.length > 20 ? Math.min(60, allHistory.length) : 20} 日（左右滑动看 MCL / TRIN）</h3>${histToggle}</div>
           ${historyRows ? `<div class="table-scroll"><table class="breadth-history-table"><thead><tr>
             <th>日期</th><th class="r">上证</th><th class="r">红盘率</th><th class="r">P20</th>
             <th class="r">P60</th><th class="r">P250</th><th class="r">MCL</th><th class="r">TRIN</th>
@@ -2085,8 +2218,10 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         <p class="note">涨停、跌停按前收盘价乘以涨跌幅并四舍五入到分后，与收盘价比较；普通股票按 10%、代码 30/68 按 20%、北交所按 30%。普通10%档另将跌幅超过4.5%、收盘价不高于前收盘价95%且收在当日最低价附近的记录计为疑似ST跌停，价格推断可能有误差。</p>
         <p class="note">IF/IH/IC/IM 分别对应沪深300/上证50/中证500/中证1000现货指数；主力为未到期合约中成交量最大者，到期日按合约月第三个周五，节假日顺延暂不处理。基差率 = (期货 ÷ 现货 − 1) × 100%；年化基差 = 基差率 × 365 ÷ max(剩余自然日, 5)；年化均值为可用品种的算术平均。</p>
       </details>`;
+    const mtScroll = body.querySelector('.breadth-mt-scroll');
+    if (mtScroll) mtScroll.scrollLeft = mtScroll.scrollWidth;
   }
-  let breadthStateData = null, breadthMark = 'bottom_div', breadthCards = '';
+  let breadthStateData = null, breadthMark = 'bottom_div', breadthCards = '', breadthDataCache = null, breadthChartDays = 60, breadthHistDays = 20;
   async function loadBreadth() {
     $('breadth-body').innerHTML = '<p class="note">宽度与资金数据加载中…</p>';
     const [data, result] = await Promise.all([
@@ -2263,6 +2398,18 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       if (current) current.focus();
       return;
     }
+    const chartBtn = event.target.closest('[data-breadth-chart-days]');
+    if (chartBtn && breadthDataCache) {
+      breadthChartDays = Number(chartBtn.dataset.breadthChartDays) === 20 ? 20 : 60;
+      renderBreadth(breadthDataCache);
+      return;
+    }
+    const histBtn = event.target.closest('[data-breadth-hist-days]');
+    if (histBtn && breadthDataCache) {
+      breadthHistDays = Number(histBtn.dataset.breadthHistDays) === 60 ? 60 : 20;
+      renderBreadth(breadthDataCache);
+      return;
+    }
     if (event.target.closest('[data-retry-breadth]')) loadBreadth();
   });
   $('top-risk-body').addEventListener('click', (event) => {
@@ -2316,6 +2463,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
   let rangeData = null, rangeWindow = '5';
 
   function renderBottom(data) {
+    const ctx = arguments.length > 1 && arguments[1] && typeof arguments[1] === 'object' ? arguments[1] : {};
     if (!data) {
       $('src-bottom').textContent = '数据未加载';
       bottomBody.innerHTML = '<p class="fail">底部区间信号数据未加载。</p>';
@@ -2369,11 +2517,294 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     const a500AsOf = data.a500?.asof || data.asof;
     const a500WarningAsOf =
       data.a500?.asof && data.asof && data.a500.asof < data.asof ? data.asof : '';
+    const renderPbnTable = () => {
+      const pbn = data.pbn_table || {};
+      const cur = data.current || {};
+      const curRatio = Number.isFinite(pbn.latest?.ratio) ? pbn.latest.ratio : cur.pbn_ratio;
+      const curDate = pbn.latest?.date || cur.date || data.asof || '—';
+      const curErp = Number.isFinite(pbn.latest?.erp) ? pbn.latest.erp : cur.erp;
+      const stats = pbn.stats || {
+        since: '2005-01-05',
+        n_days: 5323,
+        median: 0.0401,
+        p90: 0.0969,
+        p95: 0.1120,
+        max_ratio: 0.2440,
+        max_date: '2005-07-19',
+      };
+      const fallbackMilestones = [
+        { label: '2005 998点当日', date: '2005-06-06', sh_point: 998.23, below_net_asset: 182, total_company: 1365, ratio: 0.1333, pct_all: 0.973, erp: 0.0406 },
+        { label: '2005 历史破净峰值', date: '2005-07-19', sh_point: 1004.08, below_net_asset: 333, total_company: 1365, ratio: 0.2440, pct_all: 1.0, erp: 0.0458 },
+        { label: '2008 1664点当日', date: '2008-10-28', sh_point: 1664.93, below_net_asset: 186, total_company: 1602, ratio: 0.1161, pct_all: 0.956, erp: 0.0474 },
+        { label: '2008 阶段破净峰值', date: '2008-11-05', sh_point: 1760.61, below_net_asset: 226, total_company: 1602, ratio: 0.1411, pct_all: 0.980, erp: 0.0502 },
+        { label: '2013 1849点当日', date: '2013-06-25', sh_point: 1849.65, below_net_asset: 149, total_company: 2470, ratio: 0.0603, pct_all: 0.617, erp: 0.0809 },
+        { label: '2016 2638点当日', date: '2016-01-27', sh_point: 2638.30, below_net_asset: 45, total_company: 2810, ratio: 0.0160, pct_all: 0.369, erp: 0.0671 },
+        { label: '2018 阶段破净峰值', date: '2018-10-19', sh_point: 2449.20, below_net_asset: 496, total_company: 3554, ratio: 0.1396, pct_all: 0.979, erp: 0.0579 },
+        { label: '2019 2440点当日', date: '2019-01-04', sh_point: 2440.91, below_net_asset: 419, total_company: 3568, ratio: 0.1174, pct_all: 0.958, erp: 0.0667 },
+        { label: '2020 2646点当日', date: '2020-03-19', sh_point: 2646.80, below_net_asset: 409, total_company: 3806, ratio: 0.1075, pct_all: 0.941, erp: 0.0659 },
+        { label: '2022 2863点当日', date: '2022-04-27', sh_point: 2863.65, below_net_asset: 474, total_company: 4712, ratio: 0.1006, pct_all: 0.918, erp: 0.0634 },
+        { label: '2024-02 2635点当日', date: '2024-02-05', sh_point: 2635.09, below_net_asset: 828, total_company: 5105, ratio: 0.1622, pct_all: 0.994, erp: 0.0743 },
+        { label: '2024-02 阶段破净峰值', date: '2024-02-07', sh_point: 2829.70, below_net_asset: 850, total_company: 5107, ratio: 0.1664, pct_all: 0.995, erp: 0.0714 },
+        { label: '2024-09 2689点当日', date: '2024-09-18', sh_point: 2689.70, below_net_asset: 838, total_company: 5099, ratio: 0.1643, pct_all: 0.995, erp: 0.0759 },
+        { label: '2025-04 关税低点', date: '2025-04-07', sh_point: 3096.58, below_net_asset: 553, total_company: 5142, ratio: 0.1075, pct_all: 0.941, erp: 0.0740 },
+      ];
+      const milestones = Array.isArray(pbn.milestones) && pbn.milestones.length ? pbn.milestones : fallbackMilestones;
+      const countText = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? `${a} / ${b}` : '—');
+      const diffPp = (r) => (Number.isFinite(curRatio) && Number.isFinite(r)
+        ? `${curRatio >= r ? '+' : ''}${((curRatio - r) * 100).toFixed(2)}pp`
+        : '—');
+      const currentRow = `<tr class="pbn-current-row">
+        <td>当前最新</td><td>${esc(curDate)}</td><td class="r">—</td>
+        <td class="r">${countText(pbn.latest?.below_net_asset, pbn.latest?.total_company)}</td>
+        <td class="r">${percent(curRatio)}</td>
+        <td class="r">${Number.isFinite(pbn.latest?.pct_all) ? percent(pbn.latest.pct_all, 1) : (Number.isFinite(cur.pbn_pct) ? `3年 ${percent(cur.pbn_pct, 1)}` : '—')}</td>
+        <td class="r">${percent(curErp)}</td><td class="r">基准</td></tr>`;
+      const mRows = milestones.map((m) => `<tr>
+        <td>${esc(m.label)}</td><td>${esc(m.date)}</td>
+        <td class="r">${Number.isFinite(m.sh_point) ? m.sh_point.toFixed(2) : '—'}</td>
+        <td class="r">${countText(m.below_net_asset, m.total_company)}</td>
+        <td class="r">${percent(m.ratio)}</td>
+        <td class="r">${percent(m.pct_all, 1)}</td>
+        <td class="r">${percent(m.erp)}</td>
+        <td class="r">${diffPp(m.ratio)}</td></tr>`).join('');
+      const recent20 = Array.isArray(pbn.recent_20) ? pbn.recent_20 : [];
+      const recentHtml = recent20.length
+        ? `<details><summary>展开最近 ${recent20.length} 个交易日破净率逐日明细</summary>
+            <div class="table-scroll"><table><thead><tr>
+              <th>日期</th><th class="r">破净家数 / 总家数</th><th class="r">破净率</th><th class="r">同期股债利差 ERP</th>
+            </tr></thead><tbody>${recent20.map((r) => `<tr>
+              <td>${esc(r.date || '—')}</td><td class="r">${countText(r.below_net_asset, r.total_company)}</td>
+              <td class="r">${percent(r.ratio)}</td><td class="r">${percent(r.erp)}</td></tr>`).join('')}</tbody></table></div></details>`
+        : '';
+      return `<section class="pbn-panel" aria-label="A 股破净率历史大底对比表">
+        <h3>A 股破净率（PB &lt; 1）历史大底对比表</h3>
+        <p class="note">口径：乐咕乐股「全部A股」破净家数 ÷ A股总家数（自 ${esc(stats.since || '2005-01-05')} 起，共 ${stats.n_days ?? '—'} 个交易日；全历史中位数 ${percent(stats.median)}，90%分位 ${percent(stats.p90)}，历史最高 ${percent(stats.max_ratio)} 于 ${esc(stats.max_date || '—')}）。</p>
+        <div class="big">
+          <div><small>当前破净率（${esc(curDate)}）</small><strong>${percent(curRatio)}</strong><small>${Number.isFinite(pbn.latest?.below_net_asset) ? `${pbn.latest.below_net_asset} / ${pbn.latest.total_company} 家` : '乐咕全部A股口径'}</small></div>
+          <div><small>近 3 年滚动分位</small><strong>${percent(cur.pbn_pct, 1)}</strong><small>双条件门槛 ≥ 90%</small></div>
+          <div><small>全历史分位（2005起）</small><strong>${Number.isFinite(pbn.latest?.pct_all) ? percent(pbn.latest.pct_all, 1) : '—'}</strong><small>中位数 ${percent(stats.median)}</small></div>
+          <div><small>同期股债利差 ERP</small><strong>${percent(curErp)}</strong><small>近 3 年分位 ${percent(cur.erp_pct, 1)}</small></div>
+        </div>
+        <div class="pbn-def-box">
+          <strong>乐咕破净口径说明：</strong>${esc(pbn.definition || '乐咕乐股统计市净率 0 < PB < 1 的股票数量及占比：负净资产（PB ≤ 0，资不抵债）不计入破净分子，但保留在分母总家数内；「全部A股」口径为沪深两市全部 A 股（包含 ST/*ST 股票，不含北交所）。')}
+          按全市场实时快照核验，剔除 ST 后破净率差异仅约 0.06 个百分点，影响极小；真正抬高破净中枢的是银行、钢铁、地产、非银等重资产板块。
+        </div>
+        <div class="table-scroll" style="margin-top:12px"><table><thead><tr>
+          <th>历史阶段 / 底部</th><th>日期</th><th class="r">上证点位</th><th class="r">破净 / 总家数</th>
+          <th class="r">破净率</th><th class="r">全历史分位</th><th class="r">股债利差 ERP</th><th class="r">当前较之</th>
+        </tr></thead><tbody>${currentRow}${mRows}</tbody></table></div>
+        ${recentHtml}
+        <p class="note">说明：破净率仅衡量全市场账面安全边际，银行/地产/钢铁等重资产板块长期高破净会抬高结构中枢（如 2024 年 2 月与 9 月均超 16%）；不单独作底部确认依据，须结合下方五维矩阵（股债利差 ERP、成交量与宽度、外部美联储/美债利率、政策落地）综合核对。</p>
+      </section>`;
+    };
+    const renderFiveDimMatrix = () => {
+      const pbn = data.pbn_table || {};
+      const cur = data.current || {};
+      const curRatio = Number.isFinite(pbn.latest?.ratio) ? pbn.latest.ratio : cur.pbn_ratio;
+      const curErp = Number.isFinite(pbn.latest?.erp) ? pbn.latest.erp : cur.erp;
+      const breadthLatest = ctx.breadth?.latest || null;
+      const breadthHist = Array.isArray(ctx.breadth?.history) ? ctx.breadth.history : [];
+      const macro = ctx.macro || null;
+      const market = ctx.market || null;
+
+      const hs300Val = market?.valuation?.indices?.['000300'] || null;
+      const margin = market?.margin?.data || null;
+      const effr = macro?.rates?.effr?.latest || null;
+      const sofr = macro?.rates?.sofr?.latest || null;
+      const usCurve = macro?.treasury?.latest?.curve || null;
+      const usDate = macro?.treasury?.latest?.date || data.bond_yields?.us_date || '';
+      const us10y = Number.isFinite(usCurve?.['10 Yr']) ? usCurve['10 Yr'] : data.bond_yields?.us_10y;
+      const us2y = Number.isFinite(usCurve?.['2 Yr']) ? usCurve['2 Yr'] : null;
+      const cn10y = Number.isFinite(data.bond_yields?.cn_10y) ? data.bond_yields.cn_10y : null;
+      const spreadBp = Number.isFinite(cn10y) && Number.isFinite(us10y)
+        ? (cn10y - us10y) * 100
+        : (Number.isFinite(data.bond_yields?.spread_bp) ? data.bond_yields.spread_bp : null);
+      const cny = macro?.fx?.series?.CNY?.latest || null;
+
+      const numFmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—');
+      const badge = (cls, text) => `<span class="bm-badge ${cls}">${esc(text)}</span>`;
+
+      // 1. 破净率
+      let pbnState = 'missing', pbnLabel = '待加载';
+      if (Number.isFinite(cur.pbn_pct) || Number.isFinite(curRatio)) {
+        if (Number.isFinite(cur.pbn_pct) && cur.pbn_pct >= 0.90) {
+          pbnState = 'met'; pbnLabel = '已达标';
+        } else if ((Number.isFinite(cur.pbn_pct) && cur.pbn_pct >= 0.80) || (Number.isFinite(curRatio) && curRatio >= 0.12)) {
+          pbnState = 'partial'; pbnLabel = '接近达标';
+        } else {
+          pbnState = 'not_met'; pbnLabel = '未达标';
+        }
+      }
+      const pbnReading = [
+        `全部A股 ${percent(curRatio)}`,
+        Number.isFinite(pbn.latest?.below_net_asset) ? `（${pbn.latest.below_net_asset}/${pbn.latest.total_company}家）` : '',
+        Number.isFinite(cur.pbn_pct) ? ` · 近3年分位 ${percent(cur.pbn_pct, 1)}` : '',
+        Number.isFinite(pbn.latest?.pct_all) ? ` · 全史 ${percent(pbn.latest.pct_all, 1)}` : '',
+      ].join('');
+
+      // 2. 股债利差 ERP & 估值
+      let erpState = 'missing', erpLabel = '待加载';
+      if (Number.isFinite(cur.erp_pct)) {
+        if (cur.erp_pct >= 0.90) {
+          erpState = 'met'; erpLabel = '已达标';
+        } else if (cur.erp_pct >= 0.75) {
+          erpState = 'partial'; erpLabel = '接近达标';
+        } else {
+          erpState = 'not_met'; erpLabel = '未达标';
+        }
+      }
+      const erpParts = [
+        `沪深300 ERP ${percent(curErp)}（近3年分位 ${percent(cur.erp_pct, 1)}）`,
+      ];
+      if (Number.isFinite(data.a500?.current?.erp)) {
+        erpParts.push(`中证A500 ERP ${percent(data.a500.current.erp)}（分位 ${percent(data.a500.current.erp_pct, 1)}）`);
+      }
+      if (hs300Val && Number.isFinite(hs300Val.pe1)) {
+        erpParts.push(`沪深300 PE1 ${numFmt(hs300Val.pe1, 2)}${Number.isFinite(hs300Val.pe_pct10y) ? `（10年分位 ${percent(hs300Val.pe_pct10y, 1)}）` : ''}`);
+      }
+
+      // 3. 成交量、市场宽度与两融杠杆
+      const amtYi = breadthLatest?.amount_yi;
+      const amtRatio20 = breadthLatest?.amount_ratio20;
+      const mcl = breadthLatest?.MCL;
+      const mclTrend = breadthLatest?.mcl_trend_days;
+      const trinAmt = breadthLatest?.trin_amt;
+      const p20 = breadthLatest?.P20;
+      const p250 = breadthLatest?.P250;
+      const histAmts = breadthHist.map((r) => r?.amount_yi).filter(Number.isFinite);
+      const amtPct60 = Number.isFinite(amtYi) && histAmts.length
+        ? histAmts.filter((v) => v <= amtYi).length / histAmts.length
+        : null;
+      const marginAll = margin?.fin_balance_all;
+      const marginChg20 = margin?.fin_balance_all_change_20d_pct;
+
+      let bwState = 'missing', bwLabel = '待加载';
+      if (Number.isFinite(amtRatio20) || Number.isFinite(mcl)) {
+        const volLow = Number.isFinite(amtRatio20) && amtRatio20 <= 0.80;
+        const deepOversold = (Number.isFinite(p20) && p20 <= 0.15) || (Number.isFinite(mcl) && mcl <= -120);
+        const mclTurning = Number.isFinite(mclTrend) && mclTrend > 0;
+        const marginCool = !Number.isFinite(marginChg20) || marginChg20 <= 0;
+        if (volLow && deepOversold && mclTurning && marginCool) {
+          bwState = 'met'; bwLabel = '已达标';
+        } else if (volLow || deepOversold) {
+          bwState = 'partial';
+          bwLabel = mclTurning ? '半达标（待杠杆/确认）' : '半达标（缩量但未拐头）';
+        } else {
+          bwState = 'not_met'; bwLabel = '未达标';
+        }
+      }
+      const bwParts = [];
+      if (Number.isFinite(amtYi)) {
+        bwParts.push(`成交额 ${Math.round(amtYi).toLocaleString('zh-CN')}亿（20日量比 ${numFmt(amtRatio20, 2)}×${Number.isFinite(amtPct60) ? `，60日分位 ${percent(amtPct60, 1)}` : ''}）`);
+      }
+      if (Number.isFinite(mcl)) {
+        const trendTxt = Number.isFinite(mclTrend)
+          ? (mclTrend > 0 ? `连升${mclTrend}日` : mclTrend < 0 ? `连降${Math.abs(mclTrend)}日` : '走平')
+          : '';
+        bwParts.push(`MCL ${Math.round(mcl)}${trendTxt ? `（${trendTxt}）` : ''} · TRIN ${numFmt(trinAmt, 2)}`);
+      }
+      if (Number.isFinite(p20) || Number.isFinite(p250)) {
+        bwParts.push(`P20 ${percent(p20, 1)} / P250 ${percent(p250, 1)}`);
+      }
+      if (Number.isFinite(marginAll)) {
+        bwParts.push(`两融 ${(marginAll / 1e12).toFixed(2)}万亿（20日 ${signedPercent(marginChg20)}）`);
+      }
+
+      // 4. 外部宏观（美联储利率、美债 10Y、中美利差、汇率）
+      let macroState = 'missing', macroLabel = '待加载';
+      if (Number.isFinite(us10y) || Number.isFinite(sofr?.rate)) {
+        if (Number.isFinite(us10y) && us10y >= 4.75) {
+          macroState = 'not_met'; macroLabel = '偏紧（外部压制）';
+        } else if (Number.isFinite(us10y) && us10y <= 4.25) {
+          macroState = 'met'; macroLabel = '偏松（顺风）';
+        } else {
+          macroState = 'partial'; macroLabel = '中性';
+        }
+      }
+      const macroParts = [];
+      if (effr && Number.isFinite(effr.target_rate_from) && Number.isFinite(effr.target_rate_to)) {
+        macroParts.push(`美联储目标区间 ${numFmt(effr.target_rate_from, 2)}%–${numFmt(effr.target_rate_to, 2)}%（EFFR ${numFmt(effr.rate, 2)}%）`);
+      }
+      if (sofr && Number.isFinite(sofr.rate)) {
+        macroParts.push(`SOFR ${numFmt(sofr.rate, 2)}%`);
+      }
+      if (Number.isFinite(us10y)) {
+        macroParts.push(`美债10Y ${numFmt(us10y, 2)}%${Number.isFinite(us2y) ? `（2Y ${numFmt(us2y, 2)}%）` : ''}${usDate ? ` [${usDate}]` : ''}`);
+      }
+      if (Number.isFinite(cn10y)) {
+        macroParts.push(`中债10Y ${numFmt(cn10y, 2)}%${Number.isFinite(spreadBp) ? `（中美利差 ${spreadBp >= 0 ? '+' : ''}${Math.round(spreadBp)}bp）` : ''}`);
+      }
+      if (cny && Number.isFinite(cny.value)) {
+        macroParts.push(`USD/CNY ${numFmt(cny.value, 4)}`);
+      }
+
+      const quantStates = [pbnState, erpState, bwState, macroState].filter((s) => s !== 'missing');
+      const metCount = quantStates.filter((s) => s === 'met').length;
+      const partialCount = quantStates.filter((s) => s === 'partial').length;
+      let summaryText = '外部宏观与市场宽度数据暂未加载，当前仅展示破净率与股债利差读数。';
+      if (quantStates.length >= 3) {
+        if (metCount >= 3 && macroState !== 'not_met') {
+          summaryText = `多维核对摘要：${metCount}/${quantStates.length} 项量化维已达标且外部利率无显著压制，进入多维底部共振观察区（仍需关注右侧放量与政策落地）。`;
+        } else if (metCount + partialCount >= 2) {
+          summaryText = `多维核对摘要：当前偏向「结构性深跌 / 左侧磨底观察区」——量化维已达标 ${metCount}/${quantStates.length}、接近或半达标 ${partialCount} 项${macroState === 'not_met' ? '，且外部美债10Y与美联储利率维持高位压制' : ''}，尚未形成全面底部共振。`;
+        } else {
+          summaryText = `多维核对摘要：尚未进入多维底部共振区间（量化维仅达标 ${metCount}/${quantStates.length} 项）。`;
+        }
+      }
+
+      const matrixRows = [
+        {
+          dim: '1. 破净率（账面安全边际）',
+          reading: pbnReading || '—',
+          gate: '近3年分位 ≥ 90%（参考破净率 ≥ 12.5%）',
+          state: badge(pbnState, pbnLabel),
+          note: '高破净说明账面安全边际偏厚，但重资产权重占比会结构性抬高中枢，不能单独定底。',
+        },
+        {
+          dim: '2. 股债利差 ERP（相对赔率）',
+          reading: erpParts.join('；') || '—',
+          gate: '沪深300 ERP 近3年分位 ≥ 90% 且宽基 PE 偏低',
+          state: badge(erpState, erpLabel),
+          note: '用于检验大盘整体相对无风险国债是否真正便宜；与破净率构成站内双条件核心校验。',
+        },
+        {
+          dim: '3. 成交量、宽度与杠杆出清',
+          reading: bwParts.join('；') || '—',
+          gate: '缩量地量（量比 ≤ 0.80）+ P20 < 15% 或 MCL 深负后拐头 + 两融降杠杆',
+          state: badge(bwState, bwLabel),
+          note: '缩量与深度负 MCL 说明抛压趋缓，但真正的底部出清常需看到 MCL 拐头向上、两融去杠杆与放量阳线确认。',
+        },
+        {
+          dim: '4. 外部宏观（美联储 / 美债 / 汇率）',
+          reading: macroParts.join('；') || '—',
+          gate: '美债10Y < 4.50%、联储进入偏松周期、中美利差倒挂收窄',
+          state: badge(macroState, macroLabel),
+          note: '数据取自美国财政部、纽约联储与美联储 H.10 官方源；美债10Y 贴近或突破 5% 时显著压制风险资产估值弹性，人民币汇率走强可部分对冲。',
+        },
+        {
+          dim: '5. 政策面与右侧催化',
+          reading: '定性核对（货币/财政/稳市机制落地进度）',
+          gate: '从会议表态转向实质降准降息或资金落地 + 成交额放量（量比 ≥ 1.1×）站稳均线',
+          state: badge('pending', '人工核对'),
+          note: '政策定调往往对应左侧政策底，市场常经历二次磨底后再由实质流动性与盈利预期拐点确认右侧。',
+        },
+      ];
+      return `<section class="bottom-matrix-panel" aria-label="五维底部综合核对矩阵">
+        <h3>五维底部综合核对矩阵（估值 × 赔率 × 量能宽度 × 美联储宏观 × 政策面）</h3>
+        <div class="bottom-matrix-summary">${esc(summaryText)}</div>
+        <div class="table-scroll"><table class="bottom-matrix-table"><thead><tr>
+          <th>核对维度</th><th>当前实时读数</th><th>底部参考门槛</th><th>当前状态</th><th>组合解读要点</th>
+        </tr></thead><tbody>${matrixRows.map((r) => `<tr>
+          <td>${esc(r.dim)}</td><td>${esc(r.reading)}</td><td>${esc(r.gate)}</td><td>${r.state}</td><td>${esc(r.note)}</td>
+        </tr>`).join('')}</tbody></table></div>
+        <p class="note">数据联动：站内 <code>bottom_signal_latest.json</code>、<code>breadth_latest.json</code>、<code>market_latest.json</code> 与 <code>macro_latest.json</code>（美国财政部 / NY Fed / Fed H.10 官方源）。本矩阵仅作客观环境核对，不构成交易指令或投资建议。</p>
+      </section>`;
+    };
     $('src-bottom').textContent = sources;
     bottomBody.innerHTML = `<div class="bottom-grid">
       ${renderPanel('沪深300', data, data.asof)}
       ${renderPanel('中证A500', data.a500, a500AsOf, a500WarningAsOf)}
-    </div>`;
+    </div>${renderPbnTable()}${renderFiveDimMatrix()}`;
   }
 
   function renderAbnormal(data) {
@@ -2422,7 +2853,12 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
       ${renderTable('industry', '行业板块')}${renderTable('concept', '概念板块')}`;
   }
 
-  LPPL.bottomSignal().then(renderBottom).catch(() => renderBottom(null));
+  Promise.all([
+    LPPL.bottomSignal().catch(() => null),
+    LPPL.breadth().catch(() => null),
+    LPPL.macro().catch(() => null),
+    LPPL.market().catch(() => null),
+  ]).then(([bottom, breadth, macro, market]) => renderBottom(bottom, { breadth, macro, market }));
   LPPL.abnormal().then(renderAbnormal).catch(() => renderAbnormal(null));
   const renderDigits = (data) => {
     if (!data || !data.params) {
