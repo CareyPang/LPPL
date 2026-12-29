@@ -366,6 +366,8 @@
   <script src="app/decision-state.js"></script>
   <link rel="stylesheet" href="app/decision-panel.css">
   <link rel="stylesheet" href="app/stock-conclusion.css">
+  <link rel="stylesheet" href="app/boll-wr-match.css">
+  <script src="app/boll-wr-match.js"></script>
   <script src="app/decision-panel.js"></script>
   <script src="app/alert-ledger.js"></script>
   <script src="app/stock-search.js"></script>
@@ -538,6 +540,7 @@
         <p class="note">输入只在本页计算，不保存、不上传。</p>
       </details>
     </section>
+    <section class="card boll-wr-card" id="boll-wr-match" hidden aria-labelledby="boll-wr-title" data-ai-context="布林威廉V2股性适配与体检"></section>
     <div id="analysis-pending" class="pending-result" hidden>当前分析在后台更新，行情和已有结果可继续查看。</div>
 
     <section id="catalog" class="catalog" hidden aria-label="标的目录"></section>
@@ -1601,7 +1604,90 @@
       renderDip(d.dip, d);
       const code = code6(d.symbol);
       if (code) nameIndex[code] = { name, asof: d.asof };
+      refreshBollWrMatch(d.symbol, d, market);
       showHint();
+    }
+
+    let bollWrSerial = 0;
+    const bollWrCache = new Map();
+    async function refreshBollWrMatch(rawCode, current, market) {
+      const host = $('boll-wr-match');
+      if (!host || !window.BollWrMatch) return;
+      const codeStr = String(rawCode || current?.symbol || market?.symbol || market?.code || '').trim();
+      const c6 = code6(codeStr);
+      const isCnStock = /^\d{6}$/.test(c6) && !/^US_/i.test(codeStr);
+      const localBars = window.BollWrMatch.normalizeBars(market?.price, current?.price_history);
+      const name = stockName(current) || market?.name || c6 || codeStr;
+      const quote = market?.quote || null;
+      const serial = ++bollWrSerial;
+
+      if (localBars.length >= 30) {
+        const rep = window.BollWrMatch.evaluateStock({
+          code: isCnStock ? c6 : codeStr,
+          name,
+          bars: localBars,
+          quote,
+          dataSourceLabel: current?.price_history?.dates?.length ? '站内后复权日线' : '已收盘日线',
+        });
+        host.innerHTML = window.BollWrMatch.renderHtml(rep);
+        host.hidden = false;
+      } else {
+        host.hidden = true;
+      }
+
+      if (!isCnStock) return;
+      const cached = bollWrCache.get(c6);
+      if (cached && cached.bars?.length >= 60) {
+        const rep = window.BollWrMatch.evaluateStock({
+          code: c6,
+          name,
+          bars: cached.bars,
+          quote: cached.quote || quote,
+          dataSourceLabel: cached.sourceLabel,
+        });
+        host.innerHTML = window.BollWrMatch.renderHtml(rep);
+        host.hidden = false;
+        return;
+      }
+
+      const apiBase = LPPL.stock?.apiBase || '';
+      const fetches = [];
+      if (apiBase && localBars.length < 950) {
+        fetches.push(
+          fetch(`${apiBase.replace(/\/$/, '')}/kline?code=${c6}&period=d&years=5&adjust=hfq`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        );
+      } else {
+        fetches.push(Promise.resolve(null));
+      }
+      if (typeof LPPL.quote === 'function') {
+        const prefix = c6.startsWith('6') ? 'sh' : (c6.startsWith('8') || c6.startsWith('4') || c6.startsWith('9') ? 'bj' : 'sz');
+        fetches.push(LPPL.quote([`${prefix}${c6}`]).then((m) => m?.[`${prefix}${c6}`] || null).catch(() => null));
+      } else {
+        fetches.push(Promise.resolve(null));
+      }
+
+      const [extKline, liveQ] = await Promise.all(fetches);
+      if (serial !== bollWrSerial) return;
+      const extBars = Array.isArray(extKline?.bars) && extKline.bars.length >= 60
+        ? window.BollWrMatch.normalizeBars(extKline.bars) : null;
+      const finalBars = extBars && extBars.length > localBars.length ? extBars : localBars;
+      const mergedQuote = Object.assign({}, quote || {}, liveQ || {}, extKline?.meta || {});
+      const sourceLabel = extBars && extBars.length > localBars.length
+        ? '腾讯 5 年后复权日线（HFQ）'
+        : (current?.price_history?.dates?.length ? '站内后复权日线' : '已收盘日线');
+      if (finalBars.length < 30) return;
+      bollWrCache.set(c6, { bars: finalBars, quote: mergedQuote, sourceLabel });
+      const rep = window.BollWrMatch.evaluateStock({
+        code: c6,
+        name,
+        bars: finalBars,
+        quote: mergedQuote,
+        dataSourceLabel: sourceLabel,
+      });
+      host.innerHTML = window.BollWrMatch.renderHtml(rep);
+      host.hidden = false;
     }
 
     let stockView;
@@ -1892,6 +1978,9 @@
         syncEventsFor(code);
         const host = $('stock-action-card');
         if (host) { host.hidden = true; host.replaceChildren(); }
+        const bwHost = $('boll-wr-match');
+        if (bwHost) { bwHost.hidden = true; bwHost.replaceChildren(); }
+        bollWrSerial += 1;
         stockDecisionPanel = null; stockDecisionCurrent = null; stockDecisionHistory = null;
         stockDecisionMarket = null; stockDecisionFrame = null; stockDecisionScale = '6-12m';
       },
@@ -1914,6 +2003,7 @@
         stockDecisionMarket = market;
         if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, stockDecisionFrame);
         if (window.StockHeaderView) StockHeaderView.update(current, stockName(current), market);
+        refreshBollWrMatch(current?.symbol || market?.symbol || market?.code, current, market);
         refreshEventAvailability();
       },
     });

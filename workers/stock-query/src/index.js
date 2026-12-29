@@ -17,6 +17,7 @@ const QUOTE_TTL_SECONDS = 60;
 const QUOTE_TIMEOUT_MS = 5000;
 const KLINE_TIMEOUT_MS = 8000;
 const KLINE_PERIODS = new Set(['30', '60', 'd']);
+const KLINE_ADJUSTS = new Set(['qfq', 'hfq', 'none']);
 const AI_TIMEOUT_MS = 60_000;
 const AI_MAX_BODY_BYTES = 64 * 1024;
 const QUOTE_CODE_PATTERN = /^(?:(?:sh|sz|bj)\d{6}|us[A-Za-z.]{1,10})$/;
@@ -881,6 +882,54 @@ async function fetchDailyKline(code) {
   return { bars: normalizeKlineBars(rows, 'd'), source: 'tencent_fqkline_qfq' };
 }
 
+async function fetchDailyKlineExtended(code, years, adjust) {
+  const symbol = klineSymbol(code);
+  const adjParam = adjust === 'none' ? '' : adjust;
+  const endDate = new Date();
+  const startDate = new Date(endDate.getTime() - years * 366 * 86400_000);
+  const windows = [];
+  let cursor = new Date(startDate.getTime());
+  while (cursor <= endDate) {
+    const stop = new Date(Math.min(cursor.getTime() + 680 * 86400_000, endDate.getTime()));
+    windows.push([cursor.toISOString().slice(0, 10), stop.toISOString().slice(0, 10)]);
+    cursor = new Date(stop.getTime() + 86400_000);
+  }
+  const byDate = new Map();
+  const key = adjParam ? `${adjParam}day` : 'day';
+  let qtRow = null;
+  const results = await Promise.all(windows.map(async ([s, e]) => {
+    const url = new URL('https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get');
+    url.searchParams.set('param', `${symbol},day,${s},${e},640,${adjParam}`);
+    const payload = await fetchKlinePayload(url.toString());
+    const node = payload?.data?.[symbol];
+    if (!qtRow && Array.isArray(node?.qt?.[symbol])) qtRow = node.qt[symbol];
+    const rows = Array.isArray(node?.[key]) ? node[key] : node?.day;
+    if (!Array.isArray(rows) || !rows.length) return { s, e, bars: [] };
+    try {
+      return { s, e, bars: normalizeKlineBars(rows, 'd') };
+    } catch (err) {
+      if (err?.message === 'empty_data') return { s, e, bars: [] };
+      throw err;
+    }
+  }));
+  for (const { s, e, bars } of results) {
+    for (const bar of bars) {
+      if (bar.t >= s && bar.t <= e) byDate.set(bar.t, bar);
+    }
+  }
+  const merged = Array.from(byDate.values()).sort((a, b) => a.t.localeCompare(b.t));
+  if (!merged.length) throw new Error('empty_data');
+  const meta = qtRow ? {
+    pe_ttm: quoteNumber(qtRow, 39),
+    market_cap_yi: quoteNumber(qtRow, 45),
+  } : undefined;
+  return {
+    bars: merged,
+    source: `tencent_newfqkline_${adjust === 'none' ? 'raw' : adjust}`,
+    meta,
+  };
+}
+
 async function liveKline(request, env, url) {
   if (request.method !== 'GET') {
     return jsonResponse(request, env, { error_code: 'METHOD_NOT_ALLOWED', error: '请求方法不支持' }, 405);
@@ -895,9 +944,25 @@ async function liveKline(request, env, url) {
   if (!KLINE_PERIODS.has(period)) {
     return jsonResponse(request, env, { error_code: 'INVALID_PERIOD', error: '周期应为 30、60 或 d' }, 400);
   }
+  const rawAdjust = url.searchParams.get('adjust');
+  const rawYears = url.searchParams.get('years');
+  const useExtended = period === 'd' && (rawAdjust !== null || rawYears !== null);
+  let adjust = 'qfq';
+  let years = 2;
+  if (useExtended) {
+    adjust = rawAdjust || 'hfq';
+    if (!KLINE_ADJUSTS.has(adjust)) {
+      return jsonResponse(request, env, { error_code: 'INVALID_ADJUST', error: '复权方式应为 qfq、hfq 或 none' }, 400);
+    }
+    years = rawYears == null ? 5 : Number(rawYears);
+    if (!Number.isInteger(years) || years < 1 || years > 8) {
+      return jsonResponse(request, env, { error_code: 'INVALID_YEARS', error: 'years 应为 1 到 8 的整数' }, 400);
+    }
+  }
 
   const origin = request.headers.get('Origin') || 'none';
-  const cacheKey = new Request(`https://lppl-stock-query.invalid/kline?code=${code}&period=${period}&origin=${encodeURIComponent(origin)}`);
+  const extKey = useExtended ? `&years=${years}&adjust=${adjust}` : '';
+  const cacheKey = new Request(`https://lppl-stock-query.invalid/kline?code=${code}&period=${period}${extKey}&origin=${encodeURIComponent(origin)}`);
   let cache = null;
   try {
     if (typeof caches !== 'undefined' && caches.default) cache = caches.default;
@@ -918,12 +983,14 @@ async function liveKline(request, env, url) {
   }
 
   try {
-    const result = period === 'd' ? await fetchDailyKline(code) : await fetchIntradayKline(code, period);
+    const result = period === 'd'
+      ? (useExtended ? await fetchDailyKlineExtended(code, years, adjust) : await fetchDailyKline(code))
+      : await fetchIntradayKline(code, period);
     const computed = obvDivergence(result.bars);
     const first = computed.bars[0]?.t || null;
     const last = computed.bars.at(-1)?.t || null;
     const ttl = klineCacheTtl();
-    const response = jsonResponse(request, env, {
+    const body = {
       schema: 'kline_obv.v1',
       code,
       period,
@@ -933,7 +1000,9 @@ async function liveKline(request, env, url) {
       divergences: computed.divergences,
       note: '历史形态描述',
       limits: { n_bars: computed.bars.length, first, last },
-    }, 200, {
+    };
+    if (result.meta) body.meta = result.meta;
+    const response = jsonResponse(request, env, body, 200, {
       'Cache-Control': `public, max-age=${ttl}`,
       'X-Kline-Cache': cache ? 'MISS' : 'BYPASS',
     });

@@ -211,6 +211,55 @@ test('GET /kline validates method, one six-digit code, and supported period', as
   assert.equal((await worker.fetch(request('/kline?code=600519&period=w'), {})).status, 400);
 });
 
+test('GET /kline daily supports paginated multi-year hfq via newfqkline and validates params', async () => {
+  const calls = [];
+  const nextWeekday = (iso) => {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 1);
+    return dt.toISOString().slice(0, 10);
+  };
+  const prevWeekday = (iso) => {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() - 1);
+    return dt.toISOString().slice(0, 10);
+  };
+  await withFetch(async (url) => {
+    const parsed = new URL(String(url));
+    calls.push(parsed);
+    assert.equal(parsed.pathname, '/appstock/app/newfqkline/get');
+    const parts = (parsed.searchParams.get('param') || '').split(',');
+    assert.equal(parts[0], 'sh600519');
+    assert.equal(parts[5], 'hfq');
+    const d1 = nextWeekday(parts[2]);
+    const d2 = prevWeekday(parts[3]);
+    const qt = Array(46).fill('');
+    qt[39] = '22.5';
+    qt[45] = '18500';
+    return Response.json({
+      data: {
+        sh600519: {
+          hfqday: [
+            [d1, '100', '102', '103', '99', '500'],
+            [d2, '102', '105', '106', '101', '600'],
+          ],
+          qt: { sh600519: qt },
+        },
+      },
+    });
+  }, async () => {
+    const response = await worker.fetch(request('/kline?code=600519&period=d&years=5&adjust=hfq'), {});
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.source, 'tencent_newfqkline_hfq');
+    assert.ok(calls.length >= 2);
+    assert.ok(result.bars.length >= 4);
+    assert.ok(result.bars[0].t < result.bars.at(-1).t);
+    assert.deepEqual(result.meta, { pe_ttm: 22.5, market_cap_yi: 18500 });
+  });
+  assert.equal((await worker.fetch(request('/kline?code=600519&period=d&adjust=bad'), {})).status, 400);
+  assert.equal((await worker.fetch(request('/kline?code=600519&period=d&years=12'), {})).status, 400);
+});
+
 test('kline cache is short during mainland trading sessions and longer otherwise', () => {
   assert.equal(klineCacheTtl(new Date('2026-11-16T01:30:00Z')), 60);
   assert.equal(klineCacheTtl(new Date('2026-11-16T03:00:00Z')), 60);
