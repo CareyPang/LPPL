@@ -10,12 +10,12 @@
  "timezone": "America/New_York",
  "exchange": "纳斯达克",
  "asof": "2026-12-18",
- "generated_at": "2026-12-19T01:35:10.239068+00:00",
+ "generated_at": "2026-12-29T04:25:50.819094+00:00",
  "first_visible_at": null,
  "model_version": "global_sparse27_v1_production_v2_box",
- "fit_code_version": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
- "source_sha": "b195101cbfbe752bfb0414da608dee4aca556503",
- "data_version": "afdc1c3923fd3294e485633945f7a5e2414932d628ba4c9ca6a927fccac19785",
+ "fit_code_version": "762e89cd5fdef4d519ff7d3fd3c40726061e1c6898315679a93132a636e0904c",
+ "source_sha": "457650cc7299b8748785334331c1799591be64c4",
+ "data_version": "c0c356eb4075d08df783293be95ac985ebb9ee915002eeefee2f08bb510ebde0",
  "source": "Yahoo Finance via yfinance",
  "source_meta": {
   "id": "US_NDX",
@@ -25,16 +25,16 @@
   "currency": "USD",
   "timezone": "America/New_York",
   "exchange": "NASDAQ",
-  "fetched_at": "2026-12-19T01:32:49.601214+00:00",
+  "fetched_at": "2026-12-29T04:22:23.066717+00:00",
   "source": "Yahoo Finance via yfinance",
   "url": null,
-  "raw_sha256": "6a0b5f5fd2ce7cfc2a73c84583b88185419230864dbcb64758c1866a35e1ae25",
-  "normalized_sha256": "afdc1c3923fd3294e485633945f7a5e2414932d628ba4c9ca6a927fccac19785",
+  "raw_sha256": "8231ff9ca1a6258cbebdd613562ed83bc7d6314d53f29f58e28a92167a9665ac",
+  "normalized_sha256": "c0c356eb4075d08df783293be95ac985ebb9ee915002eeefee2f08bb510ebde0",
   "adjustment": "none",
   "volume_unit": "vendor_native",
   "history_vintage": "current_download_reconstruction",
   "normalizer_version": "yfinance_nasdaq_v1_raw_daily",
-  "metadata_file": "6a0b5f5fd2ce7cfc2a73c84583b88185419230864dbcb64758c1866a35e1ae25-b4a8badfed39a535df32f64cbab4061d53674b2fa2dd15f6a1d7f9875e811fd1.metadata.json",
+  "metadata_file": "8231ff9ca1a6258cbebdd613562ed83bc7d6314d53f29f58e28a92167a9665ac-453a0aa847c671d5c11e8e067e640723415db3edafd56a922c7c98cb87f7a1ec.metadata.json",
   "dropped_unclosed_bars": 0,
   "provider_currency": "USD",
   "dropped_non_session_rows": 0,
@@ -43,18 +43,18 @@
   "missing_sessions_last_250_dates": [],
   "cross_check": {
    "provider": "fredgraph_csv",
-   "overlap": 0,
-   "max_rel_diff": null,
+   "overlap": 249,
+   "max_rel_diff": 7.023188220561688e-06,
    "missing_in_yahoo": 0,
    "missing_in_yahoo_dates": [],
    "yahoo_lag_sessions": 0,
    "yahoo_lag_session_dates": [],
-   "status": "unavailable",
-   "reason": "HTTPError: 403 Client Error: Forbidden for url: https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100"
+   "mismatches": [],
+   "status": "ok"
   },
   "publication_decision": "owner_approved_2026-11-24",
   "asset_type": "index",
-  "source_asof": "2026-12-18",
+  "source_asof": "2026-12-28",
   "model_asof": "2026-12-18",
   "public_redistribution": "NOT_ESTABLISHED"
  },
@@ -63,7 +63,7 @@
   "research_candidate": "国际市场稀疏窗口研究样本"
  },
  "params": {
-  "source_sha": "b195101cbfbe752bfb0414da608dee4aca556503",
+  "source_sha": "457650cc7299b8748785334331c1799591be64c4",
   "math_hashes": {
    "research/pipeline/daily.py": "7e3561e73f977010c976c93f62d62cb06eabbc635b2c765406d8fad8247e158d",
    "research/features/lppls_scan.py": "1d4084ffd19230c267e7b9970c29fed5633f025d73f0c9fedf188ec9883cdaa4",
@@ -72,7 +72,7 @@
    "research/optim/optimizers.py": "0f66c7870f8078e4a4d668fbfb2745982259d60371eda1d05bd22dc4388d9727",
    "research/lppls/scenarios.py": "7a6b2b601524fc9b310e81b9d266d6c813423a3bb60c7a73584b5e882fc608e3"
   },
-  "numpy": "2.5.5",
+  "numpy": "2.6.0",
   "scipy": "1.18.1",
   "windows": [
    10,
@@ -132,7 +132,7 @@
    "LPPLS_WINDOWS": "full",
    "ALLOW_INSIDE": true
   },
-  "hash": "e1b752a9a85d76f51f956c23d1bd814c4df0aa35a6aeaef4ecfbdbce2911ed3d",
+  "hash": "762e89cd5fdef4d519ff7d3fd3c40726061e1c6898315679a93132a636e0904c",
   "optimizer": "g3",
   "window_count": 27
  },
@@ -31352,7 +31352,7 @@
    26245.01953125,
    26359.2890625,
    27411.279296875,
-   27838.78515625
+   27838.7890625
   ],
   "low": [
    110.56500244140625,
@@ -41739,7 +41739,7 @@
    25725.859375,
    25786.48046875,
    26715.66015625,
-   27245.52734375
+   27245.529296875
   ],
   "close": [
    112.13999938964844,
@@ -52126,7 +52126,7 @@
    25728.48046875,
    26252.6796875,
    27406.2890625,
-   27826.76171875
+   27826.759765625
   ],
   "volume": [
    153160000.0,
@@ -62513,7 +62513,7 @@
    9724170000.0,
    9740620000.0,
    9652440000.0,
-   3298809000.0
+   13357710000.0
   ],
   "ohlc_missing_dates": [],
   "ohlc_missing_count": 0,
@@ -62765,33 +62765,33 @@
    "note": "单项失败可重叠；累计数按B、m、omega、ahead顺序，不表示各指标独立。"
   },
   "fit_input_hashes": {
-   "18": "cde021cc96cf977c086e4e2932d412fe21633f0b6138b347fdadbffd8cd8f8ff",
-   "10": "3bcb514a1390984fd9a6410669b5b26ac73a8594e1ba9c22775c07e194110585",
-   "21": "87b07f4b60ad48f0ef99cf651a9a076c83b2ef130f1b2e4a1cb4729ca1867bd1",
-   "14": "eed891297e6bde56f829dfbcfc10a3550b2d3eacbe253341c0631e64c12939e4",
-   "42": "dbcada396f330aafa1dedfe7e43edaf2bfb9fcd0e87ace39c49c9f94ccb806b2",
-   "30": "c280f92aa05d9edad704e2423018cf48b943a1a5538ed78906cc1a06c893201f",
-   "52": "e36d2836751fd9f2cce9021d68540599572d6253d6daa0b06773bcb73e574507",
-   "63": "9c6a381058ec8df157033ed74f642d7cf06e70058d85991d3801c45f440dba1d",
-   "64": "b7a744c19160430a8f87776fd34102679d3ad0906175798845f3d3c5c81d4b8d",
-   "84": "0b4ec48c825d9a1be516c96a18d087612e9761e30e9f98f752a508b0e47ec231",
-   "126": "19504a58640fb5b1a949ef969f55047fcbf842d22fc69eed654c961b5aafb3d2",
-   "105": "a41c997ddbd92166298e12b2f3a7b378b52e671ff7f9740590ff7951d57a5190",
-   "127": "c3cb0c3cbfdf830e7d6c620091f880ba428a35d2abd43f7067f1f760027068e3",
-   "210": "804ba3cdc6ca5779e8906177a038365d4b486fe12fef319d635734d38222082c",
-   "252": "ea263ef8328f460dbefd89fc9812f5bdd17f3d58d85cbfbb75b616574fd0ab36",
-   "168": "89ddd30a1ec14dd5a6d6dba58428b44886773e785a05dd6152b203bd7671ac57",
-   "253": "f87cf6e08a76fc2bf42049107874987beddc22d507651ea554fbb842e55ea4c9",
-   "315": "c982abdc2c33321bdb96472da08d0075f151d76b55e33027e9c8352a69ab44c3",
-   "378": "bb0071e1ab7fb5285b77fffdd3e548d8c558c2ee3f57573f415e2b1f9178dff0",
-   "441": "28060309909c5a2e12b94f2b78d3edef244668fc424ddc429b9dd3e199687263",
-   "504": "77cd09e0a7c0431c5375d8e359c1b32ca1e0a9e4a23f23d706aff0e66aefb350",
-   "630": "688447766542a867756b7e904193a1ea4cc34d6486b98dc485baaeea389eae1a",
-   "525": "1de22a9d59c2bed856b24a96a24349d31007c95352e01f709d99657160f0bbbd",
-   "756": "3a14194c577715ecc34c7949296d13ad658a39961977e726bccea62e65046c31",
-   "1008": "e6bd43ad2bb039dc2a929e36878562f70ccfb36a33ba4de9b16947225ce3c1d2",
-   "1500": "b575e6e4bfdb445da2b23e56e86e2a412cea67e11bc228015dff2c32ef231f00",
-   "1260": "9c3c1baec4dbb36e95799a23be89ee29d2392ab0bec37d59e81b8ff175520414"
+   "18": "1e18e6ed14edbfb4a4b18028f144f4e0ad2785465c0cfbcf85a50d4ed5b41be4",
+   "10": "8c27fc01e9b96b384d5b6fed4e839ce6102ed7c466a758b27f92672fababf8ce",
+   "21": "155a13f0a79b776a124cb2a343f4ac96961c320645984a130344a65a9d179032",
+   "14": "ae3c871426201d65d624d40bf1a523e39340cbd2a27027e5938e3f63b77af4f0",
+   "30": "7a8e7b1dd5bad0d248e6e9d87bbda1cf81281a5f203e8e435e49e57c135aa89b",
+   "42": "90227f2e6cb60fefdbbb507f831b834aca9743319fc9ff7b740b6b8bb3e67f51",
+   "52": "47cb8e026b4facee19e1d3545163155514dd9e34db81a6517cf56f6a78db138e",
+   "63": "df4496306c2529d61c3d719ba658f7672944c81834982e36b1daa91923ca20ba",
+   "64": "02e73f009396fb48c5bc607d958ca2362c607864d8951c77da0754f9fce7d375",
+   "84": "7a7c025c8096018eb9fa165c23e067eff617addd983108b0126bcee180f355dd",
+   "126": "4402fe1573028812af4c5fcddf0c1173eb9910d97e1b22ac3fa4ecc19cd3908c",
+   "105": "b97be443008a1deef5e43e93e9ae202900d3b9bf6ad11d256df5ea127f2436ba",
+   "127": "1f4005dfd935e57db386f3c05ec6baab6a91256bd3db472de67906f758aefc46",
+   "252": "bed56d5e9ab9cc443f7a2f331ca56c77f666eecf5f9b834996b30d0119dde800",
+   "210": "825ee2ec6eb8eba3487e35e780e40d6765649591d198a5985265ac17e87cf665",
+   "168": "f9823a309ff545ea09c3de1cc77ccddeee6296be2129f2ab9d0f30c8cbdf21dd",
+   "253": "efdb1ffc64cd771f0761a3874ae29c39a915ab0872bc02cbead167892aa33c3a",
+   "315": "1c52d48a889ac64ee457e4377974f5d8906149a1e47d71f929cfd79621fc4534",
+   "378": "c3adfd017f8f16113af2b05be3bd6a2ed65b16370990625082431831544748de",
+   "441": "c3fa9cb893e4c80725aba6e237968055775fc3da4cd111729a39276e9f314e58",
+   "504": "4b1737d2b1359a5e34441868db7f580dae7b61f5cde415116c0c95410469dd92",
+   "630": "a9746009db21f3e739f31f8f0ad0f739dbec8e4fc281254afc72363afdc05323",
+   "525": "e7a6ab2ed50fe42184c4bf3b226f106206cadf58b3f10d673a166fd68684d669",
+   "756": "ae8f48b7fb9c3ab84d860fe43258f6034d43eb088063131010d32d6e1b45b2f3",
+   "1008": "b74af63aaa2fa881c1a7ccc06d0b1f6d1c90fd63f6013aff14fb06bfc6a5bc15",
+   "1260": "bf5b4ed53bd703f7d34f1a311a86c8686b8a66f6e9636cfb87613e0d19c37ad9",
+   "1500": "bbe1fc91bdc58b232b8b8f37462593027593db5309c35a1a98f4384a43139d12"
   },
   "future_calendar_verified": true,
   "stage_top_score": null,
@@ -62804,6 +62804,6 @@
   "failed": 0,
   "pending": 0
  },
- "record_version": "a074e898e535528bc25ae68cf5bca7bcfa542ccc8eda4b187c6408f14eb3de80",
- "archive_path": "global/archive/US_NDX/2026-12-18/a074e898e535528bc25ae68cf5bca7bcfa542ccc8eda4b187c6408f14eb3de80.json"
+ "record_version": "c066ac81fd26aec9694a0b33832985c23d730fb45a04652abb97c6ffc4ca984c",
+ "archive_path": "global/archive/US_NDX/2026-12-18/c066ac81fd26aec9694a0b33832985c23d730fb45a04652abb97c6ffc4ca984c.json"
 }
