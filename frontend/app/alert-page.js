@@ -143,6 +143,17 @@
     var get = function (fn) { try { return Promise.resolve(fn()).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); } };
     get(function () { return L.events(); }).then(function (ev) { $('al-events').innerHTML = eventHtml(ev); });
     get(function () { return L.ntEtf(); }).then(function (nt) { $('al-options').innerHTML = optionHtml(nt); });
+    var mgHost = $('al-margin-watch');
+    if (mgHost && win.MarginRatioPanel) {
+      Promise.all([
+        get(function () { return L.fetchResult ? L.fetchResult('market/margin_ratio_latest.json', { empty: function (d) { return !d || d.schema !== 'margin_ratio_v1'; } }) : null; }),
+        get(function () { return L.smallcap ? L.smallcap() : null; }),
+      ]).then(function (pair) {
+        var panel = pair[0] && pair[0].data ? pair[0].data : null;
+        var fallback = pair[1] && pair[1].margin ? pair[1].margin : null;
+        mgHost.innerHTML = win.MarginRatioPanel.alertSnippetHtml(panel, fallback);
+      });
+    }
   }
 
   return { bottomRows: bottomRows, bottomHtml: bottomHtml, eventModel: eventModel, eventHtml: eventHtml, optionRows: optionRows, optionHtml: optionHtml, mount: mount };
