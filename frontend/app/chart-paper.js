@@ -261,7 +261,7 @@
       '<p id="paper-status" role="status"></p><div class="paper-row"><button type="button" id="paper-evidence">查当日顶部区间</button>'+
       '<button type="button" id="paper-reset">重开</button><button type="button" id="paper-export">导出流水</button></div>'+
       '<p id="paper-archive" role="status"></p><p id="paper-basis"></p>'+
-      '<details id="paper-race"><summary>同区间比较三套策略</summary><div id="paper-ranking"></div></details>'+
+      '<details id="paper-race"><summary>同区间比较全部内置策略</summary><div id="paper-ranking"></div></details>'+
       '<details open><summary>净值走势　<span class="paper-own">━ 模拟</span>　<span class="paper-hold">┄ 持有</span></summary><div id="paper-chart"></div></details>'+
       '<div id="paper-hist" hidden></div><details open><summary>逐笔流水</summary><ol id="paper-log"></ol></details>'+
       '<details><summary>如何计算</summary><p>收盘决定下一根日线的开盘委托。买入按可用资金比例，卖出按持仓比例，向下取整手。缺开盘价取消。部分卖出按平均成本，全部卖完计一轮。收益按收盘净值含浮盈亏，最大回撤按收盘峰谷计算。一直持有从同一起点的下一根开盘按相同成本尽量买满。未平仓不预扣未来卖出成本。</p>'+
@@ -626,7 +626,25 @@
       link.click();
       root.setTimeout(() => URL.revokeObjectURL(url),30000);
     };
-    return {render};
+    function runStrategy(id) {
+      if (!strategies.defs[id]) return false;
+      timeline.pause();
+      timeline.openEnd();
+      if (!pos) return false;
+      if (round) reset();
+      fold(true);
+      menu.value = id;
+      choose();
+      const formEl = $('form');
+      if (formEl) {
+        const submitBtn = formEl.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = false;
+        if (typeof formEl.requestSubmit === 'function') formEl.requestSubmit();
+        else formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+      return true;
+    }
+    return {render,runStrategy};
   }
   const api = {simulate,session,settings,attach,campaigns};
   if (typeof module === 'object' && module.exports) module.exports = api;

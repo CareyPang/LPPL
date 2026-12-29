@@ -1117,6 +1117,15 @@
         basis:current && Core.modelAdjustmentLabel(current.adjustment,context.assetType),
         adjusted:!!current && current.adjustment!=='none'}; },
       getSymbol:function () { return current && current.symbol || context.code; }});
+    if (root.ChartTvGuide && el('tv-guide-card')) {
+      root.ChartTvGuide.attach({
+        rootEl: el('tv-guide-card'),
+        adapter: chart,
+        context: context,
+        getPaper: function () { return paper; },
+        switchDaily: function () { return selectedPeriod !== 'd' ? selectPeriod('d') : Promise.resolve(); },
+      });
+    }
     if (root.ChartCompare) root.ChartCompare.attach({adapter:chart, api:LPPL, context:context});
     if (root.ChartLab) root.ChartLab.attach(chart);
     chart.setScale(context.scale);
