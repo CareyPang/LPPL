@@ -113,5 +113,28 @@
     });
     return out;
   }
-  return { defaults, normalize, calculate };
+
+  function calculateVolumeExtras(bars) {
+    if (!Array.isArray(bars)) bars = [];
+    const n = bars.length;
+    const volMa5 = new Array(n).fill(null);
+    const volMa10 = new Array(n).fill(null);
+    const volRatio = new Array(n).fill(null);
+    runs(bars, validVolume, (rows, start) => {
+      const vols = rows.map(row => row.volume);
+      const m5 = tools.sma(vols, 5);
+      const m10 = tools.sma(vols, 10);
+      for (let i = 0; i < rows.length; i++) {
+        if (i >= 4 && Number.isFinite(m5[i])) volMa5[start + i] = m5[i];
+        if (i >= 9 && Number.isFinite(m10[i])) volMa10[start + i] = m10[i];
+        // 量比 = 当日成交量 / 前5日均量（不含当日，避免未来或自含稀释）
+        if (i >= 5 && Number.isFinite(m5[i - 1]) && m5[i - 1] > 0) {
+          volRatio[start + i] = vols[i] / m5[i - 1];
+        }
+      }
+    });
+    return { volMa5, volMa10, volRatio };
+  }
+
+  return { defaults, normalize, calculate, calculateVolumeExtras };
 });

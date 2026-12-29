@@ -1134,12 +1134,22 @@ export function normalizeMarket(payload, code, now = new Date()) {
   }
   const price = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-640);
   if (!price.length) throw new Error('market_empty');
-  const rawName = node.qt?.[symbol]?.[1];
+  const qtRow = Array.isArray(node.qt?.[symbol]) ? node.qt[symbol] : null;
+  const rawName = qtRow?.[1];
   const name = typeof rawName === 'string' ? rawName.slice(0, 80) : code;
+  const quoteMeta = qtRow ? {
+    price: quoteNumber(qtRow, 3),
+    turnover_pct: quoteNumber(qtRow, 38),
+    pe_ttm: quoteNumber(qtRow, 39),
+    float_cap_yi: quoteNumber(qtRow, 44),
+    market_cap_yi: quoteNumber(qtRow, 45),
+  } : null;
+  const hasQuoteMeta = Boolean(quoteMeta && Object.values(quoteMeta).some((v) => Number.isFinite(v)));
   return { schema_version: 1, code, symbol, exchange, name, source: 'tencent_fqkline',
     adjustment: 'none', frequency: '1d', closed_only: true, cutoff,
     cutoff_policy: 'Asia/Shanghai 15:30; excludes weekends and future bars; no holiday calendar inference',
     asof: price.at(-1).date, generated_at: now.toISOString(), price, latest: price.at(-1),
+    ...(hasQuoteMeta ? { quote_meta: quoteMeta } : {}),
     volume_unit: 'vendor_native', evidence: 'observed', model_computed: false };
 }
 

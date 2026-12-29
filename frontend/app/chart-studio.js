@@ -2,12 +2,16 @@
 (function (root) {
   'use strict';
   const math = root.ChartIndicators;
+  const tvMath = () => root.ChartTvStudies || null;
   const key = 'lppl.chart.studies.v1';
   const ma = [5, 10, 20, 60, 120, 250];
   const palette = ['#1666ba', '#a65309', '#8045ab', '#087578', '#a34467', '#55667b'];
-  const overlays = ['ma', 'ema', 'boll'];
+  const overlays = ['ma', 'ema', 'boll', 'kalman', 'penumbra', 'demark', 'cycles'];
   const panels = ['volume', 'macd', 'rsi', 'kdj', 'atr', 'obv'];
-  const titles = { volume:'成交量', macd:'MACD', rsi:'RSI', kdj:'KDJ', atr:'ATR', obv:'OBV' };
+  const titles = {
+    volume:'成交量', macd:'MACD', rsi:'RSI', kdj:'KDJ', atr:'ATR', obv:'OBV',
+    kalman:'Kalman', penumbra:'流动性', demark:'TD 9-13', cycles:'周期投射'
+  };
   const fields = {
     bollPeriod:'BOLL 周期', bollStd:'标准差倍数', macdFast:'MACD 快线', macdSlow:'慢线',
     macdSignal:'信号线', rsiPeriod:'RSI 周期', kdjPeriod:'KDJ 周期', atrPeriod:'ATR 周期'
@@ -61,7 +65,268 @@
   function quantity(n) {
     if (!Number.isFinite(n)) return '—';
     if (Math.abs(n) >= 1e8) return (n / 1e8).toFixed(2) + '亿';
-    return Math.abs(n) >= 1e4 ? (n / 1e4).toFixed(2) + '万' : String(n);
+    return Math.abs(n) >= 1e4 ? (n / 1e4).toFixed(2) + '万' : String(Math.round(n));
+  }
+  function isCnStock(src) {
+    if (!src || src.assetType === 'index') return false;
+    if (src.market === 'cn' && src.assetType === 'stock') return true;
+    const c = String(src.code || '').toLowerCase();
+    return /^(?:sh6|sz0|sz3|bj[489])\d{5}$/.test(c) || /^(?:60|68|00|30)\d{4}$/.test(c);
+  }
+  function formatVol(n, cnStock) {
+    const base = quantity(n);
+    return base === '—' ? '—' : (cnStock ? base + '手' : base);
+  }
+  function turnoverForBar(src, bar, i) {
+    if (!src || !bar || src.frequency !== 'd' || !isCnStock(src) || !src.quoteMeta) return null;
+    const qm = src.quoteMeta;
+    if (i === src.bars.length - 1 && Number.isFinite(qm.turnover_pct) && qm.turnover_pct >= 0) {
+      return { text: '换手 ' + qm.turnover_pct.toFixed(2) + '%', exact: true };
+    }
+    if (Number.isFinite(qm.float_cap_yi) && qm.float_cap_yi > 0 && Number.isFinite(bar.volume)) {
+      const refPx = Number.isFinite(qm.price) && qm.price > 0 ? qm.price : src.bars.at(-1)?.close;
+      if (Number.isFinite(refPx) && refPx > 0) {
+        const floatLots = (qm.float_cap_yi * 1e8 / refPx) / 100;
+        if (floatLots > 0) {
+          return { text: '换手(估) ' + ((bar.volume / floatLots) * 100).toFixed(2) + '%', exact: false };
+        }
+      }
+    }
+    return null;
+  }
+
+  function createVolumeMaPrimitive(chart, volumeSeries, bars, volExtras) {
+    const views = [{
+      zOrder() { return 'top'; },
+      renderer() {
+        return {
+          draw(target) {
+            if (!bars || !bars.length || !volExtras) return;
+            target.useBitmapCoordinateSpace(scope => {
+              const range = chart.timeScale().getVisibleLogicalRange();
+              const start = range && Number.isFinite(range.from) ? Math.max(0, Math.floor(range.from) - 1) : 0;
+              const end = range && Number.isFinite(range.to) ? Math.min(bars.length - 1, Math.ceil(range.to) + 1) : bars.length - 1;
+              if (start > end) return;
+              const ctx = scope.context;
+              const rx = scope.horizontalPixelRatio;
+              const ry = scope.verticalPixelRatio;
+              const lines = [
+                { arr: volExtras.volMa5, color: '#d97706' },
+                { arr: volExtras.volMa10, color: '#2563eb' },
+              ];
+              ctx.save();
+              ctx.lineWidth = Math.max(1, 1.35 * rx);
+              ctx.lineJoin = 'round';
+              for (const line of lines) {
+                if (!Array.isArray(line.arr)) continue;
+                ctx.beginPath();
+                ctx.strokeStyle = line.color;
+                let drawing = false;
+                for (let i = start; i <= end; i++) {
+                  const v = line.arr[i];
+                  if (!Number.isFinite(v)) { drawing = false; continue; }
+                  const xCss = chart.timeScale().timeToCoordinate(bars[i].time);
+                  const yCss = volumeSeries.priceToCoordinate(v);
+                  if (xCss == null || yCss == null || !Number.isFinite(xCss) || !Number.isFinite(yCss)) {
+                    drawing = false;
+                    continue;
+                  }
+                  const x = xCss * rx, y = yCss * ry;
+                  if (!drawing) { ctx.moveTo(x, y); drawing = true; }
+                  else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+              }
+              ctx.restore();
+            });
+          },
+        };
+      },
+    }];
+    return {
+      paneViews() { return views; },
+      updateAllViews() {},
+      attached(params) { params.requestUpdate && params.requestUpdate(); },
+      detached() {},
+    };
+  }
+
+  function createTvAnnotationsPrimitive(chart, priceSeries, bars, tvData, visibleSet) {
+    const views = [{
+      zOrder() { return 'top'; },
+      renderer() {
+        return {
+          draw(target) {
+            if (!bars || !bars.length || !tvData) return;
+            target.useBitmapCoordinateSpace(scope => {
+              const range = chart.timeScale().getVisibleLogicalRange();
+              const start = range && Number.isFinite(range.from) ? Math.max(0, Math.floor(range.from) - 2) : 0;
+              const end = range && Number.isFinite(range.to) ? Math.min(bars.length - 1, Math.ceil(range.to) + 2) : bars.length - 1;
+              if (start > end) return;
+              const ctx = scope.context;
+              const rx = scope.horizontalPixelRatio;
+              const ry = scope.verticalPixelRatio;
+              const W = scope.bitmapSize.width;
+              const H = scope.bitmapSize.height;
+              const timeToX = t => {
+                const c = chart.timeScale().timeToCoordinate(t);
+                return c == null || !Number.isFinite(c) ? null : c * rx;
+              };
+              const pxToY = p => {
+                const c = priceSeries.priceToCoordinate(p);
+                return c == null || !Number.isFinite(c) ? null : c * ry;
+              };
+              const drawTag = (x, y, text, color, above) => {
+                const fontPx = Math.round(10 * ry);
+                ctx.font = '700 ' + fontPx + 'px ui-sans-serif, system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const tw = ctx.measureText(text).width;
+                const pw = tw + 6 * rx, ph = fontPx + 4 * ry;
+                const ty = above ? Math.max(ph / 2 + 2 * ry, y - 11 * ry) : Math.min(H - ph / 2 - 2 * ry, y + 11 * ry);
+                const tx = Math.max(pw / 2 + 2 * rx, Math.min(W - pw / 2 - 2 * rx, x));
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                ctx.fillRect(tx - pw / 2, ty - ph / 2, pw, ph);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = Math.max(1, 0.9 * rx);
+                ctx.strokeRect(tx - pw / 2, ty - ph / 2, pw, ph);
+                ctx.fillStyle = color;
+                ctx.fillText(text, tx, ty);
+              };
+
+              ctx.save();
+              // 1. Eliades Cycle Price Projection boxes
+              if (visibleSet.has('cycles') && tvData.cycles && Array.isArray(tvData.cycles.boxes)) {
+                const recentBoxes = tvData.cycles.boxes.filter(b => b.endIndex >= start && b.startIndex <= end).slice(-6);
+                for (const box of recentBoxes) {
+                  const x1 = timeToX(bars[Math.max(0, box.startIndex)].time);
+                  const x2Raw = timeToX(bars[Math.min(bars.length - 1, box.endIndex)].time);
+                  const yHi = pxToY(box.high), yLo = pxToY(box.low);
+                  if (x1 == null || yHi == null || yLo == null) continue;
+                  const x2 = x2Raw != null ? Math.max(x2Raw, x1 + 26 * rx) : Math.min(W - 4 * rx, x1 + 60 * rx);
+                  const topY = Math.min(yHi, yLo), boxH = Math.max(4 * ry, Math.abs(yLo - yHi));
+                  const isUp = box.direction === 'up';
+                  ctx.fillStyle = isUp ? 'rgba(214,48,58,0.09)' : 'rgba(17,132,90,0.09)';
+                  ctx.fillRect(x1, topY, x2 - x1, boxH);
+                  ctx.strokeStyle = isUp ? 'rgba(214,48,58,0.65)' : 'rgba(17,132,90,0.65)';
+                  ctx.lineWidth = Math.max(1, rx);
+                  ctx.setLineDash([4 * rx, 3 * rx]);
+                  ctx.strokeRect(x1, topY, x2 - x1, boxH);
+                  ctx.setLineDash([]);
+                  const fontPx = Math.round(9.5 * ry);
+                  ctx.font = '600 ' + fontPx + 'px ui-sans-serif, system-ui, sans-serif';
+                  ctx.textAlign = 'left';
+                  ctx.textBaseline = 'bottom';
+                  ctx.fillStyle = isUp ? '#b91c1c' : '#0f766e';
+                  ctx.fillText(box.label, x1 + 3 * rx, Math.max(fontPx + 2 * ry, topY - 2 * ry));
+                }
+              }
+
+              // 2. DeMARK 9-13 (TDST lines + 9 / P9 / 13 exhaustion tags)
+              if (visibleSet.has('demark') && tvData.demark) {
+                const dm = tvData.demark;
+                const drawLevelSeries = (arr, color, prefix) => {
+                  let lastVal = null;
+                  ctx.strokeStyle = color;
+                  ctx.lineWidth = Math.max(1, rx);
+                  ctx.setLineDash([3 * rx, 3 * rx]);
+                  ctx.beginPath();
+                  let drawing = false;
+                  for (let i = start; i <= end; i++) {
+                    const v = arr[i];
+                    if (!Number.isFinite(v)) { drawing = false; continue; }
+                    const x = timeToX(bars[i].time), y = pxToY(v);
+                    if (x == null || y == null) { drawing = false; continue; }
+                    if (lastVal !== null && Math.abs(v - lastVal) > 1e-9) {
+                      ctx.stroke();
+                      ctx.beginPath();
+                      drawing = false;
+                    }
+                    if (!drawing) { ctx.moveTo(x, y); drawing = true; }
+                    else ctx.lineTo(x, y);
+                    lastVal = v;
+                  }
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                  if (Number.isFinite(arr[end])) {
+                    const y = pxToY(arr[end]);
+                    if (y != null && y > 10 * ry && y < H - 10 * ry) {
+                      ctx.font = '600 ' + Math.round(9.5 * ry) + 'px ui-sans-serif, system-ui, sans-serif';
+                      ctx.textAlign = 'right';
+                      ctx.textBaseline = 'bottom';
+                      ctx.fillStyle = color;
+                      ctx.fillText(prefix + ' ' + price(arr[end]), W - 6 * rx, y - 2 * ry);
+                    }
+                  }
+                };
+                drawLevelSeries(dm.tdstResistance, 'rgba(185,28,28,0.55)', 'TDST阻');
+                drawLevelSeries(dm.tdstSupport, 'rgba(15,118,110,0.55)', 'TDST撑');
+                for (const m of dm.marks) {
+                  if (m.index < start || m.index > end) continue;
+                  const x = timeToX(bars[m.index].time);
+                  const y = pxToY(m.price);
+                  if (x == null || y == null) continue;
+                  drawTag(x, y, m.text, m.side === 'buy' ? '#c81e1e' : '#047857', m.side === 'sell');
+                }
+              }
+
+              // 3. Penumbra: Liquidity Sweep, Spring & Double Top + Invalidation ticks
+              if (visibleSet.has('penumbra') && tvData.penumbra) {
+                const pn = tvData.penumbra;
+                const drawPool = (arr, color) => {
+                  let lastVal = null;
+                  ctx.strokeStyle = color;
+                  ctx.lineWidth = Math.max(1, 0.9 * rx);
+                  ctx.setLineDash([2 * rx, 3 * rx]);
+                  ctx.beginPath();
+                  let drawing = false;
+                  for (let i = start; i <= end; i++) {
+                    const v = arr[i];
+                    if (!Number.isFinite(v)) { drawing = false; continue; }
+                    const x = timeToX(bars[i].time), y = pxToY(v);
+                    if (x == null || y == null) { drawing = false; continue; }
+                    if (lastVal !== null && Math.abs(v - lastVal) > 1e-9) {
+                      ctx.stroke();
+                      ctx.beginPath();
+                      drawing = false;
+                    }
+                    if (!drawing) { ctx.moveTo(x, y); drawing = true; }
+                    else ctx.lineTo(x, y);
+                    lastVal = v;
+                  }
+                  ctx.stroke();
+                  ctx.setLineDash([]);
+                };
+                drawPool(pn.support, 'rgba(14,116,144,0.48)');
+                drawPool(pn.resistance, 'rgba(190,18,60,0.48)');
+                for (const ev of pn.events) {
+                  if (ev.index < start || ev.index > end) continue;
+                  const x = timeToX(bars[ev.index].time);
+                  const y = pxToY(ev.invalidation);
+                  if (x == null || y == null) continue;
+                  const color = ev.side === 'buy' ? '#d6303a' : '#0f766e';
+                  // Short invalidation tick at sweep extreme
+                  ctx.strokeStyle = color;
+                  ctx.lineWidth = Math.max(1.2, 1.5 * rx);
+                  ctx.beginPath();
+                  ctx.moveTo(x - 10 * rx, y);
+                  ctx.lineTo(x + 14 * rx, y);
+                  ctx.stroke();
+                  drawTag(x, y, (ev.side === 'buy' ? '▲ ' : '▼ ') + ev.label, color, ev.side === 'sell');
+                }
+              }
+              ctx.restore();
+            });
+          },
+        };
+      },
+    }];
+    return {
+      paneViews() { return views; },
+      updateAllViews() {},
+      attached(params) { params.requestUpdate && params.requestUpdate(); },
+      detached() {},
+    };
   }
 
   // Draft changes stay in the dialog until Apply. Favorites are a personal
@@ -70,10 +335,15 @@
     const favoriteKey = 'lppl.chart.favorites.v1';
     const labels = {
       ma:'简单移动平均线', ema:'指数移动平均线', boll:'布林带',
-      volume:'成交量 VOL', macd:'平滑异同移动平均线', rsi:'相对强弱指数',
+      kalman:'Kalman 速度趋势通道', penumbra:'Penumbra 流动性、Spring 与双顶',
+      demark:'DeMARK 9-13 (TD 序列与倒计时)', cycles:'Eliades / Hurst 周期投射',
+      volume:'成交量 VOL（含 MA5 / MA10 / 换手）', macd:'平滑异同移动平均线', rsi:'相对强弱指数',
       kdj:'随机指标', atr:'平均真实波幅', obv:'能量潮'
     };
-    const aliases = {boll:'布林线 波动 通道', macd:'指数平滑异同均线 DIF DEA 柱',
+    const aliases = {boll:'布林线 波动 通道', kalman:'卡尔曼 速度 趋势 QuantAlgo',
+      penumbra:'流动性 扫单 Spring 威科夫 双顶 ProEA', demark:'九转 十三转 迪马克 衰竭 Sequential TD',
+      cycles:'周期 投射 偏移均线 Hurst Eliades StockMarketCycles',
+      macd:'指数平滑异同均线 DIF DEA 柱',
       kdj:'随机摆动', atr:'波动 真实区间', obv:'累积成交量 量价'};
     const field = {boll:'bollPeriod',macd:'macdFast',rsi:'rsiPeriod',kdj:'kdjPeriod',atr:'atrPeriod'};
     const $ = id => document.getElementById(id);
@@ -299,8 +569,84 @@
       placeStudies(card.clientWidth);
       if (root.ResizeObserver) new root.ResizeObserver(entries=>placeStudies(entries[0].contentRect.width)).observe(card);
     })();
-    let source, values, dateIndex, lastIndex, specs = [], sub = [], revision = 0;
+    let source, values, volExtras = null, tvData = null, dateIndex, lastIndex, specs = [], sub = [], revision = 0;
     let layout = [], lastLayout = null, captionFrame = 0;
+    let volMaPrimitive = null, volMaOwner = null, tvPrimitive = null, tvOwner = null;
+    function detachPrimitives() {
+      if (volMaPrimitive && volMaOwner) {
+        try { volMaOwner.detachPrimitive(volMaPrimitive); } catch (_) { /* noop */ }
+      }
+      if (tvPrimitive && tvOwner) {
+        try { tvOwner.detachPrimitive(tvPrimitive); } catch (_) { /* noop */ }
+      }
+      volMaPrimitive = volMaOwner = tvPrimitive = tvOwner = null;
+    }
+    function syncPrimitives() {
+      detachPrimitives();
+      if (!source || !source.bars.length) return;
+      const volSlot = layout.indexOf('volume');
+      if (volSlot >= 0 && volExtras) {
+        const owner = volSlot === 0 ? source.volume : series.get('relocatedVolume')?.line;
+        if (owner && typeof owner.attachPrimitive === 'function') {
+          volMaPrimitive = createVolumeMaPrimitive(chart, owner, source.bars, volExtras);
+          volMaOwner = owner;
+          owner.attachPrimitive(volMaPrimitive);
+        }
+      }
+      const needTv = tvData && !source.closeOnly && ['demark', 'penumbra', 'cycles'].some(id => state.visible.includes(id));
+      const priceSeries = adapter.drawingTarget()?.series;
+      if (needTv && priceSeries && typeof priceSeries.attachPrimitive === 'function') {
+        tvPrimitive = createTvAnnotationsPrimitive(chart, priceSeries, source.bars, tvData, new Set(state.visible));
+        tvOwner = priceSeries;
+        priceSeries.attachPrimitive(tvPrimitive);
+      }
+    }
+    function clearPaneLegends() {
+      chart.panes().forEach(pane => {
+        const node = pane.getHTMLElement();
+        if (!node) return;
+        const old = node.querySelector('.pane-live-legend');
+        if (old) old.remove();
+      });
+    }
+    function updatePaneLegends(groups) {
+      const panes = chart.panes();
+      panes.forEach((pane, idx) => {
+        const node = pane.getHTMLElement();
+        if (!node) return;
+        let box = node.querySelector('.pane-live-legend');
+        if (idx === 0 || !groups[idx - 1]) {
+          if (box) box.remove();
+          return;
+        }
+        if (!box) {
+          if (!node.style.position) node.style.position = 'relative';
+          box = document.createElement('div');
+          box.className = 'pane-live-legend';
+          node.appendChild(box);
+        }
+        box.replaceChildren(...groups[idx - 1].map(el => el.cloneNode(true)));
+      });
+    }
+    function computeTvData(bars) {
+      const mod = tvMath();
+      if (!mod || !Array.isArray(bars) || !bars.length) return null;
+      return {
+        kalman: mod.kalmanVelocityChannel(bars),
+        penumbra: mod.penumbraLiquidity(bars),
+        demark: mod.demarkSequential(bars),
+        cycles: mod.eliadesCycles(bars),
+      };
+    }
+    function tvSeriesArray(id) {
+      if (!tvData) return null;
+      if (id === 'kfMid') return tvData.kalman.mid;
+      if (id === 'kfUpper') return tvData.kalman.upper;
+      if (id === 'kfLower') return tvData.kalman.lower;
+      if (id === 'cycShort') return tvData.cycles.offsetShort;
+      if (id === 'cycLong') return tvData.cycles.offsetLong;
+      return null;
+    }
     function namePanes() {
       captionFrame = 0;
       chart.panes().forEach((pane, index) => {
@@ -334,8 +680,8 @@
         let item = series.get(id);
         if (!item) {
           const style = { color, priceLineVisible:false, lastValueVisible:false };
-          if (!hist) Object.assign(style, { lineWidth:1, crosshairMarkerRadius:3,
-            lineStyle:id === 'bollMid' ? 2 : 0 });
+          if (!hist) Object.assign(style, { lineWidth:id === 'kfMid' ? 2 : 1, crosshairMarkerRadius:3,
+            lineStyle:['bollMid','bollUpper','bollLower','kfUpper','kfLower','cycLong'].includes(id) ? 2 : 0 });
           if (slot) style.priceFormat = axisFormat(layout[slot-1]);
           item = { line:chart.addSeries(hist ? lib.HistogramSeries : lib.LineSeries, style, slot),
             slot, revision:-1, visible:true };
@@ -344,7 +690,8 @@
         if (item.revision !== revision) {
           // Leave the adapter's volume in pane 1. When moved, reuse its validated
           // points and exact colors in our own histogram on the selected axis.
-          const points = id === 'relocatedVolume' ? source.volume.data() : values[id].map((value, i) => {
+          const arr = tvSeriesArray(id) || values[id];
+          const points = id === 'relocatedVolume' ? source.volume.data() : arr.map((value, i) => {
             const time = source.bars[i].time;
             if (!Number.isFinite(value)) return {time};
             return hist ? {time, value, color:value >= 0 ? '#cd4853' : '#14866b'} : {time, value};
@@ -361,11 +708,12 @@
         item.visible = false;
       }
       // Match the overlay legend's order without moving the candle series.
-      const ordered = specs.map(([id]) => series.get(id).line);
+      const ordered = specs.map(([id]) => series.get(id)?.line).filter(Boolean);
       const slots = ordered.map(line => line.seriesOrder()).sort((a,b) => a-b);
       ordered.forEach((line,i) => {
         if (line.seriesOrder() !== slots[i]) line.setSeriesOrder(slots[i]);
       });
+      syncPrimitives();
       const signature = layout.join(',');
       if (signature === lastLayout) return;
       lastLayout = signature;
@@ -393,7 +741,10 @@
       specs = state.visible.flatMap(id => {
         if (id === 'ma') return state.ma.map(n => ['ma'+n,'MA'+n,palette[ma.indexOf(n)]]);
         if (id === 'ema') return [['ema12','EMA12','#007274'],['ema26','EMA26','#ad4262']];
-        return [['bollUpper','上轨','#5867b0'],['bollMid','中轨','#82512d'],['bollLower','下轨','#5867b0']];
+        if (id === 'boll') return [['bollUpper','上轨','#7c3aed'],['bollMid','中轨','#b45309'],['bollLower','下轨','#7c3aed']];
+        if (id === 'kalman' && tvData) return [['kfMid','KF中轨','#0f766e'],['kfUpper','KF上轨','#059669'],['kfLower','KF下轨','#dc2626']];
+        if (id === 'cycles' && tvData) return [['cycShort','偏移MA10','#d97706'],['cycLong','偏移MA20','#2563eb']];
+        return [];
       });
       const studies = {
         volume:[[layout[0] === 'volume' ? 'volume' : 'relocatedVolume','成交量','#345976']],
@@ -450,28 +801,86 @@
       for (const [k, name] of [['open','开'],['high','高'],['low','低'],['close','收']]) {
         if (Number.isFinite(bar[k])) tags.push(token(name + ' ' + price(bar[k])));
       }
+      const prevBar = i > 0 ? source.bars[i - 1] : null;
+      if (prevBar && Number.isFinite(prevBar.close) && prevBar.close > 0 && Number.isFinite(bar.close)) {
+        const chgPct = (bar.close / prevBar.close - 1) * 100;
+        const chgColor = chgPct > 0 ? '#ba303d' : chgPct < 0 ? '#087459' : '';
+        tags.push(token('涨跌 ' + (chgPct > 0 ? '+' : '') + chgPct.toFixed(2) + '%', chgColor));
+        if (Number.isFinite(bar.high) && Number.isFinite(bar.low)) {
+          const ampPct = ((bar.high - bar.low) / prevBar.close) * 100;
+          tags.push(token('振幅 ' + ampPct.toFixed(2) + '%'));
+        }
+      }
       const fill = adapter.paperFillLabel?.(label);
       if (fill) tags.push(token(fill));
       main.replaceChildren(...tags);
+      const cnStock = isCnStock(source);
       function entry([id, title, color]) {
-        const value = id === 'volume' || id === 'relocatedVolume' ? bar.volume : id === 'nativeObv' ? bar.obv : values[id][i];
-        const fmt = ['volume','relocatedVolume','obv','nativeObv'].includes(id) ? quantity : price;
+        if (id === 'volume' || id === 'relocatedVolume') {
+          return token(title + ' ' + formatVol(bar.volume, cnStock), color);
+        }
+        const tvArr = tvSeriesArray(id);
+        const value = id === 'nativeObv' ? bar.obv : (tvArr ? tvArr[i] : values[id][i]);
+        const fmt = ['obv','nativeObv'].includes(id) ? quantity : price;
         return token(title + ' ' + fmt(value), color);
       }
-      $('studio-values').replaceChildren(...specs.map(entry));
+      const overlayTokens = specs.map(entry);
+      if (state.visible.includes('kalman') && tvData && Number.isFinite(tvData.kalman.velocity[i])) {
+        const vel = tvData.kalman.velocity[i];
+        overlayTokens.push(token('速度v ' + (vel > 0 ? '+' : '') + vel.toFixed(3), vel >= 0 ? '#ba303d' : '#087459'));
+      }
+      if (state.visible.includes('demark') && tvData) {
+        const dm = tvData.demark;
+        const parts = [];
+        if (dm.buySetup[i] > 0) parts.push('TD买' + dm.buySetup[i] + (dm.buyPerfected[i] ? '★' : ''));
+        if (dm.sellSetup[i] > 0) parts.push('TD卖' + dm.sellSetup[i] + (dm.sellPerfected[i] ? '★' : ''));
+        if (dm.buyCountdown[i] > 0) parts.push('买倒计' + dm.buyCountdown[i]);
+        if (dm.sellCountdown[i] > 0) parts.push('卖倒计' + dm.sellCountdown[i]);
+        if (parts.length) overlayTokens.push(token(parts.join(' · '), dm.buySetup[i] || dm.buyCountdown[i] ? '#c81e1e' : '#047857'));
+      }
+      if (state.visible.includes('penumbra') && tvData) {
+        const pn = tvData.penumbra;
+        const sup = pn.support[i], res = pn.resistance[i];
+        if (Number.isFinite(sup) || Number.isFinite(res)) {
+          overlayTokens.push(token('流动性 撑' + price(sup) + ' / 阻' + price(res), '#0e7490'));
+        }
+      }
+      if (state.visible.includes('cycles') && tvData) {
+        const cy = tvData.cycles;
+        if (Number.isFinite(cy.projHigh[i])) overlayTokens.push(token('上投射 ' + price(cy.projHigh[i]), '#b91c1c'));
+        if (Number.isFinite(cy.projLow[i])) overlayTokens.push(token('下投射 ' + price(cy.projLow[i]), '#0f766e'));
+      }
+      $('studio-values').replaceChildren(...overlayTokens);
+      const paneTokenLists = [];
       const readings = layout.map((id,index) => {
         const group = token('');
         group.className = 'pane-reading';
         const lines = sub.filter(item => item[3] === index + 1);
-        group.append(...lines.map(entry));
+        const items = lines.map(entry);
+        if (id === 'volume' && volExtras && bar.volume != null) {
+          if (Number.isFinite(volExtras.volMa5[i])) items.push(token('MA5 ' + formatVol(volExtras.volMa5[i], cnStock), '#d97706'));
+          if (Number.isFinite(volExtras.volMa10[i])) items.push(token('MA10 ' + formatVol(volExtras.volMa10[i], cnStock), '#2563eb'));
+          if (Number.isFinite(volExtras.volRatio[i])) items.push(token('量比 ' + volExtras.volRatio[i].toFixed(2), volExtras.volRatio[i] >= 1.5 ? '#ba303d' : '#475569'));
+          const to = turnoverForBar(source, bar, i);
+          if (to) items.push(token(to.text, '#0e7490'));
+        }
+        group.append(...items);
         const missing = lines.every(([k]) => id === 'volume' ? bar.volume == null :
           k === 'nativeObv' ? bar.obv == null : values[k][i] == null);
-        if (missing) group.append(token(['volume','obv','nativeObv'].includes(id) ? '缺少成交量' : '有效 K 线不足'));
+        if (missing) {
+          const missTok = token(['volume','obv','nativeObv'].includes(id) ? '缺少成交量' : '有效 K 线不足');
+          group.append(missTok);
+          items.push(missTok);
+        }
+        paneTokenLists.push(items);
         return group;
       });
       $('studio-sub-values').replaceChildren(...readings);
+      updatePaneLegends(paneTokenLists);
     }
     adapter.on('beforeBars', () => {
+      detachPrimitives();
+      clearPaneLegends();
       // Release old timestamps before mixing daily strings and intraday UTC timestamps.
       for (const item of series.values()) if (item.revision >= 0) {
         item.line.setData([]);
@@ -485,6 +894,8 @@
       const bars = next.bars;
       dateIndex = new Map(bars.map((row, i) => [row.label || row.time, i]));
       values = math.calculate(bars, state.params);
+      volExtras = typeof math.calculateVolumeExtras === 'function' ? math.calculateVolumeExtras(bars) : null;
+      tvData = computeTvData(bars);
       const close = bars.at(-1)?.close, prior = bars.at(-2)?.close;
       const diff = prior && (close / prior - 1) * 100;
       $('studio-price').textContent = price(close);

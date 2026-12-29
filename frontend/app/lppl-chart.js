@@ -261,7 +261,7 @@
     if (pane) { chart.panes()[0].setHeight(host.clientHeight * 0.78); pane.setHeight(host.clientHeight * 0.22); }
     var emitters = new Map(), candles = [], candleByTime = new Map(), current = null, scale = '6-12m', closures = new Set();
     var currentBands = [], currentWhitespace = [], focusedBandId = '';
-    var bandPrimitive = null, cutoffPrimitive = null, markerPlugin = null, a11y = null;
+    var bandPrimitive = null, cutoffPrimitive = null, extremesPrimitive = null, markerPlugin = null, a11y = null;
     var eventMarkers = [], paperFills = [], fillLabels = new Map(), labelGap = 0;
     var divergenceLines = [];
     var readout = opts.readout || null, closeOnly = false;
@@ -279,12 +279,14 @@
     function detachOverlays() {
       if (bandPrimitive) price.detachPrimitive(bandPrimitive);
       if (cutoffPrimitive) price.detachPrimitive(cutoffPrimitive);
+      if (extremesPrimitive) price.detachPrimitive(extremesPrimitive);
       if (markerPlugin) markerPlugin.detach();
       eventMarkers = [];
       paperFills = [];
       fillLabels.clear();
       clearDivergenceLines();
-      bandPrimitive = cutoffPrimitive = markerPlugin = null;
+      bandPrimitive = cutoffPrimitive = extremesPrimitive = null;
+      markerPlugin = null;
     }
     function addDivergenceSegment(first, second, firstValue, secondValue, color, paneIndex) {
       var line = chart.addSeries(lib.LineSeries, {
@@ -412,6 +414,10 @@
       setPaneHeights(intraday);
       if (intraday) attachDivergences(current.divergences);
       else attachBands();
+      if (!closeOnly && candles.length) {
+        extremesPrimitive = createVisibleExtremes(chart, price, candles);
+        price.attachPrimitive(extremesPrimitive);
+      }
       if (!intraday && Array.isArray(current.events) && lib.createSeriesMarkers) {
         eventMarkers = current.events.filter(function (event) {
           return validDate(event.date) && candles.length && event.date >= candles[0].time;
@@ -440,6 +446,8 @@
       // Expose the same validated, sorted bars used for this price series.
       emit('bars', { bars: candles, volume: volume, intraday: intraday, closeOnly: closeOnly,
         frequency: current.frequency || (intraday ? String(current.period) : 'd'), replay: !!current.replay,
+        assetType: current.assetType || '', market: current.market || '', code: current.code || '',
+        quoteMeta: current.quoteMeta || null,
         defaultRange: visibleRange || null, futureCount: currentWhitespace.length });
     }
     function setScale(next) {
@@ -652,6 +660,83 @@
       attached: function (params) { params.requestUpdate && params.requestUpdate(); }, detached: function () {} };
   }
 
+  function visibleExtremes(candles, range) {
+    if (!Array.isArray(candles) || !candles.length) return null;
+    var start = range && Number.isFinite(range.from) ? Math.max(0, Math.floor(range.from)) : 0;
+    var end = range && Number.isFinite(range.to) ? Math.min(candles.length - 1, Math.ceil(range.to)) : candles.length - 1;
+    if (start > end || start >= candles.length || end < 0) return null;
+    var hi = null, lo = null;
+    for (var i = start; i <= end; i++) {
+      var bar = candles[i];
+      if (!bar || !Number.isFinite(bar.high) || !Number.isFinite(bar.low) || bar.low <= 0) continue;
+      if (!hi || bar.high > hi.price) hi = { index: i, time: bar.time, price: bar.high };
+      if (!lo || bar.low < lo.price) lo = { index: i, time: bar.time, price: bar.low };
+    }
+    return hi && lo ? { high: hi, low: lo } : null;
+  }
+
+  function formatExtremePrice(value) {
+    if (!Number.isFinite(value)) return '';
+    return value.toFixed(value !== 0 && Math.abs(value) < 10 ? 3 : 2);
+  }
+
+  function createVisibleExtremes(chart, series, candles) {
+    var views = [{
+      zOrder: function () { return 'top'; },
+      renderer: function () {
+        return {
+          draw: function (target) {
+            target.useBitmapCoordinateSpace(function (scope) {
+              var range = chart.timeScale().getVisibleLogicalRange();
+              var ext = visibleExtremes(candles, range);
+              if (!ext) return;
+              var ctx = scope.context;
+              var rx = scope.horizontalPixelRatio;
+              var ry = scope.verticalPixelRatio;
+              var width = scope.bitmapSize.width;
+              var height = scope.bitmapSize.height;
+              var fontPx = Math.round(11 * ry);
+              ctx.save();
+              ctx.font = '600 ' + fontPx + 'px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+              ctx.textBaseline = 'middle';
+              [
+                { point: ext.high, color: '#b91c1c', isHigh: true },
+                { point: ext.low, color: '#0f766e', isHigh: false },
+              ].forEach(function (item) {
+                var xCss = chart.timeScale().timeToCoordinate(item.point.time);
+                var yCss = series.priceToCoordinate(item.point.price);
+                if (xCss == null || yCss == null || !Number.isFinite(xCss) || !Number.isFinite(yCss)) return;
+                var x = Math.round(xCss * rx);
+                var y = Math.round(yCss * ry);
+                if (x < 0 || x > width || y < 0 || y > height) return;
+                var priceText = formatExtremePrice(item.point.price);
+                var placeLeft = x > width * 0.66;
+                var label = placeLeft ? (priceText + ' →') : ('← ' + priceText);
+                var textW = ctx.measureText(label).width;
+                var padX = 4 * rx, padY = 2 * ry;
+                var boxW = textW + padX * 2, boxH = fontPx + padY * 2;
+                var gap = 5 * rx;
+                var boxX = placeLeft ? Math.max(2 * rx, x - gap - boxW) : Math.min(width - boxW - 2 * rx, x + gap);
+                var rawY = item.isHigh ? Math.max(boxH / 2 + 2 * ry, y - 2 * ry) : Math.min(height - boxH / 2 - 2 * ry, y + 2 * ry);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+                ctx.fillRect(boxX, rawY - boxH / 2, boxW, boxH);
+                ctx.fillStyle = item.color;
+                ctx.fillText(label, boxX + padX, rawY);
+              });
+              ctx.restore();
+            });
+          },
+        };
+      },
+    }];
+    return {
+      paneViews: function () { return views; },
+      updateAllViews: function () {},
+      attached: function (params) { params.requestUpdate && params.requestUpdate(); },
+      detached: function () {},
+    };
+  }
+
   return {
     mount: mount, toCandles: toCandles, toIntradayCandles: toIntradayCandles,
     toCloses: toCloses, toVolumeBars: toVolumeBars, priceMode: priceMode, futureWhitespace: futureWhitespace,
@@ -659,6 +744,7 @@
     bandStyle: bandStyle, intervalId: intervalId, bandSlotRange: bandSlotRange,
     needsCalendarCoverage: needsCalendarCoverage,
     focusVisibleRange: focusVisibleRange, defaultVisibleRange: defaultVisibleRange,
+    visibleExtremes: visibleExtremes,
     mapTime: mapTime, dateFromTime: dateFromTime,
   };
 });

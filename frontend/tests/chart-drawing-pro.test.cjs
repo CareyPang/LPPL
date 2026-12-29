@@ -71,7 +71,12 @@ if (process.env.LPPL_PLAYWRIGHT_MODULE) test('real chart snap, measurement, edit
     await page.goto(origin + '/chart.html?kind=stock&code=600519');
     await open();
     assert.equal(await page.locator('[data-drawing-tool]').count(), 5);
+    // High/low magnet snap is enabled by default; verify toggle off -> on persists.
+    assert.equal(await page.getAttribute('[data-drawing-snap]','aria-pressed'),'true');
     await page.click('[data-drawing-snap]');
+    assert.equal(await page.getAttribute('[data-drawing-snap]','aria-pressed'),'false');
+    await page.click('[data-drawing-snap]');
+    assert.equal(await page.getAttribute('[data-drawing-snap]','aria-pressed'),'true');
     const host = page.locator('#chart-host');
     const point = async (at, field) => page.evaluate(([at,field]) => {
       const {chart,series} = qaChart.drawingTarget();

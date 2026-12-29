@@ -615,6 +615,26 @@ test('market routes Beijing exchange explicitly rather than treating it as Shenz
   assert.throws(() => normalizeMarket(marketFixture('sz920001'), '920001'), /market_empty/);
 });
 
+test('market extracts optional quote_meta turnover and market cap from Tencent qt row', () => {
+  const payload = marketFixture('sz300502');
+  const qt = new Array(50).fill('');
+  qt[1] = '新易盛';
+  qt[3] = '163.92';
+  qt[38] = '3.51';
+  qt[39] = '15.68';
+  qt[44] = '2056.7';
+  qt[45] = '2286.3';
+  payload.data.sz300502.qt = { sz300502: qt };
+  const result = normalizeMarket(payload, '300502', new Date('2026-11-06T08:00:00Z'));
+  assert.deepEqual(result.quote_meta, {
+    price: 163.92,
+    turnover_pct: 3.51,
+    pe_ttm: 15.68,
+    float_cap_yi: 2056.7,
+    market_cap_yi: 2286.3,
+  });
+});
+
 test('market is independent of fitting, deduplicates concurrent downloads and caches expected source', async () => {
   await withUpstream(upstream(), async (server) => {
     const env = environment();

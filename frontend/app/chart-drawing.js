@@ -287,7 +287,7 @@
     var detached = false;
     var prefs = {};
     try { prefs = JSON.parse(root.localStorage.getItem(PREF_KEY)) || {}; } catch (_) { /* optional */ }
-    var magnet = prefs.magnet === true;
+    var magnet = prefs.magnet !== false;
     var defaults = prefs.defaults || null;
     var indexedBars = barIndex(currentSeries.data());
     var hasRange = Array.from(indexedBars.values()).some(function (bar) { return bar.values.length; });

@@ -12,6 +12,10 @@
     boll_wr_r8b:['布林威廉 V2 · R8b 底背离高胜率版','同 R8a 入场，关闭中轨保本洗盘、3.0ATR止损+冲上轨骑行+35日超时。'],
     boll_wr_r6:['布林威廉 V2 · R6 指数反抽防守','近6日破下轨+WRMA>0.75拐头+收阳入场；2.5ATR止损+过中轨保本+冲上轨骑行，适合宽基/ETF。'],
     boll_wr_t1:['布林威廉 V2 · T1 龙头突破（限大市值）','BOLLB上穿0.90+C>MA60上行+WRMA<0.30+放量入场，3ATR追踪；仅限大市值流动龙头，小盘慎用。'],
+    kalman_vtc:['Kalman Velocity · 速度趋势通道','2D 卡尔曼位置-速度滤波：收盘站上 KF 中轨且速度转正入场；速度转负且跌破中轨或击穿 KF 下轨离场。'],
+    penumbra_sweep:['Penumbra · 流动性扫底 Spring 与双顶','因果枢轴识别下方流动性池：影线刺破低点并收回（Spring）时入场并锁定影线低点为失效位；遇上方 Sweep/双顶或跌破失效位离场。'],
+    demark_9_13:['DeMARK 9-13 · TD 序列衰竭反转','TD 买 9 / 完美 9 / 买 13 后 3 日内收阳确认入场；出现卖 9 / 卖 13 或跌破入场前 3 日低点风险线离场。'],
+    eliades_cycles:['StockMarketCycles · Eliades 周期投射','Hurst 偏移均线连续 2 日上穿并产生向上周期投射带时入场；触及向上目标带回落或跌破 10 日偏移均线离场。'],
     numericFile:['导入 CSV · 数字信号','自有或获授权的日线信号须有 time 和 LPPL_BS 列，日期 YYYY-MM-DD，1 买、−1 卖、0 跳过。成交记录不能用作信号。'],
     csv:['导入 CSV · 收盘信号','仅接受自有或获授权的日线收盘决定。不能导入 Pine 源码或把已成交的时间当成信号日。']
   };
@@ -83,6 +87,128 @@
     return {signals,points:[]};
   }
   const BOLL_WR_IDS = { boll_wr_r8a:'r8a', boll_wr_r8b:'r8b', boll_wr_r6:'r6', boll_wr_t1:'t1' };
+  const TV_STRATEGY_IDS = new Set(['kalman_vtc', 'penumbra_sweep', 'demark_9_13', 'eliades_cycles']);
+  function getTvStudies() {
+    if (root.ChartTvStudies) return root.ChartTvStudies;
+    if (typeof require === 'function') {
+      try { return require('./chart-tv-studies.js'); } catch { return null; }
+    }
+    return null;
+  }
+  function tvStudy(id, bars) {
+    const mod = getTvStudies();
+    if (!mod) throw new Error('策略不可用。');
+    const signals = [];
+    if (id === 'kalman_vtc') {
+      const kf = mod.kalmanVelocityChannel(bars);
+      for (let i = 15; i < bars.length; i++) {
+        const b = bars[i], prev = bars[i - 1];
+        const m = kf.mid[i], pm = kf.mid[i - 1], v = kf.velocity[i], pv = kf.velocity[i - 1];
+        const lo = kf.lower[i];
+        if (!Number.isFinite(m) || !Number.isFinite(pm) || !Number.isFinite(v) || !Number.isFinite(pv)) continue;
+        const crossUp = prev.close <= pm && b.close > m && v > 0;
+        const velFlipUp = pv <= 0 && v > 0 && b.close > m;
+        const breakdown = (v < 0 && b.close < m) || (Number.isFinite(lo) && b.close < lo);
+        if (crossUp || velFlipUp) signals.push({ day: b.date, side: 'buy', note: 'Kalman 速度转正且站上中轨' });
+        else if (breakdown) signals.push({ day: b.date, side: 'sell', note: Number.isFinite(lo) && b.close < lo ? '跌破 KF 下轨' : '速度转负且失守中轨' });
+      }
+      return { signals, points: [] };
+    }
+    if (id === 'penumbra_sweep') {
+      const pn = mod.penumbraLiquidity(bars);
+      const eventByIdx = new Map();
+      for (const ev of pn.events) eventByIdx.set(ev.index, ev);
+      let invStop = null;
+      let inPos = false;
+      for (let i = 10; i < bars.length; i++) {
+        const b = bars[i];
+        const ev = eventByIdx.get(i);
+        if (!inPos && ev && ev.kind === 'spring') {
+          signals.push({ day: b.date, side: 'buy', note: 'Spring 下扫收回（失效位 ' + ev.invalidation.toFixed(2) + '）' });
+          invStop = ev.invalidation;
+          inPos = true;
+          continue;
+        }
+        if (inPos) {
+          if (ev && ev.side === 'sell') {
+            signals.push({ day: b.date, side: 'sell', note: ev.label + ' 上扫反转离场' });
+            inPos = false;
+            invStop = null;
+          } else if (invStop !== null && b.close < invStop) {
+            signals.push({ day: b.date, side: 'sell', note: '跌破 Spring 失效位止损' });
+            inPos = false;
+            invStop = null;
+          }
+        }
+      }
+      return { signals, points: [] };
+    }
+    if (id === 'demark_9_13') {
+      const dm = mod.demarkSequential(bars);
+      let buyWindow = 0;
+      let riskStop = null;
+      let inPos = false;
+      for (let i = 9; i < bars.length; i++) {
+        const b = bars[i], prev = bars[i - 1];
+        const buyExhaust = dm.buySetup[i] === 9 || dm.buyCountdown[i] === 13;
+        const sellExhaust = dm.sellSetup[i] === 9 || dm.sellCountdown[i] === 13;
+        if (buyExhaust) buyWindow = 4;
+        if (!inPos && buyWindow > 0 && complete(b) && b.close > b.open && b.close > prev.close) {
+          const stopRef = Math.min(bars[i].low, bars[i - 1].low, bars[i - 2].low);
+          signals.push({ day: b.date, side: 'buy', note: dm.buyCountdown[i] === 13 ? 'TD 底13 阳线确认' : 'TD 底9 阳线确认' });
+          riskStop = stopRef;
+          inPos = true;
+          buyWindow = 0;
+          continue;
+        }
+        if (buyWindow > 0) buyWindow--;
+        if (inPos) {
+          if (sellExhaust) {
+            signals.push({ day: b.date, side: 'sell', note: dm.sellCountdown[i] === 13 ? 'TD 顶13 衰竭离场' : 'TD 顶9 衰竭离场' });
+            inPos = false;
+            riskStop = null;
+          } else if (riskStop !== null && b.close < riskStop) {
+            signals.push({ day: b.date, side: 'sell', note: '跌破 TD 风险低点止损' });
+            inPos = false;
+            riskStop = null;
+          }
+        }
+      }
+      return { signals, points: [] };
+    }
+    if (id === 'eliades_cycles') {
+      const cy = mod.eliadesCycles(bars);
+      let inPos = false;
+      let hitTarget = false;
+      for (let i = 20; i < bars.length; i++) {
+        const b = bars[i], prev = bars[i - 1], prev2 = bars[i - 2];
+        const ms = cy.offsetShort[i], ms1 = cy.offsetShort[i - 1], ms2 = cy.offsetShort[i - 2];
+        if (!Number.isFinite(ms) || !Number.isFinite(ms1) || !Number.isFinite(ms2)) continue;
+        const crossUp = b.close > ms && prev.close > ms1 && prev2.close <= ms2;
+        const crossDown = b.close < ms && prev.close < ms1 && prev2.close >= ms2;
+        if (!inPos && crossUp) {
+          signals.push({ day: b.date, side: 'buy', note: '连续 2 日站上偏移均线（周期向上投射）' });
+          inPos = true;
+          hitTarget = false;
+          continue;
+        }
+        if (inPos) {
+          if (Number.isFinite(cy.projHigh[i]) && complete(b) && b.high >= cy.projHigh[i] * 0.99) hitTarget = true;
+          if (hitTarget && (b.close < b.open || b.close < ms)) {
+            signals.push({ day: b.date, side: 'sell', note: '到达 Eliades 上投射目标带回落离场' });
+            inPos = false;
+            hitTarget = false;
+          } else if (crossDown) {
+            signals.push({ day: b.date, side: 'sell', note: '连续 2 日跌破偏移均线离场' });
+            inPos = false;
+            hitTarget = false;
+          }
+        }
+      }
+      return { signals, points: [] };
+    }
+    throw new Error('策略不可用。');
+  }
   function getBollWrEngine() {
     if (root.BollWrMatch) return root.BollWrMatch;
     if (typeof require === 'function') {
@@ -145,6 +271,7 @@
     if (id==='squeeze') return squeeze(bars);
     if (id==='ema' || id==='breakout') return trend(bars,id);
     if (BOLL_WR_IDS[id]) return bollWrStudy(id,bars);
+    if (TV_STRATEGY_IDS.has(id)) return tvStudy(id,bars);
     throw new Error('策略不可用。');
   }
   // Read the last decision before inventory filtering, so both hypothetical
@@ -173,6 +300,13 @@
       label = defs[id][0];
       exit = id === 'boll_wr_t1' ? '跌破 2ATR 初始止损或 3ATR 移动追踪' : 'ATR防守 / 过中轨保本 / 冲上轨骑行 / 超时离场';
       entryReady = exitReady = bars.length >= 60;
+    } else if (TV_STRATEGY_IDS.has(id)) {
+      label = defs[id][0];
+      exit = id === 'kalman_vtc' ? '速度转负失守中轨或跌破 KF 下轨'
+        : id === 'penumbra_sweep' ? '遇上方 Sweep/双顶或跌破 Spring 失效位'
+        : id === 'demark_9_13' ? '出现 TD 顶9/顶13 或跌破风险低点'
+        : '触及向上周期投射带回落或跌破偏移均线';
+      entryReady = exitReady = bars.length >= 25;
     } else {
       label='文件标记买入';exit='文件标记卖出';external=true;
     }
