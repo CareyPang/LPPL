@@ -87,5 +87,7 @@ test('bottom signal shows an unloaded A500 panel when data is absent', () => {
 
   assert.match(elements['bottom-body'].innerHTML, /沪深300/);
   assert.match(elements['bottom-body'].innerHTML, /中证A500 数据未加载。/);
+  assert.match(elements['bottom-body'].innerHTML, /A 股破净率（PB &lt; 1）历史大底对比表/);
+  assert.match(elements['bottom-body'].innerHTML, /2024-02 2635点当日/);
   assert.equal(elements['src-bottom'].textContent, 'AkShare');
 });
