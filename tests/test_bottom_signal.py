@@ -339,3 +339,21 @@ def test_pbn_table_summarizes_percentiles_recent_and_milestones():
         "2024-02-05",
     ]
     assert table["milestones"][-1]["erp"] == pytest.approx(0.0743)
+    assert "0 < PB < 1" in table["definition"]
+    assert "ST" in table["definition"]
+
+
+def test_extract_bond_yields_computes_cn_us_10y_spread():
+    rates = pd.DataFrame(
+        {
+            "日期": ["2026-12-25", "2026-12-28"],
+            "中国国债收益率10年": [1.56, 1.5456],
+            "美国国债收益率10年": [5.01, 5.04],
+        }
+    )
+    out = bottom_signal.extract_bond_yields(rates)
+    assert out is not None
+    assert out["date"] == "2026-12-28"
+    assert out["cn_10y"] == pytest.approx(1.5456)
+    assert out["us_10y"] == pytest.approx(5.04)
+    assert out["spread_bp"] == pytest.approx(-349.4)
