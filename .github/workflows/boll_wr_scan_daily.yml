@@ -1,0 +1,70 @@
+name: boll_wr_scan_daily
+
+on:
+  schedule:
+    - cron: "15 8 * * 1-5" # UTC 08:15 / 16:15 Asia/Shanghai 盘后自动扫描
+  repository_dispatch:
+    types: [boll_wr_scan_daily]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: boll-wr-scan-daily
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research
+            pyproject.toml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install lightweight scan dependencies
+        run: python -m pip install 'numpy>=1.26' 'pandas>=2.0' 'requests>=2.31'
+      - uses: actions/checkout@v4
+        with:
+          ref: stock-results
+          path: published
+          sparse-checkout: market
+      - name: Run Boll-WR V2 post-close scan
+        run: |
+          python -m research.pipeline.boll_wr_scan \
+            --stock-list published/market/stock_list.json \
+            --out out \
+            --max-stocks 600
+      - name: Publish boll_wr_scan_latest.json to stock-results
+        if: hashFiles('out/boll_wr_scan_latest.json') != ''
+        working-directory: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ../out/boll_wr_scan_latest.json market/boll_wr_scan_latest.json
+          git add -- market/boll_wr_scan_latest.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "market: 更新布林威廉 V2 每日扫描雷达"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:stock-results; then
+              gh workflow run pages.yml --ref main
+              exit 0
+            fi
+            git fetch --no-tags --depth=1 origin stock-results
+            git rebase --onto FETCH_HEAD HEAD^
+          done
+          exit 1
