@@ -302,7 +302,8 @@ jobs:
           python -m research.data.smallcap_liquidity \
             --date "${{ steps.fetch.outputs.asof }}" \
             --previous out/previous-market/smallcap_latest.json \
-            --out out/market/smallcap_latest.json
+            --out out/market/smallcap_latest.json \
+            --margin-out out/market/margin_ratio_latest.json
       - name: Collect top risk snapshot
         id: top_risk
         if: steps.fetch.outcome == 'success' && steps.install.outcome == 'success'
@@ -436,6 +437,10 @@ jobs:
           if [[ -f out/market/smallcap_latest.json ]]; then
             cp out/market/smallcap_latest.json market/smallcap_latest.json
             git add market/smallcap_latest.json
+          fi
+          if [[ -f out/market/margin_ratio_latest.json ]]; then
+            cp out/market/margin_ratio_latest.json market/margin_ratio_latest.json
+            git add market/margin_ratio_latest.json
           fi
           if [[ -f out/market/top_risk_latest.json ]]; then
             cp out/market/top_risk_latest.json market/top_risk_latest.json

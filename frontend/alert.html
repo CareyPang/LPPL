@@ -10,6 +10,10 @@
 .al-card{margin-top:16px;padding:18px 20px;scroll-margin-top:72px}.al-card header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .al-card .hm-new{margin:8px 0 0}.al-card .hm-now-note a,.al-card .hm-d a{color:var(--blue)}
 .al-todo{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.7}.al-todo li{padding:8px 0;border-top:1px solid var(--line)}.al-todo b{font-weight:600}.al-todo span{color:var(--mut)}
+.al-margin-box{margin-top:12px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-size:13px;line-height:1.6}
+.al-margin-box p{margin:4px 0 0;font-size:12.5px;color:var(--mut)}.al-margin-box a{color:var(--blue)}
+.al-margin-box.is-high{border-color:#ef4444;background:#fef2f2}.al-margin-box.is-elevated{border-color:#f97316;background:#fff7ed}.al-margin-box.is-watch{border-color:#f59e0b;background:#fffbeb}
+.al-margin-tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;background:rgba(15,23,42,.08)}
 @media(max-width:640px){.hm{padding:8px 14px}.al-card{padding:14px}.al-head h1{font-size:22px}}
 </style>
 <link rel="stylesheet" href="app/observatory-ui.css">
@@ -48,6 +52,7 @@
 <section class="hm-card al-card" id="bottom" aria-labelledby="al-bottom-t" data-ai-context="底分状态">
  <header><h2 id="al-bottom-t">底分状态</h2><span data-evidence-badge="descriptive" data-evidence-label="描述统计" data-evidence-detail="底分由估值和回落幅度等条件相加得到，没有通过样本外检验，只描述当前状态。"></span></header>
  <div class="hm-now-wrap"><table class="hm-now-t"><thead><tr><th scope="col">指数</th><th scope="col">底分</th><th scope="col">数据日</th></tr></thead><tbody id="al-bottom-rows"><tr><td colspan="3" class="hm-empty">读取中…</td></tr></tbody></table></div>
+ <div id="al-margin-watch" aria-live="polite"></div>
 </section>
 
 <section class="hm-card al-card" id="events" aria-labelledby="al-events-t" data-ai-context="未来两周事件">
@@ -73,6 +78,7 @@
 </section>
 </main>
 <script src="app/home-tv.js"></script>
+<script src="app/margin-ratio-panel.js"></script>
 <script src="app/alert-page.js"></script>
 <script src="app/ai-assistant.js" data-page="alert"></script>
 </body></html>
