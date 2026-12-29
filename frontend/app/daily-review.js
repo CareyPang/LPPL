@@ -145,13 +145,22 @@
   function lR7Block(d) {
     const r7 = d.l_r7;
     if (!r7) return '';
+    const reg = d.market_regime || {};
     const ho = r7.holdout || {}, s7 = ho.L_R7 || {}, s8 = ho.L_R8 || {}, st8 = (ho.slippage_stress || {})['L-R8'] || {};
+    const upg = ho.regime_x2_upgrade || null;
     const top = r7.picks && r7.picks.length ? Math.max(...r7.picks.map(p => finite(p.score) ? p.score : 0)) : 0;
     const statsHtml = ho.range ? '<dl class="dr-kv dr-kv4">' +
       '<div><dt>留存段 L-R7 买得到且涨停（可买 ' + share(s7.buyable) + '）</dt><dd>' + share(s7.BH) + '<small>（' + esc(s7.days ?? '—') + ' / ' + esc(ho.days ?? '—') + ' 天出手）</small></dd></div>' +
       '<div><dt>L-R8（次日 9:25 +2%~+6%）买入后涨停</dt><dd>' + share(s8.BHb) + '<small>（样本 ' + esc(s8.bought ?? '—') + ' 只）</small></dd></div>' +
-      '<div><dt>L-R8 扣 0.3% 平均收益（胜率 ' + share(s8.win_03) + '）</dt><dd class="' + tone(s8.net_03) + '">' + pct(s8.net_03) + '<small>（亏损均值 ' + pct(s8.loss_03, 1) + '）</small></dd></div>' +
+      '<div><dt>L-R8 基线（T+2死卖）扣 0.3%（胜率 ' + share(s8.win_03) + '）</dt><dd class="' + tone(s8.net_03) + '">' + pct(s8.net_03) + '<small>（盈亏比 1.11，亏均 ' + pct(s8.loss_03, 1) + '）</small></dd></div>' +
       '<div><dt>含滑点压力测试（双边 0.6% / 0.8%）</dt><dd><span class="' + tone(st8['0.6%'] && st8['0.6%'].mean) + '">' + pct(st8['0.6%'] && st8['0.6%'].mean) + '</span> / <span class="' + tone(st8['0.8%'] && st8['0.8%'].mean) + '">' + pct(st8['0.8%'] && st8['0.8%'].mean) + '</span></dd></div></dl>' : '';
+    const upgHtml = upg && upg.val_23_24 && upg.recheck_25_26
+      ? '<div class="dr-upg"><b>退潮硬停手 + 纯 X2 封板骑行（最新全市场回测）</b>：' +
+        '<span>调参 17–22：<b>' + pct(upg.tune_17_22.mean_03) + '</b>（盈亏比 ' + esc(upg.tune_17_22.pl_03) + '）</span> · ' +
+        '<span>验证 23–24：<b class="' + tone(upg.val_23_24.mean_03) + '">' + pct(upg.val_23_24.mean_03) + '</b>（盈亏比 ' + esc(upg.val_23_24.pl_03) + '，' + esc(upg.val_23_24.pos_years) + ' 正年）</span> · ' +
+        '<span>25–26 历史重算：<b class="' + tone(upg.recheck_25_26.mean_03) + '">' + pct(upg.recheck_25_26.mean_03) + '</b>（扣 0.6% 滑点 ' + pct(upg.recheck_25_26.mean_06) + '，盈亏比 ' + esc(upg.recheck_25_26.pl_03) + '）</span>' +
+        '<small>不采用 T+2 早盘盲割或盘中 −5% 紧止损（回测均拉低期望）；仍须分仓防隔夜核按钮。</small></div>'
+      : '';
     const listHtml = r7.picks && r7.picks.length
       ? '<ol class="dr-cand">' + r7.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
         '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
@@ -163,10 +172,102 @@
       : 'L-R7 前瞻从 ' + esc(f.since || d.asof) + ' 开始留存，样本不足前不下结论。';
     return '<article class="dr-col dr-r7"><header><h3>连板精选（L-R7 / L-R8 · 过门槛才出）</h3>' +
       '<span class="dr-tag" data-tone="hot">留存段通过（L_bh ≥ ' + esc(r7.threshold) + '，最多 ' + esc(r7.max_picks) + ' 只）</span>' +
+      (reg.block_entry ? '<span class="dr-tag" data-tone="hot">退潮日仅观察·次日停手</span>' : '') +
       '<span class="dr-tag" data-tone="warn">非买入建议</span></header>' +
-      statsHtml + listHtml +
+      statsHtml + upgHtml + listHtml +
       '<p class="dr-line"><b>执行与 T+1 纪律</b>：' + esc(r7.open_rule || '') + '；' + esc(r7.exit_rule || '') + '</p>' +
       '<p class="dr-src">' + esc(r7.slippage_note || '') + ' ' + fwdLine + '</p></article>';
+  }
+  function regimeBanner(d) {
+    const reg = d.market_regime;
+    if (!reg || !reg.phase || reg.phase === '未知') return '';
+    const metrics = (finite(reg.breadth) ? '全市场非 ST 上涨占比 <b>' + share(reg.breadth, 1) + '</b>' : '') +
+      (finite(reg.sealed) || finite(reg.limit_down) ? ' · 涨停 ' + esc(reg.sealed ?? '—') + ' 家 / 跌停 ' + esc(reg.limit_down ?? '—') + ' 家' : '');
+    if (reg.block_entry) {
+      return '<div class="dr-regime dr-regime-block" role="alert"><strong>退潮硬停手已触发（次日两条路线均禁开新仓）</strong>' +
+        '<p>市场阶段：<b>' + esc(reg.phase) + '</b>（' + esc(reg.reason || '满足退潮停手条件') + '）' + (metrics ? ' · ' + metrics : '') +
+        '。下方路线一与路线二名单仅作盘后复盘观察，不作次日开仓参考。</p></div>';
+    }
+    return '<div class="dr-regime dr-regime-ok" role="status"><strong>市场环境门控：' + esc(reg.phase) + '（未触发退潮停手）</strong>' +
+      '<p>' + (metrics || '盘面情绪正常') + ' · 退潮停手红线：上涨占比 &lt; 30% 或跌停 ≥ 20 且跌停 &gt; 涨停。下方已将连板加速与回调反包严格分轨展示。</p></div>';
+  }
+  function trackSwitchGuide() {
+    return '<div class="dr-track-guide">' +
+      '<div class="dr-guide-card accel"><span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
+      '<b>顺势接力 · 必须次日高开确认</b>' +
+      '<p>标的：L-R7 / L-R8 连板精选（附 L5 / S5 对照）。次日 09:25 竞价须 <b>+2%～+6%</b>（避开一字与低开）；卖出守纯 <b>X2</b>（封板拿至最多 5 日、不板当日收盘走）。</p></div>' +
+      '<div class="dr-guide-card pullback"><span class="dr-tag" data-tone="cool">路线二 · 强势回调 / 断板反包线</span>' +
+      '<b>逆势早修 · 严禁追高开 &gt; +1.5%</b>' +
+      '<p>标的：LeaderLab 强势回调早修池 + D/H 断板反包池。次日须 <b>低开 / 平开探低转强</b>（strict5 −4.5%~0%，放宽观察 broad −4%~+1.5%），09:40 站回昨收与 VWAP，守 0.8×ATR10 与动态 MA5。</p></div>' +
+      '</div>';
+  }
+  function pullbackYoungCard(pb) {
+    const y = pb && pb.leaderlab_young;
+    if (!y) return '<article class="dr-col dr-pb-card"><header><h3>LeaderLab 强势回调早修池（young）</h3><span class="dr-tag" data-tone="warn">暂无数据</span></header><p class="dr-empty">当前复盘未附带强势回调观察池，下一个交易日收盘后更新。</p></article>';
+    const picks = Array.isArray(y.picks) ? y.picks : [];
+    const listHtml = picks.length
+      ? '<ol class="dr-cand">' + picks.map((p, i) => '<li><span class="dr-rank dr-rank-cool">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
+        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），成交 ' + yi(p.amount) +
+        '，峰后 <b>' + esc(p.days_from_peak ?? '—') + '</b> 日回撤 <b>−' + (finite(p.drawdown_pct) ? p.drawdown_pct.toFixed(1) : '—') + '%</b>' +
+        (finite(p.vol_vs_peak) ? '，量/峰量 ' + p.vol_vs_peak.toFixed(2) + 'x' : '') + '</p>' +
+        '<p>MA5 ' + (finite(p.ma5) ? p.ma5.toFixed(2) : '—') + ' · MA20 ' + (finite(p.ma20) ? p.ma20.toFixed(2) : '—') +
+        (finite(p.stop_ref_atr) ? ' · <span class="dr-tag" data-tone="cool">0.8×ATR10 防守参考 ' + p.stop_ref_atr.toFixed(2) + '</span>' : '') + '</p></div>' +
+        '<div class="dr-score"><b>−' + (finite(p.drawdown_pct) ? p.drawdown_pct.toFixed(1) : '—') + '%</b><small>峰后回撤</small></div></li>').join('') + '</ol>'
+      : '<p class="dr-empty">今日无同时满足“近10日双强龙头 + 峰后1–8日回撤5%–15% + 守MA20缩量 + 成交前300”的早修标的。</p>';
+    const ev = y.mode_eval || {};
+    return '<article class="dr-col dr-pb-card"><header><h3>LeaderLab 强势回调早修池（最多 3 只）</h3>' +
+      '<span class="dr-tag" data-tone="cool">低开/平开早修</span>' +
+      '<span class="dr-tag" data-tone="warn">放宽口径缺 5m 回测 · 前瞻观察</span></header>' +
+      listHtml +
+      '<p class="dr-line"><b>09:40 分时观察纪律</b>：' + esc(y.entry_rule || '') + '</p>' +
+      (ev.broad_desc ? '<p class="dr-src">' + esc(ev.strict5_desc || '') + '；' + esc(ev.broad_desc) + '。</p>' : '') +
+      '<p class="dr-src">' + esc(y.note || '') + '</p></article>';
+  }
+  function dhListHtml(title, rows, isD) {
+    if (!rows || !rows.length) return '<section class="dr-dh-sub"><h5>' + title + '</h5><p class="dr-empty">当天没有入选标的。</p></section>';
+    return '<section class="dr-dh-sub"><h5>' + title + '（' + rows.length + ' 只）</h5><ol class="dr-cand">' + rows.map((s, i) => {
+      const tags = [
+        s.above20 ? '<span class="dr-tag" data-tone="cool">20日线上</span>' : '',
+        s.trend ? '<span class="dr-tag" data-tone="cool">上升趋势</span>' : '',
+        s.macd0 ? '<span class="dr-tag" data-tone="plain">MACD零上</span>' : '',
+        finite(s.flow1) && s.flow1 > 0 ? '<span class="dr-tag" data-tone="hot">主力净流入 ' + yi(s.flow1) + '</span>' : '',
+      ].filter(Boolean).join(' ');
+      const meta = isD
+        ? '满足 ' + esc(s.dscore ?? '—') + '/10 项' + (s.miss && s.miss.length ? '（缺 ' + esc(s.miss.join(',')) + '）' : '')
+        : '近20日涨停 ' + esc(s.nl20 ?? '—') + ' 次' + (s.h_bt ? ' · 含市值量能' : '');
+      return '<li><span class="dr-rank dr-rank-cool">' + (i + 1) + '</span><div><h4>' + link(s.code, s.name) + '</h4>' +
+        '<p>收盘 ' + (finite(s.close) ? s.close.toFixed(2) : '—') + '（<span class="' + tone(s.pct) + '">' + (finite(s.pct) ? pct(s.pct / 100) : '—') + '</span>），流通 ' + (finite(s.cap) ? s.cap.toFixed(1) + ' 亿' : '—') +
+        '，此前 ' + esc(s.streak ?? '—') + ' 板 · 断板 ' + esc(s.gap_days ?? '—') + ' 日' +
+        (finite(s.limit_low) ? ' · 涨停日低点 <b>' + s.limit_low.toFixed(2) + '</b>' : '') + '</p>' +
+        '<p>' + meta + (tags ? ' ' + tags : '') + '</p></div>' +
+        '<div class="dr-score"><b>' + (isD ? esc(s.dscore ?? '—') + '/10' : esc(s.nl20 ?? '—') + '板') + '</b><small>' + (isD ? 'D 拟合项' : '20日涨停') + '</small></div></li>';
+    }).join('') + '</ol></section>';
+  }
+  function pullbackDhCard(pb, asof) {
+    const dh = pb && pb.dh;
+    if (!dh) {
+      return '<article class="dr-col dr-pb-card"><header><h3>断板反包观察池（D 低位吸筹 / H 辨识度）</h3>' +
+        '<span class="dr-tag" data-tone="warn">未取到当日 D/H 存档</span></header>' +
+        '<p class="dr-empty">当日短线断板反包任务尚未生成存档，盘后补跑完成后自动展示。</p></article>';
+    }
+    const staleTag = dh.stale || (dh.date && dh.date !== asof)
+      ? '<span class="dr-tag" data-tone="warn">存档日 ' + esc(dh.date) + '（非 ' + esc(asof) + '）</span>'
+      : '<span class="dr-tag" data-tone="cool">存档日 ' + esc(dh.date) + '</span>';
+    return '<article class="dr-col dr-pb-card"><header><h3>断板反包观察池（D 低位吸筹 / H 辨识度）</h3>' +
+      staleTag + '<span class="dr-tag" data-tone="warn">分时买点未回测 · 禁开盘盲买</span></header>' +
+      dhListHtml('D · 低位吸筹（10 项达标 ≥ 9）', dh.D, true) +
+      dhListHtml('H · 辨识度（资金痕迹 + 资金记忆）', dh.H, false) +
+      '<p class="dr-src">' + esc(dh.note || '') + ' 日线开盘盲买历史收益为负，仅作分时急砸承接前瞻观察。</p></article>';
+  }
+  function pullbackTrack(d) {
+    const pb = d.pullback_watch;
+    if (!pb) return '';
+    return '<section class="dr-track dr-track-pullback" aria-label="路线二：强势回调与断板反包">' +
+      '<header class="dr-track-head"><div><span class="dr-tag" data-tone="cool">路线二 · 强势回调 / 断板反包线</span>' +
+      '<h4>低开 / 平开早盘转强确认（与连板高开线方向相反，严禁追高开 &gt; +1.5%）</h4></div>' +
+      '<small>截至 ' + esc(pb.asof || d.asof) + ' 收盘</small></header>' +
+      '<p class="dr-line">' + esc(pb.track_note || '') + '</p>' +
+      '<div class="dr-cols">' + pullbackYoungCard(pb) + pullbackDhCard(pb, d.asof) + '</div></section>';
   }
   function candPast(key, day, current) {
     const old = x => !!current && typeof x.version === 'string' && x.version !== current;
@@ -199,11 +300,16 @@
     }).join('');
     const t0 = d.candidates[0] && d.candidates[0].test, days_n = t0 ? t0.days : null;
     const v2 = !!t0 && typeof d.limit_version === 'string' && Array.isArray(t0.range) && typeof d.candidates[0].train_to === 'string';
-    return '<section class="dr-sec dr-final"><h3>明天的涨停候选<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
+    return '<section class="dr-sec dr-final"><h3>龙头短线双轨观察（连板加速 vs 强势回调 / 断板反包）<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
+      (today ? regimeBanner(d) + trackSwitchGuide() : '') +
+      '<section class="dr-track dr-track-accel" aria-label="路线一：连板加速线">' +
+      '<header class="dr-track-head"><div><span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
+      '<h4>明天的涨停候选（次日 09:25 高开 +2%～+6% 确认 · 追强接力）</h4></div></header>' +
       '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。' + (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。每只股票后面的标签是按当天走势分的类型，不参与打分。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
       nav + (today ? lR7Block(d) : '') + '<div class="dr-cols">' + cols + '</div>' +
-      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p>' +
-      '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。这是按规则选出的记录，不是买入建议。</p></section>';
+      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p></section>' +
+      (today ? pullbackTrack(d) : '') +
+      '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。两条路线开盘条件相反，切勿混用。这是按规则选出的记录，不是买入建议。</p></section>';
   }
   function pickBlock(d) {
     const z1 = d.rules.find(r => r.key === 'Z1'), z2 = d.rules.find(r => r.key === 'Z2'), m = d.backtest.limit_model;
@@ -242,14 +348,54 @@
     return '<p class="dr-warning" role="status">' + (reason === 'unpublished' ? '每日复盘尚未发布。每个交易日收盘后生成第一份。' : '每日复盘暂时读取不到，请稍后重新读取。') +
       '</p><p><button type="button" data-reload>重新读取</button></p>';
   }
+  function normalizeDhLive(raw, asof) {
+    if (!raw || typeof raw.date !== 'string') return null;
+    const norm = arr => (Array.isArray(arr) ? arr.slice(0, 8) : []).map(s => ({
+      code: String(s.code || '').split('.').pop(),
+      name: s.name || String(s.code || '').split('.').pop(),
+      close: finite(s.close) ? s.close : null,
+      pct: finite(s.pct) ? s.pct : null,
+      cap: finite(s.cap) ? s.cap : null,
+      streak: s.streak, gap_days: s.gap_days, dscore: s.dscore,
+      miss: Array.isArray(s.miss) ? s.miss : [],
+      nl20: s.nl20, h_bt: !!s.h_bt,
+      limit_low: finite(s.limit_low) ? s.limit_low : null,
+      above20: !!s.above20, trend: !!s.trend, macd0: !!s.macd0,
+      flow1: finite(s.flow1) ? s.flow1 : null,
+    }));
+    return { date: raw.date, stale: raw.date !== asof, version: raw.version, pool: raw.pool, D: norm(raw.D), H: norm(raw.H), note: raw.note || '' };
+  }
   function mount(root, api, only) {
     let data = null, sort = 'daymean', date = null;
     const draw = () => { root.innerHTML = only ? candidates(data, date) : render(data, sort); };
     async function load() {
-      root.innerHTML = '<p role="status">正在读取' + (only ? '涨停候选' : '每日复盘') + '…</p>';
-      let res;
-      try { res = await api.fetchResult('market/daily_review_latest.json'); } catch (_) { res = null; }
+      root.innerHTML = '<p role="status">正在读取' + (only ? '龙头双轨候选' : '每日复盘') + '…</p>';
+      let res = null, dhRes = null;
+      try {
+        if (only) {
+          const settled = await Promise.allSettled([
+            api.fetchResult('market/daily_review_latest.json'),
+            api.fetchResult('market/dh_latest.json'),
+          ]);
+          res = settled[0].status === 'fulfilled' ? settled[0].value : null;
+          dhRes = settled[1].status === 'fulfilled' ? settled[1].value : null;
+        } else {
+          res = await api.fetchResult('market/daily_review_latest.json');
+        }
+      } catch (_) { res = null; }
       data = valid(res?.data) ? res.data : null;
+      if (data && only && dhRes?.data && typeof dhRes.data.date === 'string') {
+        const curDh = data.pullback_watch && data.pullback_watch.dh;
+        if (!curDh || !curDh.date || dhRes.data.date >= curDh.date) {
+          data = {
+            ...data,
+            pullback_watch: {
+              ...(data.pullback_watch || { asof: data.asof }),
+              dh: normalizeDhLive(dhRes.data, data.asof),
+            },
+          };
+        }
+      }
       if (data) draw(); else root.innerHTML = unavailable(res?.reason);
     }
     root.addEventListener('click', e => {

@@ -5,12 +5,21 @@ name: shortlab_dh_daily
 
 on:
   schedule:
-    - cron: "40 7 * * 1-5"    # 北京时间 15:40（trading_date 15:30 后才把当天算作已收盘）
-    - cron: "25 10 * * 1-5"   # 北京时间 18:25，只补缺
+    - cron: "35 7 * * 1-5"    # 北京时间 15:35（收盘后尽早抓名单与当天 1 分钟线）
+    - cron: "15 9 * * 1-5"    # 北京时间 17:15，防 cron 漂移二次保障
+    - cron: "25 11 * * 1-5"   # 北京时间 19:25，补缺兜底
+  repository_dispatch:
+    types: [shortlab_dh_daily]
   workflow_dispatch:
+    inputs:
+      date:
+        description: "可选指定交易日 YYYY-MM-DD（留空则自动取最近已收盘交易日）"
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: shortlab-dh-daily
@@ -35,24 +44,34 @@ jobs:
       - name: Build list and save minute bars
         run: |
           set -euo pipefail
-          day="$(python -m research.data.trading_date)"
-          today="$(TZ=Asia/Shanghai date +%F)"
+          day="${{ github.event.inputs.date }}"
+          if [[ -z "$day" ]]; then
+            day="$(python -m research.data.trading_date)"
+          fi
           echo "DAY=$day" >> "$GITHUB_ENV"
-          if [[ "$day" != "$today" ]]; then echo "今天不是已收盘的交易日（最近收盘日 $day），不存档"; exit 0; fi
+          # 不再用 day != today 硬退出：GitHub cron 跨午夜漂移时仍补写日线名单（dh_daily 内部按同日门控分钟线）
           python -m research.shortlab.dh_daily --previous published/shortlab --out out/shortlab --date "$day"
       - name: Publish to stock-results (append only)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ -f out/shortlab/dh_ledger.csv ]] || exit 0
           cp -r out/shortlab "$RUNNER_TEMP/shortlab"
           git switch -c shortlab-dh-publish origin/stock-results
-          mkdir -p shortlab
+          mkdir -p shortlab market
           for f in "$RUNNER_TEMP"/shortlab/dh_*.json; do
             [[ -e "$f" ]] || continue
-            [[ -e "shortlab/$(basename "$f")" ]] || cp "$f" shortlab/   # 已有的日文件不改写
+            base="$(basename "$f")"
+            if [[ "$base" == "dh_latest.json" ]]; then
+              cp "$f" shortlab/dh_latest.json
+              cp "$f" market/dh_latest.json
+            elif [[ ! -e "shortlab/$base" ]]; then
+              cp "$f" shortlab/   # 已有的日文件不改写
+            fi
           done
           cp "$RUNNER_TEMP/shortlab/dh_ledger.csv" shortlab/dh_ledger.csv
-          git add shortlab
+          git add shortlab market/dh_latest.json
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -64,4 +83,5 @@ jobs:
               git rebase origin/stock-results
             done
             [[ "$pushed" == true ]] || { echo "三次推送都失败，没有发布"; exit 1; }
+            gh workflow run pages.yml --ref main || true
           fi

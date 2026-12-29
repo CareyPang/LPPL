@@ -39,7 +39,8 @@ FROZEN = [
     "n_news", "solo", "kinds", "news", "ref_pct", "ref_touched", "out_reason",
     "window_from", "window_to", "frozen_at",
 ]  # fmt: skip
-FILLED = ["am_limited", "am_touched", "pct", "limited", "touched", "open_pct", "miss", "filled_at"]
+FILLED = ["auction_pct", "auction_gate", "am_limited", "am_touched", "pct", "limited", "touched", "open_pct", "miss", "filled_at"]
+AUCTION_COLS = ["auction_pct", "auction_gate"]
 AM = ["am_limited", "am_touched"]
 COLUMNS = KEY + FROZEN + FILLED
 SECTOR_KEY = ["date", "session", "theme_id", "code"]
@@ -320,15 +321,21 @@ def freeze(
         return frame
     ok = frame[frame.status == ""].copy()
     ok["_s"] = ok.score.astype(float)
-    # 催化分层：真实正向催化（tier=2）> 一般中性（tier=1）> 纯盘面复述（tier=0），同层内按行情分数降序
+    # 催化分层：核心硬催化（tier=2：并购/订单/业绩/政策/涨价/获批/AI芯片）> 中性/常规回购（tier=1）> 纯盘面复述（tier=0）；
+    # 同层内用“首板行情分 + 催化质量加权（独享/等级/弹性形态）”排序，避免大盘常规回购挤占真实首板催化。
     tiers = {}
+    bonuses = {}
     for code, info in stocks.items():
-        if "tier" in info:
-            tiers[code] = int(info["tier"])
-        else:
-            tiers[code] = tc.classify_stock_catalyst(info)[2]
+        _, _, t_val = tc.classify_stock_catalyst(info)
+        tiers[code] = int(info["tier"]) if "tier" in info else t_val
+        s_row = scores.loc[code] if code in scores.index else None
+        st_str = "" if s_row is None or pd.isna(s_row["style"]) else str(s_row["style"])
+        bonuses[code] = tc.catalyst_rank_bonus(info, style=st_str)
     ok["_tier"] = ok.code.map(tiers).fillna(1).astype(int)
-    ok = ok.sort_values(["_tier", "_s", "code"], ascending=[False, False, True]).drop(columns=["_tier", "_s"])  # 有分数的全部留下，“全部点名”的统计才不偏
+    ok["_rank"] = ok["_s"] + ok.code.map(bonuses).fillna(0.0).astype(float)
+    ok = ok.sort_values(["_tier", "_rank", "_s", "code"], ascending=[False, False, False, True]).drop(
+        columns=["_tier", "_rank", "_s"]
+    )  # 有分数的全部留下，“全部点名”的统计才不偏
     ok["order"] = [str(i) for i in range(1, len(ok) + 1)]
     ok["status"] = ["pick" if i < PICKS else "watch" for i in range(len(ok))]
     out = frame[frame.status.isin(["out", "neg"])].copy()
@@ -386,11 +393,16 @@ def freeze_sector(
 def fill_sector(
     ledger: pd.DataFrame, day: str, clock: str, quotes: dict[str, dict], filled_at: str
 ) -> pd.DataFrame:
-    """回填通道 2 行业催化先锋的午间和收盘结果。"""
+    """回填通道 2 行业催化先锋的 09:25 竞价、午间和收盘结果。"""
     if ledger.empty:
         return ledger
     ledger = ledger.copy()
     live = ledger.date == day
+    if "092500" <= clock < "093000":
+        for i in ledger.index[live & ledger.session.isin(["pre", "close"]) & (ledger.auction_pct == "")]:
+            q = quotes.get(ledger.at[i, "code"])
+            if q:
+                ledger.loc[i, AUCTION_COLS] = [f"{q['open_pct']:.2f}", tc.classify_auction(q["open_pct"])]
     if "113000" <= clock < "130000":
         for i in ledger.index[live & (ledger.session == "pre") & (ledger.am_limited == "")]:
             q = quotes.get(ledger.at[i, "code"])
@@ -402,6 +414,8 @@ def fill_sector(
             if not q:
                 continue
             miss = "" if q["limited"] else limit_v2.miss(q["open_pct"] / 100, q["touched"])
+            if ledger.at[i, "auction_pct"] == "" and ledger.at[i, "session"] in ("pre", "close"):
+                ledger.loc[i, AUCTION_COLS] = [f"{q['open_pct']:.2f}", tc.classify_auction(q["open_pct"])]
             ledger.loc[i, ["pct", "limited", "touched", "open_pct", "miss", "filled_at"]] = [
                 f"{q['pct']:.2f}", _flag(q["limited"]), _flag(q["touched"]), f"{q['open_pct']:.2f}", miss, filled_at,
             ]  # fmt: skip
@@ -425,9 +439,14 @@ def lost_sector(old: pd.DataFrame, new: pd.DataFrame) -> list[str]:
 
 
 def fill(ledger: pd.DataFrame, day: str, clock: str, quotes: dict[str, dict], filled_at: str) -> pd.DataFrame:
-    """只回填预测日等于行情日的记录：午间休市时填盘前名单的上午结果，15:00 以后填当天收盘结果。"""
+    """只回填预测日等于行情日的记录：09:25–09:29 回填竞价门控，午间休市回填盘前上午结果，15:00 后填当天收盘结果。"""
     ledger = ledger.copy()
     live = (ledger.date == day) & (ledger.status != "out")
+    if "092500" <= clock < "093000":
+        for i in ledger.index[live & ledger.session.isin(["pre", "close"]) & (ledger.auction_pct == "")]:
+            q = quotes.get(ledger.at[i, "code"])
+            if q:
+                ledger.loc[i, AUCTION_COLS] = [f"{q['open_pct']:.2f}", tc.classify_auction(q["open_pct"])]
     if "113000" <= clock < "130000":
         for i in ledger.index[live & (ledger.session == "pre") & (ledger.am_limited == "")]:
             q = quotes.get(ledger.at[i, "code"])
@@ -441,6 +460,8 @@ def fill(ledger: pd.DataFrame, day: str, clock: str, quotes: dict[str, dict], fi
             # 午间名单里上午已经触过板的，收盘时分不清下午有没有再触板，留空
             touched = "" if ledger.at[i, "ref_touched"] == "1" and not q["limited"] else _flag(q["touched"])
             miss = "" if q["limited"] else limit_v2.miss(q["open_pct"] / 100, q["touched"])
+            if ledger.at[i, "auction_pct"] == "" and ledger.at[i, "session"] in ("pre", "close"):
+                ledger.loc[i, AUCTION_COLS] = [f"{q['open_pct']:.2f}", tc.classify_auction(q["open_pct"])]
             ledger.loc[i, ["pct", "limited", "touched", "open_pct", "miss", "filled_at"]] = [
                 f"{q['pct']:.2f}", _flag(q["limited"]), touched, f"{q['open_pct']:.2f}", miss, filled_at,
             ]  # fmt: skip
@@ -477,6 +498,11 @@ def _stock(r: pd.Series) -> dict[str, Any]:
     polarity, grade, _ = tc.classify_stock_catalyst(
         {"kinds": kinds, "news": news_items, "solo": _bool(r.solo), "neg": "1" if is_neg else ""}
     )
+    open_val = _float(r.open_pct)
+    auct_val = _float(r.get("auction_pct", ""))
+    if auct_val is None and open_val is not None:
+        auct_val = open_val
+    auct_gate = str(r.get("auction_gate", "") or "") or (tc.classify_auction(auct_val) if auct_val is not None else "")
     return {
         "code": r.code,
         "name": r["name"],
@@ -492,12 +518,14 @@ def _stock(r: pd.Series) -> dict[str, Any]:
         "news": news_items,
         "ref_pct": _float(r.ref_pct),
         "out_reason": r.out_reason or None,
+        "auction_pct": auct_val,
+        "auction_gate": auct_gate or None,
         "am_limited": _bool(r.am_limited),
         "am_touched": _bool(r.am_touched),
         "pct": _float(r.pct),
         "limited": _bool(r.limited),
         "touched": _bool(r.touched),
-        "open_pct": _float(r.open_pct),
+        "open_pct": open_val,
         "miss": r.miss or None,
     }
 
@@ -542,6 +570,11 @@ def _sector_events_for(sector_ledger: pd.DataFrame | None, date: str, session: s
                         "memory_max_streak": int(r["memory_max_streak"]) if r["memory_max_streak"] else 0,
                         "memory_early": int(r["memory_early"]) if r["memory_early"] else 0,
                         "ref_pct": _float(r["ref_pct"]),
+                        "auction_pct": _float(r.get("auction_pct", "")) if r.get("auction_pct", "") != "" else _float(r["open_pct"]),
+                        "auction_gate": (
+                            str(r.get("auction_gate", "") or "")
+                            or (tc.classify_auction(_float(r["open_pct"])) if _float(r["open_pct"]) is not None else "")
+                        ) or None,
                         "am_limited": _bool(r["am_limited"]),
                         "am_touched": _bool(r["am_touched"]),
                         "pct": _float(r["pct"]),
@@ -607,6 +640,23 @@ def tally(ledger: pd.DataFrame) -> dict[str, Any]:
             "days": int(picks[picks.limited != ""].date.nunique()),
             "picks": _rate(picks),
             "named": _rate(rows),
+            "auction_pass": _rate(
+                rows[
+                    rows.apply(
+                        lambda r: (
+                            r.get("auction_gate", "") == "竞价通过"
+                            or (
+                                r.get("auction_gate", "") == ""
+                                and r.open_pct != ""
+                                and tc.classify_auction(float(r.open_pct)) == "竞价通过"
+                            )
+                        ),
+                        axis=1,
+                    )
+                ]
+            )
+            if len(rows)
+            else {"n": 0, "hit": 0, "touched": 0},
             "am": {
                 "n": int((picks.am_limited != "").sum()),
                 "hit": int((picks.am_limited == "1").sum()),

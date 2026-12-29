@@ -60,16 +60,25 @@ RECAP_RE = re.compile(
     r"上演.{0,4}地天板|20CM涨停|直线拉升|午后拉升|盘中拉升|掀起涨停潮"
 )
 
-# 强正向催化类别（用于白名单加权，优先于盘面复述和中性公告）
-POSITIVE_KINDS = frozenset({"订单合同", "并购重组", "业绩", "回购增持", "涨价", "获批", "合作", "政策"})
+# 核心硬催化类别（进入 tier=2 优先排序；常规回购增持/一般合作降为 tier=1 避免挤占大单/重组/政策/热门主线名额）
+CORE_POSITIVE_KINDS = frozenset({"订单合同", "并购重组", "业绩", "涨价", "获批", "政策", "AI 机器人芯片"})
+SOFT_POSITIVE_KINDS = frozenset({"回购增持", "合作"})
+# 向后兼容别名
+POSITIVE_KINDS = CORE_POSITIVE_KINDS | SOFT_POSITIVE_KINDS
 
 # 强硬利好短语（标题/正文命中后提升催化等级）
 HARD_POSITIVE_RE = re.compile(
     r"重大合同|中标|大额订单|签订.{0,12}(?:订单|合同)|控制权变更|实控人变更|重大资产重组|"
     r"借壳|要约收购|业绩大增|扭亏为盈|预增.{0,6}[5-9]\d%|预增.{0,6}\d{3}%|超预期|"
     r"正式核准|核准批复|获批上市|获得.{0,8}注册证|正式开工|印发.{0,12}(?:方案|规划|意见|指南)|"
-    r"首台套|重大突破|战略合作|大股东.{0,6}增持|拟回购"
+    r"首台套|重大突破|战略合作|大股东.{0,6}增持|拟.{0,8}亿元.{0,6}回购"
 )
+
+# 09:25 竞价确认窗口（+1.5% ~ +7.5% 为资金有效表态且非一字买不到的观察区间）
+AUCTION_OPEN_WINDOW = (1.5, 7.5)
+AUCTION_OVERHEAT_PCT = 7.5
+AUCTION_ONEWORD_PCT = 9.5
+AUCTION_WEAK_PCT = -1.5
 
 # 行业/政策大题材词库 → 精确对应 data/market/concept_members.csv 中的概念名称
 THEME_CATALOG: tuple[dict[str, Any], ...] = (
@@ -262,27 +271,67 @@ def classify_stock_catalyst(info: dict[str, Any]) -> tuple[str, str, int]:
     """给定单只股票汇总后的 news/kinds/neg，输出 (polarity, grade, priority_tier)。
 
     priority_tier 用于同类行情打分前的催化分层：
-      2 = hard_positive（真实正向催化）
-      1 = neutral（一般公告/未归类）
+      2 = hard_positive（核心硬催化：并购重组/订单合同/业绩/涨价/获批/政策/AI芯片 或命中强硬利好短语）
+      1 = neutral（一般公告、常规回购增持/合作等中性或弱催化，不挤占核心硬催化名额）
       0 = recap（纯盘面异动复述，降权防止挤占硬利好名额）
+     -1 = negative（利空拦截）
     """
     if info.get("neg"):
         return "negative", "D", -1
     kinds = set(info.get("kinds") or [])
     news_list = info.get("news") or []
-    has_pos_kind = bool(kinds & POSITIVE_KINDS)
+    has_core_kind = bool(kinds & CORE_POSITIVE_KINDS)
+    has_soft_kind = bool(kinds & SOFT_POSITIVE_KINDS)
     titles = " ".join(str(n.get("title") or "") for n in news_list)
     has_hard_pos = bool(HARD_POSITIVE_RE.search(titles))
     only_recap = bool(news_list) and all(is_recap_text(str(n.get("title") or "")) for n in news_list)
     if has_hard_pos:
-        grade = "A" if info.get("solo") or len(kinds & POSITIVE_KINDS) >= 2 else "B"
+        grade = "A" if info.get("solo") or len(kinds & CORE_POSITIVE_KINDS) >= 2 else "B"
         return "hard_positive", grade, 2
-    if has_pos_kind and not only_recap:
-        grade = "B" if info.get("solo") else "C"
+    if has_core_kind and not only_recap:
+        grade = "B" if info.get("solo") or len(kinds & CORE_POSITIVE_KINDS) >= 2 else "C"
         return "hard_positive", grade, 2
     if only_recap or (kinds == {"盘面异动"}):
         return "recap", "C", 0
+    if has_soft_kind:
+        return "neutral", "C", 1
     return "neutral", "C", 1
+
+
+def catalyst_rank_bonus(info: dict[str, Any], style: str = "") -> float:
+    """通道 1 同层内的催化质量加权（加到首板行情分上用于排序，不改变原始行情分字段）。"""
+    pol, grade, tier = classify_stock_catalyst(info)
+    if tier < 0:
+        return -1.0
+    kinds = set(info.get("kinds") or [])
+    bonus = 0.0
+    if pol == "hard_positive":
+        bonus += {"A": 0.04, "B": 0.02, "C": 0.005}.get(grade, 0.0)
+        if info.get("solo"):
+            bonus += 0.015
+        if len(kinds & CORE_POSITIVE_KINDS) >= 2:
+            bonus += 0.015
+    if "融资" in kinds or "异动澄清" in kinds:
+        bonus -= 0.02
+    if style in ("断板", "炸板", "近10日涨停过"):
+        bonus += 0.01
+    return round(bonus, 5)
+
+
+def classify_auction(open_pct: float | None) -> str:
+    """按 09:25 集合竞价开盘涨幅划分执行门控标签（单位：%）。"""
+    if open_pct is None or pd.isna(open_pct):
+        return ""
+    val = float(open_pct)
+    if val >= AUCTION_ONEWORD_PCT:
+        return "一字买不到"
+    if val > AUCTION_OVERHEAT_PCT:
+        return "高开过热"
+    if val >= AUCTION_OPEN_WINDOW[0]:
+        return "竞价通过"
+    if val >= AUCTION_WEAK_PCT:
+        return "平开观望"
+    return "低开走弱"
 
 
 def verify_polarity_llm(

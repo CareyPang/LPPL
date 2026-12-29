@@ -53,6 +53,8 @@ def test_simulate_x2_defers_exit_on_locked_limit_down_and_blocks_open_limit_up()
 
     # 流动性低于门槛被拦
     assert stress.simulate_x2_trade(locked, 0, "000001", min_amount=1e9)["reason"] == "成交额低于防滑点门槛"
+    # 市场退潮硬停手被拦
+    assert stress.simulate_x2_trade(locked, 0, "000001", market_blocked=True)["reason"] == "退潮期硬停手"
 
 
 def test_slippage_stress_table_reports_multiple_cost_tiers():

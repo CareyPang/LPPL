@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from research.data import style_picks
+from research.data import pullback_watch, style_picks
 from research.eval import limit_v2
 from research.eval import short_term_styles as styles
 from research.eval import short_term_types as types
@@ -497,6 +497,111 @@ def _l_r7_summary(
     }
 
 
+def _dh_summary(dh_payload: dict[str, Any] | None, asof: str) -> dict[str, Any] | None:
+    if not dh_payload or not isinstance(dh_payload.get("date"), str):
+        return None
+    dh_date = str(dh_payload["date"])
+
+    def _norm(items: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        out = []
+        for s in (items or [])[:8]:
+            raw_code = str(s.get("code") or "")
+            six = raw_code.split(".")[-1]
+            out.append(
+                {
+                    "code": six,
+                    "name": s.get("name") or six,
+                    "close": _num(s.get("close")),
+                    "pct": _num(s.get("pct")),
+                    "cap": _num(s.get("cap")),
+                    "streak": s.get("streak"),
+                    "gap_days": s.get("gap_days"),
+                    "dscore": s.get("dscore"),
+                    "miss": list(s.get("miss") or []),
+                    "nl20": s.get("nl20"),
+                    "h_bt": bool(s.get("h_bt")),
+                    "limit_low": _num(s.get("limit_low")),
+                    "above20": bool(s.get("above20")),
+                    "trend": bool(s.get("trend")),
+                    "macd0": bool(s.get("macd0")),
+                    "flow1": _num(s.get("flow1")),
+                }
+            )
+        return out
+
+    return {
+        "date": dh_date,
+        "stale": dh_date != asof,
+        "version": dh_payload.get("version"),
+        "pool": dh_payload.get("pool"),
+        "D": _norm(dh_payload.get("D")),
+        "H": _norm(dh_payload.get("H")),
+        "note": dh_payload.get("note")
+        or "断板反包 D（低位吸筹）/ H（辨识度）仅作每日存档观察；分时买点没有回测，非买入建议。",
+    }
+
+
+def _pullback_watch_summary(
+    bars: pd.DataFrame | None,
+    asof: str,
+    view: dict[str, Any] | None,
+    dh_payload: dict[str, Any] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """构造市场退潮硬停手状态 + 路线二（强势回调 LeaderLab young / 断板反包 D·H）观察池。"""
+    if bars is not None and not bars.empty:
+        young = pullback_watch.screen_leaderlab_young(bars, asof, max_picks=3)
+        mkt_regime = young.get("regime") or pullback_watch.market_regime_snapshot(bars, asof)
+    else:
+        mkt_regime = {
+            "asof": asof,
+            "phase": "未知",
+            "block_entry": False,
+            "reason": "",
+            "breadth": None,
+            "sealed": view.get("sealed") if view else None,
+            "limit_down": view.get("limit_down") if view else None,
+        }
+        if view and view.get("up") is not None and view.get("down") is not None:
+            tot = int(view["up"]) + int(view["down"])
+            if tot > 0:
+                b = int(view["up"]) / tot
+                dt = int(view.get("limit_down") or 0)
+                zt = int(view.get("sealed") or 0)
+                blk = b < 0.30 or (dt >= 20 and dt > zt)
+                parts = []
+                if b < 0.30:
+                    parts.append(f"上涨占比 {b * 100:.1f}% < 30%")
+                if dt >= 20 and dt > zt:
+                    parts.append(f"跌停 {dt} 家 ≥ 20 且多于涨停 {zt} 家")
+                mkt_regime.update(
+                    {
+                        "phase": "退潮" if blk else ("冰点" if b < 0.40 else "修复"),
+                        "block_entry": blk,
+                        "reason": "；".join(parts),
+                        "breadth": round(b, 4),
+                    }
+                )
+        young = {
+            "asof": asof,
+            "regime": mkt_regime,
+            "counts": {},
+            "picks": [],
+            "entry_rule": "次日早盘 09:30–09:40 确认：低开/平开探低（strict5 -4.5%~0%，放宽观察 broad -4%~+1.5%，严禁追高开 >+1.5%），两根 5 分钟低点抬高且收复昨收与分时均价 VWAP，守住动态 MA5；跌破首根低点或 0.8×ATR10 止损。",
+            "note": "未传入日线窗口时暂不出早修池。",
+        }
+    young["mode_eval"] = {
+        "strict5_desc": "原版 strict5（-4.5% ≤ 开盘 < 0%）：2017–2026 非退潮日年均 241 只候选（原 5m 复现 B_ATR 2023–2026 仅 19 笔，2021–2022 仅 7 笔）",
+        "broad_desc": "放宽观察 broad（-4.0% ≤ 开盘 ≤ +1.5%）：候选量 +37.5%（年均 332 只）；0%~+1.5% 日线开盘三段全正但缺历史 5m 分时复核，高开 >+1.5% 三段全负须回避",
+        "report": "reports/leaderlab/mode_relax_eval.md",
+    }
+    return mkt_regime, {
+        "asof": asof,
+        "leaderlab_young": young,
+        "dh": _dh_summary(dh_payload, asof),
+        "track_note": "路线二（强势回调 / 断板反包）与路线一（连板高开加速）方向相反：本线严禁追高开 >+1.5%，须在低开/平开或微幅高开后结合次日早盘分时承接确认；退潮日禁开新仓，非买入建议。",
+    }
+
+
 def build(
     rows: pd.DataFrame,
     chosen: dict[str, pd.DataFrame],
@@ -509,6 +614,7 @@ def build(
     lbh_model: dict[str, Any] | None = None,
     abnormal_payload: dict[str, Any] | None = None,
     bars: pd.DataFrame | None = None,
+    dh_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     view = market_view(market or {}, asof)
     reasons = {
@@ -548,6 +654,7 @@ def build(
             }
             for r in styles_payload.get("rules") or []
         ]
+    mkt_regime, pb_watch = _pullback_watch_summary(bars, asof, view, dh_payload)
     return {
         "schema": SCHEMA,
         "version": types.VERSION,
@@ -561,6 +668,7 @@ def build(
             "weak": m20 is not None and m20 < WEAK_M20,
             "rule": result["regime"]["rule"],
         },
+        "market_regime": mkt_regime,
         "rules": rules,
         "limit_version": limit_v2.VERSION,
         "candidates": [
@@ -569,6 +677,7 @@ def build(
         if v2_result
         else None,
         "l_r7": _l_r7_summary(chosen.get("L3"), ledger, lbh_model, reasons, abnormal, bars=bars),
+        "pullback_watch": pb_watch,
         "history": history(ledger, asof),
         "registered": registered,
         "backtest": {
@@ -601,6 +710,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--market", type=Path, help="当天的 market_latest.json")
     parser.add_argument("--styles", type=Path, help="当天的 style_picks_latest.json")
     parser.add_argument("--abnormal", type=Path, help="当天的 abnormal_latest.json（异动红线提醒）")
+    parser.add_argument("--dh", type=Path, help="最新的断板反包 dh_latest.json（D/H 观察名单）")
     parser.add_argument("--state", type=Path, help="上一份涨停史状态表；不存在时用仓库里的初始表")
     parser.add_argument("--lbh-model", type=Path, default=V2_DIR / "model_lbh.json", help="L_bh（L-R7）模型文件")
     parser.add_argument("--out", type=Path, default=Path("out/review"))
@@ -658,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
         lbh_model=lbh_model,
         abnormal_payload=style_picks._load(args.abnormal),
         bars=bars,
+        dh_payload=style_picks._load(args.dh),
     )
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)

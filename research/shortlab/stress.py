@@ -25,18 +25,21 @@ def simulate_x2_trade(
     open_window: tuple[float, float] | None = None,
     max_hold: int = 5,
     min_amount: float = 0.0,
+    market_blocked: bool = False,
 ) -> dict[str, Any]:
     """在单只股票按日期排好序的日线 DataFrame 上模拟 T+1 开盘买入 + X2 纪律卖出。
 
     返回 dict:
-      - executed: bool（是否买得到且满足开盘/流动性条件）
-      - reason: str（未成交原因，如 一字涨停买不到 / 不在开盘区间 / 流动性不足 / 停牌）
+      - executed: bool（是否买得到且满足开盘/流动性/退潮门控条件）
+      - reason: str（未成交原因，如 退潮期硬停手 / 一字涨停买不到 / 不在开盘区间 / 流动性不足 / 停牌）
       - gross_ret: float | None（未扣费收益，含复权因子）
       - hold_days: int | None（持仓交易日数）
       - locked_down_deferred: bool（是否触发过一字跌停顺延）
       - open_pct: float | None（T+1 开盘相对 T 收盘涨跌幅）
     """
     n = len(bars)
+    if market_blocked:
+        return {"executed": False, "reason": "退潮期硬停手"}
     if signal_idx < 0 or signal_idx + 1 >= n:
         return {"executed": False, "reason": "缺少后续交易日"}
     if min_amount > 0 and float(bars["amount"].iloc[signal_idx]) < min_amount:

@@ -244,7 +244,9 @@ def run(
     load_flow: Callable[[str, str], tuple[float, float] | None] = flow,
 ) -> dict | None:
     out.mkdir(parents=True, exist_ok=True)
-    saved = (now or datetime.now(ZoneInfo("Asia/Shanghai"))).isoformat(timespec="seconds")
+    local_now = now or datetime.now(ZoneInfo("Asia/Shanghai"))
+    saved = local_now.isoformat(timespec="seconds")
+    is_same_day = local_now.date().isoformat() == day
     names = universe() if names is None else names
     old = previous / "dh_ledger.csv"
     ledger = (
@@ -278,7 +280,8 @@ def run(
             "当晚有没有被消息点名，见事件驱动账本的同日记录。",
             universe=len(names), loaded=len(got), pool=len(sigs), D=d, H=h,
         )  # fmt: skip
-        (out / f"dh_{day}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+        (out / f"dh_{day}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+        (out / "dh_latest.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
         rows = [
             {**{k: s.get(k) for k in LEDGER}, "date": day, "version": VERSION, "kind": kind,
              "rank": i + 1, "miss": "|".join(s["miss"]), "saved_at": saved}
@@ -287,19 +290,21 @@ def run(
         ledger = pd.concat(
             [ledger, pd.DataFrame(rows, columns=LEDGER).astype(str)], ignore_index=True
         )
-    text = ledger.to_csv(index=False)
-    if old.exists() and not text.startswith(old.read_text()):
+    text = ledger.to_csv(index=False, lineterminator="\n")
+    if old.exists() and not text.startswith(old.read_text(encoding="utf-8").replace("\r\n", "\n")):
         raise RuntimeError("账本只能在末尾追加，已有的行被改动，不写")
-    (out / "dh_ledger.csv").write_text(text)
-    # 分钟线：最近 KEEP 个名单日（含当天）里出现过的股票。当天已有存档时只补上次没取到的，写进补缺文件
+    (out / "dh_ledger.csv").write_text(text, encoding="utf-8", newline="\n")
+    # 分钟线：最近 KEEP 个名单日（含当天）里出现过的股票。腾讯只留当天分时，延迟跨日补跑日线名单时跳过分钟线抓取。
     first, fill = previous / f"dh_min_{day}.json", previous / f"dh_min_{day}_fill.json"
     recent = sorted(d for d in set(ledger.date) if d <= day)[-(KEEP + 1) :]
-    if not first.exists():
+    if not is_same_day:
+        codes, target = [], first.name
+    elif not first.exists():
         codes, target = sorted(set(ledger.code[ledger.date.isin(recent)])), first.name
     elif not fill.exists():
         codes, target = json.loads(first.read_text()).get("missing", []), fill.name
     else:
-        codes = []
+        codes, target = [], first.name
     mins, missing = {}, []
     for code in codes:
         try:

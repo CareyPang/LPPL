@@ -105,3 +105,42 @@ test('renders polarity badges, blocked negative count, and channel-2 sector cata
   assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
 });
 
+test('renders 09:25 auction focus banner across pick, watch, and channel-2 plus auction_pass tally', () => {
+  const pre = group({
+    date: '2026-12-29', session: 'pre', label: '盘前', target: '当天', done: false,
+    picks: [
+      stock({code: '600215', name: '派斯林', order: 1, auction_pct: 0.4, auction_gate: '平开观望'}),
+    ],
+    watch: [
+      stock({code: '600293', name: '三峡新材', status: 'watch', order: 9, auction_pct: 3.6, auction_gate: '竞价通过'}),
+    ],
+    sector_events: [{
+      theme_id: 'nuclear', theme_name: '核电', grade: 'S', ceiling_score: 85,
+      axes: {authority: 30, scale: 30, novelty: 15, resonance: 10},
+      concepts: ['核能核电'], n_news: 1, max_level: 'A', pool_total: 20,
+      auction_rule: '09:25 竞价确认',
+      news: [{id: '902', time: '2026-12-29 08:00', level: 'A', title: '核电新项目获批'}],
+      picks: [{
+        code: '000881', name: '中广核技', order: 1, score: 0.12, rank_score: 0.15, score_rank: 10,
+        style: '近10日涨停过', matched_concepts: ['核能核电'], direct_mention: false,
+        memory_zt: 2, memory_max_streak: 1, memory_early: 1,
+        auction_pct: 4.2, auction_gate: '竞价通过', limited: null, touched: null, pct: null,
+      }],
+    }],
+  });
+  const tally = {
+    pre: {days: 2, picks: {n: 10, hit: 1, touched: 1}, named: {n: 30, hit: 3, touched: 2}, auction_pass: {n: 4, hit: 2, touched: 1}, am: {n: 10, hit: 1}, kinds: []},
+    noon: {days: 0}, close: {days: 0},
+  };
+  const html = render(data({current: {pre, noon: null, close: null}, tally}));
+  assert.match(html, /09:25 竞价门控通过（\+1\.5%~\+7\.5%，含观察池与题材先锋）/);
+  assert.match(html, /三峡新材/);
+  assert.match(html, /中广核技/);
+  assert.match(html, /竞价通过 \+3\.60%/);
+  assert.match(html, /平开观望 \+0\.40%/);
+  assert.match(html, /09:25竞价通过涨停/);
+  assert.match(html, /2 \/ 4（50\.0%）/);
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
+});
+
+
