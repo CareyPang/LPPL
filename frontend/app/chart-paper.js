@@ -270,7 +270,7 @@
     const today = () => data[pos-1].date;
     const strategies = root.ChartStrategies;
     const menu = $('strategy'), start = $('from'), quick = document.getElementById('strategy-open');
-    for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(['combo','squeeze','ema','breakout','boll_wr_r8a','boll_wr_r8b','boll_wr_r6','boll_wr_t1'].includes(id) ? title+'（研究候选）' : title,id));
+    for (const [id,[title]] of Object.entries(strategies.defs)) menu.add(new Option(['combo','squeeze','ema','breakout','boll_wr_r8a','boll_wr_r8b','boll_wr_r6','boll_wr_t1','kalman_vtc','penumbra_sweep','demark_9_13','eliades_cycles'].includes(id) ? title+'（研究候选）' : title,id));
     const prompt = new Option('请选择模拟策略','');
     prompt.disabled=true;
     menu.add(prompt,0);
@@ -388,7 +388,7 @@
         return {book:strategies.run(api,id,prefix,from,cfg,signals),rewind:false};
       }};
     }
-    const builtins = ['squeeze','ema','breakout','boll_wr_r8a','boll_wr_r8b','boll_wr_r6','boll_wr_t1'];
+    const builtins = ['squeeze','ema','breakout','boll_wr_r8a','boll_wr_r8b','boll_wr_r6','boll_wr_t1','kalman_vtc','penumbra_sweep','demark_9_13','eliades_cycles'];
     function compare() {
       const list = $('ranking');
       list.replaceChildren();

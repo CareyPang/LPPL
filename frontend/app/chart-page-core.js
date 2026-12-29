@@ -312,6 +312,7 @@
       freshness: market.asof_freshness || 'not_established',
       firstVisibleAt: raw.first_visible_at || null,
       modelAdjustment: raw.price_history && raw.price_history.adjustment || raw.adjust || '',
+      quoteMeta: market.quote_meta || null,
       raw: raw,
     };
   }

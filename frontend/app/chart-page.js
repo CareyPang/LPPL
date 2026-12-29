@@ -285,7 +285,8 @@
     } else {
       // A published daily interval and a calendar week do not share a time axis.
       chart.setData({bars:futureBars ? root.ChartTimeline.aggregate(futureBars, selectedPeriod) : displayBars,
-        frequency:selectedPeriod, assetType:current.assetType, market:current.market});
+        frequency:selectedPeriod, assetType:current.assetType, market:current.market, code:current.code,
+        quoteMeta:current.quoteMeta || null});
     }
     el('price-mode-note').textContent = daily ? dailyPriceNote(current) :
       labelForPeriod[selectedPeriod] + '按交易日聚合，日期为该段最后一个交易日。末根可能未收完。切回日线查看模型区间和事件。';
@@ -349,7 +350,9 @@
     var prefix = displayBars.slice(0, count);
     page.dataset.playhead = prefix[count-1].date;
     // Deliberately supply price only. No asof primitive, decisions, future markers or events.
-    chart.setData({bars:prefix, frequency:selectedPeriod, replay:true});
+    chart.setData({bars:prefix, frequency:selectedPeriod, replay:true,
+      assetType:current && current.assetType, market:current && current.market,
+      code:current && current.code, quoteMeta:current && current.quoteMeta || null});
     if (paper) paper.render(count, displayBars, selectedPeriod);
     if (drawing) drawing.setDrawingsVisible(false);
     var span = view && view.to > view.from ? view.to - view.from : 80;

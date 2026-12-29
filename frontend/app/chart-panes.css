@@ -48,6 +48,18 @@
   color:#34536b;background:rgba(255,255,255,.90);border-radius:4px;padding:0 4px;
 }
 #chart-host [data-study-name]:hover::after {opacity:0;}
+#chart-host [data-study-name]:has(.pane-live-legend)::after {display:none;}
+#chart-host .pane-live-legend {
+  pointer-events:none;z-index:4;position:absolute;left:6px;top:3px;max-width:calc(100% - 88px);
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 9px;
+  padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.88);
+  font:600 11px/16px var(--obs-font,system-ui);font-variant-numeric:tabular-nums;
+  color:#34536b;white-space:nowrap;overflow:hidden;
+}
+#chart-host .pane-live-legend span {white-space:nowrap;}
+@media (max-width:600px) {
+  #chart-host .pane-live-legend {font-size:10px;line-height:14px;gap:1px 6px;left:3px;top:2px;max-width:calc(100% - 76px);}
+}
 
 /* Keep the same settings entry and parameter form in regular and fullscreen views. */
 #studio-settings { gap:5px; }
