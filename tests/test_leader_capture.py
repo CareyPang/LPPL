@@ -24,15 +24,102 @@ def save(path, data):
 
 
 def test_calendar_and_session_guard():
+    assert cap._window(at("01:45")) == "backfill"
+    assert cap._window(at("08:50")) == "backfill"
+    assert cap._window(at("01:45", "2026-12-19")) == "backfill"
     assert cap._window(at("09:38")) == "morning"
     assert cap._window(at("14:56")) == "afternoon"
     assert cap._window(at("15:12")) == "close"
     assert cap._window(at("17:30")) == "close"
     assert cap._window(at("23:00")) == "close"
-    for t in ("09:30", "11:42", "13:00", "23:56"):
+    for t in ("08:51", "09:30", "11:42", "13:00", "23:56"):
         assert cap._window(at(t)) is None
     assert cap._window(at("09:38", "2026-12-19")) is None
     assert cap._window(at("09:38", "2027-01-01")) is None
+
+
+def test_overnight_backfill_resolves_prev_session_and_skips_when_recorded(tmp_path, monkeypatch):
+    # 周六 01:45 跨日延迟，应补采周五 2026-12-18 收盘快照并显式标 backfill=True
+    monkeypatch.setattr(cap, "_now", lambda: at("01:45", "2026-12-19"))
+    seen = {}
+
+    def fake_collect(day):
+        seen["asof"] = day
+        return dict(
+            asof=day,
+            captured_at=at("01:45:30", "2026-12-19").isoformat(),
+            pools={"date": day.replace("-", ""), "zt_rows": [], "dt_rows": [], "zb_rows": []},
+            themes={},
+            flows={},
+            warnings=[],
+            source="S",
+        )
+
+    def fake_build(**kw):
+        seen["backfill"] = kw.get("backfill")
+        seen["warnings"] = list(kw.get("warnings", []))
+        return {
+            "asof": kw["asof"],
+            "captured_at": kw["captured_at"],
+            "backfill": bool(kw.get("backfill")),
+        }
+
+    monkeypatch.setattr(cap, "_collect", fake_collect)
+    monkeypatch.setattr(leader_radar, "build_frame", fake_build)
+    path = tmp_path / cap.LATEST
+    save(path, {"schema": 1, "asof": "2026-12-17", "frames": [frame("15:12", "2026-12-17")]})
+    out = cap.capture(tmp_path)
+    assert out is not None
+    assert out["asof"] == DAY
+    assert seen["asof"] == DAY
+    assert seen["backfill"] is True
+    assert any("次日盘前补采" in w for w in seen["warnings"])
+    assert out["frames"][-1]["backfill"] is True
+
+    # 若周五已有收盘帧或跨日补采帧，再次运行直接跳过且不发网络请求
+    def boom(_day):
+        raise AssertionError("should not hit network when close already recorded")
+
+    monkeypatch.setattr(cap, "_collect", boom)
+    save(path, {"schema": 1, "asof": DAY, "frames": [frame("15:12", DAY)]})
+    assert cap.capture(tmp_path) is None
+    save(
+        path,
+        {
+            "schema": 1,
+            "asof": DAY,
+            "frames": [{"asof": DAY, "captured_at": at("01:30", "2026-12-19").isoformat(), "backfill": True}],
+        },
+    )
+    assert cap.capture(tmp_path) is None
+
+
+def test_overnight_backfill_collect_accepts_previous_day_seals_and_themes(monkeypatch):
+    monkeypatch.setattr(cap, "_now", lambda: at("01:45", "2026-12-19"))
+    pool = {
+        "zt_rows": [{"code": "002001", "first_seal": "14:55:00", "last_seal": "14:56:00"}],
+        "dt_rows": [],
+        "zb_rows": [],
+    }
+    monkeypatch.setattr(cap.market, "limit_pools", lambda *a, **k: pool)
+    monkeypatch.setattr(cap.market, "_sina_pages", lambda *a, **k: [])
+
+    class _FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    cap._check_themes(_FakeResp({"data": [{"date": DAY}]}), expected_day=DAY)
+    with pytest.raises(ValueError, match="different session"):
+        cap._check_themes(_FakeResp({"data": [{"date": "2026-12-17"}]}), expected_day=DAY)
+
+    monkeypatch.setattr(cap.market, "fetch_themes", lambda *a, **k: {"harden_rows": [{"code": "002001", "reason": "AI"}]})
+    inputs = cap._collect(DAY)
+    assert inputs["asof"] == DAY
+    assert inputs["captured_at"].startswith("2026-12-19T01:45")
+    assert inputs["themes"]["harden_rows"][0]["code"] == "002001"
 
 
 def test_previous_frame_rejects_same_minute_future_and_duplicate_close(tmp_path):

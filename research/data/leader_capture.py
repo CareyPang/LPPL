@@ -26,19 +26,27 @@ def _now() -> datetime:
     return datetime.now(CN)
 
 
+def _prev_session(local_date) -> str | None:
+    sessions = cn_sessions(local_date - timedelta(days=20), local_date - timedelta(days=1))
+    return sessions[-1].date().isoformat() if len(sessions) else None
+
+
 def _window(now: datetime) -> str | None:
     local = now.astimezone(CN)
     day = local.date().isoformat()
     if day > load_cn_closures()[1].date().isoformat():
         raise RuntimeError("请先更新沪深交易日历")
     hm = local.strftime("%H:%M")
+    # GitHub Actions 定时任务可能跨日延迟至次日凌晨；00:00–08:50 允许补采上一交易日收盘快照（若尚未落盘）
+    if "00:00" <= hm <= "08:50":
+        return "backfill" if _prev_session(local.date()) else None
     if not len(cn_sessions(day, day)):
         return None
     if "09:35" <= hm <= "11:30":
         return "morning"
     if "13:01" <= hm < "15:00":
         return "afternoon"
-    # GitHub Actions 定时任务常延迟数小时；当日 15:00 收盘后至 23:55 盘后涨停池与资金流均有效，允许补录唯一一帧收盘快照
+    # 当日 15:00 收盘后至 23:55 盘后涨停池与资金流均有效，允许补录唯一一帧收盘快照
     if "15:00" <= hm <= "23:55":
         return "close"
     return None
@@ -65,8 +73,8 @@ class _DatedPools(market.EMClient):
         return payload
 
 
-def _check_themes(response, **kwargs):
-    day = _now().date().isoformat()
+def _check_themes(response, *, expected_day: str | None = None, **kwargs):
+    day = expected_day or _now().date().isoformat()
     payload = response.json()
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         raise ValueError("invalid theme payload")
@@ -135,7 +143,9 @@ def _collect(asof: str) -> dict:
             warnings.append("新浪资金数据缺失或覆盖校验失败，未用成交额补净流。")
             flows = {}
         try:
-            session.hooks["response"].append(_check_themes)
+            session.hooks["response"].append(
+                lambda resp, **kw: _check_themes(resp, expected_day=asof, **kw)
+            )
             themes = market.fetch_themes(asof, session=session)
             if not themes.get("harden_rows"):
                 raise ValueError("empty theme reasons")
@@ -144,10 +154,12 @@ def _collect(asof: str) -> dict:
             warnings.append("同花顺涨停原因缺失，题材可能不全。")
             themes = {}
     captured = _now()
+    captured_stamp = captured.strftime("%Y-%m-%dT%H:%M:%S")
     for k in ("zt_rows", "dt_rows", "zb_rows"):
         for row in pools[k]:
             for field in ("first_seal", "last_seal"):
-                if (row.get(field) or "") > captured.strftime("%H:%M:%S"):
+                val = row.get(field) or ""
+                if val and f"{asof}T{val}" > captured_stamp:
                     raise ValueError("future seal timestamp")
     return dict(
         asof=asof,
@@ -195,10 +207,17 @@ def _previous(path: Path, asof: str, cutoff: datetime) -> list[dict] | None:
     by_minute = {}
     for frame in payload["frames"]:
         stamp = datetime.fromisoformat(frame["captured_at"])
+        stamp_local = stamp.astimezone(CN) if stamp.tzinfo is not None else None
+        valid_backfill = (
+            frame.get("backfill") is True
+            and stamp_local is not None
+            and stamp_local.date().isoformat() > asof
+            and stamp_local.strftime("%H:%M") < "09:15"
+        )
         if (
             frame["asof"] != asof
-            or stamp.tzinfo is None
-            or stamp.astimezone(CN).date().isoformat() != asof
+            or stamp_local is None
+            or (stamp_local.date().isoformat() != asof and not valid_backfill)
         ):
             raise ValueError("wrong session inside intraday timeline")
         minute = stamp.replace(second=0, microsecond=0)
@@ -207,10 +226,19 @@ def _previous(path: Path, asof: str, cutoff: datetime) -> list[dict] | None:
         if minute in by_minute:
             raise ValueError("duplicate minute inside intraday timeline")
         by_minute[minute] = frame
-    # 当日收盘快照（>= 15:00）只保留一帧，避免晚间延迟触发重复写入相同盘后帧
-    if cutoff.astimezone(CN).strftime("%H:%M") >= "15:00" and any(
-        m.astimezone(CN).strftime("%H:%M") >= "15:00" for m in by_minute
-    ):
+    # 当日收盘快照（>= 15:00 或次日盘前补采）只保留一帧，避免晚间/跨日延迟触发重复写入相同盘后帧
+    cutoff_local = cutoff.astimezone(CN)
+    is_post_close = (
+        cutoff_local.date().isoformat() > asof
+        or cutoff_local.strftime("%H:%M") >= "15:00"
+    )
+    has_post_close = any(
+        f.get("backfill") is True
+        or m.astimezone(CN).date().isoformat() > asof
+        or m.astimezone(CN).strftime("%H:%M") >= "15:00"
+        for m, f in by_minute.items()
+    )
+    if is_post_close and has_post_close:
         return None
     return [by_minute[key] for key in sorted(by_minute)]
 
@@ -222,7 +250,16 @@ def capture(directory: Path) -> dict | None:
     window = _window(started)
     if not window:
         return None
-    asof = started.date().isoformat()
+    local_started = started.astimezone(CN)
+    asof = (
+        _prev_session(local_started.date())
+        if window == "backfill"
+        else local_started.date().isoformat()
+    )
+    if not asof:
+        return None
+    if window in ("close", "backfill") and _previous(directory / LATEST, asof, started) is None:
+        return None
     inputs = _collect(asof)
     cutoff = datetime.fromisoformat(inputs["captured_at"])
     if _window(cutoff) != window or not timedelta(0) <= cutoff - started <= timedelta(minutes=3):
@@ -233,7 +270,10 @@ def capture(directory: Path) -> dict | None:
     history = _history(directory, asof, cutoff)
     if len(history) < 5:
         inputs["warnings"].append(f"前五个交易日中仅有 {len(history)} 个连续可用收盘快照。")
-    frame = build_frame(**inputs, history=history, frames=frames)
+    if window == "backfill":
+        inputs["warnings"].append("次日盘前补采前一交易日收盘快照（因定时任务跨日延迟）。")
+    extra = {"backfill": True} if window == "backfill" else {}
+    frame = build_frame(**inputs, history=history, frames=frames, **extra)
     return {"schema": 1, "asof": asof, "frames": [*frames, frame]}
 
 

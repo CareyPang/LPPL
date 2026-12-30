@@ -14,7 +14,7 @@
 
 ## 数据合同
 
-`research.data.leader_capture` 只在上海交易窗口采集。独立工作流尝试在 09:38、09:48、10:08、11:15、13:35、14:33、14:46、14:56、15:12 启动。运行时间以服务器实际完成采集为准。调度、行情源和 Pages 发布均可能延迟。[GitHub 定时事件说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)也列出了高负载时的延迟和丢弃风险。盘中一旦错过，不用日线补录。
+`research.data.leader_capture` 只在上海交易窗口及盘后兜底窗口采集。独立工作流尝试在 09:38、09:48、10:08、11:15、13:35、14:33、14:46、14:56、15:12、16:20 及次日 02:00 启动，且 `market_daily` 收盘采集完成后会立即通过 `workflow_dispatch` 触发一次盘后同步。运行时间以服务器实际完成采集为准。调度、行情源和 Pages 发布均可能延迟。[GitHub 定时事件说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)也列出了高负载时的延迟和丢弃风险。盘中一旦错过，不用日线补录；仅在当日 15:00–23:55 或次日盘前 00:00–08:50（若前一交易日尚无收盘帧）补采唯一一帧收盘快照，跨日补采显式标记 `backfill: true` 并保留真实采集时钟。
 
 在主分支工作流运行前读取 stock-results 的 market 目录，结果写入 `market/leaders_latest.json`，通过 Pages 现有市场数据目录发布。单文件含 schema、asof 和按时间排列的 frames，仅保留当日快照。跨日新快照到来前仍标上次日期。前端通过现有 LPPL.fetchResult 读取，子页可见时每分钟检查，回看时锁住所选时点。没有文件时仅展示已有市场日档摘要和导航。行情源没有逐股交易所级时间戳。
 

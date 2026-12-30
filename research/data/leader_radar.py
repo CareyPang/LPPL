@@ -225,12 +225,20 @@ def _prior(history, asof, stamp):
     return [(d, *accepted[d][1:]) for d in sorted(accepted)[-5:]]
 
 
-def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, source, warnings):
+def build_frame(
+    *, asof, captured_at, pools, themes, flows, history, frames, source, warnings, backfill=False
+):
     stamp = datetime.fromisoformat(captured_at)
+    stamp_day = stamp.date().isoformat()
+    valid_day = (
+        (stamp_day > asof and stamp.strftime("%H:%M") < "09:15")
+        if backfill
+        else stamp_day == asof
+    )
     if (
         stamp.tzinfo is None
         or stamp.strftime("%z") != "+0800"
-        or stamp.date().isoformat() != asof
+        or not valid_day
         or pools.get("date", "").replace("-", "") != asof.replace("-", "")
     ):
         raise ValueError("Trading date and Shanghai observation time must match the pool")
@@ -250,9 +258,10 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
     up, down, broke = (_rows(pools, k + "_rows") for k in ("zt", "dt", "zb"))
     if set(up) & set(broke) or set(up) & set(down):
         raise ValueError("Overlapping live limit pools")
+    stamp_iso = stamp.strftime("%Y-%m-%dT%H:%M:%S")
     for entry in (*up.values(), *down.values(), *broke.values()):
         for field in ("first_seal", "last_seal"):
-            if entry.get(field) and entry[field] > stamp.strftime("%H:%M:%S"):
+            if entry.get(field) and f"{asof}T{entry[field]}" > stamp_iso:
                 raise ValueError("A seal postdates the captured frame")
     market = _flow(flows, flows)
 
@@ -347,7 +356,8 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
         roles, heights, core = _roles(pool)
         high = max((v["streak"] for v in pool.values()), default=0)
         n = len(head)
-        stage, why = _stage(n, high, b, [p[1] for p in prior], prev, stamp.strftime("%H:%M"))
+        stage_hm = "15:00" if backfill else stamp.strftime("%H:%M")
+        stage, why = _stage(n, high, b, [p[1] for p in prior], prev, stage_hm)
         flow = _flow(members, flows)
         share = (
             round(100 * flow["amount"] / market["amount"], 5)
@@ -431,7 +441,7 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
                 **move,
             )
         )
-    return dict(
+    result = dict(
         asof=asof,
         captured_at=captured_at,
         source=source,
@@ -442,3 +452,6 @@ def build_frame(*, asof, captured_at, pools, themes, flows, history, frames, sou
         warnings=list(warnings),
         previous=previous.get("captured_at"),
     )
+    if backfill:
+        result["backfill"] = True
+    return result
