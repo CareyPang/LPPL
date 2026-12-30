@@ -2465,8 +2465,9 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
     def assert_subtabs_fit(viewport_width: int) -> None:
         page.set_viewport_size({"width": viewport_width, "height": 844})
         tabs = page.locator(".odn-sub a.odn-t")
-        expect(tabs).to_have_count(10)
+        expect(tabs).to_have_count(11)
         expect(tabs.filter(has_text="龙头")).to_be_visible()
+        expect(tabs.filter(has_text="龙虎榜")).to_be_visible()
         last_bounds = tabs.last.bounding_box()
         bar_size = page.locator(".odn-sub").evaluate(
             "(el) => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth})"
