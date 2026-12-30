@@ -11,6 +11,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from .lhb_strategy import build_lhb_strategy
 from .market_base import EM_DATACENTER_URL, EMClient
 from .trading_date import latest_closed_trading_day
 
@@ -321,6 +322,7 @@ def aggregate_lhb_seats(
             "n_stocks_multi": 0,
         }
         youzi, youzi_summary, other_seats = _presentation_groups([])
+        strategy = build_lhb_strategy({}, {}, lambda _s, _k: None)
         return {
             "schema": "lhb_seats.v1",
             "asof": asof,
@@ -331,6 +333,7 @@ def aggregate_lhb_seats(
             "youzi_summary": youzi_summary,
             "other_seats": other_seats,
             "seats": [],
+            "strategy": strategy,
             "note": NOTE,
         }
     if not buy_rows or not sell_rows:
@@ -482,6 +485,14 @@ def aggregate_lhb_seats(
         seats.values(), key=lambda seat: (-(seat["buy"] + seat["sell"]), seat["seat"])
     )
     youzi, youzi_summary, other_seats = _presentation_groups(ordered_seats)
+
+    def _alias_for(seat_name: str, seat_kind: str) -> str | None:
+        if seat_kind != "dept":
+            return None
+        entry = alias_map.get(_normalize_seat_name(seat_name)) or alias_map.get(seat_name) or {}
+        return entry.get("alias") or None
+
+    strategy = build_lhb_strategy(records, names, _alias_for)
     totals = {
         "buy": round(buy_total, 2),
         "sell": round(sell_total, 2),
@@ -504,6 +515,7 @@ def aggregate_lhb_seats(
         "youzi_summary": youzi_summary,
         "other_seats": other_seats,
         "seats": ordered_seats,
+        "strategy": strategy,
         "note": NOTE,
     }
 
