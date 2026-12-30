@@ -74,6 +74,63 @@
       ' 板</b><small>炸板 ' + num(m.broken) + ' 家　炸板率 ' +
       percent(m.up.count + m.broken ? m.broken * 100 / (m.up.count + m.broken) : null) + '</small></div></div>';
   }
+  function rotationMatrix(f, s, allRows, activeGroup, statusLabel) {
+    const pool = (allRows || []).filter(g => g && g.kind === s.kind);
+    if (!pool.length) return '';
+    const dateSet = new Set();
+    pool.forEach(g => (g.prior || []).forEach(([d]) => { if (d) dateSet.add(d); }));
+    if (f.asof) dateSet.add(f.asof);
+    const dates = [...dateSet].sort().slice(-6);
+    if (dates.length < 2) return '';
+    const todayDate = dates[dates.length - 1];
+    const prevDate = dates[dates.length - 2];
+    const scored = pool.map(g => {
+      const byDay = new Map((g.prior || []).map(([d, n]) => [d, finite(n) ? n : 0]));
+      byDay.set(f.asof, finite(g.up) ? g.up : 0);
+      const vals = dates.map(d => byDay.has(d) ? byDay.get(d) : null);
+      const cur = byDay.get(todayDate) || 0;
+      const prev = byDay.get(prevDate) || 0;
+      const sum = vals.reduce((a, b) => a + (finite(b) ? b : 0), 0);
+      const diff = cur - prev;
+      let trend = '· 分化', toneCls = 'flat';
+      if (cur >= 3 && prev === 0) { trend = '⚡ 新启动'; toneCls = 'rise'; }
+      else if (diff >= 2 && cur >= 2) { trend = '↗ 加速崛起'; toneCls = 'rise'; }
+      else if ((prev >= 3 && cur <= prev * 0.5) || (prev >= 3 && cur === 0)) { trend = '↘ 明显退潮'; toneCls = 'fade'; }
+      else if (cur >= 2 && prev >= 2) { trend = '→ 主线持续'; toneCls = 'hold'; }
+      const weight = Math.max(cur * 2 + prev, sum);
+      return { g, vals, cur, prev, diff, sum, trend, toneCls, weight };
+    }).filter(x => x.sum > 0).sort((a, b) => b.weight - a.weight || b.cur - a.cur || b.diff - a.diff).slice(0, 10);
+    if (!scored.length) return '';
+    const rising = scored.filter(x => x.toneCls === 'rise').slice(0, 3).map(x => esc(x.g.name) + '（+' + x.diff + '）');
+    const fading = scored.filter(x => x.toneCls === 'fade').slice(0, 3).map(x => esc(x.g.name) + '（' + x.diff + '）');
+    const summaryLine = (rising.length || fading.length)
+      ? '<p class="lr-mx-sum">' +
+        (rising.length ? '<b class="lr-red">今日崛起：</b>' + rising.join('、') : '') +
+        (rising.length && fading.length ? '　｜　' : '') +
+        (fading.length ? '<b class="lr-green">明显退潮：</b>' + fading.join('、') : '') + '</p>'
+      : '';
+    const heat = v => !finite(v) || v <= 0 ? 0 : v === 1 ? 1 : v <= 3 ? 2 : v <= 5 ? 3 : 4;
+    const headDates = dates.map((d, idx) => '<th class="r">' + esc(d.slice(5)) + (idx === dates.length - 1 ? '<br><small>今日</small>' : '') + '</th>').join('');
+    const body = scored.map(x => {
+      const cells = x.vals.map(v => '<td class="r lr-heat" data-heat="' + heat(v) + '">' + (finite(v) ? v : '—') + '</td>').join('');
+      const dStr = x.diff > 0 ? '+' + x.diff : x.diff < 0 ? '−' + Math.abs(x.diff) : '0';
+      const lead = (x.g.heights && x.g.heights[0] ? person(f, x.g.heights[0]) : (x.g.capacity ? person(f, x.g.capacity) : '—'));
+      return '<tr class="' + (activeGroup === x.g ? 'is-active' : '') + '">' +
+        '<td><button type="button" class="lr-mx-btn" data-pick="' + esc(x.g.name) + '"><b>' + esc(x.g.name) + '</b></button></td>' +
+        '<td><span class="lr-trend is-' + x.toneCls + '">' + x.trend + '</span></td>' +
+        cells +
+        '<td class="r ' + cls(x.diff) + '"><b>' + dStr + '</b></td>' +
+        '<td>' + lead + (x.g.high ? ' <small>' + num(x.g.high) + '板</small>' : '') + '</td></tr>';
+    }).join('');
+    const staleTag = /旧快照|滞后/.test(String(statusLabel || ''))
+      ? ' <span class="lr-trend is-warn">历史快照 · 截至 ' + esc(f.asof) + '</span>'
+      : '';
+    return '<section class="lr-mx-box" aria-label="近5日题材轮动对比矩阵">' +
+      '<div class="lr-mx-head"><h3>近 ' + dates.length + ' 日' + names[s.kind] + '轮动热力矩阵' + staleTag + '</h3><small>按多日活跃度精选前 10，一眼对比“谁在崛起、谁在退潮”；点击行查看下方梯队</small></div>' +
+      summaryLine +
+      '<p class="lr-swipe-hint">← 窄屏可左右滑动查看完整日期列 →</p>' +
+      '<div class="lr-mx-scroll"><table class="lr-mx-tbl"><thead><tr><th>' + names[s.kind] + '</th><th>轮动趋势</th>' + headDates + '<th class="r">较昨日</th><th>高度/容量龙</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
+  }
   function rotation(f, s, rows, g) {
     const field = r => s.sort === 'net_change' ? r.net_change : r.flow.net;
     const mx = Math.max(1,...rows.map(r => Math.abs(field(r) || 0)));
@@ -197,6 +254,7 @@
         stages.map(v=>choice(v,v,s.phase)).join('') + '</select>' +
         mark('挑战 / 换位 ' + f.groups.filter(x=>x.kind===s.kind && x.change).length,s.swap,'switch','') + '</div>' +
         movers(f.groups,s.kind) +
+        rotationMatrix(f,s,f.groups,g,status) +
         (changed.length ? '<div class="lr-history">盘中记录 ' + changed.slice(-4).reverse().map(c =>
           '<button data-jump="' + esc(c.name) + '" data-at="' + esc(c.at) + '">' + time(c.at) + '　' + esc(c.name) +
           ' · ' + esc(c.state) + '　' + esc(c.old_name) + ' → ' + esc(c.new_name) + '</button>').join('') + '</div>' : '') +
@@ -255,6 +313,8 @@
         if (d.kind==='reason' && ['net','out','net_change','delta'].includes(s.sort)) s.sort='up';
       } else if ('mover' in d) {
         s={...initial(),index:s.index,kind:s.kind,chosen:d.mover,query:d.mover};
+      } else if ('pick' in d) {
+        s.chosen=d.pick;
       } else if ('row' in d) {
         s.chosen=shortlist(active(),s)[Number(d.row)]?.name || '';
       } else if ('jump' in d) {
@@ -265,7 +325,7 @@
         s={...initial(),kind:s.kind,index:s.index};
       } else return;
       display();
-      if (('row' in d || 'mover' in d) && root.clientWidth < 960) root.querySelector('.lr-right').scrollIntoView({block:'nearest'});
+      if (('row' in d || 'mover' in d || 'pick' in d) && root.clientWidth < 960) root.querySelector('.lr-right').scrollIntoView({block:'nearest'});
       if ('row' in d) root.querySelector('[data-row="'+d.row+'"]')?.focus({preventScroll:true});
     });
     root.addEventListener('change', e=>{
@@ -294,7 +354,7 @@
     check();
     return refresh;
   }
-  if (typeof module!=='undefined') module.exports={framesOf,shortlist,initial,timing,money,detail,rotation,overview};
+  if (typeof module!=='undefined') module.exports={framesOf,shortlist,initial,timing,money,detail,rotation,rotationMatrix,overview};
   if (typeof document!=='undefined') document.addEventListener('DOMContentLoaded',()=>{
     const host=document.getElementById('leader-radar');
     if (host && G.LPPL) mount(host,G.LPPL);

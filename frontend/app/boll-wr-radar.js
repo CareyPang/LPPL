@@ -56,7 +56,7 @@
         ${extraCell}
       </tr>`;
     }).join('');
-    return `<div class="table-scroll"><table class="bwr-table"><thead><tr>
+    return `<div class="table-scroll"><p class="bwr-swipe-hint">← 左右滑动查看完整指标 →</p><table class="bwr-table"><thead><tr>
       <th>标的（点进 5 年体检）</th><th class="r">收盘</th><th class="r">涨跌</th>
       <th class="r">总市值</th><th class="r">PE</th><th class="r">BOLLB / WRMA</th>
       <th class="r">下轨 / 2.5ATR防守</th>${extraHead}
@@ -81,7 +81,7 @@
     return `<div class="bwr-box" aria-label="布林威廉 V2 每日盘后扫描雷达">
       <div class="bwr-head">
         <h3>布林威廉 V2 · 每日盘后扫描雷达</h3>
-        <span class="bwr-meta">截至 ${esc(data.asof || '—')} · 已扫描活跃股 ${data.universe_scanned ?? '—'} 只</span>
+        <span class="bwr-meta">截至 ${esc(data.asof || '—')} · 前复权（QFQ）实盘价 · 已扫描活跃股 ${data.universe_scanned ?? '—'} 只</span>
       </div>
       <div class="bwr-tabs" role="group" aria-label="扫描榜单切换">${tabButtons}</div>
       ${renderTable(tab, data[tab])}

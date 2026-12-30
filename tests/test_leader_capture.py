@@ -27,13 +27,15 @@ def test_calendar_and_session_guard():
     assert cap._window(at("09:38")) == "morning"
     assert cap._window(at("14:56")) == "afternoon"
     assert cap._window(at("15:12")) == "close"
-    for t in ("09:30", "11:42", "13:00", "15:36", "23:00"):
+    assert cap._window(at("17:30")) == "close"
+    assert cap._window(at("23:00")) == "close"
+    for t in ("09:30", "11:42", "13:00", "23:56"):
         assert cap._window(at(t)) is None
     assert cap._window(at("09:38", "2026-12-19")) is None
     assert cap._window(at("09:38", "2027-01-01")) is None
 
 
-def test_previous_frame_rejects_same_minute_and_future(tmp_path):
+def test_previous_frame_rejects_same_minute_future_and_duplicate_close(tmp_path):
     path = tmp_path / cap.LATEST
     save(path, {"schema": 1, "asof": DAY, "frames": [frame("09:48"), frame("09:38")]})
     assert cap._previous(path, DAY, at("09:48:59")) is None
@@ -41,6 +43,9 @@ def test_previous_frame_rejects_same_minute_and_future(tmp_path):
     assert cap._previous(path, DAY, at("15:12")) == [frame("09:38"), frame("09:48")]
     assert cap._previous(path, "2026-12-21", at("09:38", "2026-12-21")) == []
     assert cap._previous(path, "2026-12-17", at("09:38", "2026-12-17")) is None
+    # 已有当日收盘帧后，晚间延迟触发不再重复追加收盘帧
+    save(path, {"schema": 1, "asof": DAY, "frames": [frame("09:38"), frame("15:12")]})
+    assert cap._previous(path, DAY, at("18:30")) is None
 
 
 def test_late_archives_and_unavailable_prior_days_never_enter_history(tmp_path):
@@ -122,7 +127,7 @@ def test_capture_keeps_earlier_frames_and_checks_actual_clock(tmp_path, monkeypa
     monkeypatch.setattr(cap, "_collect", lambda day: frame("15:00"))
     with pytest.raises(ValueError, match="capture crossed"):
         cap.capture(tmp_path)
-    monkeypatch.setattr(cap, "_now", lambda: at("15:45"))
+    monkeypatch.setattr(cap, "_now", lambda: at("23:58"))
     assert cap.capture(tmp_path) is None
 
 

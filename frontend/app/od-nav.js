@@ -106,12 +106,13 @@
 
   var MARKET_SUB = [
     { t: '今日', h: '#s-summary', ids: ['s-summary', 's-news', 's-events'] },
-    { t: '资金', h: '#s-breadth', ids: ['s-breadth', 's-board', 's-nb', 's-mg', 's-lhb', 's-lhb-seats'] },
+    { t: '资金', h: '#s-breadth', ids: ['s-breadth', 's-board', 's-nb', 's-mg'] },
     { t: '宽基ETF', h: 'nt.html', page: 'nt', nested: true },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
     { t: '龙头', h: '#s-leaders', ids: ['s-leaders'] },
+    { t: '龙虎榜', h: '#s-lhb-seats', ids: ['s-lhb-seats', 's-lhb'] },
     { t: '事件驱动', h: '#s-event-driver', ids: ['s-event-driver'] },
-    { t: '短线', h: '#s-review', ids: ['s-review', 's-styles'] },
+    { t: '短线', h: '#s-styles', ids: ['s-styles', 's-review'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
     { t: '宏观', h: '#s-val', ids: ['s-val', 's-macro', 's-growth'] }

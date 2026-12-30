@@ -1654,7 +1654,7 @@
       const fetches = [];
       if (apiBase && localBars.length < 950) {
         fetches.push(
-          fetch(`${apiBase.replace(/\/$/, '')}/kline?code=${c6}&period=d&years=5&adjust=hfq`)
+          fetch(`${apiBase.replace(/\/$/, '')}/kline?code=${c6}&period=d&years=5&adjust=qfq`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
         );
@@ -1675,8 +1675,8 @@
       const finalBars = extBars && extBars.length > localBars.length ? extBars : localBars;
       const mergedQuote = Object.assign({}, quote || {}, liveQ || {}, extKline?.meta || {});
       const sourceLabel = extBars && extBars.length > localBars.length
-        ? '腾讯 5 年后复权日线（HFQ）'
-        : (current?.price_history?.dates?.length ? '站内后复权日线' : '已收盘日线');
+        ? '腾讯 5 年前复权日线（QFQ，与现价一致）'
+        : (current?.price_history?.dates?.length ? '站内复权日线' : '已收盘日线');
       if (finalBars.length < 30) return;
       bollWrCache.set(c6, { bars: finalBars, quote: mergedQuote, sourceLabel });
       const rep = window.BollWrMatch.evaluateStock({

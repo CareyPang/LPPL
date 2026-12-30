@@ -179,8 +179,9 @@ def _short_seat_label(seat: str, alias: str | None) -> str:
         return "东财山南"
     if "浙江互联网" in seat:
         return "国信浙互"
-    short = re.sub(r"股份有限公司|有限责任公司|有限公司|证券营业部", "", seat)
-    return short[-14:] if len(short) > 14 else short
+    short = re.sub(r"股份有限公司|有限责任公司|有限公司|证券营业部", "", seat).strip()
+    short = short.replace("证券", "")
+    return short[:16] if len(short) > 16 else short
 
 
 def _wan(amount: float) -> str:

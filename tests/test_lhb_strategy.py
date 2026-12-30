@@ -184,3 +184,11 @@ def test_caitian_dominant_core_combo_overrides_minor_side_seat_but_respects_anzh
     assert [c["code"] for c in st["caution_orange"]] == ["002269"]
     assert st["caution_orange"][0]["level"] == "orange_crash"
 
+
+def test_short_seat_label_preserves_broker_prefix_without_left_truncation():
+    assert lhb_strategy._short_seat_label("国泰海通证券股份有限公司上海松江区中山东路证券营业部", None).startswith("国泰海通")
+    assert lhb_strategy._short_seat_label("高盛(中国)证券有限责任公司上海浦东新区世纪大道证券营业部", None).startswith("高盛(中国)")
+    assert lhb_strategy._short_seat_label("东方财富证券股份有限公司拉萨东城区江苏大道证券营业部", None).startswith("东方财富")
+    assert lhb_strategy._short_seat_label("国泰海通证券股份有限公司上海自贸试验区第二分公司", None).startswith("国泰海通")
+
+

@@ -358,6 +358,11 @@ td.r, th.r { text-align: right; }
 .lhb-strat-item.is-caitian-exit { background: #fff7ed; border-left: 3px solid #c96a00; padding-left: 8px; box-sizing: border-box; }
 .lhb-strat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; max-width: 100%; }
 .lhb-strat-chip { display: inline-block; padding: 1px 6px; font-size: 11px; font-family: var(--f-m); background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 4px; max-width: 100%; overflow-wrap: anywhere; }
+.lhb-strat-search { margin: 0 0 10px; }
+.lhb-strat-search input { width: 100%; max-width: 380px; box-sizing: border-box; padding: 6px 10px; font: inherit; font-size: 12.5px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); }
+.lhb-strat-more { margin-top: 8px; border-top: 1px dashed var(--grid); padding-top: 6px; }
+.lhb-strat-more > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--real); padding: 2px 0; }
+.lhb-strat-more > .lhb-strat-list { margin-top: 6px; }
 .lhb-strat-why { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
 .lhb-strat-hint { margin: 2px 0 0; font-size: 11px; color: var(--ink-3); line-height: 1.45; overflow-wrap: anywhere; }
 .lhb-strat-empty { margin: 0; font-size: 12px; color: var(--ink-3); }
@@ -521,7 +526,12 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 #s-top-risk .top-risk-method > summary { cursor: pointer; font-weight: 600; }
 #s-top-risk .top-risk-method p { line-height: 1.6; }
 @media (max-width: 760px) { #s-top-risk .top-risk-common-grid { grid-template-columns: minmax(0, 1fr); } }
-.bwr-box { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--grid); min-width: 0; }
+.bwr-box { margin-top: 4px; min-width: 0; }
+.short-role-bar { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 12px; color: var(--ink-2); line-height: 1.6; }
+.short-role-bar a { color: var(--real); font-weight: 600; text-decoration: none; }
+.short-role-bar a:hover { text-decoration: underline; }
+.sp-legacy-fold { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 14px; }
+.sp-legacy-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .bwr-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-bottom: var(--s2); }
 .bwr-head h3 { margin: 0; font-size: 15px; }
 .bwr-meta { color: var(--ink-3); font-size: 12px; }
@@ -529,6 +539,14 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 .bwr-tab { border: 1px solid var(--grid); border-radius: 999px; background: var(--surface); color: var(--ink-2); padding: 5px 11px; cursor: pointer; font: inherit; font-size: 12px; }
 .bwr-tab[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font-weight: 600; }
 .bwr-table { width: max-content; min-width: 740px; }
+.bwr-table th:first-child, .bwr-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 1px 0 0 var(--grid); }
+.bwr-table th:first-child { z-index: 2; }
+.bwr-swipe-hint { display: none; margin: 0 0 4px; font-size: 11px; color: var(--ink-3); text-align: right; }
+@media (max-width: 640px) {
+  .bwr-swipe-hint { display: block; }
+  .bwr-tabs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .bwr-tab { text-align: left; width: 100%; box-sizing: border-box; }
+}
 .bwr-link { color: inherit; text-decoration: none; }
 .bwr-link:hover { color: var(--accent); text-decoration: underline; }
 .bwr-tag { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--grid); font-size: 11px; color: var(--ink-2); }
@@ -663,18 +681,41 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     <div id="limit-candidates"></div>
     <div id="leader-radar"></div>
   </section>
+
+  <section class="sec wide" id="s-lhb-seats" aria-labelledby="h-lhb-seats">
+    <div class="lhb-header">
+      <div class="lhb-header-copy">
+        <h2 id="h-lhb-seats">龙虎榜选股与席位复盘</h2>
+        <p class="lhb-subtitle" id="lhb-subtitle">游资与量化席位买卖动向 · 已识别游资 0 家</p>
+      </div>
+      <div class="lhb-date-badge" id="lhb-date-badge">盘后榜单</div>
+    </div>
+    <div id="lhb-seats-body" data-ai-context="龙虎榜复盘"><p class="note">龙虎榜席位数据加载中…</p></div>
+  </section>
+
+  <section class="sec wide" id="s-lhb" aria-labelledby="h-lhb">
+    <div class="sec-h"><h2 id="h-lhb">盘后龙虎榜明细</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-lhb"></span></div>
+    <div id="lhb-body"></div>
+  </section>
+
   <section class="sec wide" id="s-event-driver" aria-labelledby="h-event-driver">
     <div class="sec-h"><h2 id="h-event-driver">事件驱动</h2><span class="ev" data-evidence-level="untested"></span></div>
     <div id="event-forecast"></div>
   </section>
-  <section class="sec wide" id="s-review" aria-labelledby="h-review">
-    <div class="sec-h"><h2 id="h-review">每日复盘</h2><span class="src" id="src-review"></span></div>
-    <div id="daily-review"></div>
-  </section>
+
   <section class="sec wide" id="s-styles" aria-labelledby="h-styles">
-    <div class="sec-h"><h2 id="h-styles">短线买点看板</h2><span class="src" id="src-styles"></span></div>
-    <div id="style-picks"></div>
+    <div class="sec-h"><h2 id="h-styles">短线与波段扫描</h2><span class="src" id="src-styles"></span></div>
+    <p class="short-role-bar">本页聚焦 <strong>布林威廉 V2 波段扫描雷达（前复权实盘价）</strong> 与 <strong>每日全市场复盘留存</strong>；连板加速 / 回调反包 / 5 日题材轮动请看 <a href="#s-leaders">龙头</a>，席位跟单与彩田路合体请看 <a href="#s-lhb-seats">龙虎榜</a>。</p>
     <div id="boll-wr-radar"></div>
+    <details class="sp-legacy-fold">
+      <summary>展开历史淘汰对照：旧短线 4 风格 A/B/C/D（历史回测均未通过，仅作归档参考）</summary>
+      <div id="style-picks"></div>
+    </details>
+  </section>
+
+  <section class="sec wide" id="s-review" aria-labelledby="h-review">
+    <div class="sec-h"><h2 id="h-review">每日复盘与留存核对</h2><span class="src" id="src-review"></span></div>
+    <div id="daily-review"></div>
   </section>
 
   <section class="sec" id="s-nb" aria-labelledby="h-nb">
@@ -686,22 +727,6 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     <div class="sec-h"><h2 id="h-mg">两融余额与维持担保比例</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-mg"></span></div>
     <div id="mg-body"></div>
     <div id="mg-ratio-panel"></div>
-  </section>
-
-  <section class="sec wide" id="s-lhb" aria-labelledby="h-lhb">
-    <div class="sec-h"><h2 id="h-lhb">盘后龙虎榜</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-lhb"></span></div>
-    <div id="lhb-body"></div>
-  </section>
-
-  <section class="sec wide" id="s-lhb-seats" aria-labelledby="h-lhb-seats">
-    <div class="lhb-header">
-      <div class="lhb-header-copy">
-        <h2 id="h-lhb-seats">龙虎榜复盘</h2>
-        <p class="lhb-subtitle" id="lhb-subtitle">游资与量化席位买卖动向 · 已识别游资 0 家</p>
-      </div>
-      <div class="lhb-date-badge" id="lhb-date-badge">盘后榜单</div>
-    </div>
-    <div id="lhb-seats-body" data-ai-context="龙虎榜复盘"><p class="note">龙虎榜席位数据加载中…</p></div>
   </section>
 
   <section class="sec wide" id="s-val" aria-labelledby="h-val">

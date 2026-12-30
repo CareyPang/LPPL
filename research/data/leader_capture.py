@@ -38,7 +38,8 @@ def _window(now: datetime) -> str | None:
         return "morning"
     if "13:01" <= hm < "15:00":
         return "afternoon"
-    if "15:00" <= hm <= "15:35":
+    # GitHub Actions 定时任务常延迟数小时；当日 15:00 收盘后至 23:55 盘后涨停池与资金流均有效，允许补录唯一一帧收盘快照
+    if "15:00" <= hm <= "23:55":
         return "close"
     return None
 
@@ -206,6 +207,11 @@ def _previous(path: Path, asof: str, cutoff: datetime) -> list[dict] | None:
         if minute in by_minute:
             raise ValueError("duplicate minute inside intraday timeline")
         by_minute[minute] = frame
+    # 当日收盘快照（>= 15:00）只保留一帧，避免晚间延迟触发重复写入相同盘后帧
+    if cutoff.astimezone(CN).strftime("%H:%M") >= "15:00" and any(
+        m.astimezone(CN).strftime("%H:%M") >= "15:00" for m in by_minute
+    ):
+        return None
     return [by_minute[key] for key in sorted(by_minute)]
 
 

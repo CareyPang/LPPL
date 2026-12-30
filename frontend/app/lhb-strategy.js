@@ -11,29 +11,43 @@
   };
   const pct = v => finite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%' : '—';
 
-  function renderList(items, tone, emptyText) {
+  function renderItem(it, tone) {
+    const isCombo = Boolean(it.caitian_combo);
+    const isExit = Boolean(it.caitian_exit);
+    const itemCls = 'lhb-strat-item' + (isCombo ? ' is-caitian-combo' : '') + (isExit ? ' is-caitian-exit' : '');
+    const badgeTone = isCombo ? 'caitian' : tone;
+    const hasDistinctName = Boolean(it.name && String(it.name).trim() && String(it.name).trim() !== String(it.code));
+    const stockLabel = hasDistinctName
+      ? esc(it.name) + ' <small>' + esc(it.code) + '</small>'
+      : esc(it.code);
+    const chips = isCombo && Array.isArray(it.caitian_seats) && it.caitian_seats.length
+      ? '<div class="lhb-strat-chips">' + it.caitian_seats.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
+      : '';
+    const searchText = [it.code, it.name, it.tag, it.reason].filter(Boolean).join(' ').toLowerCase();
+    return '<li class="' + itemCls + '" data-lhb-q="' + esc(searchText) + '">' +
+      '<div class="lhb-strat-row">' +
+      '<a class="lhb-strat-stock" href="stock.html?code=' + encodeURIComponent(it.code) + '">' + stockLabel + '</a>' +
+      '<span class="lhb-strat-badge ' + esc(badgeTone) + '">' + esc(it.tag || '') + '</span>' +
+      '<span class="lhb-strat-net ' + (it.net >= 0 ? 'up' : 'dn') + '">净 ' + esc(wan(it.net)) + '</span>' +
+      '</div>' +
+      chips +
+      '<p class="lhb-strat-why">' + esc(it.reason || '') + '</p>' +
+      (it.action_hint ? '<p class="lhb-strat-hint">' + esc(it.action_hint) + '</p>' : '') +
+      '</li>';
+  }
+
+  function renderList(items, tone, emptyText, limit) {
     if (!Array.isArray(items) || !items.length) {
       return '<p class="lhb-strat-empty">' + esc(emptyText) + '</p>';
     }
-    return '<ul class="lhb-strat-list">' + items.map(it => {
-      const isCombo = Boolean(it.caitian_combo);
-      const isExit = Boolean(it.caitian_exit);
-      const itemCls = 'lhb-strat-item' + (isCombo ? ' is-caitian-combo' : '') + (isExit ? ' is-caitian-exit' : '');
-      const badgeTone = isCombo ? 'caitian' : tone;
-      const chips = isCombo && Array.isArray(it.caitian_seats) && it.caitian_seats.length
-        ? '<div class="lhb-strat-chips">' + it.caitian_seats.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
-        : '';
-      return '<li class="' + itemCls + '">' +
-        '<div class="lhb-strat-row">' +
-        '<a class="lhb-strat-stock" href="stock.html?code=' + encodeURIComponent(it.code) + '">' + esc(it.name || it.code) + ' <small>' + esc(it.code) + '</small></a>' +
-        '<span class="lhb-strat-badge ' + esc(badgeTone) + '">' + esc(it.tag || '') + '</span>' +
-        '<span class="lhb-strat-net ' + (it.net >= 0 ? 'up' : 'dn') + '">净 ' + esc(wan(it.net)) + '</span>' +
-        '</div>' +
-        chips +
-        '<p class="lhb-strat-why">' + esc(it.reason || '') + '</p>' +
-        (it.action_hint ? '<p class="lhb-strat-hint">' + esc(it.action_hint) + '</p>' : '') +
-        '</li>';
-    }).join('') + '</ul>';
+    if (!limit || items.length <= limit) {
+      return '<ul class="lhb-strat-list">' + items.map(it => renderItem(it, tone)).join('') + '</ul>';
+    }
+    const head = items.slice(0, limit).map(it => renderItem(it, tone)).join('');
+    const rest = items.slice(limit).map(it => renderItem(it, tone)).join('');
+    return '<ul class="lhb-strat-list">' + head + '</ul>' +
+      '<details class="lhb-strat-more"><summary>展开其余 ' + esc(items.length - limit) + ' 只…</summary>' +
+      '<ul class="lhb-strat-list">' + rest + '</ul></details>';
   }
 
   function renderBacktest(bt) {
@@ -71,15 +85,33 @@
       '<span class="lhb-strat-badge orange">橙灯谨慎 ' + esc(c.caution_orange ?? 0) + '</span>' +
       '<span class="lhb-strat-badge red">红灯避雷 ' + esc(c.escape_red ?? 0) + '</span>' +
       '</div></header>' +
+      '<div class="lhb-strat-search"><input type="search" data-lhb-filter placeholder="快查代码 / 股票名 / 席位（如 002467、彩田、安贞门、拉萨）…" aria-label="筛选龙虎榜策略标的"></div>' +
       '<div class="lhb-strat-grid">' +
       '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（彩田路系4马甲+同盟 / 机构 / 北向纯买）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T”的精选标的') + '</article>' +
-      '<article class="lhb-strat-card green"><h4>持仓绿灯锁仓（买五零散户/零砸盘/零做T，净买≥3000万）</h4>' + renderList(st.hold_green, 'green', '今日无符合绿灯锁仓结构的龙虎榜标的') + '</article>' +
-      '<article class="lhb-strat-card orange"><h4>橙灯谨慎 · 安贞门 / 上塘路 / 强兑现做T / 彩田双席清仓</h4>' + renderList(st.caution_orange, 'orange', '今日未触发安贞门/上塘路/双向做T或彩田双席清仓警报') + '</article>' +
-      '<article class="lhb-strat-card red"><h4>红灯避雷 · 拉萨 / 昌都 / 山南 / 浙互散户大本营接盘</h4>' + renderList(st.escape_red, 'red', '今日未触发散户大本营买五≥2家红灯警报') + '</article>' +
+      '<article class="lhb-strat-card green"><h4>持仓绿灯锁仓（买五零散户/零砸盘/零做T，净买≥3000万）</h4>' + renderList(st.hold_green, 'green', '今日无符合绿灯锁仓结构的龙虎榜标的', 6) + '</article>' +
+      '<article class="lhb-strat-card orange"><h4>橙灯谨慎 · 安贞门 / 上塘路 / 强兑现做T / 彩田双席清仓</h4>' + renderList(st.caution_orange, 'orange', '今日未触发安贞门/上塘路/双向做T或彩田双席清仓警报', 6) + '</article>' +
+      '<article class="lhb-strat-card red"><h4>红灯避雷 · 拉萨 / 昌都 / 山南 / 浙互散户大本营接盘</h4>' + renderList(st.escape_red, 'red', '今日未触发散户大本营买五≥2家红灯警报', 6) + '</article>' +
       '</div>' +
       renderBacktest(st.backtest) +
       (st.note ? '<p class="lhb-strat-note">' + esc(st.note) + '</p>' : '') +
       '</section>';
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('input', e => {
+      const inp = e.target;
+      if (!inp || !inp.matches || !inp.matches('[data-lhb-filter]')) return;
+      const wrap = inp.closest('.lhb-strat-wrap');
+      if (!wrap) return;
+      const q = inp.value.trim().toLowerCase();
+      wrap.querySelectorAll('.lhb-strat-more').forEach(d => {
+        if (q) d.open = true;
+      });
+      wrap.querySelectorAll('[data-lhb-q]').forEach(li => {
+        const hay = li.getAttribute('data-lhb-q') || '';
+        li.hidden = Boolean(q && !hay.includes(q));
+      });
+    });
   }
 
   const api = { render };

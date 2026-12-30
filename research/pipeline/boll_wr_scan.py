@@ -2,7 +2,7 @@
 
 数据源遵循全局 `a-stock-data` 技能规范：
 1. 腾讯批量行情快照 (`qt.gtimg.cn`) 过滤 ST、停牌与低流动性标的，并读取实时市值与 PE(TTM)；
-2. 腾讯新版后复权日 K (`newfqkline/get`, hfq) 并发拉取近 140 根日线；
+2. 腾讯新版前复权日 K (`newfqkline/get`, qfq) 并发拉取近 140 根日线（最新收盘价与实盘交易价 100% 一致）；
 3. 复用 `research.strategy.boll_wr_v2` 计算无未来函数指标与三组榜单：
    - ``b_selected``：今日正式触发 B背（R8a 破下轨+底背离+WRMA拐头）；
    - ``b_near``：准 B背 盯盘池（7/8 达标或 6/8 贴近下轨，按距下轨距离排序）；
@@ -110,6 +110,12 @@ def evaluate_candidate(
     dist_lower = (lower / c - 1.0) if c > 0 else None
 
     m = meta or {}
+    # 若传入的 K 线为后复权 (HFQ) 而快照携带真实交易价，按比例折算所有展示价位至当前前复权实盘价（比例指标 BOLLB/WRMA/信号严格不变）
+    snap_price = _finite(m.get("price"))
+    px_scale = 1.0
+    if snap_price is not None and snap_price > 0 and c > 0 and abs(c / snap_price - 1.0) > 0.12:
+        px_scale = snap_price / c
+
     market_cap_yi = _finite(m.get("market_cap_yi"))
     pe_ttm = _finite(m.get("pe_ttm"))
     pct = _finite(m.get("pct"))
@@ -118,7 +124,7 @@ def evaluate_candidate(
     avg_amt_yi = _finite(m.get("amount_yi"))
     vol_ma20 = _finite(ind["vol_ma20"].iloc[i])
     if avg_amt_yi is None and vol_ma20 is not None and vol_ma20 > 0:
-        avg_amt_yi = (vol_ma20 * 100.0 * c) / 1e8
+        avg_amt_yi = (vol_ma20 * 100.0 * c * px_scale) / 1e8
 
     loss_making = pe_ttm is not None and pe_ttm < 0
     atr_pct = (atr14 / c) if (atr14 is not None and c > 0) else None
@@ -145,11 +151,18 @@ def evaluate_candidate(
     elif tier == "B":
         risk_tags.append("中小盘")
 
+    c_disp = c * px_scale
+    lower_disp = lower * px_scale
+    mid_disp = mid * px_scale if mid is not None else None
+    upper_disp = upper * px_scale if upper is not None else None
+    ma60_disp = ma60 * px_scale if ma60 is not None else None
+    atr14_disp = atr14 * px_scale if atr14 is not None else None
+
     return {
         "code": str(code),
         "name": str(name or code),
         "asof": str(ind["date"].iloc[i])[:10],
-        "close": _round_or_none(c, 2),
+        "close": _round_or_none(c_disp, 2),
         "pct": _round_or_none(pct, 2),
         "market_cap_yi": _round_or_none(market_cap_yi, 1),
         "pe_ttm": _round_or_none(pe_ttm, 1),
@@ -157,12 +170,12 @@ def evaluate_candidate(
         "bollb": _round_or_none(bollb, 2),
         "wrma": _round_or_none(wrma, 2),
         "md": _round_or_none(md, 3),
-        "lower": _round_or_none(lower, 2),
-        "mid": _round_or_none(mid, 2),
-        "upper": _round_or_none(upper, 2),
-        "ma60": _round_or_none(ma60, 2),
-        "atr14": _round_or_none(atr14, 2),
-        "init_stop_25": _round_or_none(max(0.0, c - 2.5 * atr14), 2) if atr14 is not None else None,
+        "lower": _round_or_none(lower_disp, 2),
+        "mid": _round_or_none(mid_disp, 2),
+        "upper": _round_or_none(upper_disp, 2),
+        "ma60": _round_or_none(ma60_disp, 2),
+        "atr14": _round_or_none(atr14_disp, 2),
+        "init_stop_25": _round_or_none(max(0.0, c_disp - 2.5 * atr14_disp), 2) if atr14_disp is not None else None,
         "dist_lower_pct": _round_or_none(dist_lower * 100.0, 2) if dist_lower is not None else None,
         "met_count": met_count,
         "missing": missing,
@@ -232,7 +245,7 @@ def scan_universe(
         "schema": SCHEMA,
         "asof": latest_asof,
         "generated_at": datetime.now(CN_TZ).isoformat(timespec="seconds"),
-        "source": "tencent_qt + tencent_newfqkline_hfq (a-stock-data)",
+        "source": "tencent_qt + tencent_newfqkline_qfq (a-stock-data)",
         "universe_scanned": evaluated,
         "counts": {
             "b_selected": len(b_selected),
@@ -244,7 +257,7 @@ def scan_universe(
         "t1_leaders": t1_leaders[:top_n],
         "note": (
             "按布林威廉 V2（R8a 破下轨底背离 / 准 B背 盯盘 / 大市值龙头 T1 突破）盘后自动筛选，"
-            "已过滤 ST 与停牌股，T1 榜单硬性排除中小盘与亏损股。仅作研究复盘，不构成投资建议。"
+            "全部价位采用前复权（QFQ，与当前实盘价一致），已过滤 ST 与停牌股，T1 榜单硬性排除中小盘与亏损股。仅作研究复盘，不构成投资建议。"
         ),
     }
 
@@ -314,10 +327,10 @@ def _fetch_tencent_snapshot(codes: list[tuple[str, str]]) -> list[dict]:
     return results
 
 
-def _fetch_recent_hfq(symbol: str, days: int = 160) -> pd.DataFrame:
+def _fetch_recent_qfq(symbol: str, days: int = 160) -> pd.DataFrame:
     end = datetime.now(CN_TZ).date()
     start = end - timedelta(days=days)
-    param = f"{symbol},day,{start.isoformat()},{end.isoformat()},160,hfq"
+    param = f"{symbol},day,{start.isoformat()},{end.isoformat()},160,qfq"
     sess = requests.Session()
     sess.headers.update(HTTP_HEADERS)
     node = None
@@ -332,7 +345,7 @@ def _fetch_recent_hfq(symbol: str, days: int = 160) -> pd.DataFrame:
             continue
     if not isinstance(node, dict):
         return pd.DataFrame()
-    items = node.get("hfqday") if "hfqday" in node else node.get("day")
+    items = node.get("qfqday") if "qfqday" in node else node.get("day")
     rows = []
     for it in items or []:
         try:
@@ -343,6 +356,9 @@ def _fetch_recent_hfq(symbol: str, days: int = 160) -> pd.DataFrame:
         except (TypeError, ValueError, IndexError):
             continue
     return pd.DataFrame(rows) if rows else pd.DataFrame()
+
+
+_fetch_recent_hfq = _fetch_recent_qfq
 
 
 def run_live_scan(
@@ -357,7 +373,7 @@ def run_live_scan(
     active = snap[:max_stocks]
     bars_by_code: dict[str, pd.DataFrame] = {}
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = {ex.submit(_fetch_recent_hfq, rec["symbol"]): rec["code"] for rec in active}
+        futs = {ex.submit(_fetch_recent_qfq, rec["symbol"]): rec["code"] for rec in active}
         for f in as_completed(futs):
             code = futs[f]
             try:

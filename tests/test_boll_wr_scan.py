@@ -76,3 +76,28 @@ def test_symbol_mapper_excludes_beijing_exchange():
     assert scan._symbol_for_code("000001") == "sz000001"
     assert scan._symbol_for_code("830799") is None
     assert scan._symbol_for_code("920002") is None
+
+
+def test_evaluate_candidate_rescales_hfq_prices_to_real_trading_price():
+    # 模拟后复权放大 2.76 倍的 K 线（如沪电股份 HFQ 189.60 vs 真实收盘 68.58）
+    df_real = _make_r8a_trigger_df()
+    scale = 2.764654
+    df_hfq = df_real.copy()
+    for col in ("open", "high", "low", "close"):
+        df_hfq[col] = df_hfq[col] * scale
+    real_close = float(df_real["close"].iloc[-1])
+
+    out_real = scan.evaluate_candidate(
+        "002463", "沪电股份", df_real, meta={"price": real_close, "market_cap_yi": 1300.0, "pe_ttm": 19.7}
+    )
+    out_from_hfq = scan.evaluate_candidate(
+        "002463", "沪电股份", df_hfq, meta={"price": real_close, "market_cap_yi": 1300.0, "pe_ttm": 19.7}
+    )
+    assert out_real is not None and out_from_hfq is not None
+    assert abs(out_from_hfq["close"] - out_real["close"]) <= 0.02
+    assert abs(out_from_hfq["lower"] - out_real["lower"]) <= 0.05
+    assert abs(out_from_hfq["init_stop_25"] - out_real["init_stop_25"]) <= 0.05
+    assert out_from_hfq["bollb"] == out_real["bollb"]
+    assert out_from_hfq["wrma"] == out_real["wrma"]
+    assert out_from_hfq["sig_r8a"] == out_real["sig_r8a"]
+
