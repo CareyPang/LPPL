@@ -113,17 +113,54 @@ def test_sector_catalyst_detects_nuclear_and_maps_cgn_without_stock_list(tmp_pat
     scores = pd.DataFrame(
         {
             "date": "2026-12-24",
-            "name": ["中广核技", "中核科技"],
-            "score": [0.125, 0.125],
-            "rank": [18, 19],
-            "style": ["近10日涨停过", "其他"],
+            "name": ["榕基软件", "中广核技", "中核科技"],
+            "score": [0.250, 0.125, 0.125],
+            "rank": [5, 18, 19],
+            "style": ["断板", "近10日涨停过", "其他"],
         },
-        index=pd.Index(["000881", "000777"], name="code"),
+        index=pd.Index(["002474", "000881", "000777"], name="code"),
     )
     mapped = tc.map_sector_pioneers(cats, concepts, scores, memory=memory)
     assert len(mapped) == 1
     picks = mapped[0]["picks"]
+    # 002474 仅带“核污染防治”标签，即使行情分最高也不应混入核电与可控核聚变池
+    assert "002474" not in [p["code"] for p in picks]
     # 同首板行情分下，000881 凭借 PIT 历史早盘涨停记忆胜出
     assert picks[0]["code"] == "000881"
-    assert set(picks[0]["matched_concepts"]) >= {"核能核电", "核污染防治"}
+    assert set(picks[0]["matched_concepts"]) >= {"核能核电"}
+    assert "核污染防治" not in picks[0]["matched_concepts"]
     assert picks[0]["memory_zt"] == 1 and picks[0]["memory_early"] == 1
+
+
+def test_guobu_2027_splits_clean_home_auto_and_equip_without_fishery_pollution():
+    items = [
+        _item(
+            201,
+            "2026-12-29T20:10:00",
+            "发改委、财政部印发2027年大规模设备更新和消费品以旧换新政策通知",
+            codes=[],
+            content="新增支持家庭清洁机器人、厨房燃气安防与北方煤改气燃气壁挂炉、住宅电梯更新与二次供水设施改造；新增直接购新新能源乘用车、新能源皮卡补贴。",
+            level="A",
+        ),
+    ]
+    cats = tc.detect_sector_catalysts(items, _at("2026-12-29T13:00:00"), _at("2026-12-29T22:00:00"))
+    ids = {c["theme_id"] for c in cats}
+    assert {"guobu_home", "guobu_auto", "equip_upgrade"} <= ids
+    assert "consumption" not in ids
+    concepts = tc.load_concepts()
+    scores = pd.DataFrame(
+        {
+            "date": "2026-12-29",
+            "name": ["东方海洋", "万和电气", "科沃斯", "比亚迪"],
+            "score": [0.145, 0.012, 0.005, 0.001],
+            "rank": [10, 1116, 2200, 2942],
+            "style": ["断板", "其他", "其他", "其他"],
+        },
+        index=pd.Index(["002086", "002543", "603486", "002594"], name="code"),
+    )
+    mapped = {m["theme_id"]: m for m in tc.map_sector_pioneers(cats, concepts, scores)}
+    home_codes = [p["code"] for p in mapped["guobu_home"]["picks"]]
+    auto_codes = [p["code"] for p in mapped["guobu_auto"]["picks"]]
+    assert "002543" in home_codes and "603486" in home_codes
+    assert "002086" not in home_codes
+    assert "002594" in auto_codes

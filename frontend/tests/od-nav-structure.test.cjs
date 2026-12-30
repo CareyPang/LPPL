@@ -57,6 +57,7 @@ test('market groups use ordered anchors and cover every section except freshness
     { t: '资金', h: '#s-breadth', ids: ['s-breadth', 's-board', 's-nb', 's-mg', 's-lhb', 's-lhb-seats'] },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
     { t: '龙头', h: '#s-leaders', ids: ['s-leaders'] },
+    { t: '事件驱动', h: '#s-event-driver', ids: ['s-event-driver'] },
     { t: '短线', h: '#s-review', ids: ['s-review', 's-styles'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },

@@ -86,7 +86,8 @@ THEME_CATALOG: tuple[dict[str, Any], ...] = (
         "id": "nuclear",
         "name": "核电与可控核聚变",
         "pattern": r"核电|核电机组|核能|可控核聚变|核聚变|人造太阳|核燃料|核技术应用|中广核|中核集团",
-        "concepts": ("核能核电", "可控核聚变", "核污染防治"),
+        # 严格剔除“核污染防治”，避免仅沾环保/海关监测软件标签的非核电股混入核电与核聚变池
+        "concepts": ("核能核电", "可控核聚变"),
         "mega_scale": True,
     },
     {
@@ -97,10 +98,35 @@ THEME_CATALOG: tuple[dict[str, Any], ...] = (
         "mega_scale": True,
     },
     {
+        "id": "guobu_home",
+        "name": "国补·清洁机器人与厨卫适老",
+        "pattern": (
+            r"清洁机器人|扫地机器人|擦窗机器人|壁挂炉|燃气安防|燃烧器具|煤改气|"
+            r"适老化改造|节水.{0,6}改造|以旧换新.{0,24}(?:家居|厨卫|清洁|适老|壁挂炉|燃气)"
+        ),
+        "concepts": ("智能家居", "空气能热泵", "净水概念", "节能环保", "养老概念"),
+        "mega_scale": True,
+    },
+    {
+        "id": "guobu_auto",
+        "name": "国补·新能源车购新与以旧换新",
+        "pattern": r"新能源乘用车|新能源皮卡|汽车以旧换新|汽车.{0,8}(?:报废更新|置换更新|直接购新)|货车.{0,6}新能源替代",
+        "concepts": ("新能源车", "汽车整车", "华为汽车", "汽车拆解"),
+        "mega_scale": True,
+    },
+    {
+        "id": "equip_upgrade",
+        "name": "大规模设备更新·电梯与市政环保",
+        "pattern": r"大规模设备更新|住宅电梯|老旧小区加装电梯|二次供水|生态环境监测|两新.{0,12}(?:政策|通知|设备更新)",
+        "concepts": ("节能环保", "智慧城市", "交运设备", "机器人概念"),
+        "mega_scale": True,
+    },
+    {
         "id": "consumption",
         "name": "大消费与零售提振",
-        "pattern": r"提振消费|促消费|扩大内需|消费券|以旧换新|首发经济|冰雪经济|银发经济|免税政策|餐饮消费|新消费",
-        "concepts": ("新消费", "新零售", "零售概念", "内贸流通", "免税概念", "旅游酒店", "文娱消费", "预制菜概念"),
+        "pattern": r"提振消费|促消费|扩大内需|消费券|首发经济|冰雪经济|免税政策|餐饮消费|新消费|零售提振",
+        # 剔除宽泛的“预制菜概念/文娱消费”，避免水产、造纸等沾边股在消费政策出台时挤占前排
+        "concepts": ("新消费", "新零售", "零售概念", "内贸流通", "免税概念", "旅游酒店"),
         "mega_scale": True,
     },
     {
@@ -529,7 +555,7 @@ def detect_sector_catalysts(
             }
         )
     catalysts.sort(key=lambda c: (-c["ceiling_score"], -c["n_news"], c["theme_id"]))
-    return catalysts[:4]
+    return catalysts[:5]
 
 
 def build_theme_memory(market_dir: Path | None, asof: str) -> dict[str, dict[str, Any]]:

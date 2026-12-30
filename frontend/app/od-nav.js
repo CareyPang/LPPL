@@ -110,6 +110,7 @@
     { t: '宽基ETF', h: 'nt.html', page: 'nt', nested: true },
     { t: '情绪', h: '#s-limit', ids: ['s-limit', 's-sentiment', 's-ladder', 's-strength', 's-themes', 's-hot'] },
     { t: '龙头', h: '#s-leaders', ids: ['s-leaders'] },
+    { t: '事件驱动', h: '#s-event-driver', ids: ['s-event-driver'] },
     { t: '短线', h: '#s-review', ids: ['s-review', 's-styles'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
@@ -299,7 +300,7 @@
 '.odn-star:hover{color:#fff;background:#2a2a2a}.odn-light .odn-star{border-color:#d6dae3;color:#4c525e}.odn-light .odn-star:hover{background:#f0f3fa;color:#131722}' +
 '.odn-star b{font-weight:600;margin-left:4px;color:#2962ff}.odn-light .odn-star b{color:#1f5fd6}' +
 '@media (max-width:520px){.odn-star span{display:none}.odn-star{padding:0 10px}.odn-sub{gap:2px}.odn-sub a.odn-t{font-size:12px!important;padding:0 3px!important;margin:0 2px!important}.odn-sub .odn-sep{display:none}}' +
-'@media (max-width:800px){.odn-market-tabs{gap:2px}.odn-market-tabs a.odn-t{flex:1 0 auto;justify-content:center;padding:0 2px!important;margin:0!important}}' +
+'@media (max-width:800px){.odn-market-tabs{flex-wrap:wrap;gap:2px 4px;padding:4px 0}.odn-market-tabs a.odn-t{flex:1 0 auto;justify-content:center;height:32px!important;min-height:32px!important;line-height:32px!important;padding:0 4px!important;margin:0!important}.odn-market-tabs a.odn-t::after{bottom:0}}' +
 '@media (min-width:1200px){body.odn-sidebar-page{padding-left:572px}.odn-sidebar{display:flex}.odn-l1{padding:0 16px}.odn-brand,.odn-main-row{display:none}.odn-r{width:100%;gap:10px}.odn-q{width:300px}.odn-q input,.odn-light .odn-q input{box-sizing:border-box;width:100%;background-color:#fff;border-color:#9aa3b2;color:#131722}.odn-q input:focus,.odn-light .odn-q input:focus{width:100%;background-color:#fff}.odn-q input:hover,.odn-q input:focus-visible,.odn-light .odn-q input:hover,.odn-light .odn-q input:focus-visible{border-color:#315CF5;box-shadow:0 0 0 3px rgba(49,92,245,.18)}}' +
 '@media (min-width:1200px){body.odn-sidebar-page.vs-home:not(.ai-open){padding-left:208px}}' +
 '@media (min-width:1200px){body.odn-sidebar-page.ai-closed{padding-left:208px}}' +

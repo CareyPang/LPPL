@@ -143,4 +143,28 @@ test('renders 09:25 auction focus banner across pick, watch, and channel-2 plus 
   assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
 });
 
+test('groups stocks into catalyst tiers with clear reason lines and separates blocked negatives', () => {
+  const close = group({
+    date: '2026-12-30', session: 'close', label: '收盘后', target: '下一交易日', neg_blocked: 1,
+    picks: [
+      stock({code: '600990', name: '四创电子', order: 1, tier: 2, polarity: 'hard_positive', grade: 'A', kinds: ['并购重组'], solo: true}),
+      stock({code: '600881', name: '亚泰集团', order: 2, tier: 1, polarity: 'neutral', grade: 'C', kinds: ['回购增持'], solo: true}),
+      stock({code: '000970', name: '中科三环', order: 3, tier: 0, polarity: 'recap', grade: 'C', kinds: ['盘面异动'], solo: false}),
+    ],
+    out: [
+      stock({code: '603169', name: '兰石重装', status: 'neg', order: null, score: null, out_reason: '利空消息，不选：无与可控核聚变商业化有关业务'}),
+    ],
+  });
+  const html = render(data({current: {pre: null, noon: null, close}}));
+  assert.match(html, /事件驱动个股：按催化分级排序与政策题材映射/);
+  assert.match(html, /核心硬催化优先区 · 1 只/);
+  assert.match(html, /常规催化与中性公告 · 1 只/);
+  assert.match(html, /盘面异动复述（已降权） · 1 只/);
+  assert.match(html, /催化归类：.*核心硬催化（并购重组）/);
+  assert.match(html, /利空避雷拦截（1 只）/);
+  assert.match(html, /无与可控核聚变商业化有关业务/);
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
+});
+
+
 

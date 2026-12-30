@@ -244,7 +244,7 @@ def fetch_quotes(codes: list[str], session: requests.Session) -> tuple[str, str,
             raise RuntimeError("腾讯行情两次返回的日期不一致")
         day, clock = stamp, max(clock, f[30][8:14])
         out.update(parse_quotes(rest, day))
-    if len(names) >= 3 and not out:
+    if len(names) >= 3 and not out and clock >= "092500":
         raise RuntimeError("腾讯行情没有返回任何个股")
     return day, clock, out
 
@@ -261,13 +261,21 @@ def read_scores(path: Path | None, score_date: str) -> pd.DataFrame | None:
 
 def read_ledger(path: Path | None) -> pd.DataFrame:
     if path and path.is_file():
-        return pd.read_csv(path, dtype=str, keep_default_na=False).reindex(columns=COLUMNS).fillna("")
+        df = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for col in COLUMNS:
+            if col not in df.columns:
+                df[col] = ""
+        return df[COLUMNS]
     return pd.DataFrame(columns=COLUMNS)
 
 
 def read_sector_ledger(path: Path | None) -> pd.DataFrame:
     if path and path.is_file():
-        return pd.read_csv(path, dtype=str, keep_default_na=False).reindex(columns=SECTOR_COLUMNS).fillna("")
+        df = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for col in SECTOR_COLUMNS:
+            if col not in df.columns:
+                df[col] = ""
+        return df[SECTOR_COLUMNS]
     return pd.DataFrame(columns=SECTOR_COLUMNS)
 
 
@@ -495,7 +503,7 @@ def _stock(r: pd.Series) -> dict[str, Any]:
     kinds = [k for k in r.kinds.split("|") if k]
     news_items = json.loads(r.news) if r.news else []
     is_neg = str(r.out_reason or "").startswith("利空") or r.status == "neg"
-    polarity, grade, _ = tc.classify_stock_catalyst(
+    polarity, grade, tier = tc.classify_stock_catalyst(
         {"kinds": kinds, "news": news_items, "solo": _bool(r.solo), "neg": "1" if is_neg else ""}
     )
     open_val = _float(r.open_pct)
@@ -515,6 +523,7 @@ def _stock(r: pd.Series) -> dict[str, Any]:
         "kinds": kinds,
         "polarity": polarity,
         "grade": grade,
+        "tier": tier,
         "news": news_items,
         "ref_pct": _float(r.ref_pct),
         "out_reason": r.out_reason or None,
