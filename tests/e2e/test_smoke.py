@@ -2207,7 +2207,7 @@ def test_market_defaults_to_today_highlight_at_scroll_top(page: Page) -> None:
 def test_market_group_tabs_follow_anchor_ids(page: Page) -> None:
     page.goto(f"{BASE_URL}/market.html")
     tabs = page.locator('.odn-sub a.odn-t[href^="#s-"]')
-    expect(tabs).to_have_count(8)
+    expect(tabs).to_have_count(9)
     emotion_tab = tabs.filter(has_text="情绪")
     emotion_tab.click()
     expect(page.locator("#s-limit")).to_be_visible()
