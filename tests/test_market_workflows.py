@@ -461,3 +461,24 @@ def test_smallcap_liquidity_step_keeps_previous_output_on_failure_and_publishes(
     assert "steps.smallcap.outcome == 'success'" in publish["if"]
     assert "cp out/market/smallcap_latest.json market/smallcap_latest.json" in publish["run"]
     assert "git add market/smallcap_latest.json" in publish["run"]
+
+
+def test_market_daily_chains_market_leaders_and_leaders_has_overnight_backfill():
+    daily_steps = _workflow("market_daily.yml")["jobs"]["collect"]["steps"]
+    publish_idx = next(
+        i for i, step in enumerate(daily_steps) if step.get("name") == "Publish to stock-results"
+    )
+    sync_idx = next(
+        i
+        for i, step in enumerate(daily_steps)
+        if step.get("name") == "Trigger market_leaders post-close sync"
+    )
+    sync = daily_steps[sync_idx]
+    assert sync_idx > publish_idx
+    assert sync["continue-on-error"] is True
+    assert "steps.fetch.outcome == 'success'" in sync["if"]
+    assert "gh workflow run market_leaders.yml --ref main" in sync["run"]
+
+    leaders = _workflow("market_leaders.yml")
+    triggers = leaders.get("on", leaders.get(True, {}))
+    assert {"cron": "0 18 * * 1-5"} in triggers["schedule"]

@@ -30,7 +30,12 @@
     if (data?.schema !== 1 || !Array.isArray(data.frames)) return [];
     const seen = new Map();
     for (const f of data.frames) {
-      if (f?.asof !== data.asof || f.captured_at?.slice(0, 10) !== data.asof ||
+      const sameDay = f?.captured_at?.slice(0, 10) === data.asof;
+      const validBackfill = f?.backfill === true &&
+        typeof f?.captured_at === 'string' &&
+        f.captured_at.slice(0, 10) > data.asof &&
+        f.captured_at.slice(11, 16) < '09:15';
+      if (f?.asof !== data.asof || (!sameDay && !validBackfill) ||
         !finite(Date.parse(f.captured_at)) || !f.market?.up || !f.market?.down || !f.stocks ||
         !Array.isArray(f.groups) || !f.groups.every(g => g && g.flow && Array.isArray(g.roles) &&
           Array.isArray(g.ladder) && Array.isArray(g.prior) && Array.isArray(g.heights))) continue;
@@ -53,10 +58,16 @@
   }
   function timing(f, reviewing, now = Date.now()) {
     const age = (now - Date.parse(f.captured_at)) / 60000;
-    const date = new Date(now + 28800000).toISOString().slice(0, 10);
+    const cnIso = new Date(now + 28800000).toISOString();
+    const date = cnIso.slice(0, 10);
     if (reviewing) return '历史回看';
     if (age < -1) return '检查本机时钟';
-    if (date !== f.asof) return '旧快照';
+    if (date !== f.asof) {
+      if (f.backfill === true && f.captured_at?.slice(0, 10) === date && cnIso.slice(11, 16) < '09:30') {
+        return '盘后补采';
+      }
+      return '旧快照';
+    }
     if (f.captured_at.slice(11,16) >= '15:00') return '盘后快照';
     return age >= 20 ? '更新滞后' : '盘中快照';
   }
@@ -239,9 +250,9 @@
       const changed = seen.flatMap(x => x.groups.filter(r => r.change && r.kind === s.kind).map(r => ({...r.change,name:r.name})));
       root.innerHTML = '<div class="lr-top"><div><h2>题材轮动与龙头</h2>' + badge + '</div>' +
         '<div><span class="lr-status" data-late="' + /滞后|旧|检查/.test(status) + '">' + status + ' · ' + esc(f.asof) +
-        ' ' + time(f.captured_at) + ' 北京时间</span>' +
+        ' ' + (f.backfill ? '次日 ' : '') + time(f.captured_at) + ' 北京时间</span>' +
         '<select data-filter="index" aria-label="查看盘中快照">' + choice(-1,'最新快照',s.index) +
-        frames.map((x,i) => choice(i,time(x.captured_at) + ' 回看',s.index)).join('') +
+        frames.map((x,i) => choice(i,(x.backfill ? '次日 ' : '') + time(x.captured_at) + ' 回看',s.index)).join('') +
         '</select><button data-refresh type="button">刷新</button></div></div>' +
         (warn.length ? '<p class="lr-warning" role="status">' + warn.map(esc).join(' · ') + '</p>' : '') +
         '<p class="lr-warning">角色基于在封池 V1 口径 · 仅供盘面结构观察</p>' +

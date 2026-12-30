@@ -297,3 +297,24 @@ def test_strong_ladder_does_not_override_outflow(universe):
     assert head["stage"] == "主升"
     assert "净流出" in head["tension"]
     assert group(frame(names, history=[day(3)]))["tension"] is None
+
+
+def test_overnight_backfill_frame_validates_bounds_and_uses_close_stage(universe):
+    snap = frame(
+        [stock(A, 1, at="14:55:00")],
+        captured_at="2026-12-19T01:45:00+08:00",
+        history=[day(4)],
+        backfill=True,
+    )
+    assert snap["backfill"] is True
+    assert snap["asof"] == DAY
+    assert snap["captured_at"] == "2026-12-19T01:45:00+08:00"
+    # 次日补采按收盘口径（15:00）判定尾盘退潮，不误按凌晨 01:45 早盘口径跳过
+    assert group(snap)["stage"] == "退潮"
+    # 未声明 backfill 或超过次日 09:15 或未跨日仍须拒绝
+    with pytest.raises(ValueError):
+        frame([stock(A)], captured_at="2026-12-19T01:45:00+08:00")
+    with pytest.raises(ValueError):
+        frame([stock(A)], captured_at="2026-12-19T09:15:00+08:00", backfill=True)
+    with pytest.raises(ValueError):
+        frame([stock(A)], captured_at="2026-12-18T01:45:00+08:00", backfill=True)

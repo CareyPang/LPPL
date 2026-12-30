@@ -56,3 +56,13 @@ test('rotationMatrix highlights multi-day rising and fading themes side by side'
   assert.match(html,/data-pick="网安信创"/);
   assert.doesNotMatch(html,/<b>银行|NaN|undefined/);
 });
+test('framesOf and timing accept valid overnight backfill frames while rejecting corrupt cross-day frames',()=>{
+  const a=make('14:46');
+  const bf={...make('01:45'),captured_at:'2026-12-19T01:45:00+08:00',backfill:true};
+  const badUnflagged={...make('01:45'),captured_at:'2026-12-19T01:45:00+08:00'};
+  const badLate={...make('09:20'),captured_at:'2026-12-19T09:20:00+08:00',backfill:true};
+  assert.deepEqual(framesOf({asof,schema:1,frames:[bf,badUnflagged,badLate,a]}),[a,bf]);
+  assert.equal(timing(bf,false,Date.parse('2026-12-19T08:30:00+08:00')),'盘后补采');
+  assert.equal(timing(bf,false,Date.parse('2026-12-19T09:35:00+08:00')),'旧快照');
+  assert.equal(timing(bf,true,Date.parse('2026-12-19T08:30:00+08:00')),'历史回看');
+});
