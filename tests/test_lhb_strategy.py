@@ -25,10 +25,38 @@ def _detail_row(trade_id, code, name, dept_code, seat, buy, sell):
     }
 
 
-def test_classify_seat_style_distinguishes_caitian_branches_anzhenmen_and_hidden_retail():
-    # 华泰深圳彩田路为格局锁仓，申万深圳彩田路不误判为格局锁仓
-    assert lhb_strategy.classify_seat_style("华泰证券股份有限公司深圳彩田路证券营业部") == "patience"
-    assert lhb_strategy.classify_seat_style("申万宏源证券有限公司深圳彩田路证券营业部") == "normal"
+def test_classify_seat_style_distinguishes_caitian_aliases_allies_fakes_anzhenmen_and_retail():
+    # 彩田路系 4 大核心（1 主号 + 3 铁马甲）均归入格局锁仓 + core 簇
+    for seat, expected_label in [
+        ("华泰证券股份有限公司深圳彩田路证券营业部", "彩田路·主号"),
+        ("华泰证券股份有限公司长沙湘江中路证券营业部", "彩田路·长沙湘江"),
+        ("中国中金财富证券有限公司湖南分公司", "彩田路·中金湖南"),
+        ("国泰海通证券股份有限公司杭州文一西路证券营业部", "彩田路·杭州文一"),
+    ]:
+        assert lhb_strategy.classify_seat_style(seat) == "patience"
+        assert lhb_strategy.match_caitian_seat(seat) == ("core", expected_label)
+
+    # 3 家正期望同盟既入格局锁仓又入 ally；2 家弱同盟仅作 ally 联动确认、不单独入格局
+    for seat, expected_label, expected_style in [
+        ("华泰证券股份有限公司岳阳岳阳大道证券营业部", "彩田同盟·岳阳大道", "patience"),
+        ("华泰证券股份有限公司苏州吴中大道证券营业部", "彩田同盟·苏州吴中", "patience"),
+        ("国泰海通证券股份有限公司义乌丹溪北路证券营业部", "彩田同盟·义乌丹溪", "patience"),
+        ("中信证券股份有限公司海宁海昌南路证券营业部", "彩田同盟·海宁海昌", "normal"),
+        ("国泰海通证券股份有限公司成都龙腾东路营业部", "彩田同盟·成都龙腾", "normal"),
+    ]:
+        assert lhb_strategy.classify_seat_style(seat) == expected_style
+        assert lhb_strategy.match_caitian_seat(seat) == ("ally", expected_label)
+
+    # 显式排除李鬼彩田路（申万宏源 / 联储 / 东莞 / 财达深圳彩田路），严禁误判为格局或彩田系
+    for fake in [
+        "申万宏源证券有限公司深圳彩田路证券营业部",
+        "联储证券股份有限公司深圳彩田路证券营业部",
+        "东莞证券股份有限公司深圳福田彩田路证券营业部",
+        "财达证券股份有限公司深圳彩田路证券营业部",
+    ]:
+        assert lhb_strategy.classify_seat_style(fake) == "normal"
+        assert lhb_strategy.match_caitian_seat(fake) == (None, None)
+
     # 北京安贞门、杭州上塘路、华鑫红宝石路归入强兑现/警惕
     assert lhb_strategy.classify_seat_style("国泰海通证券股份有限公司北京安贞门证券营业部") == "cautious"
     assert lhb_strategy.classify_seat_style("中国银河证券股份有限公司北京安贞门证券营业部") == "cautious"
@@ -45,17 +73,21 @@ def test_classify_seat_style_distinguishes_caitian_branches_anzhenmen_and_hidden
     assert lhb_strategy.classify_seat_style("深股通专用", "northbound") == "smart"
 
 
-def test_aggregate_lhb_seats_emits_four_strategy_buckets_accurately():
+def test_aggregate_lhb_seats_emits_four_strategy_buckets_and_caitian_combos():
     summary = [
-        _summary_row("600001", "格局锁仓股", "t1", 90_000_000, 20_000_000),
+        _summary_row("600001", "单席机构共振", "t1", 90_000_000, 20_000_000),
         _summary_row("600002", "安贞门高危股", "t2", 80_000_000, 30_000_000),
         _summary_row("600003", "拉萨接盘股", "t3", 50_000_000, 90_000_000),
         _summary_row("600004", "量化做T股", "t4", 70_000_000, 60_000_000),
+        _summary_row("002439", "双马甲先行股", "t5", 110_000_000, 15_000_000),
+        _summary_row("600821", "主盟合体股", "t6", 85_000_000, 15_000_000),
+        _summary_row("603890", "双席清仓股", "t7", 20_000_000, 180_000_000),
+        _summary_row("000999", "李鬼彩田股", "t8", 50_000_000, 10_000_000),
     ]
     buys = [
-        # 600001: 华泰深圳彩田路纯买 + 机构纯买，零散户零做T -> 同时进 picks (双线共振) 和 hold_green
-        _detail_row("t1", "600001", "格局锁仓股", "d1", "华泰证券股份有限公司深圳彩田路证券营业部", 40_000_000, 0),
-        _detail_row("t1", "600001", "格局锁仓股", "0", "机构专用", 50_000_000, 0),
+        # 600001: 华泰深圳彩田路单席纯买 + 机构纯买 -> picks (双线共振) 和 hold_green
+        _detail_row("t1", "600001", "单席机构共振", "d1", "华泰证券股份有限公司深圳彩田路证券营业部", 40_000_000, 0),
+        _detail_row("t1", "600001", "单席机构共振", "0", "机构专用", 50_000_000, 0),
         # 600002: 北京安贞门净买 3000 万 -> caution_orange (orange_crash)
         _detail_row("t2", "600002", "安贞门高危股", "d2", "国泰海通证券股份有限公司北京安贞门证券营业部", 35_000_000, 5_000_000),
         # 600003: 拉萨 + 东财昌都 2 家散户大本营接盘 + 机构大卖 -> escape_red (red_severe)
@@ -64,22 +96,91 @@ def test_aggregate_lhb_seats_emits_four_strategy_buckets_accurately():
         # 600004: 瑞银 + 摩根 2 家同日双向做T -> caution_orange
         _detail_row("t4", "600004", "量化做T股", "d5", "瑞银证券有限责任公司上海花园石桥路证券营业部", 35_000_000, 30_000_000),
         _detail_row("t4", "600004", "量化做T股", "d6", "摩根大通证券(中国)有限公司上海银城中路证券营业部", 35_000_000, 28_000_000),
+        # 002439: 杭州文一 + 中金湖南双马甲同日净买 -> 置顶 picks 且 caitian_combo=True (core)
+        _detail_row("t5", "002439", "双马甲先行股", "d7", "国泰海通证券股份有限公司杭州文一西路证券营业部", 73_000_000, 100_000),
+        _detail_row("t5", "002439", "双马甲先行股", "d8", "中国中金财富证券有限公司湖南分公司", 35_000_000, 200_000),
+        # 600821: 华泰彩田主号 + 中信海宁海昌同盟同日净买 -> picks 且 caitian_combo=True (ally)
+        _detail_row("t6", "600821", "主盟合体股", "d9", "华泰证券股份有限公司深圳彩田路证券营业部", 45_000_000, 0),
+        _detail_row("t6", "600821", "主盟合体股", "d10", "中信证券股份有限公司海宁海昌南路证券营业部", 20_000_000, 0),
+        # 603890: 普通买盘，卖五华泰彩田 + 中金湖南同步零买清仓 -> caution_orange (orange_caitian_exit)
+        _detail_row("t7", "603890", "双席清仓股", "d11", "普通买入营业部", 20_000_000, 0),
+        # 000999: 李鬼申万宏源深圳彩田路 + 联储深圳彩田路 -> 严禁进 picks 或触发合体
+        _detail_row("t8", "000999", "李鬼彩田股", "d12", "申万宏源证券有限公司深圳彩田路证券营业部", 30_000_000, 0),
+        _detail_row("t8", "000999", "李鬼彩田股", "d13", "联储证券股份有限公司深圳彩田路证券营业部", 20_000_000, 0),
     ]
     sells = [
-        _detail_row("t1", "600001", "格局锁仓股", "s1", "普通卖出营业部", 0, 20_000_000),
+        _detail_row("t1", "600001", "单席机构共振", "s1", "普通卖出营业部", 0, 20_000_000),
         _detail_row("t2", "600002", "安贞门高危股", "s2", "普通卖出营业部", 0, 25_000_000),
         _detail_row("t3", "600003", "拉萨接盘股", "0", "机构专用", 0, 83_000_000),
         _detail_row("t4", "600004", "量化做T股", "d5", "瑞银证券有限责任公司上海花园石桥路证券营业部", 35_000_000, 30_000_000),
         _detail_row("t4", "600004", "量化做T股", "d6", "摩根大通证券(中国)有限公司上海银城中路证券营业部", 35_000_000, 28_000_000),
+        _detail_row("t5", "002439", "双马甲先行股", "s5", "普通卖出营业部", 0, 15_000_000),
+        _detail_row("t6", "600821", "主盟合体股", "s6", "普通卖出营业部", 0, 15_000_000),
+        _detail_row("t7", "603890", "双席清仓股", "s7", "华泰证券股份有限公司深圳彩田路证券营业部", 0, 114_000_000),
+        _detail_row("t7", "603890", "双席清仓股", "s8", "中国中金财富证券有限公司湖南分公司", 0, 68_000_000),
+        _detail_row("t8", "000999", "李鬼彩田股", "s9", "普通卖出营业部", 0, 10_000_000),
     ]
 
     result = lhb_seats.aggregate_lhb_seats("2026-12-29", summary, buys, sells)
     st = result["strategy"]
     assert st["schema"] == "lhb_strategy.v1"
-    assert [p["code"] for p in st["picks"]] == ["600001"]
-    assert st["picks"][0]["track"] == "双线共振"
-    assert [g["code"] for g in st["hold_green"]] == ["600001"]
-    assert {c["code"] for c in st["caution_orange"]} == {"600002", "600004"}
-    assert st["caution_orange"][0]["code"] == "600002" and st["caution_orange"][0]["level"] == "orange_crash"
+    # 排序：核心双马甲合体 (002439) > 主盟合体 (600821) > 双线共振 (600001)；李鬼 000999 绝不进 picks
+    assert [p["code"] for p in st["picks"]] == ["002439", "600821", "600001"]
+    assert st["counts"]["caitian_combo"] == 2
+    assert st["counts"]["caitian_exit"] == 1
+    assert st["picks"][0]["caitian_combo"] is True
+    assert st["picks"][0]["caitian_combo_tier"] == "core"
+    assert "双马甲先行合体" in st["picks"][0]["tag"]
+    assert st["picks"][1]["caitian_combo"] is True
+    assert st["picks"][1]["caitian_combo_tier"] == "ally"
+    assert st["picks"][2]["caitian_combo"] is False
+    assert st["picks"][2]["track"] == "双线共振"
+
+    # 橙灯排序：彩田双席清仓 (603890) 与安贞门 (600002) 置顶
+    assert {c["code"] for c in st["caution_orange"]} == {"603890", "600002", "600004"}
+    assert st["caution_orange"][0]["code"] == "603890"
+    assert st["caution_orange"][0]["level"] == "orange_caitian_exit"
+    assert st["caution_orange"][0]["caitian_exit"] is True
+    assert st["caution_orange"][1]["code"] == "600002"
+    assert st["caution_orange"][1]["level"] == "orange_crash"
     assert [e["code"] for e in st["escape_red"]] == ["600003"]
     assert st["escape_red"][0]["level"] == "red_severe"
+
+    # 著名席位映射：4 大核心统一归入 alias="彩田路"，申万深圳彩田路不得命中 alias
+    alias_by_seat = {row["seat"]: row["alias"] for row in result["seats"]}
+    assert alias_by_seat["华泰证券股份有限公司深圳彩田路证券营业部"] == "彩田路"
+    assert alias_by_seat["中国中金财富证券有限公司湖南分公司"] == "彩田路"
+    assert alias_by_seat["国泰海通证券股份有限公司杭州文一西路证券营业部"] == "彩田路"
+    assert alias_by_seat["中信证券股份有限公司海宁海昌南路证券营业部"] == "彩田同盟·海宁海昌"
+    assert alias_by_seat["申万宏源证券有限公司深圳彩田路证券营业部"] is None
+
+
+def test_caitian_dominant_core_combo_overrides_minor_side_seat_but_respects_anzhenmen_veto():
+    summary = [
+        _summary_row("002268", "三席主导合体", "t1", 550_000_000, 120_000_000),
+        _summary_row("002269", "安贞门一票否决", "t2", 200_000_000, 40_000_000),
+    ]
+    buys = [
+        # 002268: 彩田3核心净买 4.2亿 + 配角国新北京 7600万 + 深股通做T -> 仍直通 picks 并披露杂音
+        _detail_row("t1", "002268", "三席主导合体", "d1", "华泰证券股份有限公司深圳彩田路证券营业部", 252_000_000, 400_000),
+        _detail_row("t1", "002268", "三席主导合体", "d2", "华泰证券股份有限公司长沙湘江中路证券营业部", 101_000_000, 500_000),
+        _detail_row("t1", "002268", "三席主导合体", "d3", "国泰海通证券股份有限公司杭州文一西路证券营业部", 68_000_000, 0),
+        _detail_row("t1", "002268", "三席主导合体", "d4", "国新证券股份有限公司北京分公司", 76_000_000, 0),
+        _detail_row("t1", "002268", "三席主导合体", "d5", "深股通专用", 53_000_000, 52_000_000),
+        # 002269: 虽有彩田双席，但同榜含北京安贞门直接砸盘席位 -> 严守橙灯一票否决，不进 picks
+        _detail_row("t2", "002269", "安贞门一票否决", "d6", "华泰证券股份有限公司深圳彩田路证券营业部", 80_000_000, 0),
+        _detail_row("t2", "002269", "安贞门一票否决", "d7", "华泰证券股份有限公司长沙湘江中路证券营业部", 60_000_000, 0),
+        _detail_row("t2", "002269", "安贞门一票否决", "d8", "国泰海通证券股份有限公司北京安贞门证券营业部", 30_000_000, 0),
+    ]
+    sells = [
+        _detail_row("t1", "002268", "三席主导合体", "d5", "深股通专用", 53_000_000, 52_000_000),
+        _detail_row("t1", "002268", "三席主导合体", "s1", "普通卖出营业部", 0, 68_000_000),
+        _detail_row("t2", "002269", "安贞门一票否决", "s2", "普通卖出营业部", 0, 40_000_000),
+    ]
+    st = lhb_seats.aggregate_lhb_seats("2026-12-07", summary, buys, sells)["strategy"]
+    assert [p["code"] for p in st["picks"]] == ["002268"]
+    assert st["picks"][0]["caitian_combo"] is True
+    assert "国新" in st["picks"][0]["reason"]
+    assert [c["code"] for c in st["caution_orange"]] == ["002269"]
+    assert st["caution_orange"][0]["level"] == "orange_crash"
+

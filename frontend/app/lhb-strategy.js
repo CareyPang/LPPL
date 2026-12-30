@@ -1,4 +1,4 @@
-/* 龙虎榜席位策略看板：按 2024–2026 三年实证将当日龙虎榜分为纯买锁仓精选、绿灯持仓、橙灯谨慎（安贞门/做T）、红灯避雷（拉萨散户）四档。 */
+/* 龙虎榜席位策略看板：按 2024–2026 三年实证将当日龙虎榜分为纯买锁仓精选（含彩田路系双马甲合体高亮）、绿灯持仓、橙灯谨慎（安贞门/做T/彩田清仓）、红灯避雷（拉萨散户）四档。 */
 (function (G) {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,17 +15,25 @@
     if (!Array.isArray(items) || !items.length) {
       return '<p class="lhb-strat-empty">' + esc(emptyText) + '</p>';
     }
-    return '<ul class="lhb-strat-list">' + items.map(it =>
-      '<li class="lhb-strat-item">' +
-      '<div class="lhb-strat-row">' +
-      '<a class="lhb-strat-stock" href="stock.html?code=' + encodeURIComponent(it.code) + '">' + esc(it.name || it.code) + ' <small>' + esc(it.code) + '</small></a>' +
-      '<span class="lhb-strat-badge ' + esc(tone) + '">' + esc(it.tag || '') + '</span>' +
-      '<span class="lhb-strat-net ' + (it.net >= 0 ? 'up' : 'dn') + '">净 ' + esc(wan(it.net)) + '</span>' +
-      '</div>' +
-      '<p class="lhb-strat-why">' + esc(it.reason || '') + '</p>' +
-      (it.action_hint ? '<p class="lhb-strat-hint">' + esc(it.action_hint) + '</p>' : '') +
-      '</li>'
-    ).join('') + '</ul>';
+    return '<ul class="lhb-strat-list">' + items.map(it => {
+      const isCombo = Boolean(it.caitian_combo);
+      const isExit = Boolean(it.caitian_exit);
+      const itemCls = 'lhb-strat-item' + (isCombo ? ' is-caitian-combo' : '') + (isExit ? ' is-caitian-exit' : '');
+      const badgeTone = isCombo ? 'caitian' : tone;
+      const chips = isCombo && Array.isArray(it.caitian_seats) && it.caitian_seats.length
+        ? '<div class="lhb-strat-chips">' + it.caitian_seats.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
+        : '';
+      return '<li class="' + itemCls + '">' +
+        '<div class="lhb-strat-row">' +
+        '<a class="lhb-strat-stock" href="stock.html?code=' + encodeURIComponent(it.code) + '">' + esc(it.name || it.code) + ' <small>' + esc(it.code) + '</small></a>' +
+        '<span class="lhb-strat-badge ' + esc(badgeTone) + '">' + esc(it.tag || '') + '</span>' +
+        '<span class="lhb-strat-net ' + (it.net >= 0 ? 'up' : 'dn') + '">净 ' + esc(wan(it.net)) + '</span>' +
+        '</div>' +
+        chips +
+        '<p class="lhb-strat-why">' + esc(it.reason || '') + '</p>' +
+        (it.action_hint ? '<p class="lhb-strat-hint">' + esc(it.action_hint) + '</p>' : '') +
+        '</li>';
+    }).join('') + '</ul>';
   }
 
   function renderBacktest(bt) {
@@ -46,19 +54,27 @@
   function render(st) {
     if (!st || st.schema !== 'lhb_strategy.v1') return '';
     const c = st.counts || {};
+    const comboPill = (c.caitian_combo || 0) > 0
+      ? '<span class="lhb-strat-badge caitian">★ 彩田系合体 ' + esc(c.caitian_combo) + '</span>'
+      : '';
+    const exitPill = (c.caitian_exit || 0) > 0
+      ? '<span class="lhb-strat-badge orange">彩田清仓预警 ' + esc(c.caitian_exit) + '</span>'
+      : '';
     return '<section class="lhb-strat-wrap" aria-label="龙虎榜席位选股与避雷策略">' +
       '<header class="lhb-strat-head">' +
       '<h3>龙虎榜席位选股与持仓避雷 <span class="lhb-strat-badge warn">前瞻观察·非买卖建议</span></h3>' +
       '<div class="lhb-strat-pills">' +
+      comboPill +
       '<span class="lhb-strat-badge pick">纯买精选 ' + esc(c.picks ?? 0) + '</span>' +
       '<span class="lhb-strat-badge green">绿灯锁仓 ' + esc(c.hold_green ?? 0) + '</span>' +
+      exitPill +
       '<span class="lhb-strat-badge orange">橙灯谨慎 ' + esc(c.caution_orange ?? 0) + '</span>' +
       '<span class="lhb-strat-badge red">红灯避雷 ' + esc(c.escape_red ?? 0) + '</span>' +
       '</div></header>' +
       '<div class="lhb-strat-grid">' +
-      '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（华泰彩田路 / 机构 / 北向纯买）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T”的精选标的') + '</article>' +
+      '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（彩田路系4马甲+同盟 / 机构 / 北向纯买）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T”的精选标的') + '</article>' +
       '<article class="lhb-strat-card green"><h4>持仓绿灯锁仓（买五零散户/零砸盘/零做T，净买≥3000万）</h4>' + renderList(st.hold_green, 'green', '今日无符合绿灯锁仓结构的龙虎榜标的') + '</article>' +
-      '<article class="lhb-strat-card orange"><h4>橙灯谨慎 · 安贞门 / 上塘路 / 强兑现或量化做T</h4>' + renderList(st.caution_orange, 'orange', '今日未触发安贞门/上塘路/双向做T橙灯警报') + '</article>' +
+      '<article class="lhb-strat-card orange"><h4>橙灯谨慎 · 安贞门 / 上塘路 / 强兑现做T / 彩田双席清仓</h4>' + renderList(st.caution_orange, 'orange', '今日未触发安贞门/上塘路/双向做T或彩田双席清仓警报') + '</article>' +
       '<article class="lhb-strat-card red"><h4>红灯避雷 · 拉萨 / 昌都 / 山南 / 浙互散户大本营接盘</h4>' + renderList(st.escape_red, 'red', '今日未触发散户大本营买五≥2家红灯警报') + '</article>' +
       '</div>' +
       renderBacktest(st.backtest) +
