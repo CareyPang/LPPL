@@ -227,6 +227,13 @@ test('leaders tab separates acceleration track from pullback/rebound track with 
   assert.match(html, /东信和平/);
   assert.ok(!html.includes('<b>新易盛</b>'));
   assert.doesNotMatch(html, /建议买入|值得买入|必涨|NaN|undefined/);
+  // 默认聚焦路线一（连板加速）并隐藏路线二，同时把无门槛对照模型 L5/S5 折叠；切到路线二后隐藏路线一
+  assert.match(html, /class="dr-track dr-track-accel" aria-label=/);
+  assert.match(html, /class="dr-track dr-track-pullback" hidden/);
+  assert.match(html, /class="dr-ctrl-fold"/);
+  const pbHtml = candidates(d, null, 'pullback');
+  assert.match(pbHtml, /class="dr-track dr-track-accel" hidden/);
+  assert.match(pbHtml, /class="dr-track dr-track-pullback" aria-label=/);
   // 非退潮日显示绿/稳态门控条
   const okHtml = candidates({...d, market_regime: {asof: '2026-12-21', phase: '发酵', block_entry: false, reason: '', breadth: 0.62, sealed: 78, limit_down: 4}}, null);
   assert.match(okHtml, /市场环境门控：发酵（未触发退潮停手）/);

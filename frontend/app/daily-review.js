@@ -191,14 +191,21 @@
     return '<div class="dr-regime dr-regime-ok" role="status"><strong>市场环境门控：' + esc(reg.phase) + '（未触发退潮停手）</strong>' +
       '<p>' + (metrics || '盘面情绪正常') + ' · 退潮停手红线：上涨占比 &lt; 30% 或跌停 ≥ 20 且跌停 &gt; 涨停。下方已将连板加速与回调反包严格分轨展示。</p></div>';
   }
-  function trackSwitchGuide() {
-    return '<div class="dr-track-guide">' +
-      '<div class="dr-guide-card accel"><span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
-      '<b>顺势接力 · 必须次日高开确认</b>' +
-      '<p>标的：L-R7 / L-R8 连板精选（附 L5 / S5 对照）。次日 09:25 竞价须 <b>+2%～+6%</b>（避开一字与低开）；卖出守纯 <b>X2</b>（封板拿至最多 5 日、不板当日收盘走）。</p></div>' +
-      '<div class="dr-guide-card pullback"><span class="dr-tag" data-tone="cool">路线二 · 强势回调 / 断板反包线</span>' +
-      '<b>逆势早修 · 严禁追高开 &gt; +1.5%</b>' +
-      '<p>标的：LeaderLab 强势回调早修池 + D/H 断板反包池。次日须 <b>低开 / 平开探低转强</b>（strict5 −4.5%~0%，放宽观察 broad −4%~+1.5%），09:40 站回昨收与 VWAP，守 0.8×ATR10 与动态 MA5。</p></div>' +
+  function trackTabs(activeTrack, d) {
+    const r7Cnt = d.l_r7 && Array.isArray(d.l_r7.picks) ? d.l_r7.picks.length : 0;
+    const pb = d.pullback_watch || {};
+    const yCnt = pb.leaderlab_young && Array.isArray(pb.leaderlab_young.picks) ? pb.leaderlab_young.picks.length : 0;
+    const dhCnt = pb.dh ? ((pb.dh.D || []).length + (pb.dh.H || []).length) : 0;
+    const pbCnt = yCnt + dhCnt;
+    return '<div class="dr-track-tabs" role="tablist" aria-label="短线龙头路线切换">' +
+      '<button type="button" role="tab" class="dr-track-tab is-accel" data-track="accel" aria-selected="' + (activeTrack === 'accel') + '">' +
+      '<span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
+      '<b>顺势高开接力（今日主选 ' + esc(r7Cnt) + ' 只）</b>' +
+      '<small>主策略：L-R7 / L-R8（次日 09:25 高开 +2%～+6% 确认 · 纯 X2 骑行）</small></button>' +
+      '<button type="button" role="tab" class="dr-track-tab is-pullback" data-track="pullback" aria-selected="' + (activeTrack === 'pullback') + '">' +
+      '<span class="dr-tag" data-tone="cool">路线二 · 强势回调 / 断板反包线</span>' +
+      '<b>逆势低开早修（今日观察 ' + esc(pbCnt) + ' 只）</b>' +
+      '<small>主策略：LeaderLab 早修 + D/H 反包（低开/平开探低转强 · 严禁追高开 &gt;+1.5%）</small></button>' +
       '</div>';
   }
   function pullbackYoungCard(pb) {
@@ -259,10 +266,10 @@
       dhListHtml('H · 辨识度（资金痕迹 + 资金记忆）', dh.H, false) +
       '<p class="dr-src">' + esc(dh.note || '') + ' 日线开盘盲买历史收益为负，仅作分时急砸承接前瞻观察。</p></article>';
   }
-  function pullbackTrack(d) {
+  function pullbackTrack(d, hidden) {
     const pb = d.pullback_watch;
-    if (!pb) return '';
-    return '<section class="dr-track dr-track-pullback" aria-label="路线二：强势回调与断板反包">' +
+    if (!pb) return '<section class="dr-track dr-track-pullback"' + (hidden ? ' hidden' : '') + ' aria-label="路线二：强势回调与断板反包"><p class="dr-empty">当前复盘尚未附带路线二（强势回调 / 断板反包）观察池，下一个交易日收盘后更新。</p></section>';
+    return '<section class="dr-track dr-track-pullback"' + (hidden ? ' hidden' : '') + ' aria-label="路线二：强势回调与断板反包">' +
       '<header class="dr-track-head"><div><span class="dr-tag" data-tone="cool">路线二 · 强势回调 / 断板反包线</span>' +
       '<h4>低开 / 平开早盘转强确认（与连板高开线方向相反，严禁追高开 &gt; +1.5%）</h4></div>' +
       '<small>截至 ' + esc(pb.asof || d.asof) + ' 收盘</small></header>' +
@@ -285,31 +292,41 @@
     const rows = day.picks.filter(x => x.rule === key), judged = rows.filter(x => x.next_limit === 0 || x.next_limit === 1);
     return judged.length ? '这一天 ' + judged.length + ' 只里次日涨停 ' + judged.filter(x => x.next_limit === 1).length + ' 只' : '次日结果还没有回填';
   }
-  function candidates(d, date) {
+  function candidates(d, date, track) {
     if (!Array.isArray(d.candidates) || !Array.isArray(d.history)) return '<p class="dr-miss">这份复盘还没有连板候选和首板候选，下一个交易日收盘后生成。</p>';
     const days = d.history.map(h => h.date), at = days.includes(date) ? date : d.asof, i = days.indexOf(at), today = at === d.asof;
+    const activeTrack = track === 'pullback' && today ? 'pullback' : 'accel';
     const day = d.history.find(h => h.date === at) || { date: at, picks: [] };
     const nav = '<div class="dr-daynav" role="group" aria-label="选择信号日"><button type="button" data-day="' + esc(days[i + 1] || '') + '"' + (days[i + 1] ? '' : ' disabled') + '>前一日</button>' +
       '<label>信号日 <select data-day-select>' + (days.length ? days : [d.asof]).map(x => '<option value="' + esc(x) + '"' + (x === at ? ' selected' : '') + '>' + esc(x) + (x === d.asof ? '（最新）' : '') + '</option>').join('') + '</select></label>' +
       '<button type="button" data-day="' + esc(i > 0 ? days[i - 1] : '') + '"' + (i > 0 ? '' : ' disabled') + '>后一日</button></div>';
     const cols = d.candidates.filter(c => CAND[c.key]).map(c => {
       const rule = d.rules.find(r => r.key === c.key), f = rule ? rule.forward : null;
-      return '<article class="dr-col"><header><h3>' + CAND[c.key][0] + '</h3><span>' + CAND[c.key][1] + '</span></header>' + candStats(c) +
+      const stratTag = c.key === 'L5'
+        ? '<span class="dr-tag" data-tone="plain">对照模型 L5 · 无门槛硬排前5</span>'
+        : '<span class="dr-tag" data-tone="warn">对照模型 S5 · 无门槛且历史扣费亏损</span>';
+      return '<article class="dr-col"><header><h3>' + CAND[c.key][0] + '</h3>' + stratTag + '<span>' + CAND[c.key][1] + '</span></header>' + candStats(c) +
         (today ? candToday(c, rule) : '<p class="dr-line">' + candTally(c.key, day) + '。</p>' + candPast(c.key, day, d.limit_version)) +
         '<p class="dr-src">' + (f && f.judged ? '留存以来已核对 ' + esc(f.judged) + ' 只，次日涨停 ' + esc(f.hits) + ' 只（' + share(f.hits / f.judged) + '）' + (f.unbuyable ? '，开盘就封住买不到 ' + esc(f.unbuyable) + ' 只' : '') + '。' : '留存从 ' + esc((f && f.since) || d.asof) + ' 开始，还没有到期的结果。') + '</p></article>';
     }).join('');
     const t0 = d.candidates[0] && d.candidates[0].test, days_n = t0 ? t0.days : null;
     const v2 = !!t0 && typeof d.limit_version === 'string' && Array.isArray(t0.range) && typeof d.candidates[0].train_to === 'string';
-    return '<section class="dr-sec dr-final"><h3>龙头短线双轨观察（连板加速 vs 强势回调 / 断板反包）<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
-      (today ? regimeBanner(d) + trackSwitchGuide() : '') +
-      '<section class="dr-track dr-track-accel" aria-label="路线一：连板加速线">' +
+    const ctrlSummary = today
+      ? '展开无门槛对照模型（L5 连板前 5 / S5 首板前 5 · 仅供排序对照，非实盘主策略，S5 历史扣费平均亏损）'
+      : esc(at) + ' 历史信号日回看：L5 连板前 5 / S5 首板前 5 事后核对';
+    const ctrlFold = '<details class="dr-ctrl-fold"' + (today ? '' : ' open') + '><summary>' + ctrlSummary + '</summary>' +
+      '<p class="dr-line">以下 L5（今日涨停排序前 5）与 S5（今日未板排序前 5）是无门槛对照模型，与上方过门槛才出的 <b>L-R7 / L-R8</b> 不同：打分是排序用的分数，不是涨停的概率。' +
+      (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
+      nav + '<div class="dr-cols">' + cols + '</div>' +
+      '<p class="dr-src">标“补记”的是当天任务之后补写的记录；' + (v2 ? '标“旧规则”的是换规则前按旧模型选出的记录，不计入新规则统计。' : '') + '</p></details>';
+    return '<section class="dr-sec dr-final"><h3>龙头短线分轨选股（高开连板 vs 低开回调，请切换查看）<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
+      (today ? regimeBanner(d) + trackTabs(activeTrack, d) : '') +
+      '<section class="dr-track dr-track-accel"' + (activeTrack !== 'accel' ? ' hidden' : '') + ' aria-label="路线一：连板加速线">' +
       '<header class="dr-track-head"><div><span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
-      '<h4>明天的涨停候选（次日 09:25 高开 +2%～+6% 确认 · 追强接力）</h4></div></header>' +
-      '<p class="dr-line">每天收盘后按模型打分各取前 5 只，只算涨跌幅限制 10% 的股票。打分是排序用的分数，不是涨停的概率。' + (v2 ? '规则在 2017–2024 年的数据上定版，下面的历史数字是之后只验过一次的留存段（' + esc(t0.range[0]) + ' 至 ' + esc(t0.range[1]) + '，' + esc(days_n) + ' 个交易日）的结果；当前模型只用 ' + esc(d.candidates[0].train_to) + ' 以前的信号拟合。每只股票后面的标签是按当天走势分的类型，不参与打分。' : '模型用 2021 年底以前的数据拟合，下面的历史数字是 2022 年以后' + (finite(days_n) ? ' ' + esc(days_n) + ' 个交易日' : '') + '的结果。') + '</p>' +
-      nav + (today ? lR7Block(d) : '') + '<div class="dr-cols">' + cols + '</div>' +
-      '<p class="dr-src">标“补记”的是当天任务之后才补写的记录（包括这两份名单上线时补算的此前 10 个交易日），选股只用到信号日收盘前的数据，统计里也算在内。' + (v2 ? '标“旧规则”的是换规则以前按旧模型选出的记录，不计入新规则的留存统计。' : '') + '</p></section>' +
-      (today ? pullbackTrack(d) : '') +
-      '<p class="dr-warning" role="note">猜中涨停不等于能赚钱：连板候选里分数高的多数次日开盘就封住，买不进去；首板候选大多买得到，但历史上按次日开盘买入扣成本后平均是亏的。两条路线开盘条件相反，切勿混用。这是按规则选出的记录，不是买入建议。</p></section>';
+      '<h4>主策略：L-R7 / L-R8 连板精选（过门槛才出 · 次日 09:25 高开 +2%～+6% 确认）</h4></div></header>' +
+      (today ? lR7Block(d) : '') + ctrlFold + '</section>' +
+      (today ? pullbackTrack(d, activeTrack !== 'pullback') : '') +
+      '<p class="dr-warning" role="note">两条路线开盘条件完全相反（路线一追 +2%~+6% 高开，路线二接低开/平开探低转强），已分标签隔离，切勿混用；仅作按规则选出的研究记录，不是买入建议。</p></section>';
   }
   function pickBlock(d) {
     const z1 = d.rules.find(r => r.key === 'Z1'), z2 = d.rules.find(r => r.key === 'Z2'), m = d.backtest.limit_model;
@@ -349,10 +366,10 @@
       '</p><p><button type="button" data-reload>重新读取</button></p>';
   }
   function mount(root, api, only) {
-    let data = null, sort = 'daymean', date = null;
-    const draw = () => { root.innerHTML = only ? candidates(data, date) : render(data, sort); };
+    let data = null, sort = 'daymean', date = null, track = 'accel';
+    const draw = () => { root.innerHTML = only ? candidates(data, date, track) : render(data, sort); };
     async function load() {
-      root.innerHTML = '<p role="status">正在读取' + (only ? '龙头双轨候选' : '每日复盘') + '…</p>';
+      root.innerHTML = '<p role="status">正在读取' + (only ? '龙头分轨选股' : '每日复盘') + '…</p>';
       let res;
       try { res = await api.fetchResult('market/daily_review_latest.json'); } catch (_) { res = null; }
       data = valid(res?.data) ? res.data : null;
@@ -360,6 +377,8 @@
     }
     root.addEventListener('click', e => {
       if (e.target.closest('[data-reload]')) return load();
+      const tb = e.target.closest('[data-track]');
+      if (tb && data) { track = tb.dataset.track; draw(); return; }
       const b = e.target.closest('[data-sort]');
       if (b && data) { sort = b.dataset.sort; draw(); }
       const day = e.target.closest('[data-day]');

@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {framesOf,shortlist,initial,timing,money,detail,rotation,overview} = require('../app/leader-radar.js');
+const {framesOf,shortlist,initial,timing,money,detail,rotation,rotationMatrix,overview} = require('../app/leader-radar.js');
 
 const asof='2026-12-18';
 function group(name, net, up=2) {
@@ -40,4 +40,19 @@ test('render only supplied evidence; labels stay escaped and links use six digit
   assert.match(html,/挑战/);
   assert.match(html,/缺数/);
   assert.doesNotMatch(html,/三板龙/);
+});
+test('rotationMatrix highlights multi-day rising and fading themes side by side',()=>{
+  const f=make('14:46');
+  f.groups=[
+    {...group('网安信创',9e8,10), prior:[['2026-12-15',1],['2026-12-16',2],['2026-12-17',3]]},
+    {...group('老消费线',-5e8,1), prior:[['2026-12-15',8],['2026-12-16',7],['2026-12-17',6]]},
+  ];
+  const html=rotationMatrix(f,initial(),f.groups,f.groups[0]);
+  assert.match(html,/近 4 日题材轮动热力矩阵/);
+  assert.match(html,/今日崛起：.*网安信创（\+7）/);
+  assert.match(html,/明显退潮：.*老消费线（-5）/);
+  assert.match(html,/↗ 加速崛起/);
+  assert.match(html,/↘ 明显退潮/);
+  assert.match(html,/data-pick="网安信创"/);
+  assert.doesNotMatch(html,/<b>银行|NaN|undefined/);
 });

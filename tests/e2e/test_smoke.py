@@ -382,7 +382,7 @@ def test_flow_6_market_summary_and_news_leave_loading_state(page: Page) -> None:
     page.set_viewport_size({"width": 1280, "height": 900})
     page.goto(f"{BASE_URL}/market.html")
     expect(page.locator("#s-lhb-seats")).to_be_hidden()
-    page.locator('.odn-sub a.odn-t[href="#s-breadth"]').click()
+    page.locator('.odn-sub a.odn-t[href="#s-lhb-seats"]').click()
     expect(page.locator("#s-lhb-seats")).to_be_visible()
     expect(page.locator("#lhb-seats-body .lhb-card.buy strong")).to_contain_text("12.30亿")
     expect(page.locator("#lhb-subtitle")).to_contain_text("已识别游资 2 家")
@@ -542,7 +542,7 @@ def test_flow_6_market_summary_and_news_leave_loading_state(page: Page) -> None:
         "() => ({scrollWidth: document.documentElement.scrollWidth, innerWidth})"
     )
     assert dimensions["scrollWidth"] <= dimensions["innerWidth"] + 1, dimensions
-    page.locator('.odn-sub a.odn-t[href="#s-breadth"]').click()
+    page.locator('.odn-sub a.odn-t[href="#s-lhb-seats"]').click()
     assert page.locator("#s-lhb-seats").evaluate(
         "(section) => section.scrollWidth <= section.clientWidth + 1"
     )
@@ -557,6 +557,7 @@ def test_flow_6_market_summary_and_news_leave_loading_state(page: Page) -> None:
         "(chips) => [...new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top)))]"
     )
     assert len(chip_tops) > 1, chip_tops
+    page.locator('.odn-sub a.odn-t[href="#s-breadth"]').click()
     assert page.locator("#s-breadth .breadth-tables .table-scroll").count() == 2
     expect(page.locator("#breadth-state .bs-now .bs-tag")).to_be_visible()
     assert page.locator("#breadth-state .bs-recent tbody tr").count() == 20
@@ -2207,7 +2208,7 @@ def test_market_defaults_to_today_highlight_at_scroll_top(page: Page) -> None:
 def test_market_group_tabs_follow_anchor_ids(page: Page) -> None:
     page.goto(f"{BASE_URL}/market.html")
     tabs = page.locator('.odn-sub a.odn-t[href^="#s-"]')
-    expect(tabs).to_have_count(9)
+    expect(tabs).to_have_count(10)
     emotion_tab = tabs.filter(has_text="情绪")
     emotion_tab.click()
     expect(page.locator("#s-limit")).to_be_visible()
@@ -2221,11 +2222,12 @@ def test_market_group_tabs_follow_anchor_ids(page: Page) -> None:
 def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> None:
     groups = [
         ("今日", ["s-summary", "s-news", "s-events"]),
-        ("资金", ["s-breadth", "s-board", "s-nb", "s-mg", "s-lhb", "s-lhb-seats"]),
+        ("资金", ["s-breadth", "s-board", "s-nb", "s-mg"]),
         ("情绪", ["s-limit", "s-sentiment", "s-ladder", "s-strength", "s-themes", "s-hot"]),
         ("龙头", ["s-leaders"]),
+        ("龙虎榜", ["s-lhb-seats", "s-lhb"]),
         ("事件驱动", ["s-event-driver"]),
-        ("短线", ["s-review", "s-styles"]),
+        ("短线", ["s-styles", "s-review"]),
         ("风险", ["s-top-risk", "s-bottom", "s-abnormal", "s-range", "s-smallcap"]),
         ("盘口数字", ["s-digits"]),
         ("宏观", ["s-val", "s-macro", "s-growth"]),
@@ -2356,14 +2358,14 @@ def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> 
     )
     page.reload()
     page.wait_for_function(
-        "document.querySelector('#s-lhb-seats')?.getClientRects().length"
+        "document.querySelector('#s-mg')?.getClientRects().length"
     )
     page.evaluate(
         "window.scrollTo(0, Number(sessionStorage.getItem('market-tab-scroll-restore') || 0))"
     )
     page.wait_for_function(
         "() => window.scrollY > 0 && "
-        "document.querySelector('#s-lhb-seats')?.getClientRects().length"
+        "document.querySelector('#s-mg')?.getClientRects().length"
     )
     assert page.evaluate("window.scrollY") > 0
     assert page.evaluate(
@@ -2380,8 +2382,6 @@ def test_market_tabs_show_only_their_sections_and_freshness_hash(page: Page) -> 
         "s-board",
         "s-nb",
         "s-mg",
-        "s-lhb",
-        "s-lhb-seats",
     }
 
 
@@ -2465,8 +2465,9 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
     def assert_subtabs_fit(viewport_width: int) -> None:
         page.set_viewport_size({"width": viewport_width, "height": 844})
         tabs = page.locator(".odn-sub a.odn-t")
-        expect(tabs).to_have_count(10)
+        expect(tabs).to_have_count(11)
         expect(tabs.filter(has_text="龙头")).to_be_visible()
+        expect(tabs.filter(has_text="龙虎榜")).to_be_visible()
         last_bounds = tabs.last.bounding_box()
         bar_size = page.locator(".odn-sub").evaluate(
             "(el) => ({scrollWidth: el.scrollWidth, clientWidth: el.clientWidth})"
@@ -2499,8 +2500,9 @@ def test_wide_etf_subtab_is_visible_on_mobile_and_current_on_nt_page(page: Page)
         "market.html#s-breadth",
         "market.html#s-limit",
         "market.html#s-leaders",
+        "market.html#s-lhb-seats",
         "market.html#s-event-driver",
-        "market.html#s-review",
+        "market.html#s-styles",
         "market.html#s-top-risk",
         "market.html#s-digits",
         "market.html#s-val",

@@ -65,4 +65,25 @@ test('renders all four LHB strategy buckets, Caitianlu combo & exit highlights, 
   assert.match(html, /−3\.17%/);
   assert.ok(!html.includes('<b>彩田龙</b>'));
   assert.doesNotMatch(html, /建议买入|值得买入|必涨|高胜率/);
+  assert.match(html, /data-lhb-filter/);
+});
+
+test('avoids duplicate stock code when name is missing and folds long orange/red lists past 6 items', () => {
+  const many = Array.from({ length: 8 }, (_, idx) => ({
+    code: String(600100 + idx),
+    name: idx === 0 ? '' : `测试股${idx}`,
+    net: -20000000,
+    tag: '红灯避雷',
+    reason: '拉萨聚集',
+  }));
+  const html = render({
+    schema: 'lhb_strategy.v1',
+    counts: { picks: 0, hold_green: 0, caution_orange: 0, escape_red: 8 },
+    picks: [],
+    hold_green: [],
+    caution_orange: [],
+    escape_red: many,
+  });
+  assert.doesNotMatch(html, /600100 <small>600100/);
+  assert.match(html, /<details class="lhb-strat-more"><summary>展开其余 2 只…<\/summary>/);
 });
