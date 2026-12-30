@@ -351,3 +351,42 @@ def test_core_catalyst_outranks_soft_buyback_and_0925_auction_gate_populates_and
     assert t["auction_pass"] == {"n": 1, "hit": 1, "touched": 0}
 
 
+def test_fetch_quotes_allows_empty_preauction_quotes_before_0925_but_guards_after():
+    class _Resp:
+        def __init__(self, body: str):
+            self.content = body.encode("gbk")
+
+        def raise_for_status(self):
+            return None
+
+    class _Sess:
+        def __init__(self, body: str):
+            self._body = body
+
+        def get(self, url, timeout=15):
+            return _Resp(self._body)
+
+    def _row(prefix, code, stamp, opened, vol):
+        f = [""] * 50
+        f[0], f[2], f[3], f[4], f[5], f[6], f[30], f[32], f[33], f[47] = (
+            f'v_{prefix}{code}="1', code, "10.00", "10.00", opened, vol, stamp, "0.00", "0.00", "11.00"
+        )
+        return "~".join(f)
+
+    # 09:10 盘前竞价未撮合：日期已切到当天，但 open=0、成交量=0，不应崩溃
+    pre_body = ";".join([
+        _row("sh", "000001", "20261230091028", "0.00", "0"),
+        _row("sz", "000002", "20261230091028", "0.00", "0"),
+        _row("sz", "000003", "20261230091028", "0.00", "0"),
+        _row("sh", "600990", "20261230091028", "0.00", "0"),
+    ])
+    day, clock, quotes = ef.fetch_quotes(["000002", "000003", "600990"], _Sess(pre_body))
+    assert (day, clock, quotes) == ("2026-12-30", "091028", {})
+
+    # 09:26 竞价撮合之后仍全部为空，必须报错提醒接口异常
+    live_empty = pre_body.replace("20261230091028", "20261230092610")
+    with pytest.raises(RuntimeError, match="腾讯行情没有返回任何个股"):
+        ef.fetch_quotes(["000002", "000003", "600990"], _Sess(live_empty))
+
+
+
