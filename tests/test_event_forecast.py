@@ -305,3 +305,49 @@ def test_channel2_sector_catalyst_freezes_and_backfills_without_stock_list(tmp_p
     by_code = {p["code"]: p for p in sev_done["picks"]}
     assert by_code["000881"]["limited"] is True and filled["sector_tally"]["pre"]["picks"]["hit"] == 1
 
+
+def test_core_catalyst_outranks_soft_buyback_and_0925_auction_gate_populates_and_tallies():
+    when = ef.plan(_at("2026-12-23T08:40:00"))
+    stocks = {
+        "000001": {"name": "回购股", "n_news": 1, "solo": True, "kinds": ["回购增持"], "news": []},
+        "000002": {"name": "重组股", "n_news": 1, "solo": True, "kinds": ["并购重组"], "news": []},
+        "000003": {"name": "芯片股", "n_news": 1, "solo": True, "kinds": ["AI 机器人芯片"], "news": []},
+        "000004": {"name": "平开股", "n_news": 1, "solo": False, "kinds": ["盘面异动"], "news": []},
+    }
+    # 故意把回购股的行情打分设到最高，检验核心催化 tier=2 仍压过软催化 tier=1
+    scores = _scores("2026-12-22", ["000001", "000004", "000003", "000002"])
+    frame = ef.freeze(stocks, scores, None, when, "t0")
+    picks = frame[frame.status == "pick"].sort_values("order")
+    order_codes = list(picks.code)
+    assert set(order_codes[:2]) == {"000002", "000003"}
+    assert order_codes.index("000001") > max(order_codes.index("000002"), order_codes.index("000003"))
+    assert order_codes[-1] == "000004"
+
+    # 09:26 集合竞价回填：只填 auction_pct / auction_gate，不填收盘列
+    auc_quotes = {
+        "000001": _quote(pct=0.2, open_pct=0.2),
+        "000002": _quote(pct=3.8, open_pct=3.8),
+        "000003": _quote(pct=10.0, limited=True, touched=True, open_pct=10.0),
+        "000004": _quote(pct=-2.5, open_pct=-2.5),
+    }
+    at_auc = ef.fill(frame, "2026-12-23", "092600", auc_quotes, "fa")
+    idx = at_auc.set_index("code")
+    assert idx.loc["000002", "auction_gate"] == "竞价通过" and idx.loc["000002", "auction_pct"] == "3.80"
+    assert idx.loc["000001", "auction_gate"] == "平开观望"
+    assert idx.loc["000003", "auction_gate"] == "一字买不到"
+    assert idx.loc["000004", "auction_gate"] == "低开走弱"
+    assert (at_auc["limited"] == "").all()
+
+    # 收盘后回填不覆盖 09:26 竞价，且 tally 输出 auction_pass 统计
+    close_quotes = {
+        "000001": _quote(pct=-1.0, open_pct=0.2),
+        "000002": _quote(pct=10.0, limited=True, touched=True, open_pct=3.8),
+        "000003": _quote(pct=10.0, limited=True, touched=True, open_pct=10.0),
+        "000004": _quote(pct=-5.0, open_pct=-2.5),
+    }
+    done = ef.fill(at_auc, "2026-12-23", "150500", close_quotes, "fc")
+    assert ef.lost(at_auc, done) == []
+    t = ef.tally(done)["pre"]
+    assert t["auction_pass"] == {"n": 1, "hit": 1, "touched": 0}
+
+

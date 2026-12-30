@@ -161,3 +161,76 @@ test('l_r7 block renders holdout stats, slippage stress, risk flags, and empty-d
   assert.match(emptyHtml, /按规则空仓观察，不硬凑名单/);
 });
 
+test('leaders tab separates acceleration track from pullback/rebound track with regime gate banner', () => {
+  const {candidates} = require('../app/daily-review.js');
+  const top5 = {dev: stats, test: {...stats, days: 471, hit: 0.5762, base: 0.24, range: ['2025-01-02', '2026-12-11']}, train_to: '2025-12-30'};
+  const l_r7 = {
+    key: 'L3', version: 'limit_lbh_r7_v1', threshold: 0.265, max_picks: 3, open_window: [0.02, 0.06],
+    open_rule: 'L-R8：+2%~+6%', exit_rule: '纯 X2', slippage_note: '滑点提示',
+    holdout: {
+      range: ['2025-01-02', '2026-12-11'], days: 471,
+      L_R7: {days: 419, n: 986, buyable: 0.9026, BH: 0.2789},
+      L_R8: {bought: 216, BHb: 0.4907, net_03: 0.01003, win_03: 0.5327, loss_03: -0.0848},
+      slippage_stress: {'L-R8': {'0.6%': {mean: 0.00703}, '0.8%': {mean: 0.00503}}},
+      regime_x2_upgrade: {
+        tune_17_22: {n: 328, mean_03: 0.0262, pl_03: 1.89},
+        val_23_24: {n: 130, mean_03: 0.0115, pl_03: 1.52, pos_years: '2/2'},
+        recheck_25_26: {n: 161, mean_03: 0.0181, mean_06: 0.0152, pl_03: 1.4},
+      },
+    },
+    empty_day: false,
+    picks: [pick({code: '603122', name: '合富中国', streak: 2, oneword: false, score: 0.31})],
+    forward: {since: '2026-12-25', picked: 1, judged: 0, hits: 0},
+    x2_forward: {completed: 0},
+  };
+  const pullback_watch = {
+    asof: '2026-12-21',
+    track_note: '路线二方向相反，严禁追高开 >+1.5%。',
+    leaderlab_young: {
+      asof: '2026-12-21',
+      picks: [{
+        code: '300502', name: '<b>新易盛</b>', close: 160.0, pct: -2.1, amount: 5.2e9,
+        days_from_peak: 3, drawdown_pct: 8.4, vol_vs_peak: 0.72, ma5: 164.2, ma20: 152.0, stop_ref_atr: 151.8,
+      }],
+      entry_rule: '09:30-09:40 确认站回 VWAP',
+      mode_eval: {strict5_desc: 'strict5 年均241只', broad_desc: 'broad 增量+37.5%'},
+      note: '非买入建议。',
+    },
+    dh: {
+      date: '2026-12-18', stale: true,
+      D: [{code: '000908', name: '石药景峰', close: 4.72, pct: -7.81, cap: 42.4, streak: 1, gap_days: 3, dscore: 9, miss: ['c_small'], limit_low: 4.6, above20: true, trend: true, macd0: true, flow1: 1.5e7}],
+      H: [{code: '002017', name: '东信和平', close: 21.0, pct: 0.57, cap: 127.0, streak: 2, gap_days: 1, nl20: 4, h_bt: true, limit_low: 19.5, above20: true, trend: false, macd0: true, flow1: null}],
+      note: '只作观察。',
+    },
+  };
+  const d = data({
+    limit_version: 'limit_v2',
+    market_regime: {asof: '2026-12-21', phase: '退潮', block_entry: true, reason: '上涨占比 22.1% < 30%', breadth: 0.221, sealed: 18, limit_down: 35},
+    rules: [rule('Z1'), rule('Z2'), rule('L5'), rule('S5'), rule('E'), rule('F')],
+    candidates: [{key: 'L5', top_n: 5, ...top5}, {key: 'S5', top_n: 5, ...top5}],
+    l_r7,
+    pullback_watch,
+    history: [{date: '2026-12-21', picks: []}],
+  });
+  const html = candidates(d, null);
+  assert.match(html, /退潮硬停手已触发（次日两条路线均禁开新仓）/);
+  assert.match(html, /退潮日仅观察·次日停手/);
+  assert.match(html, /路线一 · 连板加速线/);
+  assert.match(html, /路线二 · 强势回调 \/ 断板反包线/);
+  assert.match(html, /退潮硬停手 \+ 纯 X2 封板骑行/);
+  assert.match(html, /\+1\.15%/);
+  assert.match(html, /LeaderLab 强势回调早修池/);
+  assert.match(html, /0\.8×ATR10 防守参考 151\.80/);
+  assert.match(html, /断板反包观察池（D 低位吸筹 \/ H 辨识度）/);
+  assert.match(html, /存档日 2026-12-18（非 2026-12-21）/);
+  assert.match(html, /石药景峰/);
+  assert.match(html, /东信和平/);
+  assert.ok(!html.includes('<b>新易盛</b>'));
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨|NaN|undefined/);
+  // 非退潮日显示绿/稳态门控条
+  const okHtml = candidates({...d, market_regime: {asof: '2026-12-21', phase: '发酵', block_entry: false, reason: '', breadth: 0.62, sealed: 78, limit_down: 4}}, null);
+  assert.match(okHtml, /市场环境门控：发酵（未触发退潮停手）/);
+  assert.doesNotMatch(okHtml, /退潮硬停手已触发/);
+});
+
+

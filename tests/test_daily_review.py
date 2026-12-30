@@ -291,3 +291,64 @@ def test_l_r7_threshold_empty_day_risk_flags_and_x2_exit():
     assert p0["abnormal_near"] is True and any("异动红线" in f for f in p0["risk_flags"])
     assert any("一字无量" in f for f in p0["risk_flags"])
 
+
+def test_build_includes_market_regime_and_pullback_watch_with_dh_normalization():
+    bars = _two_stocks()
+    asof = bars.date.max()
+    rows, chosen = _choose(bars, INDUSTRY, asof)
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
+    dh_doc = {
+        "date": "2026-12-25",
+        "version": "dh-v1",
+        "pool": 12,
+        "D": [
+            {
+                "code": "sz.000908",
+                "name": "石药景峰",
+                "close": 4.72,
+                "pct": -7.81,
+                "cap": 42.4,
+                "streak": 1,
+                "gap_days": 3,
+                "dscore": 9,
+                "miss": ["c_small"],
+                "limit_low": 4.6,
+                "above20": True,
+                "trend": True,
+                "macd0": True,
+                "flow1": 1.2e7,
+            }
+        ],
+        "H": [
+            {
+                "code": "sz.002017",
+                "name": "东信和平",
+                "close": 21.0,
+                "pct": 0.57,
+                "cap": 127.0,
+                "streak": 2,
+                "gap_days": 1,
+                "nl20": 4,
+                "h_bt": True,
+                "limit_low": 19.5,
+                "above20": True,
+                "trend": False,
+                "macd0": True,
+                "flow1": None,
+            }
+        ],
+    }
+    payload = dr.build(
+        rows, chosen, ledger, RESULT, asof, None, None, V2_RESULT, bars=bars, dh_payload=dh_doc
+    )
+    json.dumps(payload, allow_nan=False)
+    assert "market_regime" in payload and payload["market_regime"]["asof"] == asof
+    pb = payload["pullback_watch"]
+    assert pb["asof"] == asof
+    assert "leaderlab_young" in pb and "mode_eval" in pb["leaderlab_young"]
+    assert pb["dh"]["date"] == "2026-12-25"
+    assert pb["dh"]["stale"] is (asof != "2026-12-25")
+    assert pb["dh"]["D"][0]["code"] == "000908" and pb["dh"]["D"][0]["dscore"] == 9
+    assert pb["dh"]["H"][0]["code"] == "002017" and pb["dh"]["H"][0]["nl20"] == 4
+
+

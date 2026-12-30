@@ -170,3 +170,38 @@ def test_run_refuses_when_the_day_is_missing_or_too_few_loaded(tmp_path):
             lambda s: None,
             NOW,
         )
+
+
+def test_cross_midnight_catchup_archives_daily_and_latest_without_fetching_stale_minutes(tmp_path):
+    names = {f"sh60000{i}": f"股{i}" for i in range(1, 5)}
+    frames = {
+        "sh600001": _broken("sh.600001"),
+        **{f"sh60000{i}": _frame(f"sh.60000{i}", _days(330), [10.0] * 330) for i in (2, 3, 4)},
+    }
+    load = lambda item, day: frames[item[0]]  # noqa: E731
+    minute_called = []
+    # 模拟 GitHub Actions cron 漂移到次日凌晨 02:07 补跑前一日收盘名单
+    next_morning = datetime(2026, 12, 24, 2, 7, tzinfo=ZoneInfo("Asia/Shanghai"))
+    orig = dh.lists
+    try:
+        dh.lists = lambda sigs: (sigs, [])
+        out = tmp_path / "out"
+        doc = dh.run(
+            "2026-12-23",
+            tmp_path / "prev",
+            out,
+            names,
+            load,
+            lambda s: minute_called.append(s),
+            next_morning,
+            FLOW,
+        )
+        assert doc is not None and doc["date"] == "2026-12-23"
+        assert (out / "dh_2026-12-23.json").is_file()
+        assert (out / "dh_latest.json").is_file()
+        assert json.loads((out / "dh_latest.json").read_text(encoding="utf-8"))["date"] == "2026-12-23"
+        assert minute_called == []
+        assert not (out / "dh_min_2026-12-23.json").exists()
+    finally:
+        dh.lists = orig
+
