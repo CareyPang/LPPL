@@ -10,6 +10,7 @@ const Indicators = require('../app/chart-indicators.js');
 const TvStudies = require('../app/chart-tv-studies.js');
 const Strategies = require('../app/chart-strategies.js');
 const Paper = require('../app/chart-paper.js');
+const TvGuide = require('../app/chart-tv-guide.js');
 
 const day = (i) => new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10);
 const mkBar = (i, o, h, l, c, v = 10000) => ({ date: day(i), time: day(i), open: o, high: h, low: l, close: c, volume: v });
@@ -136,12 +137,49 @@ test('All 4 new TradingView strategies run cleanly through ChartPaper T+1 simula
   }
 });
 
-test('chart.html wires TV studies and chart-drawing defaults magnet snap to ON', () => {
+test('chart.html wires TV studies, right-side TV guide card, and chart-drawing defaults magnet snap to ON', () => {
   const chartHtml = fs.readFileSync(path.join(__dirname, '..', 'chart.html'), 'utf8');
   assert.match(chartHtml, /app\/chart-tv-studies\.js/);
+  assert.match(chartHtml, /app\/chart-tv-guide\.js/);
+  assert.match(chartHtml, /id="tv-guide-card"/);
   for (const study of ['kalman', 'penumbra', 'demark', 'cycles']) {
     assert.match(chartHtml, new RegExp(`data-study="${study}"`));
   }
   const drawingJs = fs.readFileSync(path.join(__dirname, '..', 'app', 'chart-drawing.js'), 'utf8');
   assert.match(drawingJs, /var magnet = prefs\.magnet !== false;/);
+  const paperJs = fs.readFileSync(path.join(__dirname, '..', 'app', 'chart-paper.js'), 'utf8');
+  assert.match(paperJs, /return \{render,runStrategy\};/);
+});
+
+test('ChartTvGuide.summarizeLive produces causal live readouts and backtest summaries for all 4 TV studies', () => {
+  const bars = [];
+  for (let i = 0; i < 140; i++) {
+    const wave = 100 + 18 * Math.sin(i / 8) + (i > 70 ? (i - 70) * 0.25 : -i * 0.12);
+    bars.push(mkBar(i, wave - 0.6, wave + 2.2, wave - 2.2, wave, 15000));
+  }
+  const summary = TvGuide.summarizeLive(bars, {
+    tvStudies: TvStudies,
+    strategies: Strategies,
+    paper: Paper,
+    context: { assetType: 'stock', market: 'cn', code: 'sz300502' },
+    daily: true,
+    closeOnly: false,
+  });
+  assert.equal(TvGuide.GUIDES.length, 4);
+  for (const key of ['kalman', 'penumbra', 'demark', 'cycles']) {
+    const item = summary.items[key];
+    assert.ok(item, 'missing summary item for ' + key);
+    assert.ok(item.snapshot && item.snapshot.reading.length > 0);
+    assert.ok(item.backtest, 'daily OHLC bars should include quick backtest for ' + key);
+    assert.ok(item.buyRule && item.sellRule && item.legend.length >= 3);
+  }
+  // Intraday / non-daily mode still provides indicator reading without running daily backtest
+  const intraday = TvGuide.summarizeLive(bars, {
+    tvStudies: TvStudies,
+    strategies: Strategies,
+    paper: Paper,
+    daily: false,
+  });
+  assert.equal(intraday.items.kalman.backtest, null);
+  assert.ok(intraday.items.kalman.snapshot.reading.includes('中轨'));
 });

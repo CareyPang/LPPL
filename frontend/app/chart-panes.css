@@ -128,3 +128,74 @@
 @container (max-width:450px) {
   #studio-settings svg { display:none; }
 }
+
+/* Right-sidebar TradingView 4-study usage guide, live signal & one-click backtest card */
+.tv-guide-card { min-width:0; overflow-wrap:anywhere; }
+.tv-guide-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.tv-guide-head h2 { margin:0 !important; padding-right:0 !important; }
+.tv-guide-pill { flex:none; font-size:11px; font-weight:600; color:#315cf5; background:#eef3ff; border-radius:999px; padding:2px 8px; }
+.tv-guide-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-bottom:10px; }
+.tv-guide-tab {
+  position:relative; min-height:32px; padding:4px 4px; border:1px solid #d6deeb; border-radius:8px;
+  background:#fff; color:#4b5b75; font:600 12px/1.2 var(--obs-font,system-ui); cursor:pointer; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis;
+}
+.tv-guide-tab[aria-selected="true"] { border-color:#315cf5; background:#315cf5; color:#fff; }
+.tv-guide-tab[data-on-chart="true"]::after {
+  content:''; position:absolute; top:3px; right:3px; width:5px; height:5px; border-radius:50%; background:#16a34a;
+}
+.tv-guide-tab[aria-selected="true"][data-on-chart="true"]::after { background:#bef264; }
+.tv-guide-body { display:grid; gap:10px; font-size:12px; line-height:1.5; color:#2b3a55; }
+.tv-guide-name-row { display:flex; align-items:flex-start; justify-content:space-between; gap:6px; }
+.tv-guide-name-wrap { min-width:0; }
+.tv-guide-name { display:block; font-size:13px; color:#172033; line-height:1.35; }
+.tv-guide-sub { display:block; font-size:11px; color:#687792; margin-top:2px; }
+.tv-guide-state {
+  flex:none; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;
+  background:#f1f5f9; color:#475569; white-space:nowrap;
+}
+.tv-guide-state[data-tone="up"] { background:#fee2e2; color:#b91c1c; }
+.tv-guide-state[data-tone="down"] { background:#dcfce7; color:#047857; }
+.tv-guide-state[data-tone="hold"] { background:#fef3c7; color:#92400e; }
+.tv-guide-live { padding:8px 10px; border-radius:10px; background:#f7f9fc; border:1px solid #e4eaf3; display:grid; gap:4px; }
+.tv-guide-live-line { font-size:11.5px; color:#26354d; font-variant-numeric:tabular-nums; }
+.tv-guide-sig-line { font-size:11.5px; font-weight:600; color:#475569; }
+.tv-guide-sig-line[data-side="buy"] { color:#b91c1c; }
+.tv-guide-sig-line[data-side="sell"] { color:#047857; }
+.tv-guide-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:6px; }
+.tv-guide-btn {
+  min-height:36px; padding:6px 8px; border:1px solid #cfd9e8; border-radius:8px;
+  background:#fff; color:#253550; font:600 12px/1.2 var(--obs-font,system-ui); cursor:pointer;
+}
+.tv-guide-btn:hover { border-color:#315cf5; color:#315cf5; }
+.tv-guide-btn[aria-pressed="true"] { border-color:#15803d; background:#f0fdf4; color:#15803d; }
+.tv-guide-btn-primary { border-color:#315cf5; background:#315cf5; color:#fff; }
+.tv-guide-btn-primary:hover { background:#2349cf; color:#fff; }
+.tv-guide-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.tv-guide-stat { padding:6px 8px; border:1px solid #e4eaf3; border-radius:8px; background:#fbfcfe; }
+.tv-guide-stat span { display:block; font-size:11px; color:#6b7991; }
+.tv-guide-stat strong { display:block; font-size:12.5px; color:#172033; font-variant-numeric:tabular-nums; margin-top:1px; }
+.tv-guide-bt-note { margin:0; font-size:11px; color:#738099; }
+.tv-guide-section h3 { margin:0 0 5px; font-size:12px; color:#4c5d78; font-weight:700; }
+.tv-guide-legend { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.tv-guide-legend li { display:flex; align-items:flex-start; gap:6px; font-size:11.5px; color:#33425d; }
+.tv-guide-dot { flex:none; width:8px; height:8px; border-radius:50%; margin-top:5px; }
+.tv-guide-rules p { margin:0 0 5px; font-size:11.5px; color:#33425d; }
+.tv-guide-rules p:last-child { margin-bottom:0; }
+.tv-tag { display:inline-block; padding:0 5px; border-radius:4px; font-size:10.5px; font-weight:700; vertical-align:baseline; }
+.tv-tag-buy { background:#fee2e2; color:#b91c1c; }
+.tv-tag-sell { background:#dcfce7; color:#047857; }
+.tv-guide-fit { color:#66758f !important; font-size:11px !important; }
+.tv-guide-compare { border-top:1px solid #e5ebf3; padding-top:8px; }
+.tv-guide-compare summary { cursor:pointer; font-weight:650; color:#315cf5; font-size:12px; }
+.tv-guide-table { width:100%; border-collapse:collapse; margin-top:6px; font-size:11.5px; font-variant-numeric:tabular-nums; }
+.tv-guide-table th, .tv-guide-table td { padding:4px 4px; border-bottom:1px solid #edf1f7; text-align:left; }
+.tv-guide-table th.r, .tv-guide-table td.r { text-align:right; }
+.tv-guide-table tbody tr { cursor:pointer; }
+.tv-guide-table tbody tr[data-active="true"] { background:#eff4ff; font-weight:650; }
+@container (max-width:900px) {
+  .evidence-side .tv-guide-card { grid-column:1 / -1; margin-top:0; }
+}
+@media (max-width:900px) {
+  .evidence-side .tv-guide-card { grid-column:1 / -1; }
+}
