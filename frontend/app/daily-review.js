@@ -348,54 +348,14 @@
     return '<p class="dr-warning" role="status">' + (reason === 'unpublished' ? '每日复盘尚未发布。每个交易日收盘后生成第一份。' : '每日复盘暂时读取不到，请稍后重新读取。') +
       '</p><p><button type="button" data-reload>重新读取</button></p>';
   }
-  function normalizeDhLive(raw, asof) {
-    if (!raw || typeof raw.date !== 'string') return null;
-    const norm = arr => (Array.isArray(arr) ? arr.slice(0, 8) : []).map(s => ({
-      code: String(s.code || '').split('.').pop(),
-      name: s.name || String(s.code || '').split('.').pop(),
-      close: finite(s.close) ? s.close : null,
-      pct: finite(s.pct) ? s.pct : null,
-      cap: finite(s.cap) ? s.cap : null,
-      streak: s.streak, gap_days: s.gap_days, dscore: s.dscore,
-      miss: Array.isArray(s.miss) ? s.miss : [],
-      nl20: s.nl20, h_bt: !!s.h_bt,
-      limit_low: finite(s.limit_low) ? s.limit_low : null,
-      above20: !!s.above20, trend: !!s.trend, macd0: !!s.macd0,
-      flow1: finite(s.flow1) ? s.flow1 : null,
-    }));
-    return { date: raw.date, stale: raw.date !== asof, version: raw.version, pool: raw.pool, D: norm(raw.D), H: norm(raw.H), note: raw.note || '' };
-  }
   function mount(root, api, only) {
     let data = null, sort = 'daymean', date = null;
     const draw = () => { root.innerHTML = only ? candidates(data, date) : render(data, sort); };
     async function load() {
       root.innerHTML = '<p role="status">正在读取' + (only ? '龙头双轨候选' : '每日复盘') + '…</p>';
-      let res = null, dhRes = null;
-      try {
-        if (only) {
-          const settled = await Promise.allSettled([
-            api.fetchResult('market/daily_review_latest.json'),
-            api.fetchResult('market/dh_latest.json'),
-          ]);
-          res = settled[0].status === 'fulfilled' ? settled[0].value : null;
-          dhRes = settled[1].status === 'fulfilled' ? settled[1].value : null;
-        } else {
-          res = await api.fetchResult('market/daily_review_latest.json');
-        }
-      } catch (_) { res = null; }
+      let res;
+      try { res = await api.fetchResult('market/daily_review_latest.json'); } catch (_) { res = null; }
       data = valid(res?.data) ? res.data : null;
-      if (data && only && dhRes?.data && typeof dhRes.data.date === 'string') {
-        const curDh = data.pullback_watch && data.pullback_watch.dh;
-        if (!curDh || !curDh.date || dhRes.data.date >= curDh.date) {
-          data = {
-            ...data,
-            pullback_watch: {
-              ...(data.pullback_watch || { asof: data.asof }),
-              dh: normalizeDhLive(dhRes.data, data.asof),
-            },
-          };
-        }
-      }
       if (data) draw(); else root.innerHTML = unavailable(res?.reason);
     }
     root.addEventListener('click', e => {
