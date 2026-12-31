@@ -1,6 +1,6 @@
-# 产品输出契约 v0.1（研究层 → 前端；2026-10-25 草案）
+# 产品输出契约（研究层 → 前端；2026-12-20 公开合规修订）
 
-每个标的、每个 as-of 日期一条记录。所有数值字段都带 `evidence`（证据等级）；前端不得把 `evidence = "none"` 的字段渲染成预测。
+每个标的、每个 as-of 日期一条记录。所有数值字段都带 `evidence`（验证阶段/口径标签）；前端透明展示已计算数值、LPPLS 风险区间、客观技术结构位置（均线、前高前低、中枢 ZG/ZD）及历史统计（对 `fail*` / `dev_failed` 必须在数值旁直接明文写“检验未通过”；历史滚动探索统一标为 `historical_recompute`，目前仓库尚无任何策略达到干净样本外等级，真正的样本外检验只靠每日封存的前瞻日志），同时严守公开站点合规底线（不向公众输出目标价、止损/止盈位、仓位比例、买卖/加减仓操作建议或收益承诺）。
 
 ```json
 {
@@ -72,11 +72,11 @@
 2. 校准段/最终测试段字段在授权运行前一律为 `null` + `evidence: "pending"`。
 3. 历史验证面板只展示按样本段汇总的命中率/误报率/Brier；单案例"预测 vs 真实"只能作为图表回放。
 
-4. `regime_band` 只描述上一个已完成月，前端必须标注“描述性、非预测”，不得与顶部/底部概率合并成一个分数（研究层 `research/features/regime_bands.py`）。
+4. `regime_band` 严格按已完成月 PIT 口径计算（研究层 `research/features/regime_bands.py`），展示时标明“已完成月描述性体制”；可作为大盘周期环境因子纳入前端启发式结构观测（未校准、未经回测）与研究层 `historical_recompute` 历史重算对照，同时保留独立来源标识、不伪装成已校准的未来概率或操作建议。
 
 ## 市场背景 `market_latest.json`
 
-`web/mock/data/market/market_latest.json` 提供市场基准信息，不参与 LPPLS 拟合、报警或模型输入。顶层包含 `asof`、`generated_at`、逐来源状态 `sources`、`board_flow`、`limit_pools`、`northbound`、`valuation`、`margin` 和 `notes`。每个市场数据节标记 `evidence: "descriptive"`，且说明“只作市场背景，不进入 LPPLS 报警或任何模型”。
+`web/mock/data/market/market_latest.json` 提供市场基准与资金/情绪/估值环境信息（不改变核心 LPPLS 拟合本身，可作为大盘环境因子纳入前端客观结构观察与研究层 `historical_recompute` 历史重算研究，严格遵守 PIT/T+1 可得日期与无未来函数）。顶层包含 `asof`、`generated_at`、逐来源状态 `sources`、`board_flow`、`limit_pools`、`northbound`、`valuation`、`margin` 和 `notes`。每个市场数据节标记 `evidence: "descriptive"`，并保留数据来源与可得时间说明。
 
 - `board_flow.industry/concept/region` 每行严格包含 `code,name,pct_chg,main_net,main_pct,super_net,large_net,medium_net,small_net,pct_5d,main_net_5d,main_pct_5d,pct_10d,main_net_10d,main_pct_10d`。净额单位为人民币元，涨跌幅与占比为百分数。东方财富资金流按订单规模分类估算，不是交易所官方数据；日快照写入 `data/market/board_flow/<date>.csv.gz`。
 - `limit_pools` 包含涨停、炸板、跌停数，`break_rate` 是 `zb/(zt+zb)` 的比例，另有连板梯度和各池前 20 名。
