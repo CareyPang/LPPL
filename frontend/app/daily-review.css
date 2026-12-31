@@ -184,6 +184,18 @@
 .dr-cand li:first-child .dr-rank-cool { background: #0d7a87; color: #fff; }
 .dr-dh-sub { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--grid, #eef1f6); }
 .dr-dh-sub:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.dr-dual-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.dr-mode-box { border: 1px solid var(--line, #dee5ed); border-radius: 10px; padding: 10px 12px; background: var(--surface, #fff); min-width: 0; box-sizing: border-box; }
+.dr-mode-box > b { display: block; font-size: 13px; color: var(--ink, #14243c); margin-bottom: 4px; }
+.dr-mode-box p { font-size: 12px; color: var(--ink-2, #4c525e); line-height: 1.55; margin: 2px 0; overflow-wrap: anywhere; }
+.dr-mode-box .dr-mode-num { color: var(--ink, #14243c); margin-top: 5px; }
+.dr-mode-box small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--ink-3, #637087); line-height: 1.45; }
+.dr-g1-inline { margin: 8px 0; padding: 8px 11px; border-radius: 8px; background: #fff1f2; border: 1px solid #e4848e; color: #b42334; font-size: 12px; line-height: 1.55; }
+.dr-veto-fold { margin-top: 10px; border: 1px dashed #e6b89c; border-radius: 10px; padding: 8px 12px; background: #fffaf5; }
+.dr-veto-fold > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: #8c5405; }
+.dr-rank-veto { background: #fff0d9 !important; color: #8c5405 !important; font-size: 11px; }
+.dr-veto-why { color: #9f1d2c !important; }
+@media (max-width: 720px) { .dr-dual-modes { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .dr-track-guide { grid-template-columns: minmax(0, 1fr); }
   .dr-track { padding: 10px; }

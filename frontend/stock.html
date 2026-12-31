@@ -367,6 +367,35 @@
   <link rel="stylesheet" href="app/decision-panel.css">
   <link rel="stylesheet" href="app/stock-conclusion.css">
   <link rel="stylesheet" href="app/boll-wr-match.css">
+  <style>
+  .sml-card { padding: 14px 16px; border: 1px solid #cddaf0; background: linear-gradient(180deg, #f7faff 0%, var(--surface, #fff) 60%); box-sizing: border-box; max-width: 100%; min-width: 0; }
+  .sml-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border, #e2e8f0); }
+  .sml-head h2 { margin: 0; font-size: 16px; font-weight: 650; }
+  .sml-links { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+  .sml-links a { color: var(--accent, #1f5fd6); text-decoration: none; white-space: nowrap; }
+  .sml-links a:hover { text-decoration: underline; }
+  .sml-grid { display: grid; gap: 8px; font-size: 12.5px; line-height: 1.6; }
+  .sml-row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px dashed var(--border, #edf1f7); }
+  .sml-row:last-child { border-bottom: 0; }
+  .sml-k { font-size: 12px; font-weight: 600; color: var(--muted, #637087); white-space: nowrap; }
+  .sml-v { min-width: 0; overflow-wrap: anywhere; }
+  .sml-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .sml-badge { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .sml-badge.tone-pass { background: #e2f7ec; color: #076c4e; border: 1px solid #9dd4c2; }
+  .sml-badge.tone-cool { background: #e2f5f7; color: #0b5d66; }
+  .sml-badge.tone-warn { background: #fff0d9; color: #8c5405; }
+  .sml-badge.tone-danger { background: #fdebed; color: #b42334; border: 1px solid #f2b8be; }
+  .sml-badge.tone-plain { background: #eef2f8; color: #4c525e; }
+  .sml-seats { color: var(--ink, #14243c); }
+  .sml-muted, .sml-foot { color: var(--muted, #637087); font-size: 12px; }
+  .sml-foot { margin: 8px 0 0; font-size: 11.5px; }
+  @media (max-width: 600px) {
+    .sml-card { padding: 12px; }
+    .sml-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  }
+  </style>
+  <script src="app/auction-gate.js"></script>
+  <script src="app/stock-market-link.js"></script>
   <script src="app/boll-wr-match.js"></script>
   <script src="app/decision-panel.js"></script>
   <script src="app/alert-ledger.js"></script>
@@ -522,6 +551,8 @@
     </section>
 
     <section id="stock-tasks-slot" class="card stock-tasks-slot" hidden aria-label="更新与任务"></section>
+
+    <section class="card sml-card" id="stock-market-link" hidden aria-labelledby="sml-title" data-ai-context="短线龙虎榜与催化联动"></section>
 
     <section class="card" id="price-position" hidden aria-labelledby="price-position-title" data-ai-context="行情位置">
       <h2 id="price-position-title">行情位置</h2>
@@ -1605,7 +1636,35 @@
       const code = code6(d.symbol);
       if (code) nameIndex[code] = { name, asof: d.asof };
       refreshBollWrMatch(d.symbol, d, market);
+      refreshStockMarketLink(d.symbol, d, market);
       showHint();
+    }
+
+    let smlSerial = 0;
+    async function refreshStockMarketLink(rawCode, current, market) {
+      const host = $('stock-market-link');
+      if (!host || !window.StockMarketLink) return;
+      const codeStr = String(rawCode || current?.symbol || market?.symbol || market?.code || '').trim();
+      const c6 = code6(codeStr);
+      const isCnStock = /^\d{6}$/.test(c6) && !/^US_/i.test(codeStr);
+      if (!isCnStock || stockDecisionFrame) {
+        host.hidden = true;
+        host.replaceChildren();
+        return;
+      }
+      const serial = ++smlSerial;
+      const name = stockName(current) || market?.name || c6;
+      const model = await window.StockMarketLink.mountForStock(host, {
+        code: c6,
+        name,
+        quote: market?.quote || null,
+        isReplay: Boolean(stockDecisionFrame),
+      }, LPPL);
+      if (serial !== smlSerial || stockDecisionFrame) {
+        if (stockDecisionFrame) host.hidden = true;
+        return;
+      }
+      if (!model) host.hidden = true;
     }
 
     let bollWrSerial = 0;
@@ -1980,12 +2039,17 @@
         if (host) { host.hidden = true; host.replaceChildren(); }
         const bwHost = $('boll-wr-match');
         if (bwHost) { bwHost.hidden = true; bwHost.replaceChildren(); }
+        const smlHost = $('stock-market-link');
+        if (smlHost) { smlHost.hidden = true; smlHost.replaceChildren(); }
         bollWrSerial += 1;
+        smlSerial += 1;
         stockDecisionPanel = null; stockDecisionCurrent = null; stockDecisionHistory = null;
         stockDecisionMarket = null; stockDecisionFrame = null; stockDecisionScale = '6-12m';
       },
       onHistoryChange: frame => {
         stockDecisionFrame = frame;
+        const smlHost = $('stock-market-link');
+        if (smlHost) smlHost.hidden = Boolean(frame) || !smlHost.childElementCount;
         if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, frame);        /* 回放期间历史图是隐藏的，不重画；回到最新后补画一次，带上当前光标和坐标模式 */
         if (!frame && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
           if (historyPlot && $('plot').clientWidth) drawHistory(historyPlot.d, historyPlot.history);
@@ -2004,6 +2068,7 @@
         if (stockDecisionCurrent) renderStockActionCard(stockDecisionCurrent, stockDecisionHistory, stockDecisionFrame);
         if (window.StockHeaderView) StockHeaderView.update(current, stockName(current), market);
         refreshBollWrMatch(current?.symbol || market?.symbol || market?.code, current, market);
+        refreshStockMarketLink(current?.symbol || market?.symbol || market?.code, current, market);
         refreshEventAvailability();
       },
     });
