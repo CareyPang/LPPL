@@ -809,6 +809,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 <script src="app/leader-radar.js"></script>
 <script src="app/style-picks.js"></script>
 <script src="app/boll-wr-radar.js"></script>
+<script src="app/auction-gate.js"></script>
 <script src="app/daily-review.js"></script>
 <script src="app/event-forecast.js"></script>
 <script src="app/lhb-strategy.js"></script>
@@ -1923,6 +1924,10 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     <h3 class="lhb-other-heading">其他主要席位 · 已披露样本</h3>
     <div class="lhb-other">${otherRows || '<p class="note">暂无其他主要席位</p>'}</div>
     <p class="lhb-note">${E(note)}</p>`;
+    const lhbGateHost = box.querySelector('[data-lhb-auction-host]');
+    if (lhbGateHost && window.AuctionGate && typeof window.AuctionGate.mountLhb === 'function') {
+      window.AuctionGate.mountLhb(lhbGateHost, data, LPPL);
+    }
   }
 
   async function loadLhbSeats() {

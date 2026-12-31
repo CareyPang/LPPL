@@ -320,7 +320,7 @@
       nav + '<div class="dr-cols">' + cols + '</div>' +
       '<p class="dr-src">标“补记”的是当天任务之后补写的记录；' + (v2 ? '标“旧规则”的是换规则前按旧模型选出的记录，不计入新规则统计。' : '') + '</p></details>';
     return '<section class="dr-sec dr-final"><h3>龙头短线分轨选股（高开连板 vs 低开回调，请切换查看）<small>' + (today ? '截至 ' + esc(d.asof) + ' 收盘选出' : esc(at) + ' 收盘选出，事后核对') + '</small></h3>' +
-      (today ? regimeBanner(d) + trackTabs(activeTrack, d) : '') +
+      (today ? regimeBanner(d) + '<div class="dr-auction-host" data-leaders-auction-host></div>' + trackTabs(activeTrack, d) : '') +
       '<section class="dr-track dr-track-accel"' + (activeTrack !== 'accel' ? ' hidden' : '') + ' aria-label="路线一：连板加速线">' +
       '<header class="dr-track-head"><div><span class="dr-tag" data-tone="hot">路线一 · 连板加速线</span>' +
       '<h4>主策略：L-R7 / L-R8 连板精选（过门槛才出 · 次日 09:25 高开 +2%～+6% 确认）</h4></div></header>' +
@@ -367,7 +367,13 @@
   }
   function mount(root, api, only) {
     let data = null, sort = 'daymean', date = null, track = 'accel';
-    const draw = () => { root.innerHTML = only ? candidates(data, date, track) : render(data, sort); };
+    const draw = () => {
+      root.innerHTML = only ? candidates(data, date, track) : render(data, sort);
+      if (only && data && G.AuctionGate && typeof G.AuctionGate.mountLeaders === 'function') {
+        const host = root.querySelector('[data-leaders-auction-host]');
+        if (host) G.AuctionGate.mountLeaders(host, data, api);
+      }
+    };
     async function load() {
       root.innerHTML = '<p role="status">正在读取' + (only ? '龙头分轨选股' : '每日复盘') + '…</p>';
       let res;

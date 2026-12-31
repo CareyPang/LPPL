@@ -85,6 +85,7 @@
       '<span class="lhb-strat-badge orange">橙灯谨慎 ' + esc(c.caution_orange ?? 0) + '</span>' +
       '<span class="lhb-strat-badge red">红灯避雷 ' + esc(c.escape_red ?? 0) + '</span>' +
       '</div></header>' +
+      '<div class="lhb-auction-host" data-lhb-auction-host></div>' +
       '<div class="lhb-strat-search"><input type="search" data-lhb-filter placeholder="快查代码 / 股票名 / 席位（如 002467、彩田、安贞门、拉萨）…" aria-label="筛选龙虎榜策略标的"></div>' +
       '<div class="lhb-strat-grid">' +
       '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（彩田路系4马甲+同盟 / 机构 / 北向纯买）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T”的精选标的') + '</article>' +
