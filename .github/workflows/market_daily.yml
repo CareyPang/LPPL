@@ -488,7 +488,7 @@ jobs:
             commit -m "market: 发布市场背景数据 ${snapshot_date:-auxiliary}"
           git push origin HEAD:stock-results
           gh workflow run pages.yml --ref main
-      - name: Trigger post-close dependent workflows (leaders, Boll-WR, D/H)
+      - name: Trigger market_leaders post-close sync
         if: always() && steps.install.outcome == 'success' && steps.fetch.outcome == 'success'
         continue-on-error: true
         env:
