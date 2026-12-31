@@ -148,7 +148,11 @@
     const reg = d.market_regime || {};
     const ho = r7.holdout || {}, s7 = ho.L_R7 || {}, s8 = ho.L_R8 || {}, st8 = (ho.slippage_stress || {})['L-R8'] || {};
     const upg = ho.regime_x2_upgrade || null;
-    const top = r7.picks && r7.picks.length ? Math.max(...r7.picks.map(p => finite(p.score) ? p.score : 0)) : 0;
+    const hasCleanField = Array.isArray(r7.clean_picks);
+    const activePicks = hasCleanField ? r7.clean_picks : (r7.picks || []);
+    const vetoedPicks = Array.isArray(r7.vetoed_picks) ? r7.vetoed_picks : [];
+    const allForTop = (r7.picks && r7.picks.length ? r7.picks : activePicks);
+    const top = allForTop.length ? Math.max(...allForTop.map(p => finite(p.score) ? p.score : 0)) : 0;
     const statsHtml = ho.range ? '<dl class="dr-kv dr-kv4">' +
       '<div><dt>留存段 L-R7 买得到且涨停（可买 ' + share(s7.buyable) + '）</dt><dd>' + share(s7.BH) + '<small>（' + esc(s7.days ?? '—') + ' / ' + esc(ho.days ?? '—') + ' 天出手）</small></dd></div>' +
       '<div><dt>L-R8（次日 9:25 +2%~+6%）买入后涨停</dt><dd>' + share(s8.BHb) + '<small>（样本 ' + esc(s8.bought ?? '—') + ' 只）</small></dd></div>' +
@@ -161,11 +165,35 @@
         '<span>25–26 历史重算：<b class="' + tone(upg.recheck_25_26.mean_03) + '">' + pct(upg.recheck_25_26.mean_03) + '</b>（扣 0.6% 滑点 ' + pct(upg.recheck_25_26.mean_06) + '，盈亏比 ' + esc(upg.recheck_25_26.pl_03) + '）</span>' +
         '<small>不采用 T+2 早盘盲割或盘中 −5% 紧止损（回测均拉低期望）；仍须分仓防隔夜核按钮。</small></div>'
       : '';
-    const listHtml = r7.picks && r7.picks.length
-      ? '<ol class="dr-cand">' + r7.picks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
-        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
+    const dm = r7.dual_modes || null;
+    const dmHtml = dm && dm.win_mode && dm.x2_mode
+      ? '<div class="dr-dual-modes">' +
+        [dm.win_mode, dm.x2_mode].map(m => {
+          const v = m.val_23_24 || {}, rc = m.recheck_25_26 || {};
+          return '<div class="dr-mode-box"><b>' + esc(m.name) + '</b>' +
+            '<p>' + esc(m.entry_rule) + '；' + esc(m.exit_rule) + '</p>' +
+            '<p class="dr-mode-num">23–24 验证：胜率 <b>' + share(v.win_03) + '</b> · 均收 <b class="' + tone(v.mean_03) + '">' + pct(v.mean_03) + '</b>（盈亏比 ' + esc(v.pl_03) + '）｜' +
+            '25–26 历史重算：胜率 <b>' + share(rc.win_03) + '</b> · 扣 0.6% 滑点 <b class="' + tone(rc.mean_06) + '">' + pct(rc.mean_06) + '</b></p>' +
+            '<small>' + esc(m.tradeoff || '') + '</small></div>';
+        }).join('') + '</div>'
+      : '';
+    const g1StopNote = reg.block_entry
+      ? '<p class="dr-g1-inline" role="alert"><b>今日已触发 G1 退潮硬停手</b>：下方名单仅作盘后复盘归档，次日禁开新仓。</p>'
+      : '';
+    const listHtml = activePicks.length
+      ? '<ol class="dr-cand">' + activePicks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) +
+        (i === 0 ? ' <span class="dr-tag" data-tone="cool">#1 唯一龙头观察</span>' : '') + '</h4>' +
+        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + (p.first_seal ? '，首封 ' + esc(p.first_seal) : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
         (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + riskFlags(p) + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>'
-      : '<p class="dr-empty">今日无达到门槛（L_bh ≥ ' + esc(r7.threshold) + '）的连板标的——按规则空仓观察，不硬凑名单。</p>';
+      : vetoedPicks.length
+        ? '<p class="dr-empty"><b>今日过打分门槛的 ' + esc(vetoedPicks.length) + ' 只连板标的均被风控硬否决拦截</b>（成交额&lt;3亿 / 14:30后尾盘板 / 同业独苗 / 触发异动 / 龙虎榜排雷）——按纪律空仓观察，不推带病标的。</p>'
+        : '<p class="dr-empty">今日无达到门槛（L_bh ≥ ' + esc(r7.threshold) + '）的连板标的——按规则空仓观察，不硬凑名单。</p>';
+    const vetoHtml = vetoedPicks.length
+      ? '<details class="dr-veto-fold"><summary>已由风控与龙虎榜硬否决拦截 ' + esc(vetoedPicks.length) + ' 只（点击查看排雷原因）</summary>' +
+        '<ol class="dr-cand">' + vetoedPicks.map((p, i) => '<li><span class="dr-rank dr-rank-veto">拦</span><div><h4>' + link(p.code, p.name) + ' <span class="dr-tag" data-tone="warn">风控否决</span></h4>' +
+        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '，' + esc(p.streak) + ' 连板，成交 ' + yi(p.amount) + (p.first_seal ? '，首封 ' + esc(p.first_seal) : '') + '</p>' +
+        '<p class="dr-veto-why">拦截原因：<b>' + esc((p.veto_reasons || p.risk_flags || []).join('；')) + '</b></p></div>' + bar(p.score, top) + '</li>').join('') + '</ol></details>'
+      : '';
     const f = r7.forward || {}, xf = r7.x2_forward || {};
     const fwdLine = f.judged
       ? 'L-R7 前瞻已核对 ' + esc(f.judged) + ' 只，次日涨停 ' + esc(f.hits) + ' 只（' + share(f.hits / f.judged) + '）' + (xf.completed ? '；X2 纪律已完结 ' + esc(xf.completed) + ' 笔' : '') + '。'
@@ -174,7 +202,7 @@
       '<span class="dr-tag" data-tone="hot">留存段通过（L_bh ≥ ' + esc(r7.threshold) + '，最多 ' + esc(r7.max_picks) + ' 只）</span>' +
       (reg.block_entry ? '<span class="dr-tag" data-tone="hot">退潮日仅观察·次日停手</span>' : '') +
       '<span class="dr-tag" data-tone="warn">非买入建议</span></header>' +
-      statsHtml + upgHtml + listHtml +
+      statsHtml + upgHtml + dmHtml + g1StopNote + listHtml + vetoHtml +
       '<p class="dr-line"><b>执行与 T+1 纪律</b>：' + esc(r7.open_rule || '') + '；' + esc(r7.exit_rule || '') + '</p>' +
       '<p class="dr-src">' + esc(r7.slippage_note || '') + ' ' + fwdLine + '</p></article>';
   }
@@ -192,7 +220,8 @@
       '<p>' + (metrics || '盘面情绪正常') + ' · 退潮停手红线：上涨占比 &lt; 30% 或跌停 ≥ 20 且跌停 &gt; 涨停。下方已将连板加速与回调反包严格分轨展示。</p></div>';
   }
   function trackTabs(activeTrack, d) {
-    const r7Cnt = d.l_r7 && Array.isArray(d.l_r7.picks) ? d.l_r7.picks.length : 0;
+    const r7Src = d.l_r7 && Array.isArray(d.l_r7.clean_picks) ? d.l_r7.clean_picks : (d.l_r7 && Array.isArray(d.l_r7.picks) ? d.l_r7.picks : []);
+    const r7Cnt = r7Src.length;
     const pb = d.pullback_watch || {};
     const yCnt = pb.leaderlab_young && Array.isArray(pb.leaderlab_young.picks) ? pb.leaderlab_young.picks.length : 0;
     const dhCnt = pb.dh ? ((pb.dh.D || []).length + (pb.dh.H || []).length) : 0;

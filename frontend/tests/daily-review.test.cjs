@@ -240,4 +240,37 @@ test('leaders tab separates acceleration track from pullback/rebound track with 
   assert.doesNotMatch(okHtml, /退潮硬停手已触发/);
 });
 
+test('l_r7 hard veto separates clean_picks from vetoed_picks and renders dual modes without banned words', () => {
+  const {candidates} = require('../app/daily-review.js');
+  const top5 = {dev: stats, test: {...stats, days: 471, hit: 0.5762, base: 0.24, range: ['2025-01-02', '2026-12-11']}, train_to: '2025-12-30'};
+  const d = data({
+    limit_version: 'limit_v2',
+    market_regime: {asof: '2026-12-31', phase: '发酵', block_entry: false, breadth: 0.58, sealed: 60, limit_down: 5},
+    rules: [rule('Z1'), rule('Z2'), rule('L5'), rule('S5'), rule('E'), rule('F')],
+    candidates: [{key: 'L5', top_n: 5, ...top5}, {key: 'S5', top_n: 5, ...top5}],
+    l_r7: {
+      key: 'L3', version: 'limit_lbh_r7_v1', threshold: 0.265, max_picks: 3, open_window: [0.02, 0.06],
+      open_rule: 'L-R8', exit_rule: 'X2 / E7', slippage_note: '滑点提示',
+      holdout: {range: ['2025-01-02', '2026-12-11'], days: 471, L_R7: {}, L_R8: {}},
+      dual_modes: {
+        win_mode: {name: '模式 A · 唯一龙头锁溢价版（胜率优先）', entry_rule: 'rk==1 + +3%~+8%', exit_rule: 'E7', val_23_24: {win_03: 0.662, mean_03: 0.0155, pl_03: 0.68}, recheck_25_26: {win_03: 0.623, mean_06: 0.0037}, tradeoff: '历史重算口径'},
+        x2_mode: {name: '模式 B · L-R8 封板骑行版（盈亏比优先）', entry_rule: 'rk<=3 + +2%~+6%', exit_rule: 'X2', val_23_24: {win_03: 0.438, mean_03: 0.0115, pl_03: 1.52}, recheck_25_26: {win_03: 0.503, mean_06: 0.0152}, tradeoff: '盈亏比优先'},
+      },
+      picks: [pick({code: '605255', name: '天普股份', vetoed: true, veto_reasons: ['成交额<3亿（防滑点）', '14:30后尾盘偷袭板（14:51首封）']})],
+      clean_picks: [],
+      vetoed_picks: [pick({code: '605255', name: '天普股份', first_seal: '14:51:35', vetoed: true, veto_reasons: ['成交额<3亿（防滑点）', '14:30后尾盘偷袭板（14:51首封）']})],
+      forward: {since: '2026-12-25', picked: 1, judged: 0, hits: 0},
+      x2_forward: {completed: 0},
+    },
+    history: [{date: '2026-12-21', picks: []}],
+  });
+  const html = candidates(d, null);
+  assert.match(html, /模式 A · 唯一龙头锁溢价版/);
+  assert.match(html, /66\.2%/);
+  assert.match(html, /均被风控硬否决拦截/);
+  assert.match(html, /14:30后尾盘偷袭板/);
+  assert.match(html, /今日主选 0 只/);
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨|高胜率|NaN|undefined/);
+});
+
 

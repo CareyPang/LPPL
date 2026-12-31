@@ -280,7 +280,8 @@ def collect_leaders(daily_review: dict[str, Any] | None) -> list[dict[str, Any]]
         seen.add(k)
         out.append({**row, "code": c})
 
-    r7 = (daily_review.get("l_r7") or {}).get("picks") or []
+    r7_obj = daily_review.get("l_r7") or {}
+    r7 = r7_obj.get("clean_picks") if isinstance(r7_obj.get("clean_picks"), list) else (r7_obj.get("picks") or [])
     for idx, p in enumerate(r7, 1):
         push({
             "code": p.get("code"),

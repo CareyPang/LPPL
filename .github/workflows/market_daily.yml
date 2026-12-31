@@ -296,6 +296,7 @@ jobs:
             --styles out/styles/style_picks_latest.json \
             --abnormal out/abnormal/abnormal_latest.json \
             --dh "$dh_file" \
+            --lhb out/market/lhb_seats_latest.json \
             --out out/review
           if ! python -m research.data.style_picks_guard out/previous-market/daily_review_ledger.csv out/review/daily_review_ledger.csv; then
             echo "::warning::每日复盘留存账本缺少或改写了已发布的记录，本次不发布"
@@ -493,7 +494,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh workflow run market_leaders.yml --ref main
+        run: |
+          gh workflow run market_leaders.yml --ref main || true
+          gh workflow run boll_wr_scan_daily.yml --ref main || true
+          gh workflow run shortlab_dh_daily.yml --ref main || true
 
   smoke:
     if: github.event_name == 'pull_request'

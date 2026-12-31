@@ -167,7 +167,10 @@
     const hits = g.picks.filter(s => s.limited === true).length;
     const negTag = finite(g.neg_blocked) && g.neg_blocked > 0 ? tag('已拦利空 ' + g.neg_blocked + ' 只', 'warn') : '';
     const state = !g.picks.length ? tag('没有可选的股票') : g.done ? tag('已回填：' + hits + ' / ' + g.picks.length + ' 只涨停', hits ? 'hot' : 'plain') : tag('已冻结，待回填', 'warn');
-    const head = '<header><h4>' + esc(g.label) + '名单 → 预测 ' + esc(g.date) + (g.session === 'noon' ? ' 下午' : '') + '</h4>' + state + negTag + (g.tested ? '' : tag('没有回测', 'warn')) + '</header>' +
+    const nextFreezeHint = (!past && g.done && g.session === 'close')
+      ? tag('下一场晚间名单 22:02 覆盖公告高峰后冻结', 'cool')
+      : '';
+    const head = '<header><h4>' + esc(g.label) + '名单 → 预测 ' + esc(g.date) + (g.session === 'noon' ? ' 下午' : '') + '</h4>' + state + nextFreezeHint + negTag + (g.tested ? '' : tag('没有回测', 'warn')) + '</header>' +
       '<p class="dr-line">消息窗口 ' + esc(g.window[0]) + ' 至 ' + esc(g.window[1]) + '；' + esc(String(g.frozen_at).slice(0, 16).replace('T', ' ')) + ' 冻结；行情打分用 ' + esc(g.score_date) + ' 收盘。</p>' +
       overviewBar(g) + auctionFocus(g);
     const body = (g.picks.length ? '<h5 class="ef-ch-h">通道 1 · 公告/电报直接点名（前 ' + g.picks.length + ' 只，按催化等级与首板分排序）</h5>' + tieredTables(g.picks, g) : '<p class="dr-empty">窗口内被点名的股票都不在可选范围。</p>') +

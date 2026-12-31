@@ -405,25 +405,99 @@ def outcomes_x2(bars: pd.DataFrame, code: str, signal_date: str, max_hold: int =
     return out
 
 
+def _lhb_veto_index(payload: dict[str, Any] | None, asof: str) -> dict[str, list[str]]:
+    """从当日 lhb_seats_latest.json 提取个股排雷原因（红灯散户接盘、橙灯做T/砸盘、核心游资大额出货）。"""
+    if not payload or not isinstance(payload, dict):
+        return {}
+    p_asof = str(payload.get("asof") or payload.get("trade_date") or "")
+    badge = str(payload.get("date_badge") or "")
+    if p_asof and p_asof != asof:
+        return {}
+    if not p_asof and asof.replace("-", ".") not in badge and asof not in badge:
+        return {}
+
+    alerts: dict[str, list[str]] = {}
+    st = payload.get("strategy") or {}
+    for it in st.get("escape_red") or []:
+        c = str(it.get("code") or "").strip()
+        if c:
+            alerts.setdefault(c, []).append(f"龙虎榜红灯（{it.get('tag') or '散户接盘'}）")
+    for it in st.get("caution_orange") or []:
+        c = str(it.get("code") or "").strip()
+        if c:
+            alerts.setdefault(c, []).append(f"龙虎榜橙灯（{it.get('tag') or '做T/强兑现'}）")
+
+    # 检查已识别游资（如彩田路等）在单只标的上的大额净出货（>=1000万）
+    by_code_yz: dict[str, dict[str, float]] = {}
+    for grp in payload.get("youzi") or []:
+        alias = str(grp.get("alias") or "").strip()
+        if not alias:
+            continue
+        for ch in grp.get("chips") or []:
+            c = str(ch.get("code") or "").strip()
+            if not c:
+                continue
+            amt = float(ch.get("amount") or 0.0)
+            side = str(ch.get("side") or "")
+            net_map = by_code_yz.setdefault(c, {})
+            net_map[alias] = net_map.get(alias, 0.0) + (amt if side == "in" else -amt if side == "out" else 0.0)
+    for c, alias_map in by_code_yz.items():
+        sellers = [f"{al}净卖{abs(v)/1e4:.0f}万" for al, v in alias_map.items() if v <= -1e7]
+        if sellers:
+            alerts.setdefault(c, []).append("龙虎榜游资出货（" + "、".join(sellers[:2]) + "）")
+    return alerts
+
+
+def _norm_seal_hhmm(val: Any) -> str | None:
+    s = str(val or "").strip()
+    if not s:
+        return None
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if len(digits) >= 4:
+        return f"{digits[:2]}:{digits[2:4]}"
+    return None
+
+
 def _pick(
     r: Any,
     reasons: dict[str, str],
     abnormal: dict[str, dict[str, Any]] | None = None,
+    first_seals: dict[str, str] | None = None,
+    lhb_alerts: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
     ab = (abnormal or {}).get(r.six)
     amt = float(r.amt)
+    first_seal = (first_seals or {}).get(r.six)
+    seal_hhmm = _norm_seal_hhmm(first_seal)
+    is_late_seal = bool(seal_hhmm and seal_hhmm >= "14:30")
+    lhb_reasons = list((lhb_alerts or {}).get(r.six) or [])
+
     flags: list[str] = []
+    veto_reasons: list[str] = []
     if bool(r.oneword):
         flags.append("一字无量（次日可能买不到）")
     if amt < LIQUIDITY_MIN_YUAN:
-        flags.append("成交额<3亿（防滑点）")
+        msg = "成交额<3亿（防滑点）"
+        flags.append(msg)
+        veto_reasons.append(msg)
+    if is_late_seal:
+        msg = f"14:30后尾盘偷袭板（{seal_hhmm}首封）"
+        flags.append(msg)
+        veto_reasons.append(msg)
     if int(r.ind_lim) <= 1 and int(r.streak) >= 1:
-        flags.append("同业独苗（缺板块共振）")
+        msg = "同业独苗（缺板块共振）"
+        flags.append(msg)
+        veto_reasons.append(msg)
     if ab and (ab.get("near") or ab.get("triggered")):
         rem = ab.get("remaining_pp")
-        flags.append(
-            "已触发异动" if ab.get("triggered") else f"距异动红线约 {float(rem):.1f}pp" if rem is not None else "临近异动红线"
-        )
+        ab_msg = "已触发异动" if ab.get("triggered") else f"距异动红线约 {float(rem):.1f}pp" if rem is not None else "临近异动红线"
+        flags.append(ab_msg)
+        if ab.get("triggered"):
+            veto_reasons.append("已触发异动")
+    for lr in lhb_reasons:
+        flags.append(lr)
+        veto_reasons.append(lr)
+
     return {
         "code": r.six,
         "name": r.stock_name,
@@ -433,6 +507,7 @@ def _pick(
         "prev_streak": int(r.pstreak),
         "touched": bool(r.touch),
         "oneword": bool(r.oneword),
+        "first_seal": first_seal,
         "industry_sealed": int(r.ind_lim),
         "amount": amt,
         "volume_ratio": round(float(r.vr), 2) if np.isfinite(r.vr) else None,
@@ -442,8 +517,12 @@ def _pick(
         "reason": reasons.get(r.six),
         "liquidity_ok": amt >= LIQUIDITY_MIN_YUAN,
         "lone_wolf": int(r.ind_lim) <= 1,
+        "late_seal": is_late_seal,
         "abnormal_near": bool(ab and (ab.get("near") or ab.get("triggered"))),
+        "lhb_alerts": lhb_reasons,
         "risk_flags": flags,
+        "vetoed": len(veto_reasons) > 0,
+        "veto_reasons": veto_reasons,
     }
 
 
@@ -453,6 +532,32 @@ def _abnormal_index(payload: dict[str, Any] | None, asof: str) -> dict[str, dict
     return {str(it.get("code")): it for it in (payload.get("items") or []) if it.get("code")}
 
 
+DUAL_MODES_SPEC: dict[str, Any] = {
+    "win_mode": {
+        "key": "win_mode",
+        "name": "模式 A · 唯一龙头锁溢价版（胜率优先）",
+        "entry_rule": "仅取过风控硬否决后的第 1 名唯一龙头（rk==1）+ 非退潮（~G1）+ 次日 09:25 竞价 +3%～+8%",
+        "exit_rule": "E7 锁溢价纪律：买入日（T+1）封涨停，则 T+2 不开一字即在早盘开盘落袋溢价；T+1 未封板收盘离场",
+        "open_window": [0.03, 0.08],
+        "tune_17_22": {"n": 160, "bh": 0.525, "win_03": 0.562, "mean_03": 0.0038, "win_06": 0.556, "mean_06": 0.0008, "pl_03": 0.84},
+        "val_23_24": {"n": 65, "bh": 0.585, "win_03": 0.662, "mean_03": 0.0155, "win_06": 0.646, "mean_06": 0.0125, "pl_03": 0.68, "pos_years": "2/2"},
+        "recheck_25_26": {"n": 61, "bh": 0.541, "win_03": 0.623, "mean_03": 0.0067, "win_06": 0.623, "mean_06": 0.0037, "pl_03": 0.70, "pos_years": "2/2"},
+        "tradeoff": "三段扣 0.6% 滑点胜率均 >55%（55.6%–64.6%），连亏期短；代价是切掉连板长尾大妖，盈亏比 0.68–0.84（25–26 为历史重算口径）。",
+    },
+    "x2_mode": {
+        "key": "x2_mode",
+        "name": "模式 B · L-R8 封板骑行版（盈亏比优先）",
+        "entry_rule": "过风控硬否决前 3 只（rk≤3）+ 非退潮（~G1）+ 次日 09:25 竞价 +2%～+6%",
+        "exit_rule": "E1_x2 骑板纪律：买入日（T+1）封板续拿（最多 5 日），哪天收盘未封涨停当日离场",
+        "open_window": [0.02, 0.06],
+        "tune_17_22": {"n": 328, "bh": 0.463, "win_03": 0.448, "mean_03": 0.0262, "mean_06": 0.0232, "pl_03": 1.89},
+        "val_23_24": {"n": 130, "bh": 0.462, "win_03": 0.438, "mean_03": 0.0115, "mean_06": 0.0085, "pl_03": 1.52, "pos_years": "2/2"},
+        "recheck_25_26": {"n": 161, "bh": 0.516, "win_03": 0.503, "mean_03": 0.0182, "mean_06": 0.0152, "pl_03": 1.40, "pos_years": "2/2"},
+        "tradeoff": "长期单笔期望最高、盈亏比 1.40–1.89，适合博连板主升；但胜率 44%–50%，须承受分歧期连亏（25–26 为历史重算口径）。",
+    },
+}
+
+
 def _l_r7_summary(
     chosen_l3: pd.DataFrame | None,
     ledger: pd.DataFrame,
@@ -460,6 +565,9 @@ def _l_r7_summary(
     reasons: dict[str, str],
     abnormal: dict[str, dict[str, Any]],
     bars: pd.DataFrame | None = None,
+    first_seals: dict[str, str] | None = None,
+    lhb_alerts: dict[str, list[str]] | None = None,
+    regime_blocked: bool = False,
 ) -> dict[str, Any] | None:
     if lbh_model is None or chosen_l3 is None:
         return None
@@ -473,19 +581,30 @@ def _l_r7_summary(
                 x2_rets.append(float(res["r_x2"]))
                 if res.get("in_r8"):
                     r8_rets.append(float(res["r_x2"]))
+    raw_picks = [
+        _pick(r, reasons, abnormal, first_seals=first_seals, lhb_alerts=lhb_alerts)
+        for r in chosen_l3.itertuples()
+    ]
+    clean_picks = [p for p in raw_picks if not p.get("vetoed")]
+    vetoed_picks = [p for p in raw_picks if p.get("vetoed")]
     return {
         "key": "L3",
         "version": lbh_model.get("version", limit_v2.LBH_VERSION),
         "threshold": float(lbh_model.get("threshold", limit_v2.LBH_THRESHOLD)),
         "max_picks": int(lbh_model.get("max_picks", limit_v2.LBH_TOP_N)),
         "open_window": list(lbh_model.get("open_window", limit_v2.LBH_OPEN_WINDOW)),
-        "open_rule": "L-R8 执行观察：次日 09:25 开盘涨幅 +2%（含）至 +6%（不含），规避一字无量与低开弱势",
-        "exit_rule": "X2 卖点纪律：买入次日（T+1）收盘未封涨停当日离场，封板续拿（最多 5 日，防不板过夜核按钮）",
-        "slippage_note": "短线实盘须按双边 0.5%–0.8% 含滑点口径评估，成交额 < 3 亿或临近异动红线标的滑点与回撤显著放大。",
+        "open_rule": "L-R8 执行观察：次日 09:25 开盘涨幅 +2%（含）至 +6%（不含）；唯一龙头锁溢价模式取 #1 + +3%～+8%",
+        "exit_rule": "骑板模式（X2）：T+1 收盘未封涨停离场，封板续拿；锁溢价模式（E7）：T+1 封板后 T+2 不开一字早盘落袋",
+        "slippage_note": "短线实盘须按双边 0.5%–0.8% 含滑点口径评估；已自动硬否决拦截成交额<3亿、14:30后尾盘板、同业独苗、触发异动及龙虎榜做T/散户/游资出货标的。",
         "train_to": (lbh_model.get("L_bh") or {}).get("train_to"),
         "holdout": lbh_model.get("holdout"),
+        "dual_modes": DUAL_MODES_SPEC,
+        "regime_blocked": bool(regime_blocked),
         "empty_day": len(chosen_l3) == 0,
-        "picks": [_pick(r, reasons, abnormal) for r in chosen_l3.itertuples()],
+        "clean_empty": len(clean_picks) == 0,
+        "picks": raw_picks,
+        "clean_picks": clean_picks,
+        "vetoed_picks": vetoed_picks,
         "forward": forward(ledger, "L3"),
         "x2_forward": {
             "completed": len(x2_rets),
@@ -615,14 +734,22 @@ def build(
     abnormal_payload: dict[str, Any] | None = None,
     bars: pd.DataFrame | None = None,
     dh_payload: dict[str, Any] | None = None,
+    lhb_payload: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     view = market_view(market or {}, asof)
+    zt_rows = ((market or {}).get("limit_pools") or {}).get("zt_rows") or []
     reasons = {
         str(r.get("code")): r.get("reason")
-        for r in ((market or {}).get("limit_pools") or {}).get("zt_rows") or []
+        for r in zt_rows
         if view and r.get("reason")
     }
+    first_seals = {
+        str(r.get("code")): str(r.get("first_seal"))
+        for r in zt_rows
+        if view and r.get("first_seal")
+    }
     abnormal = _abnormal_index(abnormal_payload, asof)
+    lhb_alerts = _lhb_veto_index(lhb_payload, asof)
     m20 = float(rows.m20.iloc[0]) if len(rows) and np.isfinite(rows.m20.iloc[0]) else None
     model = result["limit_model"]
     rules = []
@@ -634,7 +761,10 @@ def build(
             {
                 "key": key,
                 **rule,
-                "picks": [_pick(r, reasons, abnormal) for r in chosen[key].head(12).itertuples()],
+                "picks": [
+                    _pick(r, reasons, abnormal, first_seals=first_seals, lhb_alerts=lhb_alerts)
+                    for r in chosen[key].head(12).itertuples()
+                ],
                 "picked_total": int(len(chosen[key])),
                 "forward": forward(ledger, key),
                 "recent": json.loads(
@@ -676,7 +806,17 @@ def build(
         ]
         if v2_result
         else None,
-        "l_r7": _l_r7_summary(chosen.get("L3"), ledger, lbh_model, reasons, abnormal, bars=bars),
+        "l_r7": _l_r7_summary(
+            chosen.get("L3"),
+            ledger,
+            lbh_model,
+            reasons,
+            abnormal,
+            bars=bars,
+            first_seals=first_seals,
+            lhb_alerts=lhb_alerts,
+            regime_blocked=bool(mkt_regime.get("block_entry")),
+        ),
         "pullback_watch": pb_watch,
         "history": history(ledger, asof),
         "registered": registered,
@@ -711,6 +851,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--styles", type=Path, help="当天的 style_picks_latest.json")
     parser.add_argument("--abnormal", type=Path, help="当天的 abnormal_latest.json（异动红线提醒）")
     parser.add_argument("--dh", type=Path, help="最新的断板反包 dh_latest.json（D/H 观察名单）")
+    parser.add_argument("--lhb", type=Path, help="当天的 lhb_seats_latest.json（龙虎榜交叉排雷）")
     parser.add_argument("--state", type=Path, help="上一份涨停史状态表；不存在时用仓库里的初始表")
     parser.add_argument("--lbh-model", type=Path, default=V2_DIR / "model_lbh.json", help="L_bh（L-R7）模型文件")
     parser.add_argument("--out", type=Path, default=Path("out/review"))
@@ -769,6 +910,7 @@ def main(argv: list[str] | None = None) -> int:
         abnormal_payload=style_picks._load(args.abnormal),
         bars=bars,
         dh_payload=style_picks._load(args.dh),
+        lhb_payload=style_picks._load(args.lhb),
     )
     args.out.mkdir(parents=True, exist_ok=True)
     ledger.to_csv(args.out / "daily_review_ledger.csv", index=False)

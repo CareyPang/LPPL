@@ -478,6 +478,11 @@ def test_market_daily_chains_market_leaders_and_leaders_has_overnight_backfill()
     assert sync["continue-on-error"] is True
     assert "steps.fetch.outcome == 'success'" in sync["if"]
     assert "gh workflow run market_leaders.yml --ref main" in sync["run"]
+    assert "gh workflow run boll_wr_scan_daily.yml --ref main" in sync["run"]
+    assert "gh workflow run shortlab_dh_daily.yml --ref main" in sync["run"]
+
+    review = next(step for step in daily_steps if step.get("id") == "review")
+    assert "--lhb out/market/lhb_seats_latest.json" in review["run"]
 
     leaders = _workflow("market_leaders.yml")
     triggers = leaders.get("on", leaders.get(True, {}))

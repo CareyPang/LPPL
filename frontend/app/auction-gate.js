@@ -327,7 +327,8 @@
       out.push({ ...row, code: c });
     };
 
-    const r7Picks = d.l_r7 && Array.isArray(d.l_r7.picks) ? d.l_r7.picks : [];
+    const r7Obj = d.l_r7 || {};
+    const r7Picks = Array.isArray(r7Obj.clean_picks) ? r7Obj.clean_picks : (Array.isArray(r7Obj.picks) ? r7Obj.picks : []);
     r7Picks.forEach((p, idx) => push({
       code: p.code,
       name: p.name || p.code,

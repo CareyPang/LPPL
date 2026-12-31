@@ -352,3 +352,60 @@ def test_build_includes_market_regime_and_pullback_watch_with_dh_normalization()
     assert pb["dh"]["H"][0]["code"] == "002017" and pb["dh"]["H"][0]["nl20"] == 4
 
 
+def test_l_r7_hard_veto_cross_checks_late_seal_abnormal_and_lhb_dump():
+    one = _bars(FLAT + [11.0, 12.1], "000001", opens=FLAT + [10.0, 11.2], name="龙头甲")
+    two = _bars(FLAT + [11.0, 12.1], "000002", opens=FLAT + [10.0, 11.2], name="跟风乙")
+    three = _bars(FLAT + [11.0, 12.1], "000003", opens=FLAT + [10.0, 11.2], name="尾盘丙")
+    bars = pd.concat([one, two, three], ignore_index=True)
+    # 赋予充足成交额 (>= 5亿) 且同业 3 家共振，隔离单一否决因子
+    bars["amount"] = 5.0e8
+    bars["volume"] = 5.0e7
+    asof = bars.date.max()
+    ind = pd.DataFrame({"code": ["000001", "000002", "000003"], "start": ["1991-01-01"] * 3, "ind": ["480101"] * 3})
+    window = dr.window_features(bars, ind, asof)
+    cand, _ = dr.candidate_rows(window, {"asof": window.date.min(), "codes": {}}, asof)
+    v2_model = {"L": _stump(window, "L", "streak"), "S": _stump(window, "S", "touch")}
+    lbh_ok = {"version": limit_v2.LBH_VERSION, "threshold": 0.265, "max_picks": 3, "L_bh": v2_model["L"]}
+    chosen = dr.choose(window[window.date == asof], MODEL, cand, v2_model, lbh_ok)
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
+
+    market = {
+        "asof": asof,
+        "limit_pools": {
+            "date": asof.replace("-", ""),
+            "zt": 3,
+            "zb": 0,
+            "dt": 0,
+            "zt_rows": [
+                {"code": "000001", "name": "龙头甲", "streak": 2, "amount": 5e8, "first_seal": "09:35:10", "reason": "网安"},
+                {"code": "000002", "name": "跟风乙", "streak": 2, "amount": 5e8, "first_seal": "10:12:00", "reason": "网安"},
+                {"code": "000003", "name": "尾盘丙", "streak": 2, "amount": 5e8, "first_seal": "14:51:35", "reason": "网安"},
+            ],
+        },
+    }
+    lhb_doc = {
+        "asof": asof,
+        "strategy": {"caution_orange": [], "escape_red": []},
+        "youzi": [{"alias": "彩田路", "chips": [{"side": "out", "code": "000002", "amount": 17190000}]}],
+    }
+    payload = dr.build(
+        window[window.date == asof],
+        chosen,
+        ledger,
+        RESULT,
+        asof,
+        market=market,
+        v2_result=V2_RESULT,
+        lbh_model=lbh_ok,
+        bars=bars,
+        lhb_payload=lhb_doc,
+    )
+    r7 = payload["l_r7"]
+    assert [p["code"] for p in r7["clean_picks"]] == ["000001"]
+    veto_by_code = {p["code"]: p["veto_reasons"] for p in r7["vetoed_picks"]}
+    assert any("彩田路净卖1719万" in x for x in veto_by_code["000002"])
+    assert any("14:30后尾盘偷袭板" in x for x in veto_by_code["000003"])
+    assert "win_mode" in r7["dual_modes"] and "x2_mode" in r7["dual_modes"]
+
+
+
