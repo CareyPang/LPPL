@@ -271,6 +271,25 @@ test('l_r7 hard veto separates clean_picks from vetoed_picks and renders dual mo
   assert.match(html, /14:30后尾盘偷袭板/);
   assert.match(html, /今日主选 0 只/);
   assert.doesNotMatch(html, /建议买入|值得买入|必涨|高胜率|NaN|undefined/);
+
+  // Early bomb-rate brake + clean-seal / utility / LHB resonance tags
+  const resHtml = candidates({
+    ...d,
+    market_regime: {asof: '2026-12-31', phase: '发酵', block_entry: false, early_brake: true, early_brake_reason: '全市场炸板率 44.0% ≥ 40%'},
+    l_r7: {
+      ...d.l_r7,
+      early_brake: true,
+      bomb_rate: 0.44,
+      utility_upgrade: {clean_seal_desc: '低振幅干净板 57.7%', utility_gbm_desc: '单调效用高确信 PF 2.12'},
+      clean_picks: [pick({code: '002212', name: '天融信', amplitude_pct: 5.2, conviction_tags: ['★ 龙头×彩田合体共振', '效用高确信(PF 2.12)', '低振幅干净板(5.2%)']})],
+      vetoed_picks: [],
+    },
+  }, null);
+  assert.match(resHtml, /打板退潮早刹预警/);
+  assert.match(resHtml, /★ 龙头×彩田合体共振/);
+  assert.match(resHtml, /效用高确信\(PF 2\.12\)/);
+  assert.match(resHtml, /振幅 5\.2%/);
+  assert.doesNotMatch(resHtml, /建议买入|值得买入|必涨|高胜率|NaN|undefined/);
 });
 
 

@@ -248,13 +248,29 @@ def evaluate_item(
         else:
             status, label = "overheat", "高开淘汰（>+1.5%）"
     elif rule in ("lhb_pick", "lhb_green"):
-        if 2.0 <= open_pct < 7.0:
-            status, label = "pass", "竞价通过（+2%~+7%）"
-        elif open_pct >= 7.0:
-            status, label = "overheat", "高开过热（≥+7%）"
+        ct_mode = item.get("caitian_mode") if rule == "lhb_pick" else None
+        if ct_mode == "caitian_m2":
+            if -2.0 <= open_pct <= 6.5:
+                status, label = "pass", "竞价通过（彩田主升 -2%~+6.5%）"
+            elif open_pct > 6.5:
+                status, label = "overheat", "高开过热（>+6.5%）"
+            else:
+                status, label = "reject", "深低开淘汰（<-2%）"
+        elif ct_mode == "caitian_m13":
+            if -6.0 <= open_pct <= 3.5:
+                status, label = "pass", "竞价通过（彩田低平开 -6%~+3.5%）"
+            elif open_pct > 3.5:
+                status, label = "overheat", "非板高开防透支（>+3.5%）"
+            else:
+                status, label = "reject", "核按钮过深（<-6%）"
         else:
-            status = "reject"
-            label = "低开禁吸" if open_pct < 0 else "竞价偏弱（<+2%）"
+            if 2.0 <= open_pct < 7.0:
+                status, label = "pass", "竞价通过（+2%~+7%）"
+            elif open_pct >= 7.0:
+                status, label = "overheat", "高开过热（≥+7%）"
+            else:
+                status = "reject"
+                label = "低开禁吸" if open_pct < 0 else "竞价偏弱（<+2%）"
 
     if regime_blocked and status in ("pass", "watch"):
         status, label = "blocked", "退潮停手（禁开）"
@@ -343,12 +359,18 @@ def collect_lhb(lhb_seats: dict[str, Any] | None) -> list[dict[str, Any]]:
         out.append({**row, "code": c})
 
     for idx, it in enumerate(st.get("picks") or [], 1):
+        g_lbl = (
+            "★ 彩田合体"
+            if it.get("caitian_combo")
+            else ("★ 彩田单核" if it.get("track") == "彩田系单核重仓主导" else f"纯买精选 #{idx}")
+        )
         push({
             "code": it.get("code"),
             "name": it.get("name") or it.get("code"),
             "rule": "lhb_pick",
             "group_key": "lhb_pick",
-            "group_label": "★ 彩田合体" if it.get("caitian_combo") else f"纯买精选 #{idx}",
+            "group_label": g_lbl,
+            "caitian_mode": it.get("caitian_mode"),
             "rank": idx,
         })
     for it in (st.get("hold_green") or [])[:12]:

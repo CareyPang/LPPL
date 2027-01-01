@@ -331,7 +331,7 @@ def export(model, x: pd.DataFrame, mu: pd.Series, sd: pd.Series) -> dict:
     }
 
 
-def predict(model: dict, x: pd.DataFrame) -> np.ndarray:
+def _raw_score(model: dict, x: pd.DataFrame) -> np.ndarray:
     if list(x.columns) != model["cols"]:
         raise ValueError("特征列和模型不一致")
     z = (x.to_numpy(float) - np.array(model["mu"])) / np.array(model["sd"])
@@ -346,7 +346,46 @@ def predict(model: dict, x: pd.DataFrame) -> np.ndarray:
             go = np.where(np.isnan(v), miss_left[node], v <= thr[node])
             node = np.where(leaf[node], node, np.where(go, left[node], right[node]))
         raw += value[node]
-    return 1 / (1 + np.exp(-raw))
+    return raw
+
+
+def predict(model: dict, x: pd.DataFrame) -> np.ndarray:
+    return 1 / (1 + np.exp(-_raw_score(model, x)))
+
+
+def predict_reg(model: dict, x: pd.DataFrame) -> np.ndarray:
+    """纯数值导出回归树（如单调约束效用树 HistGradientBoostingRegressor）的预测值。"""
+    return _raw_score(model, x)
+
+
+def utility_X(d: pd.DataFrame) -> pd.DataFrame:
+    """构造单调约束效用回归树的 13 维无未来函数特征（要求 d 已含打分列 p 与 extend 特征）。"""
+    n = len(d)
+    idx = d.index
+
+    def col(name: str, default: float) -> pd.Series:
+        if name in d.columns:
+            return pd.to_numeric(d[name], errors="coerce").fillna(default)
+        return pd.Series(np.full(n, default, dtype=float), index=idx)
+
+    return pd.DataFrame(
+        {
+            "p": col("p", 0.25),
+            "streak": col("streak", 1.0),
+            "lamt": np.log(col("amt", 3e8).clip(lower=1e6)),
+            "lvr": np.log(col("vr", 1.0).clip(0.2, 10.0)),
+            "amp": col("amp", 0.05).clip(0.0, 0.25),
+            "upshadow": col("upshadow", 0.0).clip(0.0, 0.20),
+            "lind": np.log1p(col("ind_lim", 1.0).clip(lower=0.0)),
+            "ind_ret": col("ind_ret", 0.0),
+            "zb": col("zb", 0.30),
+            "yzt": col("yzt", 0.0),
+            "yzt3": col("yzt3", 0.0),
+            "lnl": np.log1p(col("nlim_d", 40.0).clip(lower=0.0)),
+            "cont_rate": col("cont_rate", 0.25),
+        },
+        index=idx,
+    ).astype(float)
 
 
 def top(r: pd.DataFrame, model: dict, pool: str, n: int = TOP_N) -> pd.DataFrame:

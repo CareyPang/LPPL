@@ -11,7 +11,12 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-from .lhb_strategy import build_lhb_strategy
+from .lhb_strategy import (
+    DEFAULT_EB_STATE_PATH,
+    build_lhb_strategy,
+    load_eb_seats,
+    update_eb_state_settled,
+)
 from .market_base import EM_DATACENTER_URL, EMClient
 from .trading_date import latest_closed_trading_day
 
@@ -305,12 +310,23 @@ def _fetch_report(client: EMClient, report_name: str, asof: str, sort_column: st
         page += 1
 
 
+def _optional_float(value) -> float | None:
+    if value is None or str(value).strip() in ("", "-", "--"):
+        return None
+    try:
+        num = float(str(value).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
 def aggregate_lhb_seats(
     asof: str,
     summary_rows: list[dict],
     buy_rows: list[dict],
     sell_rows: list[dict],
     aliases: dict | None = None,
+    eb_seats: dict | None = None,
 ) -> dict:
     if not summary_rows:
         totals = {
@@ -322,7 +338,7 @@ def aggregate_lhb_seats(
             "n_stocks_multi": 0,
         }
         youzi, youzi_summary, other_seats = _presentation_groups([])
-        strategy = build_lhb_strategy({}, {}, lambda _s, _k: None)
+        strategy = build_lhb_strategy({}, {}, lambda _s, _k: None, eb_seats=eb_seats)
         return {
             "schema": "lhb_seats.v1",
             "asof": asof,
@@ -340,6 +356,7 @@ def aggregate_lhb_seats(
         raise RuntimeError("龙虎榜汇总非空，但买入或卖出席位明细为空")
 
     names = {}
+    stock_meta: dict[str, dict] = {}
     stock_types: dict[str, set[str]] = defaultdict(set)
     selected_trade_ids = {}
     disclosure_types: dict[tuple[str, str], set[str]] = defaultdict(set)
@@ -347,6 +364,14 @@ def aggregate_lhb_seats(
     for row in summary_rows:
         code = _code(row.get("SECURITY_CODE"))
         names[code] = str(row.get("SECURITY_NAME_ABBR") or "")
+        close_px = _optional_float(row.get("CLOSE_PRICE"))
+        pct_chg = _optional_float(row.get("CHANGE_RATE"))
+        if close_px is not None or pct_chg is not None:
+            cur_meta = stock_meta.setdefault(code, {})
+            if close_px is not None and close_px > 0:
+                cur_meta["close"] = close_px
+            if pct_chg is not None:
+                cur_meta["pct"] = pct_chg
         list_type = _list_type(str(row.get("EXPLANATION") or ""))
         stock_types[code].add(list_type)
         trade_id = _trade_id(row)
@@ -492,7 +517,13 @@ def aggregate_lhb_seats(
         entry = alias_map.get(_normalize_seat_name(seat_name)) or alias_map.get(seat_name) or {}
         return entry.get("alias") or None
 
-    strategy = build_lhb_strategy(records, names, _alias_for)
+    strategy = build_lhb_strategy(
+        records,
+        names,
+        _alias_for,
+        stock_meta=stock_meta,
+        eb_seats=eb_seats,
+    )
     totals = {
         "buy": round(buy_total, 2),
         "sell": round(sell_total, 2),
@@ -520,15 +551,52 @@ def aggregate_lhb_seats(
     }
 
 
-def fetch_lhb_seats(asof: str, client=None, alias_path: Path = ALIAS_PATH) -> dict:
+def fetch_lhb_seats(
+    asof: str,
+    client=None,
+    alias_path: Path = ALIAS_PATH,
+    eb_seats: dict | None = None,
+) -> dict:
     client = client or EMClient()
     summary = _fetch_report(client, REPORTS["summary"], asof, "BILLBOARD_NET_AMT")
     aliases = _load_aliases(alias_path)
     if not summary:
-        return aggregate_lhb_seats(asof, summary, [], [], aliases)
+        return aggregate_lhb_seats(asof, summary, [], [], aliases, eb_seats=eb_seats)
     buys = _fetch_report(client, REPORTS["buy"], asof, "BUY")
     sells = _fetch_report(client, REPORTS["sell"], asof, "SELL")
-    return aggregate_lhb_seats(asof, summary, buys, sells, aliases)
+    return aggregate_lhb_seats(asof, summary, buys, sells, aliases, eb_seats=eb_seats)
+
+
+def _roll_eb_state_if_possible(asof: str, eb_in_path: Path, client=None) -> dict | None:
+    """尝试拉取 T-5 自然日前已满 T+2 结算的历史单日龙虎榜增量更新 EB 后验（网络失败静默保留原表）。"""
+    if not eb_in_path.is_file():
+        return None
+    try:
+        state = json.loads(eb_in_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(state, dict) or state.get("schema") != "lhb_eb_state.v1":
+        return None
+    try:
+        from datetime import timedelta
+
+        base_d = date.fromisoformat(asof)
+        client = client or EMClient()
+        # 检查距今 5~9 个自然日前（约 3~6 个交易日前，D2_CLOSE_ADJCHRATE 已结算）的日期
+        for lag in (7, 6, 5):
+            cand_d = (base_d - timedelta(days=lag)).isoformat()
+            if cand_d <= str(state.get("asof") or "") or cand_d in (state.get("settled_dates") or []):
+                continue
+            if date.fromisoformat(cand_d).weekday() >= 5:
+                continue
+            s_rows = _fetch_report(client, REPORTS["summary"], cand_d, "BILLBOARD_NET_AMT")
+            if not s_rows:
+                continue
+            b_rows = _fetch_report(client, REPORTS["buy"], cand_d, "BUY")
+            state = update_eb_state_settled(state, cand_d, s_rows, b_rows)
+    except Exception:
+        pass
+    return state
 
 
 def _write_json(path: Path, payload: dict) -> None:
@@ -553,12 +621,19 @@ def main(argv=None) -> int:
     parser.add_argument("--out", default="out/market/lhb_seats_latest.json")
     parser.add_argument("--previous", default=None)
     parser.add_argument("--alias", default=str(ALIAS_PATH))
+    parser.add_argument("--eb-state", default=None, help="经验贝叶斯席位状态 JSON（默认读取 data/lhb_eb_state.json）")
+    parser.add_argument("--eb-out", default=None, help="滚动更新后的经验贝叶斯席位状态输出路径")
     args = parser.parse_args(argv)
     asof = args.date or latest_closed_trading_day()
     output = Path(args.out)
+    eb_in = Path(args.eb_state) if (args.eb_state and Path(args.eb_state).is_file()) else DEFAULT_EB_STATE_PATH
     try:
-        payload = fetch_lhb_seats(asof, alias_path=Path(args.alias))
+        eb_state = _roll_eb_state_if_possible(asof, eb_in) if args.eb_out else None
+        eb_seats = (eb_state or {}).get("seats") if isinstance(eb_state, dict) else load_eb_seats(eb_in)
+        payload = fetch_lhb_seats(asof, alias_path=Path(args.alias), eb_seats=eb_seats)
         _write_json(output, payload)
+        if args.eb_out and isinstance(eb_state, dict):
+            _write_json(Path(args.eb_out), eb_state)
     except Exception:
         if args.previous and Path(args.previous).is_file():
             output.parent.mkdir(parents=True, exist_ok=True)

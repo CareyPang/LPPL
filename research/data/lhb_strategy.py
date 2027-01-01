@@ -16,9 +16,17 @@
 
 from __future__ import annotations
 
+import json
+import math
 import re
 from collections import defaultdict
+from pathlib import Path
 from typing import Any
+
+DEFAULT_EB_STATE_PATH = Path(__file__).resolve().parents[2] / "data" / "lhb_eb_state.json"
+CAITIAN_MAX_PRICE = 25.0
+CAITIAN_SWEET_PRICE = 15.0
+CAITIAN_SINGLE_DOM_MIN = 5.0e7
 
 # 五大席位派系正则（精确匹配东财龙虎榜官方营业部名称）
 RETAIL_DUMP_RE = re.compile(
@@ -113,11 +121,171 @@ BACKTEST_SUMMARY = {
         {"tier": "绿灯锁仓", "rule": "买五零散户 + 零砸盘 + 零双向做T + 净买≥3000万", "n": 1080, "t1_gap_pct": 3.41, "t1_crash_pct": 14.4, "verdict": "红绿灯次日开盘剪刀差 +6.58%，2024/2025/2026 三年一致"},
     ],
     "buy_rows": [
-        {"key": "caitian_combo", "label": "★ 彩田系双马甲合体（4大核心≥2家同日净买≥2500万）", "n": 14, "x2_net_pct": 3.62, "wr_pct": 50.0, "pf": 2.15, "oos26_pct": 3.62, "note": "T+1均开-1.58%(不透支)→收+1.20%、5日+6.62%(胜率64.3%)；含同盟合体n=26 X2 +2.60%；小样本仅前瞻观察"},
+        {"key": "caitian_combo", "label": "★ 彩田系矩阵精选（<25元非ST主板 + 分模式竞价 + 半仓T+2锁利半仓T+5）", "n": 56, "x2_net_pct": 4.79, "wr_pct": 64.3, "pf": 3.81, "oos26_pct": 5.82, "note": "CT-R2(T+2)盈亏比 2.12/PF 3.81；CT-R3b(半仓T+5波段)盈亏比 3.15/PF 4.19；剔除300/688与≥25元高价雷区（历史重算口径）"},
+        {"key": "eb_dynamic", "label": "路线B+ · 动态经验贝叶斯正期望席位（60日半衰期滚动收缩，T-3零未来函数）", "n": 37, "x2_net_pct": 1.23, "wr_pct": 56.8, "pf": 1.32, "oos26_pct": 4.68, "note": "2026样本外(n=11)胜率 81.8%/盈亏比 2.20/PF 9.91；自动识别近期正期望席位并降权衰退游资"},
         {"key": "smart_pure", "label": "路线A · 真机构/北向纯买锁仓", "n": 81, "x2_net_pct": 0.37, "wr_pct": 48.1, "pf": 1.11, "oos26_pct": 0.24, "note": "真机构纯买(n=45)三年全正+1.12%；真北向纯买(n=72)三年全正+0.88%；0.6%高滑点下接近盈亏平衡，仅作前瞻观察"},
-        {"key": "patience_pure", "label": "路线B · 格局游资纯买锁仓（彩田4核心+3同盟等）", "n": 52, "x2_net_pct": 1.82, "wr_pct": 50.0, "pf": 1.55, "oos26_pct": 5.66, "note": "彩田4核心(主号/长沙湘江/中金湖南/杭州文一)与3正期望同盟(岳阳/苏州吴中/义乌)全正；须防马甲切换，定级前瞻观察"},
+        {"key": "patience_pure", "label": "路线B · 格局游资纯买锁仓（彩田4核心+3同盟等）", "n": 52, "x2_net_pct": 1.82, "wr_pct": 50.0, "pf": 1.55, "oos26_pct": 5.66, "note": "彩田4核心(主号/长沙湘江/中金湖南/杭州文一)与3正期望同盟全正；须防马甲切换，定级前瞻观察"},
     ],
 }
+
+
+def normalize_seat_name(name: str) -> str:
+    return re.sub(r"股份有限公司|有限责任公司|有限公司", "", str(name or "").strip())
+
+
+def load_eb_seats(path: Path | None = None) -> dict[str, dict[str, Any]]:
+    """读取离线/滚动更新的经验贝叶斯席位后验表（缺失时安全降级为空字典）。"""
+    p = path if path is not None else DEFAULT_EB_STATE_PATH
+    if not p or not p.is_file():
+        return {}
+    try:
+        payload = json.loads(p.read_text(encoding="utf-8"))
+        seats = payload.get("seats") if isinstance(payload, dict) else None
+        return seats if isinstance(seats, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def check_caitian_stock_filter(
+    code: str,
+    name: str = "",
+    close: float | None = None,
+) -> tuple[bool, str | None, bool]:
+    """核验彩田系标的是否满足 <25元非ST沪深主板实证边界（返回 ok, 拦截原因, 是否<15元甜点）。"""
+    c = str(code or "").strip().zfill(6)
+    nm = str(name or "").strip()
+    if "ST" in nm.upper() or "退" in nm:
+        return False, "ST/退市风险标的", False
+    if not c.startswith(("00", "60")):
+        return False, "非沪深主板（300/688/北交实证负期望 PF 0.03）", False
+    if close is not None and math.isfinite(close) and close > 0:
+        if close >= CAITIAN_MAX_PRICE:
+            return False, f"收盘价 {close:.2f}≥25元高价避雷区（实证 PF 0.25）", False
+        return True, None, bool(close < CAITIAN_SWEET_PRICE)
+    return True, None, False
+
+
+def infer_caitian_mode(code: str, name: str = "", pct: float | None = None) -> str | None:
+    """按信号日涨幅区分彩田 M2 涨停主升板与 M1/M3 非板分歧吸筹·黄金坑。"""
+    if pct is None or not math.isfinite(pct):
+        return None
+    c = str(code or "").strip().zfill(6)
+    lim_th = 4.7 if "ST" in str(name or "").upper() else (19.4 if c.startswith(("30", "68")) else 9.5)
+    return "caitian_m2" if pct >= lim_th else "caitian_m13"
+
+
+def update_eb_state_settled(
+    state: dict[str, Any],
+    settled_date: str,
+    summary_rows: list[dict[str, Any]],
+    buy_rows: list[dict[str, Any]],
+    sell_rows: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """用已满 T+2 结算的历史单日龙虎榜增量更新经验贝叶斯席位后验（严格 T-3 以后调用，零未来函数）。"""
+    if not isinstance(state, dict) or state.get("schema") != "lhb_eb_state.v1":
+        return state
+    settled_list = list(state.get("settled_dates") or [])
+    if not settled_date or settled_date in settled_list:
+        return state
+
+    stock_ret: dict[str, float] = {}
+    for row in summary_rows or []:
+        c = str(row.get("SECURITY_CODE") or "").strip().zfill(6)
+        d1 = row.get("D1_CLOSE_ADJCHRATE")
+        d2 = row.get("D2_CLOSE_ADJCHRATE")
+        if not c or d1 is None or d2 is None:
+            continue
+        try:
+            d1_f, d2_f = float(d1), float(d2)
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(d1_f) and math.isfinite(d2_f)):
+            continue
+        lim_th = 19.5 if c.startswith(("30", "68")) else 9.75
+        if d1_f >= lim_th:
+            continue  # 近似剔除 T+1 一字封死买不进样本
+        r_net = (1.0 + d2_f / 100.0) / max(0.2, 1.0 + 0.5 * d1_f / 100.0) - 1.0 - 0.0025
+        stock_ret[c] = max(-0.25, min(0.35, r_net))
+
+    if not stock_ret:
+        return state
+
+    tau = float(state.get("tau_days") or 60.0)
+    m0 = float(state.get("m0_prior_weight") or 10.0)
+    prior_mu = float(state.get("prior_mu") or -0.0045)
+    pos_thr = float(state.get("pos_threshold") or 0.006)
+    dec_thr = float(state.get("decay_threshold") or -0.012)
+    min_neff = float(state.get("min_n_eff") or 3.5)
+    decay = math.exp(-1.0 / tau)
+
+    seats_map: dict[str, dict[str, Any]] = {
+        k: dict(v) for k, v in (state.get("seats") or {}).items() if isinstance(v, dict)
+    }
+    for info in seats_map.values():
+        info["n_eff"] = float(info.get("n_eff") or 0.0) * decay
+        info["w_ret_sum"] = float(info.get("w_ret_sum") or 0.0) * decay
+
+    per_seat_stock: dict[tuple[str, str], tuple[float, float]] = {}
+    for row in (*(buy_rows or []), *(sell_rows or [])):
+        c = str(row.get("SECURITY_CODE") or "").strip().zfill(6)
+        if c not in stock_ret:
+            continue
+        raw_seat = str(row.get("OPERATEDEPT_NAME") or "").strip()
+        dept_code = str(row.get("OPERATEDEPT_CODE") or "").strip()
+        if not raw_seat or dept_code == "0" or INST_RE.match(raw_seat) or NORTH_RE.match(raw_seat):
+            continue
+        if RETAIL_DUMP_RE.search(raw_seat) or FAKE_CAITIAN_RE.search(raw_seat):
+            continue
+        if any(lbl in raw_seat for lbl in ("自然人", "中小投资者", "其他自然人")):
+            continue
+        try:
+            b_v = float(row.get("BUY") or 0.0)
+            s_v = float(row.get("SELL") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        n_seat = normalize_seat_name(raw_seat)
+        prev_b, prev_s = per_seat_stock.get((n_seat, c), (0.0, 0.0))
+        per_seat_stock[(n_seat, c)] = (max(prev_b, b_v), max(prev_s, s_v))
+
+    for (n_seat, c), (b_v, s_v) in per_seat_stock.items():
+        if b_v < 1.5e7 or (s_v / b_v) > 0.15:
+            continue
+        r_val = stock_ret[c]
+        cur = seats_map.setdefault(
+            n_seat,
+            {"n_trades": 0, "n_eff": 0.0, "w_ret_sum": 0.0, "post_mu": prior_mu, "raw_win": 0.5, "last_date": settled_date, "tier": "neutral"},
+        )
+        old_n = int(cur.get("n_trades") or 0)
+        old_w = float(cur.get("raw_win") or 0.5)
+        cur["n_trades"] = old_n + 1
+        cur["n_eff"] = float(cur.get("n_eff") or 0.0) + 1.0
+        cur["w_ret_sum"] = float(cur.get("w_ret_sum") or 0.0) + r_val
+        cur["raw_win"] = round((old_w * old_n + (1.0 if r_val > 0 else 0.0)) / (old_n + 1), 4)
+        cur["last_date"] = max(str(cur.get("last_date") or ""), settled_date)
+
+    cleaned: dict[str, dict[str, Any]] = {}
+    for n_seat, info in seats_map.items():
+        ne = float(info.get("n_eff") or 0.0)
+        if ne < 1.2:
+            continue
+        ws = float(info.get("w_ret_sum") or 0.0)
+        pmu = (ws + m0 * prior_mu) / (ne + m0)
+        tier = "eb_positive" if (ne >= min_neff and pmu >= pos_thr) else ("eb_decay" if (ne >= min_neff and pmu <= dec_thr) else "neutral")
+        info.update(n_eff=round(ne, 3), w_ret_sum=round(ws, 5), post_mu=round(pmu, 5), tier=tier)
+        cleaned[n_seat] = info
+
+    settled_list = sorted({*settled_list, settled_date})[-90:]
+    return {
+        **state,
+        "asof": max(str(state.get("asof") or ""), settled_date),
+        "settled_dates": settled_list,
+        "counts": {
+            "tracked": len(cleaned),
+            "eb_positive": sum(1 for v in cleaned.values() if v["tier"] == "eb_positive"),
+            "eb_decay": sum(1 for v in cleaned.values() if v["tier"] == "eb_decay"),
+        },
+        "seats": dict(sorted(cleaned.items(), key=lambda kv: -kv[1]["post_mu"])),
+    }
 
 
 def match_caitian_seat(seat_name: str) -> tuple[str | None, str | None]:
@@ -194,8 +362,12 @@ def build_lhb_strategy(
     records: dict[tuple, dict],
     names: dict[str, str],
     alias_lookup,
+    stock_meta: dict[str, dict[str, Any]] | None = None,
+    eb_seats: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """按股票聚合龙虎榜买卖席位，输出四档实战分类（纯买精选含彩田系双马甲合体 / 绿灯锁仓 / 橙灯谨慎 / 红灯逃命）。"""
+    """按股票聚合龙虎榜买卖席位，输出四档实战分类（纯买精选含彩田分模式与经验贝叶斯席位 / 绿灯锁仓 / 橙灯谨慎 / 红灯逃命）。"""
+    eb_map = load_eb_seats() if eb_seats is None else eb_seats
+    meta_map = stock_meta or {}
     # 1. 按 (code, seat) 合并同一只股票当天单个席位的总买入与总卖出（先去重同股同日因双重单日异动原因产生的重复 TRADE_ID）
     per_stock_seat: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     stock_lists: dict[str, set[str]] = defaultdict(set)
@@ -255,8 +427,17 @@ def build_lhb_strategy(
         pure_inst_cnt = 0
         pure_north_amt = 0.0
         pure_pat_amt = 0.0
+        pure_eb_amt = 0.0
         patience_labels: list[str] = []
+        eb_pos_labels: list[str] = []
         smart_labels: list[str] = []
+
+        s_meta = meta_map.get(code) or {}
+        close_px = s_meta.get("close")
+        pct_chg = s_meta.get("pct")
+        ct_filter_ok, ct_reject_why, ct_sweet_spot = check_caitian_stock_filter(code, name, close_px)
+        ct_mode = infer_caitian_mode(code, name, pct_chg)
+        ct_blocked_hits: list[str] = []
 
         caitian_core_buys: list[tuple[str, float, float]] = []
         caitian_ally_buys: list[tuple[str, float, float]] = []
@@ -279,14 +460,23 @@ def build_lhb_strategy(
             alias = alias_lookup(seat, kind)
             lbl = _short_seat_label(seat, alias)
             tw = _is_twoway(buy, sell)
+            eb_info = eb_map.get(normalize_seat_name(seat)) if (kind == "dept" and not FAKE_CAITIAN_RE.search(seat)) else None
+            eb_tier = (eb_info or {}).get("tier")
 
-            # 彩田路系核心马甲 / 同盟净买识别（要求非双向做T、买入>=1000万、净买>0，已自动排除李鬼）
+            # 彩田路系核心马甲 / 同盟净买识别（硬卡 <25元非ST沪深主板；高价股/双创显式拦截不进精选）
             ct_tier, ct_label = match_caitian_seat(seat)
             if ct_tier and not tw and buy >= 1.0e7 and net > 0:
-                if ct_tier == "core":
-                    caitian_core_buys.append((ct_label or lbl, buy, net))
+                if ct_filter_ok:
+                    if ct_tier == "core":
+                        caitian_core_buys.append((ct_label or lbl, buy, net))
+                    else:
+                        caitian_ally_buys.append((ct_label or lbl, buy, net))
                 else:
-                    caitian_ally_buys.append((ct_label or lbl, buy, net))
+                    ct_blocked_hits.append(f"{ct_label or lbl}(净+{_wan(net)}，因{ct_reject_why}不入彩田精选)")
+
+            # 非彩田核心的静态格局席位若近期经验贝叶斯后验恶化为 eb_decay（<=-1.2%），自动降权防失效
+            if style == "patience" and ct_tier != "core" and eb_tier == "eb_decay":
+                style = "normal"
 
             if tw:
                 n_twoway_buy += 1
@@ -304,8 +494,13 @@ def build_lhb_strategy(
             elif style == "quant":
                 n_quant_buy += 1
             elif style == "patience" and buy >= 1.5e7 and sell_ratio <= 0.15:
-                pure_pat_amt += buy
-                patience_labels.append(f"{lbl}(纯买{_wan(buy)})")
+                if ct_tier is None or ct_filter_ok:
+                    pure_pat_amt += buy
+                    patience_labels.append(f"{lbl}(纯买{_wan(buy)})")
+                if eb_tier == "eb_positive" and ct_filter_ok and buy >= 2.0e7:
+                    pure_eb_amt += buy
+                    pmu_pct = float(eb_info.get("post_mu") or 0.0) * 100.0
+                    eb_pos_labels.append(f"{lbl}(EB+{pmu_pct:.1f}%·纯买{_wan(buy)})")
             elif style == "smart":
                 if kind == "institution" and buy >= 1.0e7 and sell_ratio <= 0.15:
                     pure_inst_cnt += 1
@@ -315,6 +510,10 @@ def build_lhb_strategy(
                 elif kind == "northbound" and buy >= 1.5e7 and sell_ratio <= 0.15:
                     pure_north_amt += buy
                     smart_labels.append(f"{lbl}(纯买{_wan(buy)})")
+            elif style == "normal" and eb_tier == "eb_positive" and ct_filter_ok and not tw and buy >= 2.0e7 and sell_ratio <= 0.15:
+                pure_eb_amt += buy
+                pmu_pct = float(eb_info.get("post_mu") or 0.0) * 100.0
+                eb_pos_labels.append(f"{lbl}(EB+{pmu_pct:.1f}%·纯买{_wan(buy)})")
 
         inst_sell_amt = sum(s["sell"] for s in sell_side if s["seat_code"] == "0" or INST_RE.match(s["seat"]))
         north_sell_amt = sum(s["sell"] for s in sell_side if NORTH_RE.match(s["seat"]))
@@ -334,13 +533,20 @@ def build_lhb_strategy(
                 sk = "institution" if (s["seat_code"] == "0" or INST_RE.match(s["seat"])) else "northbound" if NORTH_RE.match(s["seat"]) else "dept"
                 big_sellers.append(f"{_short_seat_label(s['seat'], alias_lookup(s['seat'], sk))}卖{_wan(s['sell'])}")
 
-        # 彩田路系双马甲合体 & 双席同步清仓判定
+        # 彩田路系双马甲合体、单核心重仓主导(>=5000万) & 双席同步清仓判定（均须通过 <25元非ST沪深主板过滤）
         core_combo_net = sum(n for _, _, n in caitian_core_buys)
         all_combo_list = caitian_core_buys + caitian_ally_buys
         all_combo_net = sum(n for _, _, n in all_combo_list)
-        caitian_core_combo = len(caitian_core_buys) >= 2 and core_combo_net >= 2.5e7
+        caitian_core_combo = ct_filter_ok and len(caitian_core_buys) >= 2 and core_combo_net >= 2.5e7
+        caitian_single_dom = (
+            ct_filter_ok
+            and not caitian_core_combo
+            and len(caitian_core_buys) == 1
+            and core_combo_net >= CAITIAN_SINGLE_DOM_MIN
+        )
         caitian_ally_combo = (
-            not caitian_core_combo
+            ct_filter_ok
+            and not caitian_core_combo
             and len(caitian_core_buys) >= 1
             and len(all_combo_list) >= 2
             and all_combo_net >= 2.5e7
@@ -351,6 +557,8 @@ def build_lhb_strategy(
         base = {
             "code": code,
             "name": name,
+            "close": round(float(close_px), 2) if (close_px is not None and math.isfinite(close_px)) else None,
+            "pct": round(float(pct_chg), 2) if (pct_chg is not None and math.isfinite(pct_chg)) else None,
             "buy": round(tot_buy, 2),
             "sell": round(tot_sell, 2),
             "net": round(lhb_net, 2),
@@ -388,15 +596,18 @@ def build_lhb_strategy(
             )
             continue
 
-        # 彩田核心双/三马甲绝对主导买盘（无直接砸盘席位如安贞门/上塘路、且彩田核心净买 >= 2 倍非核心强兑现席位净买、全榜净买 > 0）
-        # 可穿透单家配角席位（如电科网安 12-07 彩田三席 4.22 亿 vs 国新北京 7644 万、二六三 12-14 彩田双席 1.84 亿）直通精选并如实披露同榜杂音
+        # 彩田核心双/三马甲或单主号重仓(>=5000万)绝对主导买盘（无直接砸盘席位如安贞门/上塘路、且彩田核心净买 >= 2 倍配角强兑现净买、全榜净买 > 0）
+        # 可穿透单家配角或 1 家做T席位直通精选，同时避免 L-R7 真龙头被配角橙灯误否决
+        dom_floor = 2.5e7 if caitian_core_combo else CAITIAN_SINGLE_DOM_MIN
         caitian_dominant_override = (
-            caitian_core_combo
+            (caitian_core_combo or caitian_single_dom)
+            and ct_filter_ok
             and not has_direct_crash_seat
             and not caitian_sync_exit
             and n_retail_buy == 0
             and lhb_net > 0
-            and core_combo_net >= max(2.5e7, 2.0 * cautious_net)
+            and core_combo_net >= max(dom_floor, 2.0 * cautious_net)
+            and n_twoway_buy <= 1
         )
 
         # 2. 橙灯谨慎：安贞门/上塘路/桑田/红宝石等强兑现席位净买 >= 1000 万，或买五 >= 2 家双向做T量化，或彩田系核心双席同步清仓
@@ -437,14 +648,20 @@ def build_lhb_strategy(
             )
             continue
 
-        # 3. 空仓纯买锁仓精选（含彩田路系双马甲合体高亮）
+        # 3. 空仓纯买锁仓精选（含彩田路系双马甲合体、单核重仓主导及经验贝叶斯动态正期望席位）
         clean_lock = (n_retail_buy == 0) and (n_cautious_buy == 0) and (n_twoway_buy == 0) and (lhb_net > 0)
-        combo_allowed = caitian_dominant_override or (
+        combo_allowed = (caitian_combo and caitian_dominant_override) or (
             caitian_combo
             and (n_retail_buy == 0)
             and (n_cautious_buy == 0)
             and (lhb_net > 0)
             and (n_twoway_buy <= (1 if caitian_core_combo else 0))
+        )
+        single_dom_allowed = (
+            caitian_single_dom
+            and not combo_allowed
+            and caitian_dominant_override
+            and not clean_lock  # clean_lock 时走原有路线B/双线共振，有配角杂音时才启用单核重仓穿透
         )
         smart_hit = (
             clean_lock
@@ -453,8 +670,27 @@ def build_lhb_strategy(
             and (north_sell_amt <= 1e7)
         )
         pat_hit = clean_lock and (pure_pat_amt >= 1.5e7)
+        eb_hit = clean_lock and (pure_eb_amt >= 2.0e7)
 
-        if combo_allowed or smart_hit or pat_hit:
+        def _caitian_action_hint(mode: str | None, sweet: bool) -> str:
+            tier_txt = "★<15元黄金甜点主板" if sweet else "<25元非ST主板"
+            if mode == "caitian_m13":
+                return (
+                    f"彩田系非板吸筹/黄金坑观察（{tier_txt}）：09:25 竞价观察 [-6.0%, +3.5%] 防高开透支；"
+                    "T+2 浮亏即走截亏，浮盈半仓锁利+半仓博 T+5 波段（禁拿 T+10），非买卖建议"
+                )
+            if mode == "caitian_m2":
+                return (
+                    f"彩田系涨停主升观察（{tier_txt}）：09:25 竞价观察 [-2.0%, +6.5%] 防深核按钮；"
+                    "T+2 浮亏即走截亏，浮盈半仓锁利+半仓博 T+5 波段（禁拿 T+10），非买卖建议"
+                )
+            return (
+                f"彩田系波段前瞻观察（{tier_txt}）：涨停板次日看 [-2.0%, +6.5%]、非板看 [-6.0%, +3.5%] 不透支承接；"
+                "T+2 截亏、浮盈半仓博 T+5 波段（禁拿 T+10），非买卖建议"
+            )
+
+        if combo_allowed or single_dom_allowed or smart_hit or pat_hit or eb_hit:
+            has_caitian_buy = bool(ct_filter_ok and (len(caitian_core_buys) + len(caitian_ally_buys)) >= 1)
             if combo_allowed:
                 combo_seats_fmt = [f"{lbl}(净+{_wan(n)})" for lbl, _, n in all_combo_list]
                 if caitian_core_combo:
@@ -477,8 +713,12 @@ def build_lhb_strategy(
                     {
                         **base,
                         "caitian_combo": True,
+                        "caitian_pick": True,
+                        "caitian_mode": ct_mode,
+                        "caitian_sweet_spot": ct_sweet_spot,
                         "caitian_combo_tier": "core" if caitian_core_combo else "ally",
                         "caitian_seats": combo_seats_fmt[:5],
+                        "eb_positive": bool(eb_pos_labels),
                         "track": track,
                         "tag": tag,
                         "seats_hit": (combo_seats_fmt + smart_labels)[:5],
@@ -486,24 +726,62 @@ def build_lhb_strategy(
                             f"彩田路系 {len(all_combo_list)} 席位同日联手净买（{'、'.join(combo_seats_fmt[:4])}，合计净 +{_wan(all_combo_net)}）"
                             f"{extra_smart}；全榜净买 +{_wan(lhb_net)}{extra_caveat}"
                         ),
-                        "action_hint": (
-                            "彩田系高低切前瞻观察：核查板块总龙是否逼近10日+100%异动、本股是否为4–15元主板低位；"
-                            "剔除一字板，仅看次日温和换手承接（防高开>5%透支），非买入建议"
-                        ),
+                        "action_hint": _caitian_action_hint(ct_mode, ct_sweet_spot),
                     }
                 )
-            else:
-                track = "双线共振" if (smart_hit and pat_hit) else ("路线B·格局游资纯买" if pat_hit else "路线A·机构/北向纯买")
-                highlights = patience_labels + smart_labels
+            elif single_dom_allowed:
+                dom_lbl, _, dom_net = caitian_core_buys[0]
+                dom_fmt = [f"{dom_lbl}(净+{_wan(dom_net)})"]
+                caveats = []
+                if n_cautious_buy > 0:
+                    caveats.append(f"同榜含配角（{'、'.join(cautious_labels[:2])}）")
+                if n_twoway_buy > 0:
+                    caveats.append(f"同榜含 {n_twoway_buy} 家做T（{'、'.join(twoway_labels[:2])}）")
+                extra_caveat = f"；彩田单核净买≥2倍配角主导（{'、'.join(caveats)}）" if caveats else ""
                 picks.append(
                     {
                         **base,
                         "caitian_combo": False,
+                        "caitian_pick": True,
+                        "caitian_mode": ct_mode,
+                        "caitian_sweet_spot": ct_sweet_spot,
+                        "caitian_seats": dom_fmt,
+                        "eb_positive": bool(eb_pos_labels),
+                        "track": "彩田系单核重仓主导",
+                        "tag": "★ 彩田系单核重仓主导",
+                        "seats_hit": (dom_fmt + smart_labels)[:5],
+                        "reason": f"{dom_fmt[0]} 单席重仓主导；全榜净买 +{_wan(lhb_net)}{extra_caveat}",
+                        "action_hint": _caitian_action_hint(ct_mode, ct_sweet_spot),
+                    }
+                )
+            else:
+                if smart_hit and (pat_hit or eb_hit):
+                    track = "双线共振"
+                elif pat_hit:
+                    track = "路线B·格局游资纯买"
+                elif eb_hit:
+                    track = "路线B+·经验贝叶斯正期望"
+                else:
+                    track = "路线A·机构/北向纯买"
+                highlights = patience_labels + [x for x in eb_pos_labels if x.split("(")[0] not in " ".join(patience_labels)] + smart_labels
+                hint = (
+                    _caitian_action_hint(ct_mode, ct_sweet_spot)
+                    if has_caitian_buy
+                    else "前瞻观察：剔除 T+1 一字板，仅看开盘温和走强确认（+2%~+7%，防低开接飞刀），次日按 X2 纪律跟踪"
+                )
+                picks.append(
+                    {
+                        **base,
+                        "caitian_combo": False,
+                        "caitian_pick": has_caitian_buy,
+                        "caitian_mode": ct_mode if has_caitian_buy else None,
+                        "caitian_sweet_spot": ct_sweet_spot if has_caitian_buy else False,
+                        "eb_positive": bool(eb_pos_labels),
                         "track": track,
                         "tag": f"纯买锁仓·{track}",
                         "seats_hit": highlights[:4],
                         "reason": f"{'、'.join(highlights[:3])}；买五零散户、零砸盘、零做T，龙虎榜净买 +{_wan(lhb_net)}",
-                        "action_hint": "前瞻观察：剔除 T+1 一字板，仅看开盘温和换手承接（防过热透支），次日按 X2 纪律跟踪",
+                        "action_hint": hint,
                     }
                 )
 
@@ -528,10 +806,12 @@ def build_lhb_strategy(
             prio = 0
         elif x.get("caitian_combo"):
             prio = 1
-        elif x.get("track") == "双线共振":
+        elif x.get("track") == "彩田系单核重仓主导":
             prio = 2
-        else:
+        elif x.get("track") == "双线共振":
             prio = 3
+        else:
+            prio = 4
         return (prio, -x["net"], x["code"])
 
     picks.sort(key=_pick_rank)
@@ -547,6 +827,7 @@ def build_lhb_strategy(
     escape_red.sort(key=lambda x: (x["level"] != "red_severe", -x["n_retail_buy"], x["net"], x["code"]))
 
     n_caitian_combo = sum(1 for p in picks if p.get("caitian_combo"))
+    n_eb_picks = sum(1 for p in picks if p.get("eb_positive"))
     n_caitian_exit = sum(1 for c in caution_orange if c.get("caitian_exit")) + sum(
         1 for e in escape_red if e.get("caitian_exit")
     )
@@ -557,6 +838,7 @@ def build_lhb_strategy(
         "counts": {
             "picks": len(picks),
             "caitian_combo": n_caitian_combo,
+            "eb_positive": n_eb_picks,
             "hold_green": len(hold_green),
             "caution_orange": len(caution_orange),
             "caitian_exit": n_caitian_exit,

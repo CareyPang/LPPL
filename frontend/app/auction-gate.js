@@ -280,23 +280,60 @@
         detail = '反包线严禁追高开 >+1.5%';
       }
     } else if (item.rule === 'lhb_pick' || item.rule === 'lhb_green') {
-      if (openPct >= 2.0 && openPct < 7.0) {
-        status = 'pass';
-        tone = 'pass';
-        label = '竞价通过（+2%~+7%）';
-        detail = item.rule === 'lhb_pick'
-          ? '纯买锁仓精选次日走强确认（L10/L4 口径，纯 X2 封板骑行）'
-          : '全绿灯锁仓次日走强确认（L4 2024–2026 三年全正，纯 X2 骑行）';
-      } else if (openPct >= 7.0) {
-        status = 'overheat';
-        tone = 'warn';
-        label = '高开过热（≥+7%）';
-        detail = '高开偏大，谨防游资借高开兑现';
+      const ctMode = item.rule === 'lhb_pick' ? (item.caitianMode || null) : null;
+      if (ctMode === 'caitian_m2') {
+        if (openPct >= -2.0 && openPct <= 6.5) {
+          status = 'pass';
+          tone = 'pass';
+          label = '竞价通过（彩田主升 -2%~+6.5%）';
+          detail = '彩田涨停主升不透支区间（CT-R2/R3b 实证 PF 3.81~4.19）；T+2 浮亏截亏、浮盈半仓锁利+半仓博 T+5';
+        } else if (openPct > 6.5) {
+          status = 'overheat';
+          tone = 'warn';
+          label = '高开过热（>+6.5%）';
+          detail = '高开偏大，谨防高位冲高兑现';
+        } else {
+          status = 'reject';
+          tone = 'danger';
+          label = '深低开淘汰（<-2%）';
+          detail = '涨停板次日低开超过 -2% 偏弱，防分歧踩踏';
+        }
+      } else if (ctMode === 'caitian_m13') {
+        if (openPct >= -6.0 && openPct <= 3.5) {
+          status = 'pass';
+          tone = 'pass';
+          label = '竞价通过（彩田低平开 -6%~+3.5%）';
+          detail = '彩田非板吸筹/黄金坑不透支区间（避免 >+3.5% 高开兑现坑）；T+2 浮亏截亏、浮盈半仓博 T+5';
+        } else if (openPct > 3.5) {
+          status = 'overheat';
+          tone = 'warn';
+          label = '非板高开防透支（>+3.5%）';
+          detail = '非涨停吸筹票次日高开 >+3.5% 实证易遭短线兑现（PF 0.72）';
+        } else {
+          status = 'reject';
+          tone = 'danger';
+          label = '核按钮过深（<-6%）';
+          detail = '低开跌幅过深（<-6%），先观望等止跌承接';
+        }
       } else {
-        status = 'reject';
-        tone = openPct < 0 ? 'danger' : 'plain';
-        label = openPct < 0 ? '低开禁吸' : '竞价偏弱（<+2%）';
-        detail = '2024–2026 实证龙虎榜低开/走弱低吸三年全亏，严禁逆势抄底';
+        if (openPct >= 2.0 && openPct < 7.0) {
+          status = 'pass';
+          tone = 'pass';
+          label = '竞价通过（+2%~+7%）';
+          detail = item.rule === 'lhb_pick'
+            ? '纯买锁仓精选次日走强确认（L10/EB 口径，纯 X2 封板骑行）'
+            : '全绿灯锁仓次日走强确认（L4 2024–2026 三年全正，纯 X2 骑行）';
+        } else if (openPct >= 7.0) {
+          status = 'overheat';
+          tone = 'warn';
+          label = '高开过热（≥+7%）';
+          detail = '高开偏大，谨防游资借高开兑现';
+        } else {
+          status = 'reject';
+          tone = openPct < 0 ? 'danger' : 'plain';
+          label = openPct < 0 ? '低开禁吸' : '竞价偏弱（<+2%）';
+          detail = '2024–2026 实证普通龙虎榜低开/走弱低吸三年全亏，严禁逆势抄底';
+        }
       }
     }
 
@@ -338,6 +375,7 @@
       rank: idx + 1,
       score: p.score,
       streak: p.streak,
+      boostTags: Array.isArray(p.conviction_tags) ? p.conviction_tags : [],
       flags: Array.isArray(p.risk_flags) ? p.risk_flags : [],
     }));
 
@@ -404,17 +442,27 @@
       seen.add(c);
       out.push({ ...row, code: c });
     };
-    (Array.isArray(st.picks) ? st.picks : []).forEach((it, idx) => push({
-      code: it.code,
-      name: it.name || it.code,
-      rule: 'lhb_pick',
-      groupKey: 'lhb_pick',
-      groupLabel: it.caitian_combo ? '★ 彩田合体' : ('纯买精选 #' + (idx + 1)),
-      rank: idx + 1,
-      net: it.net,
-      tag: it.tag || '',
-      flags: [],
-    }));
+    (Array.isArray(st.picks) ? st.picks : []).forEach((it, idx) => {
+      const gLbl = it.caitian_combo
+        ? '★ 彩田合体'
+        : (it.track === '彩田系单核重仓主导' ? '★ 彩田单核' : ('纯买精选 #' + (idx + 1)));
+      const boostTags = [];
+      if (it.caitian_sweet_spot) boostTags.push('★<15元甜点');
+      if (it.eb_positive) boostTags.push('EB正期望');
+      push({
+        code: it.code,
+        name: it.name || it.code,
+        rule: 'lhb_pick',
+        groupKey: 'lhb_pick',
+        groupLabel: gLbl,
+        caitianMode: it.caitian_mode || null,
+        rank: idx + 1,
+        net: it.net,
+        tag: it.tag || '',
+        boostTags,
+        flags: [],
+      });
+    });
     (Array.isArray(st.hold_green) ? st.hold_green : []).slice(0, 12).forEach((it) => push({
       code: it.code,
       name: it.name || it.code,
@@ -501,9 +549,12 @@
         '</div>'
       : '';
 
+    const earlyBrake = Boolean(scope === 'leaders' && !regimeBlocked && regime && regime.early_brake);
     const g1Alert = regimeBlocked
       ? '<p class="ag-g1-warn" role="alert"><strong>G1 退潮硬停手已触发</strong>：' + esc(regime.reason || '市场处于退潮阶段') + '——即使下方标的开盘落入区间，也自动改标为「退潮停手（禁开）」，仅作盘面观测。</p>'
-      : '';
+      : earlyBrake
+        ? '<p class="ag-g1-warn" role="status"><strong>打板退潮早刹预警</strong>：' + esc(regime.early_brake_reason || '全市场炸板率 ≥ 40%') + '——实证炸板率偏高期连板接力期望下滑，建议缩小仓位或优先看「效用高确信 + 低振幅干净板」核心。</p>'
+        : '';
 
     const noBuyPoolNote = scope === 'lhb' && !items.some(it => it.rule === 'lhb_pick' || it.rule === 'lhb_green')
       ? '<p class="ag-note">今日龙虎榜纯买精选与绿灯锁仓均为 <b>0 只</b>（无开仓候选），下方自动切换为橙/红灯高危标的 09:25 持仓风控监控。</p>'
@@ -516,6 +567,9 @@
         : '<div class="ag-scroll"><table class="ag-table"><thead><tr>' +
           '<th>标的</th><th>来源路线</th><th class="r">09:25 开盘</th><th class="r">最新现价</th><th>门控判读</th><th>纪律与风控</th>' +
           '</tr></thead><tbody>' + visible.map(r => {
+            const boostHtml = Array.isArray(r.boostTags) && r.boostTags.length
+              ? ' ' + r.boostTags.map(b => '<span class="ag-chip pass">' + esc(b) + '</span>').join(' ')
+              : '';
             const flagHtml = Array.isArray(r.flags) && r.flags.length
               ? ' ' + r.flags.map(f => '<span class="ag-chip warn">' + esc(f) + '</span>').join(' ')
               : '';
@@ -527,7 +581,7 @@
               : '<span class="ag-muted">—</span>';
             return '<tr class="ag-row is-' + esc(r.status) + '">' +
               '<td><a class="ag-stock" href="stock.html?code=' + encodeURIComponent(r.code) + '">' + esc(r.name) + ' <small>' + esc(r.code) + '</small></a></td>' +
-              '<td><span class="ag-group">' + esc(r.groupLabel) + '</span>' + flagHtml + '</td>' +
+              '<td><span class="ag-group">' + esc(r.groupLabel) + '</span>' + boostHtml + flagHtml + '</td>' +
               '<td class="r">' + openCell + '</td>' +
               '<td class="r">' + liveCell + '</td>' +
               '<td><span class="ag-badge tone-' + esc(r.tone) + '">' + esc(r.label) + '</span></td>' +
@@ -536,8 +590,8 @@
           }).join('') + '</tbody></table></div>';
 
     const ruleSummary = scope === 'lhb'
-      ? '实证纪律：纯买精选（L10）与绿灯锁仓（L4）仅在次日 09:25 竞价 +2%～+7% 走强确认时观察；低开或 <+2% 严禁低吸（2024–2026 三年回测低吸全亏）；非买入建议。'
-      : '实证纪律：路线一连板只看高开走强（L-R8 +2%~+6% 骑板 / 唯一龙头第1名 +3%~+8% E7 落袋），路线二回调只看低开早修（-4.5%~0% + 09:40 站回 VWAP），两者严禁混用；非买入建议。';
+      ? '实证纪律：彩田系（<25元非ST主板）按信号日形态分流——涨停主升板认 -2%～+6.5%、非板吸筹/黄金坑认 -6%～+3.5%（T+2 截亏、浮盈半仓博 T+5）；普通纯买/绿灯锁仓仍须 +2%～+7% 走强确认；非买入建议。'
+      : '实证纪律：路线一连板只看高开走强（L-R8 +2%~+6% 骑板 / 唯一龙头第1名 +3%~+8% E7 落袋；不在 T+2 早盘核按钮割肉），路线二回调只看低开早修（-4.5%~0% + 09:40 站回 VWAP）；非买入建议。';
 
     return '<section class="ag-panel" data-ag-scope="' + scope + '" aria-label="' + title + '">' +
       '<header class="ag-head">' +
