@@ -115,31 +115,31 @@ DECISION_PIPELINE_SPEC = [
     },
     {
         "step": "② 竞价决策 (09:25–09:29)",
-        "feed": "腾讯 L1 快照（09:25 开盘价、竞价成交额、五档委买委卖、同批共振）",
-        "action": "校验一字封死、竞价枯竭(<200万)/爆量(>昨28%)与同批核按钮，生成保护限价委托单",
+        "feed": "腾讯 L1（09:25 开盘价、竞价额、Stoikov微观价、五档衰减失衡 WOBI_5）",
+        "action": "筛除一字/枯竭/爆量(>昨28%)与同批核按钮，生成保护限价委托单",
     },
     {
         "step": "③ 首分撮合 (09:30–09:35)",
-        "feed": "L1 卖一~卖五实盘深度 + 腾讯 m1（09:30 竞价根 + 09:31 首分钟连续根）",
-        "action": "五档逐档扫单 + 四因子动态滑点 + ≤10% 窗口参与率上限；秒冲越过保护限价记踏空撤单",
+        "feed": "L1 五档深度 + 腾讯 m1(09:30/09:31) + getMingxiV2 逐笔主动流 OFI",
+        "action": "盘口毒化否决(WOBI_5≤-0.60且外盘<32%)；水下A档 60%首仓+40%分时确认，S档/强势全额快进",
     },
     {
-        "step": "④ 盘中分时 (09:40–11:36)",
-        "feed": "新浪/腾讯双 5m K 线（09:35/09:40 VWAP、低点抬高、前10分钟量比）",
-        "action": "刷新在途持仓浮盈亏；核验 09:40 观察沙盒（A级重组 / S5点火 / young早修）分时信号",
+        "step": "④ 盘中巡检 (09:42–14:30)",
+        "feed": "实时 L1 累计 VWAP + 双 5m K 线 + 五档买盘深度",
+        "action": "09:42 核验水下第2笔回站VWAP加仓与观察池；T+2 无盈利垫跌破VWAP(≤-3.5%)实时反核截亏",
     },
     {
         "step": "⑤ 尾盘平仓与结算 (14:52/15:06)",
         "feed": "14:52 L1 买一~买五深度 + 15:00 收盘快照",
-        "action": "T+1 解锁仓位按 X2 / Wave_Close 扫买盘平仓（炸板/深跌自动加计冲击滑点，尾盘封跌停零买盘强制顺延）",
+        "action": "有盈利垫/T+1封板波段严禁盘中洗出，统一在 14:52 按 X2 / Wave_Close 扫买盘平仓（封跌停零买盘顺延）",
     },
 ]
 
 POSITION_RULES_SPEC = {
     "base_capital": INIT_CAPITAL,
     "lot_size": 100,
-    "fee_desc": "佣金万2.5（最低5元）+ 卖出印花税万5 + 四因子/五档动态滑点（2026实测买均29.8bp、卖均31.3bp，双边综合摩擦约71bp）",
-    "t1_rule": "严格 A 股 T+1 锁仓；09:25 一字涨停或 09:30 秒冲越过保护限价不虚计成交；尾盘封死跌停零买盘严禁虚构平仓，强制顺延至开板日。",
+    "fee_desc": "佣金万2.5（最低5元）+ 卖出印花税万5 + 五档/四因子动态滑点（V3校准实测买均29.7bp、卖均27.1bp，双边综合摩擦66.8bp）",
+    "t1_rule": "严格 A 股 T+1 锁仓；09:25 一字或秒冲越保护限价不虚计成交；T+2 接力失败无盈利垫破 VWAP 盘中反核截亏；尾盘封跌停零买盘强制顺延。",
     "layers": [
         {
             "layer": "第 1 层 · 市场制度总敞口闸门",
@@ -150,8 +150,8 @@ POSITION_RULES_SPEC = {
             "detail": "S档(L-R9高效用P82/榜共振、彩田双马甲合体/单席≥5000万)上限25%；A档(标准L-R9/LHB-R3)上限20%；取 min(档位上限, 2.4% ÷ 预估尾亏1.6×ATR14%)，高波妖股自动缩仓。",
         },
         {
-            "layer": "第 3 层 · 保护限价、五档扫单与动态冲击滑点",
-            "detail": "同股/同日同题材去重，100股整手；买单设保护限价(+1.4%~+1.6%)，按「1tick价差地板 + 抢筹/炸板漂移 + ATR扩差 + √参与率冲击」或实盘五档委卖/委买逐档撮合，单笔占执行窗口成交额≤10%。",
+            "layer": "第 3 层 · 盘口微观结构(WOBI_5/OFI)、自适应拆单与反核纪律",
+            "detail": "引入 Stoikov 微观公允价与五档指数衰减失衡 WOBI_5：盘口毒化硬否决；水下A档龙虎榜拆 60%@09:30 + 40%@09:40回站VWAP（S档不拆防踏空3分钟秒板）；T+2无T+1封板垫且浮亏≤-3.5%破VWAP盘中反核截亏。",
         },
         {
             "layer": "第 4 层 · 账户动态回撤阶梯熔断",
@@ -159,6 +159,8 @@ POSITION_RULES_SPEC = {
         },
     ],
 }
+
+WOBI_DECAY_WEIGHTS = (1.0, 0.6065, 0.3679, 0.2231, 0.1353)
 
 
 def _num(v: Any) -> float | None:
@@ -251,6 +253,148 @@ def fetch_live_1m_bars(code: str, trade_date: str, datalen: int = 250, timeout: 
     return {}
 
 
+def compute_micro_price_and_wobi5(
+    bids: list[list[float]] | None,
+    asks: list[list[float]] | None,
+) -> dict[str, Any]:
+    """计算 Stoikov (2018) 一档微观公允价 (Micro-Price) 与五档指数衰减订单簿失衡度 WOBI_5 ∈ [-1, +1]。"""
+    valid_bids = [
+        (float(lv[0]), float(lv[1]))
+        for lv in (bids or [])
+        if isinstance(lv, (list, tuple)) and len(lv) >= 2 and (_num(lv[0]) or 0) > 0 and (_num(lv[1]) or 0) > 0
+    ]
+    valid_asks = [
+        (float(lv[0]), float(lv[1]))
+        for lv in (asks or [])
+        if isinstance(lv, (list, tuple)) and len(lv) >= 2 and (_num(lv[0]) or 0) > 0 and (_num(lv[1]) or 0) > 0
+    ]
+    w_bid = sum(WOBI_DECAY_WEIGHTS[i] * q for i, (_, q) in enumerate(valid_bids[:5]))
+    w_ask = sum(WOBI_DECAY_WEIGHTS[i] * q for i, (_, q) in enumerate(valid_asks[:5]))
+    if w_bid + w_ask > 0:
+        wobi5 = round((w_bid - w_ask) / (w_bid + w_ask), 4)
+    else:
+        wobi5 = 0.0
+
+    mid_px = None
+    micro_px = None
+    micro_drift_bps = 0.0
+    if valid_bids and valid_asks:
+        pb1, qb1 = valid_bids[0]
+        pa1, qa1 = valid_asks[0]
+        mid_px = round((pb1 + pa1) / 2.0, 4)
+        if qb1 + qa1 > 0 and mid_px > 0:
+            imb1 = qb1 / (qb1 + qa1)
+            micro_raw = imb1 * pa1 + (1.0 - imb1) * pb1
+            micro_px = round(micro_raw, 4)
+            micro_drift_bps = round((micro_raw / mid_px - 1.0) * 10000.0, 2)
+    elif valid_bids and not valid_asks:
+        mid_px = micro_px = round(valid_bids[0][0], 4)
+    elif valid_asks and not valid_bids:
+        mid_px = micro_px = round(valid_asks[0][0], 4)
+
+    return {
+        "mid_px": mid_px,
+        "micro_px": micro_px,
+        "micro_drift_bps": micro_drift_bps,
+        "wobi5": wobi5,
+    }
+
+
+def parse_mingxi_ticks(raw_data: str) -> dict[str, Any]:
+    """解析腾讯 `getMingxiV2` 3 秒逐笔成交明细，计算 Cont-Kukanov-Stoikov 签名主动订单流 OFI 与外盘主动买占比。"""
+    if not isinstance(raw_data, str) or not raw_data.strip():
+        return {"n_ticks": 0, "buy_amt": 0.0, "sell_amt": 0.0, "tick_ofi": None, "active_buy_ratio": None}
+    buy_amt = 0.0
+    sell_amt = 0.0
+    neutral_amt = 0.0
+    n_ticks = 0
+    for seg in raw_data.split("|"):
+        parts = seg.strip().split("/")
+        if len(parts) < 7:
+            continue
+        amt = _num(parts[5])
+        side = parts[6].strip().upper()
+        if amt is None or amt < 0:
+            continue
+        n_ticks += 1
+        if side == "B":
+            buy_amt += amt
+        elif side == "S":
+            sell_amt += amt
+        else:
+            neutral_amt += amt
+    dir_tot = buy_amt + sell_amt
+    return {
+        "n_ticks": n_ticks,
+        "buy_amt": round(buy_amt, 2),
+        "sell_amt": round(sell_amt, 2),
+        "neutral_amt": round(neutral_amt, 2),
+        "tick_ofi": round((buy_amt - sell_amt) / dir_tot, 4) if dir_tot > 0 else None,
+        "active_buy_ratio": round(buy_amt / dir_tot, 4) if dir_tot > 0 else None,
+    }
+
+
+def fetch_recent_ticks_ofi(code: str, limit: int = 80, timeout: int = 4) -> dict[str, Any]:
+    """拉取腾讯最新 N 笔 3 秒逐笔成交明细（`getMingxiV2`），失败时静默降级至 L1 内外盘。"""
+    sym = to_prefixed(code)
+    if not sym or sym.startswith("bj"):
+        return {}
+    for host in ("https://ifzq.gtimg.cn", "https://web.ifzq.gtimg.cn", "https://proxy.finance.qq.com/ifzqgtimg"):
+        try:
+            resp = requests.get(
+                f"{host}/appstock/app/kline/getMingxiV2",
+                params={"code": sym, "start": 0, "limit": min(120, max(20, limit)), "direction": 1},
+                headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"},
+                timeout=timeout,
+            )
+            if resp.status_code == 200 and resp.text.strip():
+                node = resp.json()
+                raw_str = (((node.get("data") or {}).get("data")) if isinstance(node, dict) else None)
+                if isinstance(raw_str, str) and raw_str:
+                    parsed = parse_mingxi_ticks(raw_str)
+                    if parsed.get("n_ticks", 0) > 0:
+                        return parsed
+        except (requests.RequestException, ValueError):
+            continue
+    return {}
+
+
+def compute_quote_microstructure(
+    q: dict[str, Any] | None,
+    code: str = "",
+    tick_metrics: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """融合实时 L1 五档盘口、内外盘与逐笔明细，输出 `micro_px`、`wobi5`、`active_buy_ratio` 与当日累计 `cum_vwap`。"""
+    if not isinstance(q, dict):
+        return {"mid_px": None, "micro_px": None, "micro_drift_bps": 0.0, "wobi5": 0.0, "active_buy_ratio": None, "ofi": None, "cum_vwap": None}
+    bm = compute_micro_price_and_wobi5(q.get("bids"), q.get("asks"))
+    active_buy = _num((tick_metrics or {}).get("active_buy_ratio"))
+    ofi = _num((tick_metrics or {}).get("tick_ofi"))
+    if active_buy is None:
+        outer = _num(q.get("outer_lots"))
+        inner = _num(q.get("inner_lots"))
+        if outer is not None and inner is not None and (outer + inner) > 0:
+            active_buy = round(outer / (outer + inner), 4)
+            ofi = round((outer - inner) / (outer + inner), 4)
+
+    c6 = bare_code(code)
+    lot_shares = 1.0 if c6.startswith(("688", "689")) else 100.0
+    amt_y = _num(q.get("amount_yuan"))
+    vol_lots = _num(q.get("volume_lots"))
+    cum_vwap = None
+    if amt_y and vol_lots and amt_y > 0 and vol_lots > 0:
+        vw = amt_y / (vol_lots * lot_shares)
+        px_ref = _num(q.get("price")) or _num(q.get("open"))
+        if px_ref and 0.5 * px_ref <= vw <= 1.5 * px_ref:
+            cum_vwap = round(vw, 4)
+    return {
+        **bm,
+        "active_buy_ratio": active_buy,
+        "ofi": ofi,
+        "cum_vwap": cum_vwap,
+    }
+
+
 def sweep_order_book(
     side: str,
     levels: list[list[float]] | None,
@@ -324,11 +468,32 @@ def simulate_buy_execution(
     auction_amount_yuan: float | None = None,
     m1_0931: dict[str, Any] | None = None,
     asks: list[list[float]] | None = None,
+    bids: list[list[float]] | None = None,
+    wobi5: float | None = None,
+    active_buy_ratio: float | None = None,
 ) -> dict[str, Any]:
-    """真实情景买入模拟：融合保护限价单、五档盘口扫单、09:31 首分连续 K 线与四因子动态冲击滑点。"""
+    """真实情景买入模拟：融合保护限价单、Stoikov微观价/WOBI_5毒化否决、五档盘口扫单、09:31首分K线与四因子动态滑点。"""
     atr_p = max(0.025, _num(atr14_pct) or 0.055)
     open_pct = (open_px / pre_px - 1.0) * 100.0
     prot_px = compute_protection_limit(track, open_px, pre_px, up_px)
+    bm = compute_micro_price_and_wobi5(bids, asks)
+    eff_wobi5 = _num(wobi5) if _num(wobi5) is not None else bm["wobi5"]
+    eff_abr = _num(active_buy_ratio)
+
+    # 0. 盘口微观结构毒化否决（仅在有实盘连续竞价五档挂单且非强势高开时拦截极端卖墙倾泻）
+    if (
+        asks
+        and open_pct < 2.0
+        and eff_wobi5 is not None
+        and eff_wobi5 <= -0.60
+        and eff_abr is not None
+        and eff_abr < 0.32
+    ):
+        return {
+            "filled": False,
+            "toxicity_veto": True,
+            "reason": f"盘口微观结构毒化否决：五档卖压失衡 WOBI_5={eff_wobi5:+.2f} (≤-0.60) 且主动买占比 {eff_abr * 100:.1f}% (<32%)，放弃接刀",
+        }
 
     # 1. 竞价成交额真实性门控（当有实测竞价额时校验枯竭或巨量透支）
     auc_amt = _num(auction_amount_yuan)
@@ -435,6 +600,8 @@ def simulate_buy_execution(
         "part_pct": round(part_ratio * 100.0, 2),
         "slip_bps": round(max(0.0, realized_bps), 1),
         "exec_source": exec_source,
+        "micro_px": bm["micro_px"],
+        "wobi5": eff_wobi5,
         "breakdown": {
             "tick_bps": round(tick_bps, 1),
             "urgency_bps": round(urgency_bps, 1),
@@ -997,9 +1164,10 @@ def execute_morning_auction(
     recorded_at: str,
     *,
     m1_map: dict[str, dict[str, dict[str, Any]]] | None = None,
+    tick_map: dict[str, dict[str, Any]] | None = None,
     two_phase_pre0930: bool = False,
 ) -> tuple[dict[str, Any], bool]:
-    """早盘 09:25 竞价决策与 09:30+ 连续竞价真实撮合（支持 09:26 锁单→09:31 撮合两阶段及 m1 延迟防偷看还原）。"""
+    """早盘 09:25 竞价决策与 09:30+ 连续竞价真实撮合（支持 WOBI_5/OFI 毒化否决及水下A档 60/40 自适应分批建仓）。"""
     out = deepcopy(state)
     staged = out.get("staged_orders") or []
     if not staged:
@@ -1013,6 +1181,7 @@ def execute_morning_auction(
 
     changed = False
     remaining_staged: list[dict[str, Any]] = []
+    pending_tranches: list[dict[str, Any]] = list(out.get("pending_tranches") or [])
     open_pos = list(out.get("open_positions") or [])
     skipped = list(out.get("skipped_recent") or [])
     cash = float(out.get("cash") or INIT_CAPITAL)
@@ -1172,12 +1341,23 @@ def execute_morning_auction(
             changed = True
             continue
 
+        track_name = str(ord_item.get("track") or "L-R9_Clean")
+        tier_name = str(ord_item.get("tier") or "A").upper()
+        # 自适应两笔拆单规则（M2d_DivSplit）：
+        # S档彩田双马甲/高效用连板与高开信号 100% 首分快进（严防踏空 3 分钟秒板）；
+        # 水下 A 档龙虎榜分歧低开（< 0.0%）首笔先建 60%，留 40% 待 09:35–09:45 回站分时 VWAP 确认加仓！
+        use_split_60_40 = track_name == "LHB-R3_B3" and tier_name != "S" and open_pct < 0.0
+        w1 = 0.60 if use_split_60_40 else 1.00
+        full_budget = min(cash - MIN_FEE - 100.0, float(plan["budget_yuan"]))
+        bids_live = q.get("bids") if (9 * 60 + 30 <= qdt[1] <= 14 * 60 + 57 and isinstance(q.get("bids"), list)) else None
+        micro = compute_quote_microstructure(q, code=c6, tick_metrics=(tick_map or {}).get(c6))
+
         exec_res = simulate_buy_execution(
-            track=str(ord_item.get("track") or "L-R9_Clean"),
+            track=track_name,
             open_px=open_px,
             pre_px=pre_px,
             up_px=up_px,
-            desired_yuan=min(cash - MIN_FEE - 100.0, float(plan["budget_yuan"])),
+            desired_yuan=full_budget * w1,
             atr14_pct=_num(ord_item.get("atr14_pct")),
             high_px=high_px,
             low_px=low_px,
@@ -1187,6 +1367,9 @@ def execute_morning_auction(
             auction_amount_yuan=auc_amt,
             m1_0931=m1_0931,
             asks=asks_live if isinstance(asks_live, list) else None,
+            bids=bids_live,
+            wobi5=micro["wobi5"] if asks_live is not None else None,
+            active_buy_ratio=micro["active_buy_ratio"] if asks_live is not None else None,
         )
         if not exec_res["filled"]:
             skipped.append({
@@ -1220,12 +1403,26 @@ def execute_morning_auction(
         cash -= (gross + fee)
         actual_w_pct = round(gross / max(1.0, summ["equity"]) * 100.0, 1)
         part_tag = " · 流动性上限部分成交" if exec_res.get("partial") else ""
+        split_tag = " · 水下分歧首笔60%建仓(余40%待09:40回站VWAP)" if use_split_60_40 else ""
+        if use_split_60_40 and full_budget * 0.40 >= open_px * 100:
+            pending_tranches.append({
+                "code": c6,
+                "name": str(ord_item.get("name") or c6),
+                "track": track_name,
+                "tier": tier_name,
+                "trade_date": trade_date,
+                "pre_px": pre_px,
+                "up_px": up_px,
+                "open_px": open_px,
+                "atr14_pct": _num(ord_item.get("atr14_pct")) or 0.055,
+                "rem_budget_yuan": round(full_budget * 0.40, 2),
+            })
         open_pos.append({
             "mode": "live_forward",
             "code": c6,
             "name": str(ord_item.get("name") or c6),
-            "track": str(ord_item.get("track") or "L-R9_Clean"),
-            "tier": str(ord_item.get("tier") or "A"),
+            "track": track_name,
+            "tier": tier_name,
             "sig_date": str(ord_item.get("signal_asof") or ""),
             "entry_date": trade_date,
             "entry_open": round(open_px, 2),
@@ -1240,7 +1437,7 @@ def execute_morning_auction(
             "buy_fee": fee,
             "atr14_pct": _num(ord_item.get("atr14_pct")) or 0.055,
             "target_weight_pct": actual_w_pct,
-            "sizing_note": f"{plan['sizing_note']}{part_tag}（买滑点 {exec_res['slip_bps']:.1f}bp · {exec_res['exec_source']}）",
+            "sizing_note": f"{plan['sizing_note']}{part_tag}{split_tag}（买滑点 {exec_res['slip_bps']:.1f}bp · {exec_res['exec_source']}）",
             "reason": str(ord_item.get("reason") or ""),
             "exit_rule": str(ord_item.get("exit_rule") or ""),
             "hold_days": 0,
@@ -1250,10 +1447,10 @@ def execute_morning_auction(
         })
         _append_order_event(out, {
             "time": recorded_at, "trade_date": trade_date, "phase": "OPEN_MATCH_0931",
-            "code": c6, "name": ord_item.get("name"), "status": "FILLED",
+            "code": c6, "name": ord_item.get("name"), "status": "FILLED_TRANCHE1" if use_split_60_40 else "FILLED",
             "detail": (
                 f"保护限价 {exec_res['prot_limit_px']:.2f}元 → 实盘撮合 {fill_px:.3f}元 × {qty}股 "
-                f"（滑点 {exec_res['slip_bps']:.1f}bp，窗口参与率 {exec_res['part_pct']:.1f}%）"
+                f"（滑点 {exec_res['slip_bps']:.1f}bp，窗口参与率 {exec_res['part_pct']:.1f}%{split_tag}）"
             ),
         })
         changed = True
@@ -1262,9 +1459,110 @@ def execute_morning_auction(
         out["cash"] = round(cash, 2)
         out["open_positions"] = open_pos
         out["staged_orders"] = remaining_staged
+        out["pending_tranches"] = pending_tranches
         out["skipped_recent"] = skipped[-40:]
         if not remaining_staged:
             out["last_auction_exec_date"] = trade_date
+        out["summary"] = recompute_summary(out)
+    return out, changed
+
+
+def execute_pending_tranches(
+    state: dict[str, Any],
+    quotes: dict[str, dict[str, Any]],
+    trade_date: str,
+    recorded_at: str,
+    *,
+    tick_map: dict[str, dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """09:35–09:55 对水下分歧首笔 60% 仓位核验分时累计 VWAP 与盘口失衡 WOBI_5：回站均线则加满剩余 40%，否则停加省敞口。"""
+    pending = list(state.get("pending_tranches") or [])
+    if not pending:
+        return state, False
+    out = deepcopy(state)
+    open_pos = list(out.get("open_positions") or [])
+    cash = float(out.get("cash") or INIT_CAPITAL)
+    summ = recompute_summary(out)
+    still_pending: list[dict[str, Any]] = []
+    changed = False
+
+    for tr_item in pending:
+        if tr_item.get("trade_date") != trade_date:
+            changed = True
+            continue
+        c6 = bare_code(tr_item.get("code"))
+        q = quotes.get(to_prefixed(c6))
+        if not q:
+            still_pending.append(tr_item)
+            continue
+        qdt = parse_quote_dt(str(q.get("time") or ""))
+        px = _num(q.get("price"))
+        if not qdt or qdt[0] != trade_date or qdt[1] < 9 * 60 + 35 or not px or px <= 0:
+            still_pending.append(tr_item)
+            continue
+
+        pos = next((p for p in open_pos if bare_code(p.get("code")) == c6 and p.get("entry_date") == trade_date), None)
+        if pos is None:
+            changed = True
+            continue
+
+        micro = compute_quote_microstructure(q, code=c6, tick_metrics=(tick_map or {}).get(c6))
+        cum_vwap = micro["cum_vwap"] or float(tr_item.get("open_px") or px)
+        up_px = float(tr_item.get("up_px") or round_tick(px * 1.10))
+        pre_px = float(tr_item.get("pre_px") or px)
+        reclaimed = (px >= cum_vwap * 0.998) and (px < up_px - 0.01) and (micro["wobi5"] > -0.35)
+
+        if not reclaimed:
+            pos["sizing_note"] = f"{pos.get('sizing_note', '')} · 09:40未回站VWAP({px:.2f}<{cum_vwap:.2f})停加40%敞口"
+            _append_order_event(out, {
+                "time": recorded_at, "trade_date": trade_date, "phase": "TRANCHE2_VWAP_0942",
+                "code": c6, "name": tr_item.get("name"), "status": "TRANCHE2_SKIPPED_WEAK_VWAP",
+                "detail": f"现价 {px:.2f} 未站上累计 VWAP {cum_vwap:.2f} (WOBI_5={micro['wobi5']:+.2f})，纪律停加剩余 40% 防接飞刀",
+            })
+            changed = True
+            continue
+
+        bud2 = min(cash - MIN_FEE - 100.0, float(tr_item.get("rem_budget_yuan") or 0.0))
+        res2 = simulate_buy_execution(
+            track=str(tr_item.get("track") or "LHB-R3_B3"),
+            open_px=px,
+            pre_px=pre_px,
+            up_px=up_px,
+            desired_yuan=bud2,
+            atr14_pct=_num(tr_item.get("atr14_pct")),
+            asks=q.get("asks") if isinstance(q.get("asks"), list) else None,
+            bids=q.get("bids") if isinstance(q.get("bids"), list) else None,
+            wobi5=micro["wobi5"],
+            active_buy_ratio=micro["active_buy_ratio"],
+        )
+        if res2.get("filled"):
+            q2 = int(res2["qty"])
+            f2_px = float(res2["fill_px"])
+            g2 = q2 * f2_px
+            fee2 = max(MIN_FEE, round(g2 * FEE_RATE, 2))
+            if q2 >= 100 and (g2 + fee2) <= cash:
+                old_qty = int(pos["qty"])
+                old_fill = float(pos["entry_fill"])
+                new_qty = old_qty + q2
+                new_avg_fill = (old_qty * old_fill + g2) / new_qty
+                cash -= (g2 + fee2)
+                pos["qty"] = new_qty
+                pos["entry_fill"] = round(new_avg_fill, 4)
+                pos["buy_fee"] = round(float(pos.get("buy_fee") or 0.0) + fee2, 2)
+                pos["cost_basis"] = round(float(pos.get("cost_basis") or 0.0) + g2 + fee2, 2)
+                pos["target_weight_pct"] = round((new_qty * new_avg_fill) / max(1.0, summ["equity"]) * 100.0, 1)
+                pos["sizing_note"] = f"{pos.get('sizing_note', '')} + 09:40回站VWAP确认加满40%({q2}股@{f2_px:.3f})"
+                _append_order_event(out, {
+                    "time": recorded_at, "trade_date": trade_date, "phase": "TRANCHE2_VWAP_0942",
+                    "code": c6, "name": tr_item.get("name"), "status": "FILLED_TRANCHE2",
+                    "detail": f"现价 {px:.2f} 回站累计 VWAP {cum_vwap:.2f} (WOBI_5={micro['wobi5']:+.2f})，加仓 {q2}股@{f2_px:.3f}元",
+                })
+        changed = True
+
+    if changed:
+        out["cash"] = round(cash, 2)
+        out["open_positions"] = open_pos
+        out["pending_tranches"] = still_pending
         out["summary"] = recompute_summary(out)
     return out, changed
 
@@ -1339,8 +1637,9 @@ def mark_and_settle_close(
     recorded_at: str,
     *,
     is_tail_exit_window: bool = False,
+    is_intraday_patrol: bool = False,
 ) -> tuple[dict[str, Any], bool]:
-    """盘中刷新实时盯市净值；14:50–14:57 尾盘连续竞价或 15:00 收盘后执行 T+1 平仓撮合（含跌停零买盘顺延）。"""
+    """盘中刷新实时盯市并执行 T+2 无盈利垫破 VWAP 反核截亏；14:52 尾盘或收盘后执行标准 T+1 平仓撮合。"""
     out = deepcopy(state)
     open_pos = list(out.get("open_positions") or [])
     closed = list(out.get("closed_trades") or [])
@@ -1350,7 +1649,8 @@ def mark_and_settle_close(
 
     still_open: list[dict[str, Any]] = []
     already_settled = out.get("last_close_settle_date") == trade_date
-    can_exec_exit = (is_tail_exit_window or is_after_close) and not already_settled
+    can_tail_exit = (is_tail_exit_window or is_after_close) and not already_settled
+    can_anti_nuke = is_intraday_patrol and (not can_tail_exit) and (not already_settled)
 
     for pos in open_pos:
         c6 = bare_code(pos.get("code"))
@@ -1363,7 +1663,7 @@ def mark_and_settle_close(
                     pos["last_px"] = round(px, 2)
                     changed = True
 
-        if not can_exec_exit:
+        if not (can_tail_exit or can_anti_nuke):
             still_open.append(pos)
             continue
 
@@ -1394,34 +1694,64 @@ def mark_and_settle_close(
             still_open.append(pos)
             continue
 
-        # 确保同一交易日 14:52 尾盘与 15:06 收盘不会把 hold_days 重复 +1
-        cur_hold = int(pos.get("hold_days") or 1)
-        if pos.get("last_hold_mark_date") != trade_date:
-            cur_hold += 1
-            pos["hold_days"] = cur_hold
-            pos["last_hold_mark_date"] = trade_date
-            changed = True
+        entry_fill_ref = max(0.01, float(pos.get("entry_fill") or pos.get("entry_open") or c_px))
+        cur_ret = c_px / entry_fill_ref - 1.0
 
-        exit_reason = None
-        if pos.get("track") == "L-R9_Clean":
-            if (not sealed_up) or cur_hold >= 6:
-                exit_reason = "X2 断板尾盘落袋/截亏" if cur_hold > 2 else "X2 T+2未连板尾盘离场"
-        else:
-            cur_ret = c_px / float(pos.get("entry_fill") or pos.get("entry_open") or c_px) - 1.0
-            if pos.get("t1_sealed"):
-                if (not sealed_up) or cur_hold >= 6:
-                    exit_reason = "Wave_Close 连板断板尾盘锁利"
+        # 盘中 09:45–14:45 非对称反核巡检（E_T2AntiNuke）：
+        # 绝不触碰 T+1 封板有盈利垫的强势票（防洗盘踏空主升）；
+        # 仅当 T+2 接力失败（无封板垫 + 浮亏 ≤ -3.5% + 日内跌 ≤ -3.0% + 压在分时累计 VWAP 下方）时实时扫买盘截亏！
+        if can_anti_nuke:
+            if qdt[1] < 9 * 60 + 45:
+                still_open.append(pos)
+                continue
+            prov_hold = int(pos.get("hold_days") or 1) + (0 if pos.get("last_hold_mark_date") == trade_date else 1)
+            micro = compute_quote_microstructure(q, code=c6)
+            cum_vwap = micro["cum_vwap"] or ((float(_num(q.get("open")) or c_px) + h_px + l_px + c_px) / 4.0)
+            below_vwap = c_px < cum_vwap * 0.995
+            t2_failed = prov_hold == 2 and cur_ret <= -0.035 and (day_pct / 100.0) <= -0.030
+            deep_collapse = prov_hold >= 3 and cur_ret <= -0.060 and (day_pct / 100.0) <= -0.045
+            if (not pos.get("t1_sealed")) and below_vwap and (t2_failed or deep_collapse):
+                hm_str = f"{qdt[1] // 60:02d}:{qdt[1] % 60:02d}"
+                anti_reason = f"盘中 {hm_str} T+2接力失败破VWAP反核截亏(浮亏{cur_ret * 100:.1f}% · 现{c_px:.2f}<VWAP {cum_vwap:.2f})"
+                cur_hold = prov_hold
+                exit_reason = anti_reason
+                is_anti_nuke_fire = True
             else:
-                if cur_hold == 2 and cur_ret <= 0.005:
-                    exit_reason = "Wave_Close T+2未走强尾盘截亏"
-                elif cur_hold >= 4:
-                    exit_reason = "Wave_Close T+4波段到期尾盘落袋"
+                still_open.append(pos)
+                continue
+        else:
+            is_anti_nuke_fire = False
+            # 确保同一交易日 14:52 尾盘与 15:06 收盘不会把 hold_days 重复 +1
+            cur_hold = int(pos.get("hold_days") or 1)
+            if pos.get("last_hold_mark_date") != trade_date:
+                cur_hold += 1
+                pos["hold_days"] = cur_hold
+                pos["last_hold_mark_date"] = trade_date
+                changed = True
+
+            exit_reason = None
+            if pos.get("track") == "L-R9_Clean":
+                if (not sealed_up) or cur_hold >= 6:
+                    exit_reason = "X2 断板尾盘落袋/截亏" if cur_hold > 2 else "X2 T+2未连板尾盘离场"
+            else:
+                if pos.get("t1_sealed"):
+                    if (not sealed_up) or cur_hold >= 6:
+                        exit_reason = "Wave_Close 连板断板尾盘锁利"
+                else:
+                    if cur_hold == 2 and cur_ret <= 0.005:
+                        exit_reason = "Wave_Close T+2未走强尾盘截亏"
+                    elif cur_hold >= 4:
+                        exit_reason = "Wave_Close T+4波段到期尾盘落袋"
 
         if not exit_reason:
             still_open.append(pos)
             continue
 
-        bids_live = q.get("bids") if (is_tail_exit_window and not is_after_close and isinstance(q.get("bids"), list)) else None
+        bids_live = (
+            q.get("bids")
+            if ((is_anti_nuke_fire or (is_tail_exit_window and not is_after_close)) and isinstance(q.get("bids"), list))
+            else None
+        )
         sell_res = simulate_sell_execution(
             ref_px=c_px,
             pre_px=pre_px,
@@ -1455,7 +1785,12 @@ def mark_and_settle_close(
         ret_pct = (net_out / cost_basis - 1.0) * 100.0 if cost_basis > 0 else 0.0
         cash += net_out
         fwd_idx = sum(1 for t in closed if t.get("mode") == "live_forward") + 1
-        phase_tag = "14:52尾盘撮合" if (is_tail_exit_window and not is_after_close) else "收盘结算"
+        phase_tag = (
+            "盘中反核扫买盘"
+            if is_anti_nuke_fire
+            else ("14:52尾盘撮合" if (is_tail_exit_window and not is_after_close) else "收盘结算")
+        )
+        ev_phase = "INTRADAY_ANTI_NUKE" if is_anti_nuke_fire else "TAIL_EXIT_1455"
         closed.append({
             "trade_id": f"FWD27-{fwd_idx:03d}",
             "mode": "live_forward",
@@ -1485,7 +1820,7 @@ def mark_and_settle_close(
             "exit_reason": f"{exit_reason}（{phase_tag} · 卖滑点 {sell_res['slip_bps']:.1f}bp）",
         })
         _append_order_event(out, {
-            "time": recorded_at, "trade_date": trade_date, "phase": "TAIL_EXIT_1455",
+            "time": recorded_at, "trade_date": trade_date, "phase": ev_phase,
             "code": c6, "name": pos.get("name"), "status": "EXITED",
             "detail": f"{exit_reason}：参考价 {c_px:.2f} → 含滑成交 {sell_fill:.3f}元（卖滑点 {sell_res['slip_bps']:.1f}bp，净盈亏 {pnl:+,.2f}元）",
         })
@@ -1587,8 +1922,10 @@ def run_paper_account(
     # 1. 交易日 >= 09:25：拉取 L1 五档实时行情 + 候选股 1 分钟线（09:30 竞价根 + 09:31 连续首分根）
     if is_trading_day(today) and (minute >= 9 * 60 + 25 or force):
         staged_codes = [bare_code(s.get("code")) for s in (state.get("staged_orders") or []) if bare_code(s.get("code"))]
+        pend_codes = [bare_code(s.get("code")) for s in (state.get("pending_tranches") or []) if bare_code(s.get("code"))]
         watch_codes = [
             *staged_codes,
+            *pend_codes,
             *(p.get("code") for p in (state.get("open_positions") or [])),
             *(w.get("code") for w in (state.get("watch_queue") or [])),
         ]
@@ -1596,11 +1933,20 @@ def run_paper_account(
         quotes = fetch_tencent_quotes(prefixed) if prefixed else {}
         if quotes:
             m1_map: dict[str, dict[str, dict[str, Any]]] = {}
+            tick_map: dict[str, dict[str, Any]] = {}
             if staged_codes and minute >= 9 * 60 + 30 and state.get("last_auction_exec_date") != today:
                 for c6 in staged_codes:
                     m1_bars = fetch_live_1m_bars(c6, today)
                     if m1_bars:
                         m1_map[c6] = m1_bars
+                    tk = fetch_recent_ticks_ofi(c6)
+                    if tk:
+                        tick_map[c6] = tk
+            for c6 in pend_codes:
+                if c6 not in tick_map and 9 * 60 + 35 <= minute <= 10 * 60:
+                    tk = fetch_recent_ticks_ofi(c6)
+                    if tk:
+                        tick_map[c6] = tk
 
             state, ch_am = execute_morning_auction(
                 state,
@@ -1608,9 +1954,14 @@ def run_paper_account(
                 today,
                 recorded_iso,
                 m1_map=m1_map,
+                tick_map=tick_map,
                 two_phase_pre0930=(9 * 60 + 25 <= minute < 9 * 60 + 30),
             )
             changed = changed or ch_am
+
+            if 9 * 60 + 35 <= minute <= 10 * 60 + 30 and (state.get("pending_tranches") or []):
+                state, ch_tr2 = execute_pending_tranches(state, quotes, today, recorded_iso, tick_map=tick_map)
+                changed = changed or ch_tr2
 
             state, ch_wq = update_intraday_watch_queue(state, quotes, m5_doc, today)
             changed = changed or ch_wq
@@ -1621,6 +1972,7 @@ def run_paper_account(
                 today,
                 is_after_close=(minute >= 15 * 60),
                 is_tail_exit_window=(14 * 60 + 50 <= minute < 15 * 60),
+                is_intraday_patrol=(9 * 60 + 45 <= minute < 14 * 60 + 50),
                 recorded_at=recorded_iso,
             )
             changed = changed or ch_pm

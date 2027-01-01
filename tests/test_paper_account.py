@@ -391,3 +391,158 @@ def test_two_phase_0926_lock_0931_match_0940_watch_and_1452_tail_exit():
     assert ch6 is True
     assert len(s6["closed_trades"]) == 1
     assert s6["nav_series"][-1]["date"] == "2027-01-06"
+
+
+def test_stoikov_micro_price_wobi5_mingxi_ofi_and_toxic_book_veto():
+    # Heavy bid wall pushes Stoikov micro-price toward ask_1 and WOBI_5 strongly positive
+    bm = pa.compute_micro_price_and_wobi5(
+        bids=[[10.00, 900], [9.99, 600], [9.98, 400]],
+        asks=[[10.02, 100], [10.03, 100], [10.04, 100]],
+    )
+    assert bm["mid_px"] == pytest.approx(10.01)
+    assert bm["micro_px"] == pytest.approx(10.018)
+    assert bm["wobi5"] > 0.70
+
+    # Parse getMingxiV2 3-second tick string
+    ticks = pa.parse_mingxi_ticks(
+        "1/09:30:03/10.02/0.02/500/501000/B|2/09:30:06/10.00/0.00/100/100000/S|3/09:25:00/10.00/0.00/800/800000/M"
+    )
+    assert ticks["n_ticks"] == 3
+    assert ticks["active_buy_ratio"] == pytest.approx(501000 / 601000, abs=1e-3)
+    assert ticks["tick_ofi"] > 0.65
+
+    # Extreme toxic ask-wall dump (WOBI_5 <= -0.60 and active_buy_ratio < 0.32 on flat/low open) is vetoed
+    toxic = pa.simulate_buy_execution(
+        track="LHB-R3_B3",
+        open_px=9.85,
+        pre_px=10.00,
+        up_px=11.00,
+        desired_yuan=180_000.0,
+        bids=[[9.84, 50], [9.83, 40]],
+        asks=[[9.85, 800], [9.86, 900], [9.87, 700]],
+        active_buy_ratio=0.18,
+    )
+    assert toxic["filled"] is False
+    assert toxic.get("toxicity_veto") is True
+    assert "WOBI_5" in toxic["reason"]
+
+
+def test_adaptive_60_40_underwater_split_and_asymmetric_t2_intraday_anti_nuke():
+    # 1. Underwater A-tier LHB splits 60% @ 09:31 + 40% @ 09:42 VWAP reclaim,
+    #    while underwater S-tier Caitian dual-seat fills 100% @ 09:31 (no 3-min rocket miss!)
+    base = {
+        "schema": pa.SCHEMA,
+        "asof": "2027-01-04",
+        "staged_asof": "2027-01-04",
+        "init_capital": 1_000_000.0,
+        "cash": 1_000_000.0,
+        "hs300_base_px": 4000.0,
+        "regime_budget": {"state": "normal_active", "label": "常态活跃档", "max_exposure": 0.80, "mult": 1.0},
+        "open_positions": [],
+        "staged_orders": [
+            {
+                "track": "LHB-R3_B3",
+                "code": "002439",
+                "name": "启明星辰",
+                "tier": "S",
+                "signal_asof": "2027-01-04",
+                "ref_close": 20.00,
+                "lim_t0": False,
+                "open_min_pct": -5.5,
+                "open_max_pct": 3.5,
+                "atr14_pct": 0.05,
+                "reason": "彩田双马甲",
+            },
+            {
+                "track": "LHB-R3_B3",
+                "code": "000066",
+                "name": "中国长城",
+                "tier": "A",
+                "signal_asof": "2027-01-04",
+                "ref_close": 15.00,
+                "lim_t0": False,
+                "open_min_pct": -5.5,
+                "open_max_pct": 3.5,
+                "atr14_pct": 0.05,
+                "reason": "单席净买",
+            },
+        ],
+        "closed_trades": [],
+        "skipped_recent": [],
+        "nav_series": [],
+    }
+    q_0931 = {
+        "sz002439": {
+            "open": 19.60, "prev_close": 20.00, "high": 20.10, "low": 19.55, "price": 19.80,
+            "amount_yuan": 1.2e8, "volume_lots": 60000, "outer_lots": 40000, "inner_lots": 20000,
+            "limit_up": 22.00, "time": "20270105093110",
+            "asks": [[19.65, 2000]], "bids": [[19.64, 2500]],
+        },
+        "sz000066": {
+            "open": 14.70, "prev_close": 15.00, "high": 14.80, "low": 14.60, "price": 14.72,
+            "amount_yuan": 8.0e7, "volume_lots": 54400, "outer_lots": 28000, "inner_lots": 26400,
+            "limit_up": 16.50, "time": "20270105093110",
+            "asks": [[14.72, 2000]], "bids": [[14.71, 1800]],
+        },
+    }
+    s_open, ch = pa.execute_morning_auction(base, q_0931, "2027-01-05", "2027-01-05T09:31:15+08:00")
+    assert ch is True
+    assert len(s_open["open_positions"]) == 2
+    assert len(s_open["pending_tranches"]) == 1
+    assert s_open["pending_tranches"][0]["code"] == "000066"  # Only A-tier underwater splits 60/40!
+    pos_s = next(p for p in s_open["open_positions"] if p["code"] == "002439")
+    pos_a = next(p for p in s_open["open_positions"] if p["code"] == "000066")
+    assert pos_s["target_weight_pct"] > 22.0  # Full 100% S-tier filled at 09:31
+    assert 10.0 <= pos_a["target_weight_pct"] <= 13.5  # 60% of 20% A-tier (~12%)
+
+    # At 09:42, 000066 fails to reclaim cumulative VWAP (price 14.50 < VWAP 14.70) -> cancels remaining 40%!
+    q_0942_weak = {
+        "sz000066": {
+            "open": 14.70, "prev_close": 15.00, "price": 14.50,
+            "amount_yuan": 1.47e8, "volume_lots": 100000,  # VWAP = 14.70
+            "time": "20270105094210",
+            "asks": [[14.51, 800]], "bids": [[14.50, 500]],
+        }
+    }
+    s_tr2, ch_tr2 = pa.execute_pending_tranches(s_open, q_0942_weak, "2027-01-05", "2027-01-05T09:42:15+08:00")
+    assert ch_tr2 is True
+    assert len(s_tr2["pending_tranches"]) == 0
+    assert s_tr2["order_events"][-1]["status"] == "TRANCHE2_SKIPPED_WEAK_VWAP"
+
+    # End of Day T+1 (2027-01-05): 002439 seals +10% limit-up (t1_sealed=True!), 000066 closes weak at 14.55 (t1_sealed=False)
+    q_eod1 = {
+        "sz002439": {"open": 19.60, "prev_close": 20.00, "high": 22.00, "low": 19.55, "price": 22.00, "time": "20270105150600"},
+        "sz000066": {"open": 14.70, "prev_close": 15.00, "high": 14.80, "low": 14.40, "price": 14.55, "time": "20270105150600"},
+    }
+    s_eod1, _ = pa.mark_and_settle_close(s_tr2, q_eod1, "2027-01-05", is_after_close=True, recorded_at="2027-01-05T15:06:00+08:00")
+
+    # Day T+2 (2027-01-06) 10:15 Intraday Patrol:
+    # BOTH dip -3.8% vs prev_close and sit below cumulative VWAP,
+    # -> 002439 HAS t1_sealed profit cushion: MUST NOT BE SHAKEN OUT!
+    # -> 000066 HAS NO profit cushion & is down > -3.5% vs cost: MUST FIRE INTRADAY_ANTI_NUKE!
+    q_1015_t2 = {
+        "sz002439": {
+            "open": 21.80, "prev_close": 22.00, "high": 21.90, "low": 21.10, "price": 21.15,  # -3.86% today, < VWAP 21.55
+            "amount_yuan": 2.155e8, "volume_lots": 100000, "limit_down": 19.80, "time": "20270106101500",
+            "bids": [[21.14, 1500]], "asks": [[21.15, 900]],
+        },
+        "sz000066": {
+            "open": 14.30, "prev_close": 14.55, "high": 14.35, "low": 13.95, "price": 13.98,  # -3.92% today, -5.0% vs cost, < VWAP 14.20
+            "amount_yuan": 1.42e8, "volume_lots": 100000, "limit_down": 13.10, "time": "20270106101500",
+            "bids": [[13.97, 2000], [13.96, 3000]], "asks": [[13.98, 1200]],
+        },
+    }
+    s_patrol, ch_p = pa.mark_and_settle_close(
+        s_eod1,
+        q_1015_t2,
+        "2027-01-06",
+        is_after_close=False,
+        is_intraday_patrol=True,
+        recorded_at="2027-01-06T10:15:05+08:00",
+    )
+    assert ch_p is True
+    assert [p["code"] for p in s_patrol["open_positions"]] == ["002439"]  # Winner protected!
+    assert len(s_patrol["closed_trades"]) == 1
+    assert s_patrol["closed_trades"][0]["code"] == "000066"
+    assert "T+2接力失败破VWAP反核截亏" in s_patrol["closed_trades"][0]["exit_reason"]
+    assert s_patrol["order_events"][-1]["phase"] == "INTRADAY_ANTI_NUKE"

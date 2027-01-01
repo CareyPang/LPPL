@@ -15,6 +15,7 @@
   const RISK_BUDGET = 0.024;
   const FEE_RATE = 0.00025;
   const MAX_WINDOW_PART = 0.10;
+  const WOBI_WEIGHTS = [1.0, 0.6065, 0.3679, 0.2231, 0.1353];
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({
@@ -117,6 +118,52 @@
       lastPx,
       residualShares: Math.max(0, desiredShares - swept),
     };
+  }
+
+  /** 计算 Stoikov (2018) 一档微观公允价 Micro-Price、五档指数衰减失衡度 WOBI_5 与主动买流占比 */
+  function computeMicroPriceAndWobi5(bids, asks, bookMeta, code) {
+    const vb = (Array.isArray(bids) ? bids : [])
+      .filter((lv) => Array.isArray(lv) && lv.length >= 2 && Number(lv[0]) > 0 && Number(lv[1]) > 0)
+      .slice(0, 5);
+    const va = (Array.isArray(asks) ? asks : [])
+      .filter((lv) => Array.isArray(lv) && lv.length >= 2 && Number(lv[0]) > 0 && Number(lv[1]) > 0)
+      .slice(0, 5);
+    const wBid = vb.reduce((s, lv, i) => s + WOBI_WEIGHTS[i] * Number(lv[1]), 0);
+    const wAsk = va.reduce((s, lv, i) => s + WOBI_WEIGHTS[i] * Number(lv[1]), 0);
+    const wobi5 = (wBid + wAsk) > 0 ? (wBid - wAsk) / (wBid + wAsk) : 0;
+
+    let midPx = null, microPx = null, microDriftBps = 0;
+    if (vb.length && va.length) {
+      const pb1 = Number(vb[0][0]), qb1 = Number(vb[0][1]);
+      const pa1 = Number(va[0][0]), qa1 = Number(va[0][1]);
+      midPx = (pb1 + pa1) / 2;
+      if ((qb1 + qa1) > 0 && midPx > 0) {
+        const imb1 = qb1 / (qb1 + qa1);
+        microPx = imb1 * pa1 + (1 - imb1) * pb1;
+        microDriftBps = ((microPx / midPx) - 1) * 10000;
+      }
+    } else if (vb.length) {
+      midPx = microPx = Number(vb[0][0]);
+    } else if (va.length) {
+      midPx = microPx = Number(va[0][0]);
+    }
+
+    const bm = bookMeta || {};
+    const outer = Number(bm.outer_lots);
+    const inner = Number(bm.inner_lots);
+    const activeBuyPct = (Number.isFinite(outer) && Number.isFinite(inner) && (outer + inner) > 0)
+      ? (outer / (outer + inner)) * 100
+      : null;
+
+    const c6 = String(code || '').slice(-6);
+    const lotShares = (c6.startsWith('688') || c6.startsWith('689')) ? 1 : 100;
+    const amtY = Number(bm.amount_yuan);
+    const volLots = Number(bm.volume_lots);
+    let cumVwap = null;
+    if (Number.isFinite(amtY) && amtY > 0 && Number.isFinite(volLots) && volLots > 0) {
+      cumVwap = amtY / (volLots * lotShares);
+    }
+    return { midPx, microPx, microDriftBps, wobi5, activeBuyPct, cumVwap };
   }
 
   /** 四因子状态依赖动态滑点与执行窗口参与率估算（与后端 simulate_buy_execution 同构） */
@@ -274,6 +321,7 @@
     const upPx = isNum(book.limit_up) && book.limit_up > 0 ? book.limit_up : roundTick(pre * (1 + limPct / 100));
     const askDepth = asks.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
     const bidDepth = bids.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
+    const micro = computeMicroPriceAndWobi5(bids, asks, book, item.code);
 
     if (openPct >= limPct - 0.20 && asks.length === 0) {
       return {
@@ -281,7 +329,9 @@
         label: '涨停封死零卖盘 · 撤单',
         openPct,
         livePct,
-        detail: `卖盘五档为 0，买一封单 ${money(bidDepth)}，严禁虚计成交`,
+        wobi5: micro.wobi5,
+        microPx: micro.microPx,
+        detail: `卖盘五档为 0，买一封单 ${money(bidDepth)}（WOBI_5=+1.00），严禁虚计成交`,
       };
     }
     const omin = isNum(item.open_min_pct) ? item.open_min_pct : -2.0;
@@ -292,28 +342,56 @@
         label: `竞价 ${signedPct(openPct)} 越界撤单`,
         openPct,
         livePct,
+        wobi5: micro.wobi5,
+        microPx: micro.microPx,
         detail: `越出策略许可窗口 [${signedPct(omin, 1)}, ${signedPct(omax, 1)}]`,
       };
     }
+    if (asks.length > 0 && openPct < 2.0 && micro.wobi5 <= -0.60 && isNum(micro.activeBuyPct) && micro.activeBuyPct < 32.0) {
+      return {
+        action: 'VETOED_TOXIC_BOOK',
+        label: '盘口毒化硬否决 · 停手',
+        openPct,
+        livePct,
+        wobi5: micro.wobi5,
+        microPx: micro.microPx,
+        activeBuyPct: micro.activeBuyPct,
+        detail: `五档卖压失衡 WOBI_5=${num(micro.wobi5, 2)} (≤-0.60) 且外盘主动买 ${num(micro.activeBuyPct, 1)}% (<32%)，防接瀑布飞刀`,
+      };
+    }
+    const isSplit60 = (item.track === 'LHB-R3_B3') && String(item.tier || 'A').toUpperCase() !== 'S' && openPct < 0;
+    const effBudget = (budgetYuan || 200000) * (isSplit60 ? 0.60 : 1.0);
     const slip = estimateExecutionSlippage({
       track: item.track || 'L-R9_Clean',
       price: px,
       openPct,
       atrPct: (Number(item.atr14_pct) || 0.055) * 100,
       winAmtYuan: isNum(book.amount_yuan) && book.amount_yuan > 0 ? Math.max(2e6, book.amount_yuan * 0.08) : undefined,
-      desiredYuan: budgetYuan || 200000,
+      desiredYuan: effBudget,
       asks,
     });
+    const microTag = [
+      isNum(micro.microPx) ? `微观价 ${num(micro.microPx, 3)}` : '',
+      `WOBI_5 ${micro.wobi5 >= 0 ? '+' : ''}${num(micro.wobi5, 2)}`,
+      isNum(micro.activeBuyPct) ? `主动买 ${num(micro.activeBuyPct, 0)}%` : '',
+      isNum(micro.cumVwap) ? `VWAP ${num(micro.cumVwap, 2)}` : '',
+    ].filter(Boolean).join(' · ');
+    const splitNote = isSplit60 ? ' · 水下A档首笔60%(余40%待09:40站VWAP)' : '';
     return {
       action: 'EXECUTABLE_LIMIT',
-      label: `可挂保护限价 ≤${num(slip.protLimitPx, 2)}`,
+      label: `${isSplit60 ? '首笔60% ' : ''}保护限价 ≤${num(slip.protLimitPx, 2)}`,
       openPct,
       livePct,
       fillPx: slip.fillPx,
       slipBps: slip.slipBps,
       askDepth,
       bidDepth,
-      detail: `${slip.execSource} · 预估均价 ${num(slip.fillPx, 3)}（滑点 ${num(slip.slipBps, 1)}bp · 卖盘五档深 ${money(askDepth)}）`,
+      wobi5: micro.wobi5,
+      microPx: micro.microPx,
+      activeBuyPct: micro.activeBuyPct,
+      cumVwap: micro.cumVwap,
+      isSplit60,
+      detail: `${slip.execSource} · 均价 ${num(slip.fillPx, 3)}（滑点 ${num(slip.slipBps, 1)}bp） · ${microTag}${splitNote}`,
     };
   }
 
@@ -587,7 +665,7 @@
   function renderEventsTab(data) {
     const evs = (Array.isArray(data.order_events) ? data.order_events : []).slice().reverse();
     if (!evs.length) {
-      return '<div class="pa-empty">暂无模拟委托状态机事件流水（交易日 09:26 / 09:31 / 09:42 / 14:52 / 15:06 自动追加）。</div>';
+      return '<div class="pa-empty">暂无模拟委托状态机事件流水（交易日 09:26 / 09:31 / 09:42 / 10:15 / 13:35 / 14:52 / 15:06 自动追加）。</div>';
     }
     return `<div class="table-scroll"><table class="pa-table"><thead><tr>
         <th>触发时刻</th><th>决策时点阶段</th><th>标的</th><th>委托状态</th><th>盘口撮合与风控明细</th>
@@ -598,6 +676,35 @@
         <td><code>${esc(e.status || '')}</code></td>
         <td>${esc(e.detail || '')}</td>
       </tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function renderMicrostructureAudit(data) {
+    const ma = data.microstructure_audit;
+    if (!ma || !Array.isArray(ma.generations) || !ma.generations.length) return '';
+    const findings = Array.isArray(ma.forensic_findings) ? ma.forensic_findings : [];
+    return `<div class="pa-card pa-micro-audit">
+      <div class="pa-card-head">
+        <h3>盘口微观结构策略三代演进 · 2026 严格 asof 实盘情景检验与历史重算披露</h3>
+        <span class="pa-tag">Stoikov Micro-Price · WOBI_5 · OFI 主动流 · 盈利垫非对称反核</span>
+      </div>
+      <p class="note" style="margin:0 0 8px">${esc(ma.disclosure || '')}</p>
+      <div class="table-scroll"><table class="pa-table"><thead><tr>
+        <th>迭代代数</th><th>证据等级标注</th><th>核心盘口与分时执行规则</th>
+        <th class="r">22-24训练 PF</th><th class="r">2025验证 PF</th>
+        <th class="r">2026组合净收益</th><th class="r">2026 PF / PL</th><th class="r">夏普 / 最大回撤</th><th class="r">实测卖滑点</th>
+      </tr></thead><tbody>${ma.generations.map((g, idx) => `<tr>
+        <td><strong>${esc(g.ver)}</strong></td>
+        <td><span class="pa-tag ${idx === 2 ? 'tier-a' : ''}">${esc(g.evidence)}</span></td>
+        <td>${esc(g.rule)}</td>
+        <td class="r">${num(g.train_pf, 2)}</td>
+        <td class="r">${num(g.val_pf, 2)}</td>
+        <td class="r ${Number(g.ret_2026_pct) >= 20 ? 'up' : ''}"><strong>${signedPct(g.ret_2026_pct)}</strong></td>
+        <td class="r">${num(g.pf_2026, 2)} / ${num(g.pl_2026, 2)}</td>
+        <td class="r">${num(g.sharpe_2026, 2)} / ${num(g.max_dd_2026_pct, 2)}%</td>
+        <td class="r">${num(g.sell_slip_bps, 1)}bp</td>
+      </tr>`).join('')}</tbody></table></div>
+      ${findings.length ? `<div class="pa-findings">${findings.map((f) => `<div>• ${esc(f)}</div>`).join('')}</div>` : ''}
+    </div>`;
   }
 
   function html(data, uiState) {
@@ -679,13 +786,13 @@
     return `<div class="pa-wrap" aria-label="双核策略模拟账户与真实盘口动态滑点决策台">
       <div class="pa-banner">
         <div>
-          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · 真实盘口微观结构版）</strong>：严格分段展示
-          <code>2026-01-05..2026-12-31</code> 单次留存集回放段（${summ.n_holdout_trades ?? 27} 笔）与
-          <code>${esc(data.forward_since || '2027-01-04')}</code> 起五时点自动前瞻记账段（${summ.n_forward_trades ?? 0} 笔）。
-          采用<strong>保护限价单 + 五档委买委卖扫单 + 四因子动态冲击滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，含税佣双边综合摩擦约 <code>${num(avgRtCost, 1)}bp</code>）及窗口 ≤10% 参与率、尾盘封跌停零买盘顺延结算；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
+          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · V3 盘口微观结构反核版）</strong>：严格分段展示
+          <code>2026-01-05..2026-12-31</code> 历史重算校准回放段（${summ.n_holdout_trades ?? 26} 笔，V1单次留存基线 <code>+21.51%</code> → V3盘口反核校准 <code>${signedPct(summ.total_return_pct)}</code>）与
+          <code>${esc(data.forward_since || '2027-01-04')}</code> 起自动前瞻封存记账段（${summ.n_forward_trades ?? 0} 笔，真正样本外检验）。
+          采用<strong>Stoikov微观价 + 五档衰减失衡 WOBI_5/OFI 毒化否决 + 水下A档 60/40 分批 + T+2 无封板垫破 VWAP 盘中反核 + 五档/四因子动态滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，双边综合摩擦 <code>${num(avgRtCost, 1)}bp</code>）；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
         </div>
         <div class="pa-badges">
-          <span class="pa-badge is-core">五档+四因子真实滑点</span>
+          <span class="pa-badge is-core">WOBI_5盘口+分时反核</span>
           <span class="pa-badge ${rbBadgeCls}">${esc(rb.label || '常态活跃档')}</span>
           ${scaleRatio !== 1 ? `<span class="pa-badge is-climax">本机试算折算：${money(trialCap)}本金</span>` : ''}
         </div>
@@ -825,6 +932,7 @@
         </div>
         ${bodyContent}
       </div>
+      ${renderMicrostructureAudit(data)}
     </div>`;
   }
 
@@ -1007,6 +1115,7 @@
 
   return {
     sweepOrderBook,
+    computeMicroPriceAndWobi5,
     estimateExecutionSlippage,
     evaluateLiveOrderTicket,
     calcTrialPosition,

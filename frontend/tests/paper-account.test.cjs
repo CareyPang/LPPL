@@ -61,17 +61,42 @@ test('sweepOrderBook, dynamic slippage, liquidity participation cap, and live ti
   );
   assert.equal(onewordTkt.action, 'CANCELED_ONEWORD');
 
-  // Executable live L1 ticket sweeps 5-level asks and sets protection limit
+  // Executable live L1 ticket sweeps 5-level asks and computes Stoikov micro-price & WOBI_5
   const execTkt = PA.evaluateLiveOrderTicket(
     { code: '002268', name: '电科网安', track: 'L-R9_Clean', open_min_pct: 2.0, open_max_pct: 6.5 },
     {
       price: 18.60, open: 18.54, prev_close: 18.00,
-      book: { asks: [[18.60, 200], [18.62, 500]], bids: [[18.59, 300]], amount_yuan: 4.5e7, limit_up: 19.80 },
+      book: { asks: [[18.60, 200], [18.62, 500]], bids: [[18.59, 900]], outer_lots: 6000, inner_lots: 3000, amount_yuan: 4.5e7, volume_lots: 24200, limit_up: 19.80 },
     },
     200000,
   );
   assert.equal(execTkt.action, 'EXECUTABLE_LIMIT');
   assert.ok(execTkt.fillPx >= 18.60);
+  assert.ok(execTkt.wobi5 > 0.25);
+  assert.ok(execTkt.microPx > 18.595);
+
+  // Toxic ask-wall dump (WOBI_5 <= -0.60 and activeBuyPct < 32% on underwater open) triggers hard veto
+  const toxicTkt = PA.evaluateLiveOrderTicket(
+    { code: '000066', name: '中国长城', track: 'LHB-R3_B3', tier: 'A', open_min_pct: -5.5, open_max_pct: 3.5 },
+    {
+      price: 14.65, open: 14.70, prev_close: 15.00,
+      book: { asks: [[14.65, 1800], [14.66, 2200]], bids: [[14.64, 80]], outer_lots: 1200, inner_lots: 6800, amount_yuan: 3.0e7, volume_lots: 20400, limit_up: 16.50 },
+    },
+    200000,
+  );
+  assert.equal(toxicTkt.action, 'VETOED_TOXIC_BOOK');
+
+  // Healthy underwater A-tier LHB splits 60% first tranche
+  const splitTkt = PA.evaluateLiveOrderTicket(
+    { code: '000066', name: '中国长城', track: 'LHB-R3_B3', tier: 'A', open_min_pct: -5.5, open_max_pct: 3.5 },
+    {
+      price: 14.72, open: 14.70, prev_close: 15.00,
+      book: { asks: [[14.72, 600]], bids: [[14.71, 700]], outer_lots: 5500, inner_lots: 4500, amount_yuan: 3.5e7, volume_lots: 23800, limit_up: 16.50 },
+    },
+    200000,
+  );
+  assert.equal(splitTkt.action, 'EXECUTABLE_LIMIT');
+  assert.equal(splitTkt.isSplit60, true);
 });
 
 test('calcTrialPosition applies 4-layer sizing: ATR inverse risk cap, regime cap, and drawdown breaker', () => {
@@ -144,6 +169,8 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(posHtml, /竞价决策/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
+  assert.match(posHtml, /盘口微观结构策略三代演进/);
+  assert.match(posHtml, /历史重算/);
   assert.match(posHtml, /不构成买卖依据或投资建议/);
   assert.match(posHtml, /<svg class="pa-svg"/);
   assert.doesNotMatch(posHtml, BANNED_RE);
