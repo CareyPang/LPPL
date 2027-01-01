@@ -98,6 +98,19 @@ def parse_quote_dt(time_str: str) -> tuple[str, int] | None:
     return f"{m.group(1)}-{m.group(2)}-{m.group(3)}", hh * 60 + mm
 
 
+def _opt_float(fields: list[str], idx: int) -> float | None:
+    if idx >= len(fields):
+        return None
+    raw = str(fields[idx] or "").strip()
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if val == val else None
+
+
 def parse_tencent_quotes(text: str) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for m in re.finditer(r'v_([A-Za-z0-9.]+)="([^"]*)"', str(text or "")):
@@ -114,12 +127,77 @@ def parse_tencent_quotes(text: str) -> dict[str, dict[str, Any]]:
             continue
         if price <= 0 or prev_close <= 0:
             continue
+
+        c6 = bare_code(pref)
+        lot_shares = 1.0 if c6.startswith(("688", "689")) else 100.0  # L1 五档手数在腾讯 qt 中统一为手(100股)
+        book_lot_shares = 100.0
+        bids: list[list[float]] = []
+        asks: list[list[float]] = []
+        for lv in range(5):
+            bp = _opt_float(fields, 9 + lv * 2)
+            bv = _opt_float(fields, 10 + lv * 2)
+            if bp is not None and bp > 0 and bv is not None and bv > 0:
+                bids.append([round(bp, 2), round(bv, 2)])
+            ap = _opt_float(fields, 19 + lv * 2)
+            av = _opt_float(fields, 20 + lv * 2)
+            if ap is not None and ap > 0 and av is not None and av > 0:
+                asks.append([round(ap, 2), round(av, 2)])
+
+        # 成交额(元)：优先读 f[35] "最新价/成交量/成交额(元)" 精确值，回退 f[37] 成交额(万元)*10000
+        amount_yuan: float | None = None
+        if len(fields) > 35 and "/" in str(fields[35] or ""):
+            parts35 = str(fields[35]).split("/")
+            if len(parts35) >= 3:
+                try:
+                    amt35 = float(parts35[2])
+                    if amt35 >= 0:
+                        amount_yuan = amt35
+                except ValueError:
+                    pass
+        if amount_yuan is None:
+            amt_wan = _opt_float(fields, 37)
+            if amt_wan is not None and amt_wan >= 0:
+                amount_yuan = amt_wan * 10000.0
+
+        bid_depth = sum(p * v * book_lot_shares for p, v in bids)
+        ask_depth = sum(p * v * book_lot_shares for p, v in asks)
+        tot_depth = bid_depth + ask_depth
+        imbalance = round((bid_depth - ask_depth) / tot_depth, 4) if tot_depth > 0 else 0.0
+        spread_bps: float | None = None
+        if bids and asks and asks[0][0] >= bids[0][0] and bids[0][0] > 0:
+            mid = 0.5 * (asks[0][0] + bids[0][0])
+            spread_bps = round((asks[0][0] - bids[0][0]) / mid * 10000.0, 2)
+
+        vol_lots = _opt_float(fields, 6)
         out[pref] = {
             "price": price,
             "prev_close": prev_close,
             "open": open_px if open_px > 0 else None,
+            "high": _opt_float(fields, 33),
+            "low": _opt_float(fields, 34),
             "pct": pct,
             "time": str(fields[30] or ""),
+            "volume_lots": vol_lots,
+            "volume_shares": round(vol_lots * lot_shares, 2) if (vol_lots is not None and vol_lots >= 0) else None,
+            "outer_lots": _opt_float(fields, 7),
+            "inner_lots": _opt_float(fields, 8),
+            "amount_yuan": round(amount_yuan, 2) if amount_yuan is not None else None,
+            "turnover_pct": _opt_float(fields, 38),
+            "amplitude_pct": _opt_float(fields, 43),
+            "float_mcap_yi": _opt_float(fields, 44),
+            "limit_up": _opt_float(fields, 47),
+            "limit_down": _opt_float(fields, 48),
+            "vol_ratio": _opt_float(fields, 49),
+            "bids": bids,
+            "asks": asks,
+            "bid1_px": bids[0][0] if bids else None,
+            "bid1_lots": bids[0][1] if bids else 0.0,
+            "ask1_px": asks[0][0] if asks else None,
+            "ask1_lots": asks[0][1] if asks else 0.0,
+            "bid_depth_yuan": round(bid_depth, 2),
+            "ask_depth_yuan": round(ask_depth, 2),
+            "spread_bps": spread_bps,
+            "book_imbalance": imbalance,
         }
     return out
 

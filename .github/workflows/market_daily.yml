@@ -18,6 +18,8 @@ on:
       - research/data/market_base.py
       - research/data/lhb_seats.py
       - research/data/lhb_strategy.py
+      - research/data/paper_account.py
+      - data/market/paper_account_seed.json
       - research/data/events.py
       - research/data/breadth.py
       - research/data/price_digits.py
@@ -55,12 +57,17 @@ on:
       - frontend/backtest.html
       - frontend/app/strategy-panel.js
       - frontend/app/lhb-strategy.js
+      - frontend/app/paper-account.js
+      - frontend/app/paper-account.css
+      - frontend/app/od-nav.js
       - frontend/stock.html
       - frontend/app/lppl-data.js
       - frontend/tests/fixtures/breadth_latest.json
       - frontend/tests/fixtures/top_risk_latest.json
       - frontend/tests/strategy-panel.test.cjs
       - frontend/tests/lhb-strategy.test.cjs
+      - frontend/tests/paper-account.test.cjs
+      - tests/test_paper_account.py
       - .github/workflows/market_daily.yml
       - scripts/build_stock_list.py
       - tests/test_build_stock_list.py
@@ -308,6 +315,16 @@ jobs:
             rm -f out/review/daily_review_latest.json out/review/daily_review_ledger.csv out/review/limit_v2_state.csv out/review/limit_v2_scores.csv
             exit 1
           fi
+          mkdir -p out/paper-stage
+          cp -f out/previous-market/*.json out/paper-stage/ 2>/dev/null || true
+          cp -f out/review/daily_review_latest.json out/paper-stage/daily_review_latest.json
+          if [[ -f out/market/lhb_seats_latest.json ]]; then
+            cp -f out/market/lhb_seats_latest.json out/paper-stage/lhb_seats_latest.json
+          fi
+          python -m research.data.paper_account \
+            --previous out/paper-stage \
+            --seed data/market/paper_account_seed.json \
+            --out out/paper || echo "::warning::模拟账户盘后备单未更新"
       - name: Save style picks cache
         if: always() && steps.styles.outcome == 'success' && steps.styles_cache.outputs.cache-primary-key != ''
         uses: actions/cache/save@v4
@@ -469,6 +486,10 @@ jobs:
           if [[ -f out/market/top_risk_latest.json ]]; then
             cp out/market/top_risk_latest.json market/top_risk_latest.json
             git add market/top_risk_latest.json
+          fi
+          if [[ -f out/paper/paper_account_latest.json ]]; then
+            cp out/paper/paper_account_latest.json out/paper/paper_account_ledger.csv out/paper/paper_account_nav.csv market/
+            git add market/paper_account_latest.json market/paper_account_ledger.csv market/paper_account_nav.csv
           fi
           if compgen -G "out/strategy/*.json" > /dev/null; then
             mkdir -p strategy

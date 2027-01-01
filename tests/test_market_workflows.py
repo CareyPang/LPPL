@@ -508,3 +508,26 @@ def test_event_forecast_workflow_runs_0940_intraday_5m_gate_and_publishes_archiv
     assert "market/intraday_5m_latest.json" in publish["run"]
     assert "market/m5_archive/m5_*.csv" in publish["run"]
 
+
+def test_paper_account_wired_in_event_forecast_and_market_daily_workflows():
+    ef_wf = _workflow("event_forecast.yml")
+    ef_steps = ef_wf["jobs"]["record"]["steps"]
+    pa_step = next(
+        step
+        for step in ef_steps
+        if step.get("name") == "Update dual-core paper trading account & sizing ledger"
+    )
+    assert "research.data.paper_account" in pa_step["run"]
+    assert "--seed data/market/paper_account_seed.json" in pa_step["run"]
+    ef_pub = next(step for step in ef_steps if step.get("name") == "Publish appended records")
+    assert "out/paper_account_latest.json" in ef_pub["if"]
+    assert "market/paper_account_latest.json" in ef_pub["run"]
+    assert "market/paper_account_ledger.csv" in ef_pub["run"]
+
+    md_steps = _workflow("market_daily.yml")["jobs"]["collect"]["steps"]
+    review = next(step for step in md_steps if step.get("id") == "review")
+    assert "research.data.paper_account" in review["run"]
+    md_pub = next(step for step in md_steps if step.get("name") == "Publish to stock-results")
+    assert "market/paper_account_latest.json" in md_pub["run"]
+
+
