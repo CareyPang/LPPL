@@ -191,3 +191,72 @@ test('market.html wires auction-gate.js in leaders and LHB tabs without modifyin
   assert.match(drJs, /AuctionGate\.mountLeaders/);
   assert.match(lhbJs, /data-lhb-auction-host/);
 });
+
+test('enriches pullback_young at 09:40 via intraday_5m_latest.json and renders S5 ignition observation safely', () => {
+  const m5Doc = {
+    schema: 'intraday_5m_gate.v1',
+    trade_date: '2026-12-31',
+    items: [
+      {
+        code: '002045',
+        name: '国光电器',
+        track: 'pullback_young',
+        status_0940: 'reject_0940',
+        label_0940: '09:40 分时转弱淘汰',
+        detail_0940: '09:40 受制于 VWAP 下方；第二根低点未抬高',
+      },
+      {
+        code: '300502',
+        name: '新易盛',
+        track: 'pullback_young',
+        status_0940: 'watch_0940',
+        label_0940: '09:40 站回VWAP观察（strict5）',
+        detail_0940: '满足低开下探+低点抬高+双站回昨收与VWAP；2021–2024缩量期未过全周期检验，仅作前瞻观察',
+      },
+      {
+        code: '000881',
+        name: '中广核技',
+        track: 'first_board_s',
+        status_0940: 'watch_0940',
+        label_0940: '09:40 放量点火观察（10m量24%）',
+        am10_ret_pct: 3.45,
+      },
+    ],
+  };
+  // Stale intraday doc (trade_date <= signalAsof) must be ignored
+  assert.equal(AG.intraday5mToMap(m5Doc, '2026-12-31'), null);
+
+  const parsed = AG.intraday5mToMap(m5Doc, '2026-12-30');
+  assert.ok(parsed);
+  assert.equal(parsed.sIgnitionWatches.length, 1);
+
+  const pbFail = { code: '002045', name: '国光电器', rule: 'pullback_young', groupKey: 'young', groupLabel: '路线二·回调早修 #1', rank: 1 };
+  const pbOk = { code: '300502', name: '新易盛', rule: 'pullback_young', groupKey: 'young', groupLabel: '路线二·回调早修 #2', rank: 2 };
+  const quotes = {
+    sz002045: { open: 11.20, prev_close: 11.48, price: 11.05, pct: -3.75, time: '20261231094200' },
+    sz300502: { open: 156.00, prev_close: 160.00, price: 161.20, pct: 0.75, time: '20261231094200' },
+  };
+  const evFail = AG.evaluate(pbFail, quotes.sz002045, { signalAsof: '2026-12-30', intraday5mMap: parsed.byTrackCode });
+  assert.equal(evFail.status, 'reject');
+  assert.equal(evFail.label, '09:40 分时转弱淘汰');
+
+  const evOk = AG.evaluate(pbOk, quotes.sz300502, { signalAsof: '2026-12-30', intraday5mMap: parsed.byTrackCode });
+  assert.equal(evOk.status, 'watch');
+  assert.match(evOk.label, /09:40 站回VWAP观察/);
+
+  const html = AG.renderPanel({
+    scope: 'leaders',
+    signalAsof: '2026-12-30',
+    regime: { phase: '修复', block_entry: false },
+    items: [pbFail, pbOk],
+    quotes,
+    intraday5mMap: parsed.byTrackCode,
+    sIgnitionWatches: parsed.sIgnitionWatches,
+    sourceLabel: '腾讯实时直连',
+  });
+  assert.match(html, /09:40 分时转弱淘汰/);
+  assert.match(html, /09:40 站回VWAP观察（strict5）/);
+  assert.match(html, /09:40 首板池（S5）站稳 VWAP 点火观察/);
+  assert.match(html, /中广核技/);
+  assert.doesNotMatch(html, /建议买入|值得买入|必涨|高胜率|NaN|undefined/);
+});

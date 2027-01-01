@@ -487,3 +487,24 @@ def test_market_daily_chains_market_leaders_and_leaders_has_overnight_backfill()
     leaders = _workflow("market_leaders.yml")
     triggers = leaders.get("on", leaders.get(True, {}))
     assert {"cron": "0 18 * * 1-5"} in triggers["schedule"]
+
+
+def test_event_forecast_workflow_runs_0940_intraday_5m_gate_and_publishes_archive():
+    workflow = _workflow("event_forecast.yml")
+    triggers = workflow.get("on", workflow.get(True, {}))
+    assert {"cron": "42 1 * * 1-5"} in triggers["schedule"]
+    assert {"cron": "52 1 * * 1-5"} in triggers["schedule"]
+
+    steps = workflow["jobs"]["record"]["steps"]
+    m5_step = next(
+        step
+        for step in steps
+        if step.get("name") == "Record 09:40 5m intraday confirmation & daily m5 archive"
+    )
+    assert "research.data.intraday_5m_gate --previous published/market --out out" in m5_step["run"]
+
+    publish = next(step for step in steps if step.get("name") == "Publish appended records")
+    assert "out/intraday_5m_latest.json" in publish["if"]
+    assert "market/intraday_5m_latest.json" in publish["run"]
+    assert "market/m5_archive/m5_*.csv" in publish["run"]
+

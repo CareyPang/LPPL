@@ -8,6 +8,8 @@ on:
     - cron: "0 1 * * 1-5"   # 09:00 盘前补一次
     - cron: "26 1 * * 1-5"  # 09:26 集合竞价 09:25 门控确认
     - cron: "28 1 * * 1-5"  # 09:28 竞价补一次
+    - cron: "42 1 * * 1-5"  # 09:42 早盘两根 5m (09:35/09:40) 承接与点火确认
+    - cron: "52 1 * * 1-5"  # 09:52 补录 09:45 执行代理价 (09:50 开盘)
     - cron: "36 3 * * 1-5"  # 11:36 午间，同时回填盘前名单的上午结果
     - cron: "10 4 * * 1-5"  # 12:10 午间补一次
     - cron: "6 7 * * 1-5"   # 15:06 回填收盘结果
@@ -56,8 +58,10 @@ jobs:
         run: python -m research.data.event_forecast --previous published/market --concepts data/market/concept_members.csv --out out
       - name: Record leaders & LHB 09:25 auction gate
         run: python -m research.data.auction_gate --previous published/market --out out
+      - name: Record 09:40 5m intraday confirmation & daily m5 archive
+        run: python -m research.data.intraday_5m_gate --previous published/market --out out
       - name: Publish appended records
-        if: hashFiles('out/event_forecast_latest.json', 'out/auction_gate_latest.json') != ''
+        if: hashFiles('out/event_forecast_latest.json', 'out/auction_gate_latest.json', 'out/intraday_5m_latest.json') != ''
         working-directory: published
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,6 +79,15 @@ jobs:
           if [[ -f ../out/auction_gate_latest.json ]]; then
             cp ../out/auction_gate_latest.json ../out/auction_gate_ledger.csv market/
             git add -- market/auction_gate_latest.json market/auction_gate_ledger.csv
+          fi
+          if [[ -f ../out/intraday_5m_latest.json ]]; then
+            cp ../out/intraday_5m_latest.json ../out/intraday_5m_ledger.csv market/
+            git add -- market/intraday_5m_latest.json market/intraday_5m_ledger.csv
+          fi
+          if compgen -G "../out/m5_archive/m5_*.csv" > /dev/null; then
+            mkdir -p market/m5_archive
+            cp ../out/m5_archive/m5_*.csv market/m5_archive/
+            git add -- market/m5_archive/m5_*.csv
           fi
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
