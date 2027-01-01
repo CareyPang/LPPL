@@ -25,6 +25,16 @@ def test_parse_tencent_and_evaluate_parity() -> None:
     assert ev_pb["status"] == "reject"
     assert ev_pb["open_pct"] == -6.79
 
+    # -2.44% low-open on pullback_young must NOT emit green 'pass' at 09:25 (falsified on daily OHLCV; awaits 09:40 5m confirmation)
+    ev_pb_dip = ag.evaluate_item(
+        pb,
+        {"open": 11.20, "prev_close": 11.48, "price": 11.55, "pct": 0.61, "time": "20261231092600"},
+        signal_asof="2026-12-30",
+        regime_blocked=False,
+    )
+    assert ev_pb_dip["status"] == "watch"
+    assert "09:40" in ev_pb_dip["label"]
+
     r7 = {"code": "003029", "name": "吉大正元", "rule": "accel", "group_key": "l_r7", "group_label": "L-R7 #1", "rank": 1}
     ev_r7 = ag.evaluate_item(r7, quotes["sz003029"], signal_asof="2026-12-30", regime_blocked=False, accel_mode="win")
     assert ev_r7["status"] == "oneword"

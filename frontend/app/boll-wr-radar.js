@@ -8,9 +8,9 @@
   'use strict';
 
   const TABS = [
-    ['b_selected', '今日 B背 精选（R8a）'],
+    ['b_selected', '今日 B背 精选（R8a·深跌超卖优先）'],
     ['b_near', '准 B背 盯盘池（7/8 达标）'],
-    ['t1_leaders', '大市值龙头 T1 突破'],
+    ['t1_leaders', '大市值龙头 T1 趋势观察'],
   ];
 
   function esc(v) {
@@ -78,13 +78,17 @@
       const n = counts[id] ?? (Array.isArray(data[id]) ? data[id].length : 0);
       return `<button type="button" class="bwr-tab" data-bwr-tab="${id}" aria-pressed="${String(id === tab)}">${esc(label)} <small>(${n})</small></button>`;
     }).join('');
+    const auditVerdict = data.zero_survivorship_audit && data.zero_survivorship_audit.verdict
+      ? `<p class="note"><strong>回测边界披露</strong>：${esc(data.zero_survivorship_audit.verdict)}</p>`
+      : '';
     return `<div class="bwr-box" aria-label="布林威廉 V2 每日盘后扫描雷达">
       <div class="bwr-head">
-        <h3>布林威廉 V2 · 每日盘后扫描雷达</h3>
+        <h3>布林威廉 V2 · 每日盘后扫描雷达 <small>（辅助体检·非独立买点）</small></h3>
         <span class="bwr-meta">截至 ${esc(data.asof || '—')} · 前复权（QFQ）实盘价 · 已扫描活跃股 ${data.universe_scanned ?? '—'} 只</span>
       </div>
       <div class="bwr-tabs" role="group" aria-label="扫描榜单切换">${tabButtons}</div>
       ${renderTable(tab, data[tab])}
+      ${auditVerdict}
       <p class="note">${esc(data.note || '仅作研究复盘筛选，不构成投资建议。')}</p>
     </div>`;
   }

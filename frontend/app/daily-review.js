@@ -255,7 +255,8 @@
     if (!y) return '<article class="dr-col dr-pb-card"><header><h3>LeaderLab 强势回调早修池（young）</h3><span class="dr-tag" data-tone="warn">暂无数据</span></header><p class="dr-empty">当前复盘未附带强势回调观察池，下一个交易日收盘后更新。</p></article>';
     const picks = Array.isArray(y.picks) ? y.picks : [];
     const listHtml = picks.length
-      ? '<ol class="dr-cand">' + picks.map((p, i) => '<li><span class="dr-rank dr-rank-cool">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) + '</h4>' +
+      ? '<ol class="dr-cand">' + picks.map((p, i) => '<li><span class="dr-rank dr-rank-cool">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) +
+        (p.high_vol_trap ? ' <span class="dr-tag" data-tone="warn">高波动回撤(ATR ' + (finite(p.atr_pct) ? p.atr_pct.toFixed(1) + '%' : '≥6.5%') + ')</span>' : '') + '</h4>' +
         '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），成交 ' + yi(p.amount) +
         '，峰后 <b>' + esc(p.days_from_peak ?? '—') + '</b> 日回撤 <b>−' + (finite(p.drawdown_pct) ? p.drawdown_pct.toFixed(1) : '—') + '%</b>' +
         (finite(p.vol_vs_peak) ? '，量/峰量 ' + p.vol_vs_peak.toFixed(2) + 'x' : '') + '</p>' +
@@ -266,7 +267,7 @@
     const ev = y.mode_eval || {};
     return '<article class="dr-col dr-pb-card"><header><h3>LeaderLab 强势回调早修池（最多 3 只）</h3>' +
       '<span class="dr-tag" data-tone="cool">低开/平开早修</span>' +
-      '<span class="dr-tag" data-tone="warn">放宽口径缺 5m 回测 · 前瞻观察</span></header>' +
+      '<span class="dr-tag" data-tone="warn">09:25 禁直买 · 须等 09:40 分时确认</span></header>' +
       listHtml +
       '<p class="dr-line"><b>09:40 分时观察纪律</b>：' + esc(y.entry_rule || '') + '</p>' +
       (ev.broad_desc ? '<p class="dr-src">' + esc(ev.strict5_desc || '') + '；' + esc(ev.broad_desc) + '。</p>' : '') +

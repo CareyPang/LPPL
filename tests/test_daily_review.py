@@ -462,12 +462,39 @@ def test_l_r7_early_brake_clean_seal_utility_and_lhb_positive_resonance():
     assert payload["market_regime"]["bomb_rate"] == round(25 / 55, 4)
     r7 = payload["l_r7"]
     assert r7["early_brake"] is True
+    assert r7["lr9_picks"] == []  # 炸板率 >= 40% 触发早刹时 L-R9 精选自动空仓停手
     p0 = next(p for p in r7["clean_picks"] if p["code"] == "000001")
     assert p0["lhb_resonance"] == "★ 龙头×彩田合体共振"
     assert p0["clean_seal"] is True
     assert p0["utility_score"] is not None
     assert any("龙头×彩田合体共振" in tag for tag in p0["conviction_tags"])
     assert any("低振幅干净板" in tag for tag in p0["conviction_tags"])
+
+    # 当炸板率 < 40%（如涨停 45 家 / 炸板 10 家 = 18.2%）时，满足效用门槛与低振幅的标的进入 lr9_picks（最多 2 只）
+    calm_market = {
+        **market,
+        "limit_pools": {**market["limit_pools"], "zt": 45, "zb": 10},
+    }
+    calm_payload = dr.build(
+        window[window.date == asof],
+        chosen,
+        ledger,
+        RESULT,
+        asof,
+        market=calm_market,
+        v2_result=V2_RESULT,
+        lbh_model=lbh_ok,
+        bars=bars,
+        lhb_payload=lhb_doc,
+        utility_model={
+            "p75_threshold": -1.0,
+            "p82_threshold": -0.5,
+            "model": payload["l_r7"] and json.loads((dr.V2_DIR / "model_utility.json").read_text(encoding="utf-8"))["model"],
+        },
+    )
+    assert calm_payload["l_r7"]["early_brake"] is False
+    assert len(calm_payload["l_r7"]["lr9_picks"]) >= 1
+    assert calm_payload["l_r7"]["lr9_picks"][0]["lr9_clean_pass"] is True
 
 
 

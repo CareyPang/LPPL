@@ -51,9 +51,14 @@ test('BollWrRadar renders all 3 tabs with clickable stock.html links and gracefu
   assert.match(nearHtml, /7\/8/);
   assert.match(nearHtml, /近8日破下轨/);
 
-  const t1Html = Radar.html(SAMPLE, 't1_leaders');
+  const t1Html = Radar.html({
+    ...SAMPLE,
+    zero_survivorship_audit: { verdict: '零幸存者全样本核验：仅作趋势行情辅助体检雷达' },
+  }, 't1_leaders');
   assert.match(t1Html, /href="stock\.html\?code=600519"/);
   assert.match(t1Html, /大市值龙头/);
+  assert.match(t1Html, /回测边界披露/);
+  assert.doesNotMatch(t1Html, /建议买入|值得买入|必涨|高胜率|NaN|undefined/);
 });
 
 test('market.html wires boll-wr-radar inside s-styles without modifying lppl-data.js', () => {

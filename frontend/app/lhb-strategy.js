@@ -30,6 +30,7 @@
     if (it.caitian_mode === 'caitian_m2') extraChips.push('M2涨停主升 · 竞价[-2%,+6.5%]');
     else if (it.caitian_mode === 'caitian_m13') extraChips.push('M1/M3非板吸筹 · 竞价[-6%,+3.5%]');
     if (it.eb_positive) extraChips.push('EB动态正期望');
+    if (finite(it.r20_pct)) extraChips.push('20日' + pct(it.r20_pct));
     const chips = extraChips.length
       ? '<div class="lhb-strat-chips">' + extraChips.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
       : '';
@@ -102,7 +103,7 @@
       '<div class="lhb-auction-host" data-lhb-auction-host></div>' +
       '<div class="lhb-strat-search"><input type="search" data-lhb-filter placeholder="快查代码 / 股票名 / 席位（如 002467、彩田、安贞门、拉萨）…" aria-label="筛选龙虎榜策略标的"></div>' +
       '<div class="lhb-strat-grid">' +
-      '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（彩田路系4马甲+同盟 / 机构 / 北向纯买）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T”的精选标的') + '</article>' +
+      '<article class="lhb-strat-card pick"><h4>纯买锁仓精选（彩田路系4马甲+同盟 / 动态EB / 游资×机构共振 · 剔除20日涨&gt;40%透支）</h4>' + renderList(st.picks, 'pick', '今日无同时满足“纯买锁仓 + 零散户 + 零砸盘 + 零做T + 20日涨幅≤40%”的精选标的') + '</article>' +
       '<article class="lhb-strat-card green"><h4>持仓绿灯锁仓（买五零散户/零砸盘/零做T，净买≥3000万）</h4>' + renderList(st.hold_green, 'green', '今日无符合绿灯锁仓结构的龙虎榜标的', 6) + '</article>' +
       '<article class="lhb-strat-card orange"><h4>橙灯谨慎 · 安贞门 / 上塘路 / 强兑现做T / 彩田双席清仓</h4>' + renderList(st.caution_orange, 'orange', '今日未触发安贞门/上塘路/双向做T或彩田双席清仓警报', 6) + '</article>' +
       '<article class="lhb-strat-card red"><h4>红灯避雷 · 拉萨 / 昌都 / 山南 / 浙互散户大本营接盘</h4>' + renderList(st.escape_red, 'red', '今日未触发散户大本营买五≥2家红灯警报', 6) + '</article>' +
