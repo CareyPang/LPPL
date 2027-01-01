@@ -75,7 +75,10 @@ for source in sorted(source_dir.glob("*_latest.json")):
 PY
   fi
 fi
-mkdir -p "$SITE/lab/mock/data"
+mkdir -p "$SITE/lab/mock/data/market"
+if [[ ! -f "$SITE/lab/mock/data/market/paper_account_latest.json" && -f "$ROOT/data/market/paper_account_seed.json" ]]; then
+  cp "$ROOT/data/market/paper_account_seed.json" "$SITE/lab/mock/data/market/paper_account_latest.json"
+fi
 cp "$ROOT/reports/bottom_calibration.json" "$SITE/lab/mock/data/"
 cp "$ROOT/reports/bottom_location.json" "$SITE/lab/mock/data/"
 cp "$ROOT/reports/long_window_pit.json" "$SITE/lab/mock/data/"

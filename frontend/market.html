@@ -600,6 +600,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 <link rel="stylesheet" href="app/leader-radar.css">
 <link rel="stylesheet" href="app/style-picks.css">
 <link rel="stylesheet" href="app/daily-review.css">
+<link rel="stylesheet" href="app/paper-account.css">
 </head>
 <body>
 <!-- The market timestamp belongs to the summary and must stay visible on mobile. -->
@@ -718,6 +719,11 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     <div id="daily-review"></div>
   </section>
 
+  <section class="sec wide" id="s-paper-account" aria-labelledby="h-paper-account">
+    <div class="sec-h"><h2 id="h-paper-account">双核策略模拟账户与仓位风控</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-paper-account"></span></div>
+    <div id="paper-account-body" data-ai-context="模拟账户与仓位"><p class="note">模拟账户账本加载中…</p></div>
+  </section>
+
   <section class="sec" id="s-nb" aria-labelledby="h-nb">
     <div class="sec-h"><h2 id="h-nb">北向成交</h2><span class="ev" data-evidence-level="descriptive"></span><span class="src" id="src-nb"></span></div>
     <div id="nb-body"></div>
@@ -823,6 +829,7 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
 <script src="app/price-digits.js"></script>
 <script src="app/smallcap-liquidity.js"></script>
 <script src="app/margin-ratio-panel.js"></script>
+<script src="app/paper-account.js"></script>
 <script>
 (function () {
   'use strict';
@@ -3025,6 +3032,22 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
     empty: (d) => !d || d.schema !== 'boll_wr_scan.v1',
   }).then((res) => renderBollWrRadar(res && res.data ? res.data : null))
     .catch(() => renderBollWrRadar(null));
+  const renderPaperAccount = (data) => {
+    if ($('src-paper-account')) {
+      $('src-paper-account').textContent = data && data.asof
+        ? `双核整手记账 · 结算截至 ${data.asof}`
+        : '数据未加载';
+    }
+    if (window.PaperAccount && $('paper-account-body')) {
+      PaperAccount.mount($('paper-account-body'), data, {
+        quote: (codes) => (typeof LPPL.quote === 'function' ? LPPL.quote(codes) : Promise.resolve({})),
+      });
+    }
+  };
+  LPPL.fetchResult('market/paper_account_latest.json', {
+    empty: (d) => !d || d.schema !== 'paper_account.v1',
+  }).then((res) => renderPaperAccount(res && res.data ? res.data : null))
+    .catch(() => renderPaperAccount(null));
   Promise.all([
     LPPL.fetchResult('market/margin_ratio_latest.json', {
       empty: (d) => !d || d.schema !== 'margin_ratio_v1',

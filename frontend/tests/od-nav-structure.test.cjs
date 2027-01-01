@@ -60,6 +60,7 @@ test('market groups use ordered anchors and cover every section except freshness
     { t: '龙虎榜', h: '#s-lhb-seats', ids: ['s-lhb-seats', 's-lhb'] },
     { t: '事件驱动', h: '#s-event-driver', ids: ['s-event-driver'] },
     { t: '短线', h: '#s-styles', ids: ['s-styles', 's-review'] },
+    { t: '模拟仓', h: '#s-paper-account', ids: ['s-paper-account'] },
     { t: '风险', h: '#s-top-risk', ids: ['s-top-risk', 's-bottom', 's-abnormal', 's-range', 's-smallcap'] },
     { t: '盘口数字', h: '#s-digits', ids: ['s-digits'] },
     { t: '宏观', h: '#s-val', ids: ['s-val', 's-macro', 's-growth'] },

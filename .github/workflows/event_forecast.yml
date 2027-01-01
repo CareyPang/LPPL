@@ -60,8 +60,10 @@ jobs:
         run: python -m research.data.auction_gate --previous published/market --out out
       - name: Record 09:40 5m intraday confirmation & daily m5 archive
         run: python -m research.data.intraday_5m_gate --previous published/market --out out
+      - name: Update dual-core paper trading account & sizing ledger
+        run: python -m research.data.paper_account --previous published/market --seed data/market/paper_account_seed.json --out out
       - name: Publish appended records
-        if: hashFiles('out/event_forecast_latest.json', 'out/auction_gate_latest.json', 'out/intraday_5m_latest.json') != ''
+        if: hashFiles('out/event_forecast_latest.json', 'out/auction_gate_latest.json', 'out/intraday_5m_latest.json', 'out/paper_account_latest.json') != ''
         working-directory: published
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,6 +85,10 @@ jobs:
           if [[ -f ../out/intraday_5m_latest.json ]]; then
             cp ../out/intraday_5m_latest.json ../out/intraday_5m_ledger.csv market/
             git add -- market/intraday_5m_latest.json market/intraday_5m_ledger.csv
+          fi
+          if [[ -f ../out/paper_account_latest.json ]]; then
+            cp ../out/paper_account_latest.json ../out/paper_account_ledger.csv ../out/paper_account_nav.csv market/
+            git add -- market/paper_account_latest.json market/paper_account_ledger.csv market/paper_account_nav.csv
           fi
           if compgen -G "../out/m5_archive/m5_*.csv" > /dev/null; then
             mkdir -p market/m5_archive

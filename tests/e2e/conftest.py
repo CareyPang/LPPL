@@ -58,6 +58,7 @@ EXPECTED_OPTIONAL_404_PATHS = {
     "/lab/mock/data/market/margin_ratio_latest.json",
     "/lab/mock/data/market/auction_gate_latest.json",
     "/lab/mock/data/market/intraday_5m_latest.json",
+    "/lab/mock/data/market/paper_account_latest.json",
 }
 BASE_ORIGIN = urlsplit(BASE_URL)
 LOCAL_HOST = BASE_ORIGIN.hostname
