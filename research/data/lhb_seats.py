@@ -366,12 +366,20 @@ def aggregate_lhb_seats(
         names[code] = str(row.get("SECURITY_NAME_ABBR") or "")
         close_px = _optional_float(row.get("CLOSE_PRICE"))
         pct_chg = _optional_float(row.get("CHANGE_RATE"))
-        if close_px is not None or pct_chg is not None:
+        r20_pct = _optional_float(row.get("RCHANGE_20DC"))
+        if r20_pct is None:
+            r20_pct = _optional_float(row.get("RCHANGE_1M"))
+        r20_dec = _optional_float(row.get("r20"))
+        if r20_dec is None and r20_pct is not None:
+            r20_dec = r20_pct / 100.0
+        if close_px is not None or pct_chg is not None or r20_dec is not None:
             cur_meta = stock_meta.setdefault(code, {})
             if close_px is not None and close_px > 0:
                 cur_meta["close"] = close_px
             if pct_chg is not None:
                 cur_meta["pct"] = pct_chg
+            if r20_dec is not None:
+                cur_meta["r20"] = r20_dec
         list_type = _list_type(str(row.get("EXPLANATION") or ""))
         stock_types[code].add(list_type)
         trade_id = _trade_id(row)
@@ -551,17 +559,65 @@ def aggregate_lhb_seats(
     }
 
 
+def _enrich_summary_r20_via_tencent(summary_rows: list[dict], asof: str) -> None:
+    """为当日 <25元沪深主板龙虎榜股票补齐截至 asof 收盘的 20 交易日涨幅 r20（用于 LHB-R3 防高位透支；失败静默降级）。"""
+    from datetime import timedelta
+
+    import requests
+
+    cand_codes = sorted({
+        _code(r.get("SECURITY_CODE"))
+        for r in (summary_rows or [])
+        if r.get("SECURITY_CODE")
+        and _code(r.get("SECURITY_CODE")).startswith(("00", "60"))
+        and (_optional_float(r.get("CLOSE_PRICE")) or 0.0) < 25.0
+        and r.get("r20") is None
+        and r.get("RCHANGE_20DC") is None
+    })
+    if not cand_codes or len(cand_codes) > 60:
+        return
+    end_d = date.fromisoformat(asof)
+    start_d = end_d - timedelta(days=50)
+    r20_map: dict[str, float] = {}
+    sess = requests.Session()
+    sess.headers.update({"User-Agent": "Mozilla/5.0"})
+    for c6 in cand_codes:
+        sym = f"sh{c6}" if c6.startswith("6") else f"sz{c6}"
+        try:
+            resp = sess.get(
+                "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get",
+                params={"param": f"{sym},day,{start_d.isoformat()},{end_d.isoformat()},35,qfq"},
+                timeout=5,
+            )
+            node = (resp.json().get("data") or {}).get(sym) or {}
+            items = node.get("qfqday") if "qfqday" in node else node.get("day")
+            closes = [float(it[2]) for it in (items or []) if str(it[0])[:10] <= asof and float(it[2]) > 0]
+            if len(closes) >= 21 and closes[-21] > 0:
+                r20_map[c6] = round(closes[-1] / closes[-21] - 1.0, 5)
+        except Exception:
+            continue
+    if r20_map:
+        for r in summary_rows:
+            c6 = _code(r.get("SECURITY_CODE"))
+            if c6 in r20_map:
+                r["r20"] = r20_map[c6]
+
+
 def fetch_lhb_seats(
     asof: str,
     client=None,
     alias_path: Path = ALIAS_PATH,
     eb_seats: dict | None = None,
+    enrich_r20: bool | None = None,
 ) -> dict:
+    use_default_client = client is None
     client = client or EMClient()
     summary = _fetch_report(client, REPORTS["summary"], asof, "BILLBOARD_NET_AMT")
     aliases = _load_aliases(alias_path)
     if not summary:
         return aggregate_lhb_seats(asof, summary, [], [], aliases, eb_seats=eb_seats)
+    if enrich_r20 if enrich_r20 is not None else use_default_client:
+        _enrich_summary_r20_via_tencent(summary, asof)
     buys = _fetch_report(client, REPORTS["buy"], asof, "BUY")
     sells = _fetch_report(client, REPORTS["sell"], asof, "SELL")
     return aggregate_lhb_seats(asof, summary, buys, sells, aliases, eb_seats=eb_seats)

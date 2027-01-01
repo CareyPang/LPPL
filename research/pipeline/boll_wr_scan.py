@@ -128,6 +128,13 @@ def evaluate_candidate(
 
     loss_making = pe_ttm is not None and pe_ttm < 0
     atr_pct = (atr14 / c) if (atr14 is not None and c > 0) else None
+    dist_ma60 = (c / ma60 - 1.0) if (ma60 is not None and ma60 > 0) else None
+    deep_oversold = bool(dist_ma60 is not None and dist_ma60 <= -0.12)
+    oversold_score = (
+        (-min(0.0, max(-0.40, dist_ma60 if dist_ma60 is not None else 0.0))) * 2.0
+        + wrma
+        + min(0.09, max(0.02, atr_pct if atr_pct is not None else 0.04)) * 8.0
+    )
     large_cap = (
         market_cap_yi >= 300.0
         if market_cap_yi is not None
@@ -144,6 +151,8 @@ def evaluate_candidate(
     risk_tags = []
     if loss_making:
         risk_tags.append("亏损股(PE<0)")
+    if deep_oversold:
+        risk_tags.append("深跌超卖(MA60下>12%)")
     if atr_pct is not None and atr_pct >= 0.055:
         risk_tags.append("高波动")
     if tier == "A":
@@ -177,6 +186,9 @@ def evaluate_candidate(
         "atr14": _round_or_none(atr14_disp, 2),
         "init_stop_25": _round_or_none(max(0.0, c_disp - 2.5 * atr14_disp), 2) if atr14_disp is not None else None,
         "dist_lower_pct": _round_or_none(dist_lower * 100.0, 2) if dist_lower is not None else None,
+        "dist_ma60_pct": _round_or_none(dist_ma60 * 100.0, 2) if dist_ma60 is not None else None,
+        "deep_oversold": deep_oversold,
+        "oversold_score": _round_or_none(oversold_score, 4),
         "met_count": met_count,
         "missing": missing,
         "tier": tier,
@@ -221,10 +233,13 @@ def scan_universe(
         if item["sig_t1"]:
             t1_leaders.append(item)
 
+    # 1,829 股零幸存者十年回测纠偏：暖市大成交低波破下轨多属独立走弱(Train PF 0.76)；
+    # 改为非亏损股优先 + 深跌高弹性优先(低于MA60>=12% & oversold_score，三段单笔 PF 1.26/1.43/1.20)
     b_selected.sort(
         key=lambda x: (
             1 if x["loss_making"] else 0,
-            -(x["market_cap_yi"] or 0.0),
+            0 if x.get("deep_oversold") else 1,
+            -(x.get("oversold_score") or 0.0),
             -(x["amount_yi"] or 0.0),
         )
     )
@@ -255,9 +270,20 @@ def scan_universe(
         "b_selected": b_selected[:top_n],
         "b_near": b_near[:top_n],
         "t1_leaders": t1_leaders[:top_n],
+        "zero_survivorship_audit": {
+            "universe_n": 1829,
+            "r8a_panic_pf": [1.26, 1.43, 1.20],
+            "t1_val_pf": 0.33,
+            "t1_holdout_pf": 1.61,
+            "verdict": (
+                "零幸存者全样本核验(1,829股·2017–2026)：B背(R8a)已纠偏为深跌超卖弹性优先排序，单笔仅在市场系统性恐慌+"
+                "低于MA60超12%时具温和正期望(三段 PF 1.26/1.43/1.20，多槽组合回撤-37%未达独立策略门槛)；"
+                "T1突破在2023–2024震荡市验证未通过(PF 0.33)，仅作趋势行情辅助体检雷达，不作独立机械买点。"
+            ),
+        },
         "note": (
-            "按布林威廉 V2（R8a 破下轨底背离 / 准 B背 盯盘 / 大市值龙头 T1 突破）盘后自动筛选，"
-            "全部价位采用前复权（QFQ，与当前实盘价一致），已过滤 ST 与停牌股，T1 榜单硬性排除中小盘与亏损股。仅作研究复盘，不构成投资建议。"
+            "按布林威廉 V2（R8a 深跌超卖底背离优先 / 准 B背 盯盘 / 大市值龙头 T1 趋势观察）盘后自动筛选，"
+            "全部价位采用前复权（QFQ，与当前实盘价一致），已过滤 ST 与停牌股；零幸存者全样本检验显示单策略组合回撤偏大且 T1 震荡市未通过，仅作辅助体检雷达，不构成投资建议。"
         ),
     }
 

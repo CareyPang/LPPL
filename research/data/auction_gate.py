@@ -233,7 +233,7 @@ def evaluate_item(
                 label = "低开淘汰" if open_pct < 0 else "竞价偏弱（<+2%）"
     elif rule == "pullback_young":
         if -4.5 <= open_pct < 0.0:
-            status, label = "pass", "竞价通过（strict5）"
+            status, label = "watch", "待09:40确认（禁09:25买）"
         elif 0.0 <= open_pct <= 1.5:
             status, label = "watch", "放宽观察（0%~+1.5%）"
         elif open_pct < -4.5:

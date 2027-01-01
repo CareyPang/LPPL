@@ -242,10 +242,10 @@
       }
     } else if (item.rule === 'pullback_young') {
       if (openPct >= -4.5 && openPct < 0) {
-        status = 'pass';
-        tone = 'pass';
-        label = '竞价通过（strict5）';
-        detail = '落入 -4.5%~0% 早修区间；须等 09:30–09:40 两根 5m 低点抬高且站回昨收与 VWAP';
+        status = 'watch';
+        tone = 'cool';
+        label = '待09:40确认（禁09:25买）';
+        detail = '落入 -4.5%~0% 早修观察窗；十年零幸存者回测证伪 09:25 低开直买（PF 0.73–0.96），须等 09:40 两根 5m 低点抬高且站回昨收与 VWAP';
       } else if (openPct >= 0 && openPct <= 1.5) {
         status = 'watch';
         tone = 'cool';

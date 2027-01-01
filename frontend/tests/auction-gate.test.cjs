@@ -57,10 +57,12 @@ test('evaluates acceleration modes (L-R8 vs #1 win mode), pullback nuclear rejec
   assert.equal(blocked.rawPass, true);
   assert.match(blocked.label, /退潮停手/);
 
-  // Pullback young: -6.79% nuclear gap-down rejected (like 2026-12-31 002045); -2.5% strict5 passes; +2.5% overheat
+  // Pullback young: -6.79% nuclear gap-down rejected (like 2026-12-31 002045); -2.5% strict5 is watch (awaits 09:40 5m confirmation, never blind 09:25 buy); +2.5% overheat
   const pb = { code: '002045', name: '国光电器', rule: 'pullback_young', groupKey: 'young', groupLabel: '路线二·回调早修 #1', rank: 1 };
   assert.equal(AG.evaluate(pb, { open: 10.70, prev_close: 11.48, price: 10.36, pct: -9.76, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'reject');
-  assert.equal(AG.evaluate(pb, { open: 11.20, prev_close: 11.48, price: 11.55, pct: 0.61, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'pass');
+  const pbDip = AG.evaluate(pb, { open: 11.20, prev_close: 11.48, price: 11.55, pct: 0.61, time: '20261231093900' }, { signalAsof: '2026-12-30' });
+  assert.equal(pbDip.status, 'watch');
+  assert.match(pbDip.label, /待09:40确认/);
   assert.equal(AG.evaluate(pb, { open: 11.55, prev_close: 11.48, price: 11.60, pct: 1.05, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'watch');
   assert.equal(AG.evaluate(pb, { open: 11.80, prev_close: 11.48, price: 11.90, pct: 3.66, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'overheat');
 

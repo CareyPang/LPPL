@@ -27,6 +27,7 @@ DEFAULT_EB_STATE_PATH = Path(__file__).resolve().parents[2] / "data" / "lhb_eb_s
 CAITIAN_MAX_PRICE = 25.0
 CAITIAN_SWEET_PRICE = 15.0
 CAITIAN_SINGLE_DOM_MIN = 5.0e7
+LHB_MAX_PRIOR_R20 = 0.40  # LHB-R3_B3 锁定防高位透支上限：信号前 20 日累计涨幅 > +40% 不入空仓精选
 
 # 五大席位派系正则（精确匹配东财龙虎榜官方营业部名称）
 RETAIL_DUMP_RE = re.compile(
@@ -121,10 +122,10 @@ BACKTEST_SUMMARY = {
         {"tier": "绿灯锁仓", "rule": "买五零散户 + 零砸盘 + 零双向做T + 净买≥3000万", "n": 1080, "t1_gap_pct": 3.41, "t1_crash_pct": 14.4, "verdict": "红绿灯次日开盘剪刀差 +6.58%，2024/2025/2026 三年一致"},
     ],
     "buy_rows": [
-        {"key": "caitian_combo", "label": "★ 彩田系矩阵精选（<25元非ST主板 + 分模式竞价 + 半仓T+2锁利半仓T+5）", "n": 56, "x2_net_pct": 4.79, "wr_pct": 64.3, "pf": 3.81, "oos26_pct": 5.82, "note": "CT-R2(T+2)盈亏比 2.12/PF 3.81；CT-R3b(半仓T+5波段)盈亏比 3.15/PF 4.19；剔除300/688与≥25元高价雷区（历史重算口径）"},
-        {"key": "eb_dynamic", "label": "路线B+ · 动态经验贝叶斯正期望席位（60日半衰期滚动收缩，T-3零未来函数）", "n": 37, "x2_net_pct": 1.23, "wr_pct": 56.8, "pf": 1.32, "oos26_pct": 4.68, "note": "2026样本外(n=11)胜率 81.8%/盈亏比 2.20/PF 9.91；自动识别近期正期望席位并降权衰退游资"},
-        {"key": "smart_pure", "label": "路线A · 真机构/北向纯买锁仓", "n": 81, "x2_net_pct": 0.37, "wr_pct": 48.1, "pf": 1.11, "oos26_pct": 0.24, "note": "真机构纯买(n=45)三年全正+1.12%；真北向纯买(n=72)三年全正+0.88%；0.6%高滑点下接近盈亏平衡，仅作前瞻观察"},
-        {"key": "patience_pure", "label": "路线B · 格局游资纯买锁仓（彩田4核心+3同盟等）", "n": 52, "x2_net_pct": 1.82, "wr_pct": 50.0, "pf": 1.55, "oos26_pct": 5.66, "note": "彩田4核心(主号/长沙湘江/中金湖南/杭州文一)与3正期望同盟全正；须防马甲切换，定级前瞻观察"},
+        {"key": "lhb_r3_b3", "label": "★ LHB-R3 净效用精选（<25元主板 + 动态EB/彩田穿透 + r20≤40%防透支 + 炸板<42% + 分模式竞价 + Wave_Close）", "n": 43, "x2_net_pct": 1.93, "wr_pct": 46.5, "pf": 1.56, "oos26_pct": 1.71, "note": "2025隔离验证胜率 52.6%/PF 1.49/回撤-12.0%(Calmar 2.38)；2026单次留存盲测盈亏比 2.17/PF 1.63(0.6%高滑点 PF 1.47)/回撤-12.6%"},
+        {"key": "caitian_combo", "label": "★ 彩田系矩阵精选（<25元非ST主板 + 分模式竞价 + T+2截亏/T+4波段）", "n": 56, "x2_net_pct": 4.79, "wr_pct": 64.3, "pf": 3.81, "oos26_pct": 5.82, "note": "剔除300/688、≥25元高价雷区与20日涨>40%高位透支接盘（历史重算口径）"},
+        {"key": "eb_dynamic", "label": "路线B+ · 动态经验贝叶斯正期望席位（60日半衰期滚动收缩，T-3零未来函数）", "n": 37, "x2_net_pct": 1.23, "wr_pct": 56.8, "pf": 1.32, "oos26_pct": 4.68, "note": "自动识别近期正期望席位并降权衰退游资"},
+        {"key": "smart_pure", "label": "路线A · 独立机构/北向纯买（单次留存未通过，已移出空仓精选）", "n": 53, "x2_net_pct": 0.14, "wr_pct": 43.4, "pf": 1.01, "oos26_pct": -0.39, "note": "2024训练 PF 0.46 / 2026单次留存 PF 0.89(-0.39%)未过关；仅保留游资×机构双线共振与持仓绿灯参考"},
     ],
 }
 
@@ -435,6 +436,9 @@ def build_lhb_strategy(
         s_meta = meta_map.get(code) or {}
         close_px = s_meta.get("close")
         pct_chg = s_meta.get("pct")
+        raw_r20 = s_meta.get("r20")
+        r20_val = float(raw_r20) if (raw_r20 is not None and math.isfinite(float(raw_r20))) else None
+        overheated_r20 = bool(r20_val is not None and r20_val > LHB_MAX_PRIOR_R20)
         ct_filter_ok, ct_reject_why, ct_sweet_spot = check_caitian_stock_filter(code, name, close_px)
         ct_mode = infer_caitian_mode(code, name, pct_chg)
         ct_blocked_hits: list[str] = []
@@ -559,6 +563,8 @@ def build_lhb_strategy(
             "name": name,
             "close": round(float(close_px), 2) if (close_px is not None and math.isfinite(close_px)) else None,
             "pct": round(float(pct_chg), 2) if (pct_chg is not None and math.isfinite(pct_chg)) else None,
+            "r20_pct": round(r20_val * 100.0, 1) if r20_val is not None else None,
+            "overheated_r20": overheated_r20,
             "buy": round(tot_buy, 2),
             "sell": round(tot_sell, 2),
             "net": round(lhb_net, 2),
@@ -689,7 +695,10 @@ def build_lhb_strategy(
                 "T+2 截亏、浮盈半仓博 T+5 波段（禁拿 T+10），非买卖建议"
             )
 
-        if combo_allowed or single_dom_allowed or smart_hit or pat_hit or eb_hit:
+        # LHB-R3_B3 实证：1) 信号前20日累计涨幅 > 40% 高位透支不入空仓精选（2025验证集回撤从-30%降至-12%）；
+        # 2) 独立路线A（smart_hit 无格局游资/动态EB/彩田共振）2024训练 PF 0.46 / 2026留存 PF 0.89 未通过，仅保留共振与绿灯持仓。
+        pick_qualified = not overheated_r20 and (combo_allowed or single_dom_allowed or pat_hit or eb_hit)
+        if pick_qualified:
             has_caitian_buy = bool(ct_filter_ok and (len(caitian_core_buys) + len(caitian_ally_buys)) >= 1)
             if combo_allowed:
                 combo_seats_fmt = [f"{lbl}(净+{_wan(n)})" for lbl, _, n in all_combo_list]
@@ -759,10 +768,8 @@ def build_lhb_strategy(
                     track = "双线共振"
                 elif pat_hit:
                     track = "路线B·格局游资纯买"
-                elif eb_hit:
-                    track = "路线B+·经验贝叶斯正期望"
                 else:
-                    track = "路线A·机构/北向纯买"
+                    track = "路线B+·经验贝叶斯正期望"
                 highlights = patience_labels + [x for x in eb_pos_labels if x.split("(")[0] not in " ".join(patience_labels)] + smart_labels
                 hint = (
                     _caitian_action_hint(ct_mode, ct_sweet_spot)
@@ -791,13 +798,18 @@ def build_lhb_strategy(
                 f"{_short_seat_label(s['seat'], alias_lookup(s['seat'], 'dept'))}(买{_wan(s['buy'])})"
                 for s in buy_side[:2]
             ]
+            overheat_note = (
+                f"；注意近20日已涨 +{r20_val * 100:.1f}%>40%（按 LHB-R3 防高位透支不入空仓新追，仅作持仓观察）"
+                if overheated_r20 and r20_val is not None
+                else ""
+            )
             hold_green.append(
                 {
                     **base,
                     "caitian_combo": bool(caitian_combo),
                     "tag": "绿灯锁仓·彩田系合体" if caitian_combo else "绿灯锁仓·结构干净",
-                    "reason": f"买五零散户/零砸盘/零做T，净买 +{_wan(lhb_net)}；主导席位：{'、'.join(lead[:3])}",
-                    "action_hint": "持股结构占优（3年实证次日均开 +3.41%、大面率仅 14.4%），次日看承接不急卖",
+                    "reason": f"买五零散户/零砸盘/零做T，净买 +{_wan(lhb_net)}；主导席位：{'、'.join(lead[:3])}{overheat_note}",
+                    "action_hint": "持股结构占优（3年实证次日均开 +3.41%、大面率仅 14.4%），次日看承接不急卖；空仓不盲追高位股",
                 }
             )
 

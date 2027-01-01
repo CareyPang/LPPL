@@ -256,8 +256,8 @@ def screen_leaderlab_young(
         wasbelow = below
         under5 = c <= ma5 + 1e-7
 
-    # 计算入选股的 ATR10 止损锚
-    picks: list[dict[str, Any]] = []
+    # 计算入选股的 ATR10 止损锚与高波动回撤风险标记（零幸存者实证 ATR/收盘 >= 6.5% 尾部回撤显著）
+    raw_candidates: list[dict[str, Any]] = []
     t_last = T_len - 1
     for k in selected:
         trs = []
@@ -269,7 +269,9 @@ def screen_leaderlab_young(
         pre_px = float(P[t_last, k])
         pct_chg = (close_px / pre_px - 1.0) * 100.0 if pre_px > 0 else None
         stop_atr = round(close_px - 0.8 * atr10, 2) if atr10 else None
-        picks.append(
+        atr_pct = (atr10 / close_px) if (atr10 and close_px > 0) else None
+        high_vol_trap = bool(atr_pct is not None and atr_pct >= 0.065)
+        raw_candidates.append(
             {
                 "code": codes[k],
                 "name": names.get(codes[k], codes[k]),
@@ -283,9 +285,12 @@ def screen_leaderlab_young(
                 "ma5": round(float(final_ma5[k]), 2),
                 "ma20": round(float(final_ma20[k]), 2),
                 "atr10": round(atr10, 3) if atr10 is not None else None,
+                "atr_pct": round(atr_pct * 100.0, 2) if atr_pct is not None else None,
+                "high_vol_trap": high_vol_trap,
                 "stop_ref_atr": stop_atr,
             }
         )
+    picks = sorted(raw_candidates, key=lambda r: (1 if r["high_vol_trap"] else 0, -r["amount"], r["code"]))
 
     reg = market_regime_snapshot(bars, asof)
     return {
@@ -293,6 +298,6 @@ def screen_leaderlab_young(
         "regime": reg,
         "counts": counts,
         "picks": picks,
-        "entry_rule": "次日早盘 09:30–09:40 确认：低开/平开探低（strict5 -4.5%~0%，放宽观察 broad -4%~+1.5%），两根 5 分钟低点抬高且双双站回昨收与分时均价 VWAP，同业无跌停、守住动态 MA5；跌破首根低点或 0.8×ATR10 止损。",
-        "note": "退潮日仅列技术观察池、次日禁开新仓；09:40 盘中确认与 V1 领涨脉冲需结合次日分时，非买入建议。",
+        "entry_rule": "严禁 09:25 竞价直买！须等次日 09:30–09:40 两根 5 分钟确认：低开/平开探低（-4.5%~+1.5%），两根 5 分钟低点抬高且双双站回昨收与分时均价 VWAP，同业无跌停、守住动态 MA5；跌破首根低点或 0.8×ATR10 止损。",
+        "note": "5,311 股零幸存者十年回测证伪“09:25 低开无分时确认直买”（Train/Val/Holdout PF 0.80/0.73/0.96 均负期望，原 5m 策略 97.8% 候选在 09:40 被过滤）；退潮日禁开新仓，非买入建议。",
     }

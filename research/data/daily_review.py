@@ -33,7 +33,8 @@ MIN_DAYS = types.MIN_DAYS
 WEAK_M20 = -0.10
 LIQUIDITY_MIN_YUAN = 3e8
 CLEAN_SEAL_AMP_MAX_PCT = 8.5
-ROTTEN_BOARD_AMP_MIN_PCT = 12.0
+LR9_CLEAN_AMP_MAX_PCT = 11.0
+ROTTEN_BOARD_AMP_MIN_PCT = 11.0
 EARLY_BRAKE_BOMB_RATE = 0.40
 RULES = {
     "Z1": {
@@ -487,8 +488,8 @@ def _lhb_positive_index(payload: dict[str, Any] | None, asof: str) -> dict[str, 
 def _score_utility_map(
     df_sub: pd.DataFrame | None,
     utility_model: dict[str, Any] | None,
-) -> dict[str, tuple[float, bool]]:
-    """对候选集合计算单调效用回归树预测值与高确信标记（>= 历史 P82 分位）。"""
+) -> dict[str, tuple[float, bool, bool]]:
+    """对候选集合计算单调效用回归树预测值与 P75（L-R9 入选线）/ P82（高确信线）标记。"""
     if df_sub is None or df_sub.empty or not isinstance(utility_model, dict):
         return {}
     tree_spec = utility_model.get("model")
@@ -499,12 +500,13 @@ def _score_utility_map(
         preds = limit_v2.predict_reg(tree_spec, ux)
     except Exception:
         return {}
+    p75 = float(utility_model.get("p75_threshold", 0.02188))
     p82 = float(utility_model.get("p82_threshold", 0.0277))
-    out: dict[str, tuple[float, bool]] = {}
+    out: dict[str, tuple[float, bool, bool]] = {}
     for code_six, val in zip(df_sub["six"].astype(str), preds, strict=False):
         if np.isfinite(val):
             v = float(val)
-            out[code_six] = (round(v, 4), bool(v >= p82))
+            out[code_six] = (round(v, 4), bool(v >= p75), bool(v >= p82))
     return out
 
 
@@ -525,7 +527,7 @@ def _pick(
     first_seals: dict[str, str] | None = None,
     lhb_alerts: dict[str, list[str]] | None = None,
     lhb_positives: dict[str, dict[str, Any]] | None = None,
-    utility_scores: dict[str, tuple[float, bool]] | None = None,
+    utility_scores: dict[str, tuple[float, bool, bool]] | None = None,
 ) -> dict[str, Any]:
     ab = (abnormal or {}).get(r.six)
     amt = float(r.amt)
@@ -536,9 +538,10 @@ def _pick(
     raw_amp = getattr(r, "amp", np.nan)
     amp_pct = round(float(raw_amp) * 100.0, 2) if (raw_amp is not None and np.isfinite(raw_amp)) else None
     is_clean_seal = bool(amp_pct is not None and amp_pct <= CLEAN_SEAL_AMP_MAX_PCT and not bool(r.oneword))
-    u_pair = (utility_scores or {}).get(r.six)
-    u_score = u_pair[0] if u_pair is not None else None
-    u_high = bool(u_pair[1]) if u_pair is not None else False
+    u_triple = (utility_scores or {}).get(r.six)
+    u_score = u_triple[0] if u_triple is not None else None
+    u_p75 = bool(u_triple[1]) if u_triple is not None else False
+    u_high = bool(u_triple[2]) if u_triple is not None else False
     pos_hit = (lhb_positives or {}).get(r.six)
 
     flags: list[str] = []
@@ -564,11 +567,17 @@ def _pick(
         if ab.get("triggered"):
             veto_reasons.append("已触发异动")
     if amp_pct is not None and amp_pct > ROTTEN_BOARD_AMP_MIN_PCT:
-        flags.append(f"日内高振幅烂板（振幅{amp_pct:.1f}%>12%，次日溢价偏弱）")
+        flags.append(f"日内高振幅烂板（振幅{amp_pct:.1f}%>11%，L-R9实证回撤显著）")
     for lr in lhb_reasons:
         flags.append(lr)
         veto_reasons.append(lr)
 
+    lr9_clean_pass = bool(
+        not veto_reasons
+        and not bool(r.oneword)
+        and u_p75
+        and (amp_pct is None or amp_pct <= LR9_CLEAN_AMP_MAX_PCT)
+    )
     lhb_resonance: str | None = None
     conviction_tags: list[str] = []
     if pos_hit and not veto_reasons:
@@ -581,8 +590,10 @@ def _pick(
         else:
             lhb_resonance = "★ 龙头×龙虎榜纯买共振"
         conviction_tags.append(lhb_resonance)
-    if u_high and not veto_reasons:
-        conviction_tags.append("效用高确信(PF 2.12)")
+    if lr9_clean_pass:
+        conviction_tags.append("★ L-R9净效用精选(留存PF 1.84)")
+    elif u_high and not veto_reasons:
+        conviction_tags.append("效用高确信(≥P82)")
     if is_clean_seal and not veto_reasons:
         conviction_tags.append(f"低振幅干净板({amp_pct:.1f}%)")
 
@@ -604,7 +615,9 @@ def _pick(
         "amplitude_pct": amp_pct,
         "clean_seal": is_clean_seal,
         "utility_score": u_score,
+        "utility_p75": u_p75,
         "utility_high": u_high,
+        "lr9_clean_pass": lr9_clean_pass,
         "lhb_resonance": lhb_resonance,
         "conviction_tags": conviction_tags,
         "style": getattr(r, "style", None) or None,
@@ -693,6 +706,18 @@ def _l_r7_summary(
         for r in chosen_l3.itertuples()
     ]
     clean_picks = [p for p in raw_picks if not p.get("vetoed")]
+    clean_picks.sort(
+        key=lambda p: (
+            0 if p.get("lr9_clean_pass") else 1,
+            -(p.get("utility_score") if p.get("utility_score") is not None else -9.0),
+            -(p.get("score") or 0.0),
+        )
+    )
+    lr9_picks = (
+        []
+        if (regime_blocked or early_brake)
+        else [p for p in clean_picks if p.get("lr9_clean_pass")][:2]
+    )
     vetoed_picks = [p for p in raw_picks if p.get("vetoed")]
     return {
         "key": "L3",
@@ -707,8 +732,12 @@ def _l_r7_summary(
         "holdout": lbh_model.get("holdout"),
         "dual_modes": DUAL_MODES_SPEC,
         "utility_upgrade": {
-            "clean_seal_desc": "低振幅干净板（信号日振幅 ≤ 8.5% + 炸板率 < 42%）：2025–2026 历史重算胜率 57.7% / PF 1.66，2017–2026 十年胜率 50.6% / PF 1.53",
-            "utility_gbm_desc": "单调效用回归树高确信档（≥历史 P82 分位 + 09:25 +2.5%～+7% + X2）：2025–2026 历史重算胜率 53.5% / 盈亏比 1.84 / PF 2.12（均值 +4.01%）",
+            "clean_seal_desc": (
+                "L-R9 净效用精选（过硬否决 + 单调效用≥P75前2 + 炸板率<40% + 振幅≤11% + 09:25 [+2%,+6.5%) + X2 双槽）："
+                "23–24 隔离验证 PF 1.63 / 盈亏比 2.03 / 回撤 -20.4%（Calmar 0.89）；"
+                "25–26 单次留存盲测胜率 50.0% / 盈亏比 1.84 / PF 1.84（0.6%高滑点 PF 1.70）/ 组合回撤 -17.8%（Calmar 1.56）"
+            ),
+            "utility_gbm_desc": "双零假设超额（25–26 单次留存）：较同日可买涨停池 +2.82%/笔、较全市场等权 +3.04%/笔",
         },
         "regime_blocked": bool(regime_blocked),
         "early_brake": bool(early_brake),
@@ -717,6 +746,7 @@ def _l_r7_summary(
         "clean_empty": len(clean_picks) == 0,
         "picks": raw_picks,
         "clean_picks": clean_picks,
+        "lr9_picks": lr9_picks,
         "vetoed_picks": vetoed_picks,
         "forward": forward(ledger, "L3"),
         "x2_forward": {

@@ -101,3 +101,30 @@ def test_evaluate_candidate_rescales_hfq_prices_to_real_trading_price():
     assert out_from_hfq["wrma"] == out_real["wrma"]
     assert out_from_hfq["sig_r8a"] == out_real["sig_r8a"]
 
+
+def test_scan_universe_sorts_deep_oversold_ahead_of_shallow_large_cap_and_exposes_audit():
+    df_deep = _make_r8a_trigger_df()
+    # 浅跌大市值对照（将前段价格下调使最后一根距离 MA60 < 5%）
+    df_shallow = df_deep.copy()
+    df_shallow.loc[:55, ["open", "high", "low", "close"]] *= 0.85
+
+    it_deep = scan.evaluate_candidate("002400", "深跌弹性股", df_deep, meta={"market_cap_yi": 90.0, "pe_ttm": 18.0, "amount_yi": 4.5})
+    it_shallow = scan.evaluate_candidate("600000", "浅跌权重股", df_shallow, meta={"market_cap_yi": 2500.0, "pe_ttm": 8.0, "amount_yi": 25.0})
+    assert it_deep is not None and it_shallow is not None
+    assert it_deep["deep_oversold"] is True
+    assert it_shallow["deep_oversold"] is False
+    assert it_deep["oversold_score"] > it_shallow["oversold_score"]
+
+    out = scan.scan_universe(
+        [
+            {"code": "600000", "name": "浅跌权重股", "market_cap_yi": 2500.0, "pe_ttm": 8.0, "amount_yi": 25.0},
+            {"code": "002400", "name": "深跌弹性股", "market_cap_yi": 90.0, "pe_ttm": 18.0, "amount_yi": 4.5},
+        ],
+        {"600000": df_shallow, "002400": df_deep},
+    )
+    assert "zero_survivorship_audit" in out
+    assert out["zero_survivorship_audit"]["universe_n"] == 1829
+    if len(out["b_selected"]) == 2:
+        assert out["b_selected"][0]["code"] == "002400"
+
+

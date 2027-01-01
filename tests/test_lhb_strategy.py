@@ -240,4 +240,36 @@ def test_caitian_price_board_filter_single_core_dominance_mode_split_and_eb_seat
     assert by_code["600100"]["track"] == "路线B+·经验贝叶斯正期望"
 
 
+def test_lhb_r3_blocks_overheated_r20_above_40pct_and_demotes_standalone_route_a_to_hold_green():
+    summary = [
+        # 1) 信号前20日已暴涨 +58% (>40% LHB-R3防透支红线)：不入空仓 picks，但仍可入 hold_green 持仓观察
+        {**_summary_row("002100", "高位透支股", "t1", 90_000_000, 10_000_000), "CLOSE_PRICE": 14.20, "CHANGE_RATE": 10.0, "RCHANGE_20DC": 58.4},
+        # 2) 信号前20日温和上涨 +18% (<=40%)：正常进入 picks
+        {**_summary_row("002101", "温和主升股", "t2", 85_000_000, 10_000_000), "CLOSE_PRICE": 12.80, "CHANGE_RATE": 10.0, "RCHANGE_20DC": 18.2},
+        # 3) 独立路线A（仅机构专用纯买 5000万，无格局游资/动态EB/彩田共振）：移出 picks，仅归入 hold_green
+        {**_summary_row("600500", "纯机构股", "t3", 55_000_000, 10_000_000), "CLOSE_PRICE": 11.50, "CHANGE_RATE": 6.5, "RCHANGE_20DC": 12.0},
+    ]
+    buys = [
+        _detail_row("t1", "002100", "高位透支股", "d1", "华泰证券股份有限公司深圳彩田路证券营业部", 60_000_000, 0),
+        _detail_row("t1", "002100", "高位透支股", "d2", "华泰证券股份有限公司长沙湘江中路证券营业部", 30_000_000, 0),
+        _detail_row("t2", "002101", "温和主升股", "d3", "华泰证券股份有限公司深圳彩田路证券营业部", 55_000_000, 0),
+        _detail_row("t2", "002101", "温和主升股", "d4", "华泰证券股份有限公司长沙湘江中路证券营业部", 30_000_000, 0),
+        _detail_row("t3", "600500", "纯机构股", "0", "机构专用", 55_000_000, 0),
+    ]
+    sells = [
+        _detail_row("t1", "002100", "高位透支股", "s1", "普通卖出营业部", 0, 10_000_000),
+        _detail_row("t2", "002101", "温和主升股", "s2", "普通卖出营业部", 0, 10_000_000),
+        _detail_row("t3", "600500", "纯机构股", "s3", "普通卖出营业部", 0, 10_000_000),
+    ]
+    st = lhb_seats.aggregate_lhb_seats("2026-12-30", summary, buys, sells)["strategy"]
+    pick_codes = [p["code"] for p in st["picks"]]
+    assert pick_codes == ["002101"]
+    assert st["picks"][0]["r20_pct"] == 18.2
+    green_by_code = {g["code"]: g for g in st["hold_green"]}
+    assert {"002100", "002101", "600500"} <= set(green_by_code)
+    assert green_by_code["002100"]["overheated_r20"] is True
+    assert "40%" in green_by_code["002100"]["reason"]
+
+
+
 
