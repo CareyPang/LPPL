@@ -86,7 +86,7 @@ test('sweepOrderBook, dynamic slippage, liquidity participation cap, and live ti
   );
   assert.equal(toxicTkt.action, 'VETOED_TOXIC_BOOK');
 
-  // Healthy underwater A-tier LHB splits 60% first tranche
+  // Healthy underwater A-tier LHB splits 60% first tranche; relayFreeze also throttles 50%
   const splitTkt = PA.evaluateLiveOrderTicket(
     { code: '000066', name: '中国长城', track: 'LHB-R3_B3', tier: 'A', open_min_pct: -5.5, open_max_pct: 3.5 },
     {
@@ -94,9 +94,20 @@ test('sweepOrderBook, dynamic slippage, liquidity participation cap, and live ti
       book: { asks: [[14.72, 600]], bids: [[14.71, 700]], outer_lots: 5500, inner_lots: 4500, amount_yuan: 3.5e7, volume_lots: 23800, limit_up: 16.50 },
     },
     200000,
+    { relayFreeze: true, auctionFrames: [{ hm: '09:21', pct: 8.8, bid_depth_yuan: 4.0e7 }] },
   );
   assert.equal(splitTkt.action, 'EXECUTABLE_LIMIT');
   assert.equal(splitTkt.isSplit60, true);
+  assert.equal(splitTkt.throttledHalf, true);
+  assert.equal(splitTkt.trajTag, 'FAKE_LIMIT_CANCEL_WARN');
+
+  // Seal monitor flags thin decaying seal (<25% peak retention and <1.2% seal/turnover)
+  const sealAlert = PA.evaluateSealMonitor(
+    { seal_monitor: { peak_seal_yuan: 6.0e7 } },
+    { book: { asks: [], bids: [[12.10, 5000]], amount_yuan: 8.5e8 } },
+  );
+  assert.equal(sealAlert.sealed, true);
+  assert.equal(sealAlert.alert, true);
 });
 
 test('calcTrialPosition applies 4-layer sizing: ATR inverse risk cap, regime cap, and drawdown breaker', () => {
@@ -166,10 +177,10 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
     },
   });
   assert.match(posHtml, /双核量化规则模拟账户/);
-  assert.match(posHtml, /竞价决策/);
+  assert.match(posHtml, /竞价轨迹与温度/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
-  assert.match(posHtml, /盘口微观结构策略三代演进/);
+  assert.match(posHtml, /盘口微观结构策略四代演进/);
   assert.match(posHtml, /历史重算/);
   assert.match(posHtml, /不构成买卖依据或投资建议/);
   assert.match(posHtml, /<svg class="pa-svg"/);
