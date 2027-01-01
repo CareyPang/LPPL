@@ -250,7 +250,7 @@
         status = 'watch';
         tone = 'cool';
         label = '放宽观察（0%~+1.5%）';
-        detail = '落入 broad 放宽观察窗（缺历史 5m 回测），同样须 09:40 分时承接确认';
+        detail = '落入 broad 放宽观察窗（2021–2024 缩量期未过检验），同样须 09:40 分时承接确认';
       } else if (openPct < -4.5) {
         status = 'reject';
         tone = 'danger';
@@ -261,6 +261,25 @@
         tone = 'warn';
         label = '高开淘汰（>+1.5%）';
         detail = '回调线严禁追高开 >+1.5%（三段历史均负收益）';
+      }
+      const m5 = cfg.intraday5mMap && cfg.intraday5mMap['pullback_young:' + bareCode(item.code)];
+      if (status === 'watch' && m5) {
+        if (m5.status_0940 === 'reject_0940') {
+          status = 'reject';
+          tone = 'danger';
+          label = m5.label_0940 || '09:40 分时转弱淘汰';
+          detail = m5.detail_0940 || detail;
+        } else if (m5.status_0940 === 'watch_0940') {
+          status = 'watch';
+          tone = 'cool';
+          label = m5.label_0940 || '09:40 站回VWAP观察';
+          detail = m5.detail_0940 || detail;
+        } else if (m5.status_0940 === 'sealed_0940') {
+          status = 'overheat';
+          tone = 'warn';
+          label = m5.label_0940 || '09:40 已封涨停';
+          detail = m5.detail_0940 || detail;
+        }
       }
     } else if (item.rule === 'pullback_dh') {
       if (openPct >= -4.5 && openPct <= 1.5) {
@@ -515,9 +534,11 @@
     const sourceLabel = cfg.sourceLabel || '';
     const autoOn = Boolean(cfg.autoRefresh);
     const signalAsof = String(cfg.signalAsof || '');
+    const intraday5mMap = cfg.intraday5mMap || null;
+    const sIgnitionWatches = Array.isArray(cfg.sIgnitionWatches) ? cfg.sIgnitionWatches : [];
 
     const evaluated = items
-      .map(it => evaluate(it, quotes[toPrefixedCode(it.code)], { signalAsof, regimeBlocked, accelMode }))
+      .map(it => evaluate(it, quotes[toPrefixedCode(it.code)], { signalAsof, regimeBlocked, accelMode, intraday5mMap }))
       .sort((a, b) => (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99));
 
     const counts = { pass: 0, watch: 0, blocked: 0, oneword: 0, reject: 0, waiting: 0 };
@@ -558,6 +579,14 @@
 
     const noBuyPoolNote = scope === 'lhb' && !items.some(it => it.rule === 'lhb_pick' || it.rule === 'lhb_green')
       ? '<p class="ag-note">今日龙虎榜纯买精选与绿灯锁仓均为 <b>0 只</b>（无开仓候选），下方自动切换为橙/红灯高危标的 09:25 持仓风控监控。</p>'
+      : '';
+    const sIgnitionNote = scope === 'leaders' && !regimeBlocked && sIgnitionWatches.length
+      ? '<p class="ag-note" data-ag-s5-ignition><strong>09:40 首板池（S5）站稳 VWAP 点火观察</strong>：' +
+        sIgnitionWatches.map(w =>
+          '<a class="ag-stock" href="stock.html?code=' + encodeURIComponent(w.code) + '">' + esc(w.name) + ' <small>' + esc(w.code) + '</small></a>' +
+          '（' + esc(w.label_0940 || '09:40 站稳VWAP观察') + (finite(w.am10_ret_pct) ? ' · 09:40 ' + fmtPct(w.am10_ret_pct) : '') + '）'
+        ).join('、') +
+        ' <span class="ag-muted">— 2025–2026 放量期胜率 55.0% / PF 1.89，2021–2024 缩量期未过检验，仅作前瞻观察</span></p>'
       : '';
 
     const rowsHtml = !items.length
@@ -617,10 +646,29 @@
       '</div>' +
       g1Alert +
       noBuyPoolNote +
+      sIgnitionNote +
       (errorMsg ? '<p class="ag-err" role="status">' + esc(errorMsg) + '</p>' : '') +
       rowsHtml +
       '<p class="ag-foot">' + ruleSummary + '</p>' +
       '</section>';
+  }
+
+  function intraday5mToMap(doc, signalAsof) {
+    if (!doc || doc.schema !== 'intraday_5m_gate.v1') return null;
+    if (signalAsof && doc.trade_date && doc.trade_date <= signalAsof) return null;
+    const rows = Array.isArray(doc.items) ? doc.items : [];
+    const byTrackCode = {};
+    const sIgnitionWatches = [];
+    rows.forEach(r => {
+      const c = bareCode(r && r.code);
+      const track = String((r && r.track) || '');
+      if (!c || !track) return;
+      byTrackCode[track + ':' + c] = r;
+      if (track === 'first_board_s' && r.status_0940 === 'watch_0940') {
+        sIgnitionWatches.push({ ...r, code: c, name: r.name || c });
+      }
+    });
+    return { byTrackCode, sIgnitionWatches, tradeDate: doc.trade_date };
   }
 
   function archiveQuotesToMap(archive, scope, signalAsof) {
@@ -680,6 +728,8 @@
       regime: cfg.regime || (sameMemo ? memo.regime : null),
       items: cfg.items || [],
       quotes: (seed && seed.signalAsof === (cfg.signalAsof || '') && seed.quotes) ? seed.quotes : {},
+      intraday5mMap: (seed && seed.signalAsof === (cfg.signalAsof || '') && seed.intraday5mMap) ? seed.intraday5mMap : null,
+      sIgnitionWatches: (seed && seed.signalAsof === (cfg.signalAsof || '') && Array.isArray(seed.sIgnitionWatches)) ? seed.sIgnitionWatches : [],
       sourceLabel: (seed && seed.signalAsof === (cfg.signalAsof || '') && seed.sourceLabel) ? seed.sourceLabel : '准备拉取实时竞价',
       accelMode: (seed && seed.accelMode) || 'x2',
       onlyPass: Boolean(seed && seed.onlyPass),
@@ -696,6 +746,8 @@
         signalAsof: state.signalAsof,
         regime: state.regime,
         quotes: state.quotes,
+        intraday5mMap: state.intraday5mMap,
+        sIgnitionWatches: state.sIgnitionWatches,
         sourceLabel: state.sourceLabel,
         accelMode: state.accelMode,
         onlyPass: state.onlyPass,
@@ -729,6 +781,16 @@
       state.errorMsg = '';
       draw();
       const codes = state.items.map(it => it.code);
+      if (state.scope === 'leaders' && api && typeof api.fetchResult === 'function') {
+        api.fetchResult('market/intraday_5m_latest.json').then(m5Res => {
+          const parsed = intraday5mToMap(m5Res && m5Res.data, state.signalAsof);
+          if (parsed && mySeq === state.seq) {
+            state.intraday5mMap = parsed.byTrackCode;
+            state.sIgnitionWatches = parsed.sIgnitionWatches;
+            draw();
+          }
+        }).catch(() => {});
+      }
       try {
         const res = await fetchQuotesBatched(api, codes);
         if (mySeq !== state.seq) return;
@@ -853,6 +915,7 @@
     collectLeaders,
     collectLhb,
     renderPanel,
+    intraday5mToMap,
     archiveQuotesToMap,
     mountLeaders,
     mountLhb,
