@@ -14,9 +14,10 @@ const INDEX_TTL_MS = 60_000;
 const NEWS_TTL_SECONDS = 60;
 const NEWS_TIMEOUT_MS = 8000;
 const QUOTE_TTL_SECONDS = 60;
+const QUOTE_LIVE_TTL_SECONDS = 5;
 const QUOTE_TIMEOUT_MS = 5000;
 const KLINE_TIMEOUT_MS = 8000;
-const KLINE_PERIODS = new Set(['30', '60', 'd']);
+const KLINE_PERIODS = new Set(['5', '15', '30', '60', 'd']);
 const KLINE_ADJUSTS = new Set(['qfq', 'hfq', 'none']);
 const AI_TIMEOUT_MS = 60_000;
 const AI_MAX_BODY_BYTES = 64 * 1024;
@@ -35,13 +36,14 @@ const WORKER_CRON_SLOTS = [
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 8 * 60 + 45, eventTypes: ['event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 9 * 60, eventTypes: ['event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 9 * 60 + 30, eventTypes: ['event_forecast'] },
-  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 9 * 60 + 45, eventTypes: ['market_leaders'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 9 * 60 + 45, eventTypes: ['market_leaders', 'event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 10 * 60 + 15, eventTypes: ['market_leaders'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 11 * 60 + 15, eventTypes: ['market_leaders'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 11 * 60 + 45, eventTypes: ['event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 12 * 60 + 15, eventTypes: ['event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 13 * 60 + 30, eventTypes: ['market_leaders'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 14 * 60 + 30, eventTypes: ['market_leaders'] },
+  { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 14 * 60 + 45, eventTypes: ['event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 15 * 60 + 15, eventTypes: ['market_leaders', 'event_forecast'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 15 * 60 + 30, eventTypes: ['shortlab_dh_daily'] },
   { weekdays: [1, 2, 3, 4, 5], minuteOfDay: 15 * 60 + 45, eventTypes: ['market_daily', 'index_daily'] },
@@ -741,6 +743,74 @@ function quoteNumber(fields, index) {
   return Number.isFinite(value) ? value : null;
 }
 
+function parseQuoteBook(code, fields) {
+  if (code.startsWith('us')) return null;
+  const bids = [];
+  const asks = [];
+  for (let lv = 0; lv < 5; lv += 1) {
+    const bp = quoteNumber(fields, 9 + lv * 2);
+    const bv = quoteNumber(fields, 10 + lv * 2);
+    if (bp !== null && bp > 0 && bv !== null && bv > 0) bids.push([bp, bv]);
+    const ap = quoteNumber(fields, 19 + lv * 2);
+    const av = quoteNumber(fields, 20 + lv * 2);
+    if (ap !== null && ap > 0 && av !== null && av > 0) asks.push([ap, av]);
+  }
+  let amountYuan = null;
+  const f35 = String(fields[35] ?? '');
+  if (f35.includes('/')) {
+    const parts = f35.split('/');
+    if (parts.length >= 3) {
+      const v35 = Number(parts[2]);
+      if (Number.isFinite(v35) && v35 >= 0) amountYuan = v35;
+    }
+  }
+  if (amountYuan === null) {
+    const amtWan = quoteNumber(fields, 37);
+    if (amtWan !== null && amtWan >= 0) amountYuan = Math.round(amtWan * 10000);
+  }
+  const volumeLots = quoteNumber(fields, 6);
+  const outerLots = quoteNumber(fields, 7);
+  const innerLots = quoteNumber(fields, 8);
+  const turnoverPct = quoteNumber(fields, 38);
+  const limitUp = quoteNumber(fields, 47);
+  const limitDown = quoteNumber(fields, 48);
+  const volRatio = quoteNumber(fields, 49);
+  if (!bids.length && !asks.length && amountYuan === null && volumeLots === null) return null;
+  return {
+    bids,
+    asks,
+    volume_lots: volumeLots,
+    outer_lots: outerLots,
+    inner_lots: innerLots,
+    amount_yuan: amountYuan,
+    turnover_pct: turnoverPct,
+    limit_up: limitUp,
+    limit_down: limitDown,
+    vol_ratio: volRatio,
+  };
+}
+
+export function quoteCacheTtl(quotes = {}, now = new Date()) {
+  const instant = now instanceof Date ? now : new Date(now);
+  const shanghai = new Date(instant.getTime() + BEIJING_OFFSET_MS);
+  const weekday = shanghai.getUTCDay();
+  if (weekday < 1 || weekday > 5) return QUOTE_TTL_SECONDS;
+  const todayCompact = shanghai.toISOString().slice(0, 10).replace(/-/g, '');
+  const nowMin = shanghai.getUTCHours() * 60 + shanghai.getUTCMinutes();
+  const inSessionNow = (nowMin >= 9 * 60 + 15 && nowMin <= 11 * 60 + 35)
+    || (nowMin >= 12 * 60 + 58 && nowMin <= 15 * 60 + 5);
+  if (!inSessionNow) return QUOTE_TTL_SECONDS;
+  for (const q of Object.values(quotes || {})) {
+    const t = String(q?.time || '');
+    const m = /^(\d{8})(\d{2})(\d{2})/.exec(t);
+    if (m && m[1] === todayCompact) {
+      const qMin = Number(m[2]) * 60 + Number(m[3]);
+      if (qMin >= 9 * 60 + 15 && qMin <= 15 * 60 + 5) return QUOTE_LIVE_TTL_SECONDS;
+    }
+  }
+  return QUOTE_TTL_SECONDS;
+}
+
 function parseTencentQuotes(text, codes) {
   const requested = new Set(codes);
   const quotes = {};
@@ -752,6 +822,7 @@ function parseTencentQuotes(text, codes) {
     const fields = row[2].split('~');
     const price = quoteNumber(fields, 3);
     if (price === null || price <= 0) continue;
+    const book = parseQuoteBook(code, fields);
     quotes[code] = {
       price,
       prev_close: quoteNumber(fields, 4),
@@ -762,6 +833,7 @@ function parseTencentQuotes(text, codes) {
       pct: quoteNumber(fields, 32),
       time: String(fields[30] ?? ''),
       tz: code.startsWith('us') ? 'America/New_York' : 'Asia/Shanghai',
+      ...(book ? { book } : {}),
     };
   }
   return { matched, quotes, missing: codes.filter(code => !Object.hasOwn(quotes, code)) };
@@ -809,13 +881,14 @@ async function liveQuote(request, env, url) {
 
   try {
     const data = await fetchTencentQuotes(codes);
+    const ttl = quoteCacheTtl(data.quotes);
     const response = jsonResponse(request, env, {
       source: 'tencent',
       fetched_at: new Date().toISOString(),
       quotes: data.quotes,
       missing: data.missing,
     }, 200, {
-      'Cache-Control': `public, max-age=${QUOTE_TTL_SECONDS}`,
+      'Cache-Control': `public, max-age=${ttl}`,
       'X-Quote-Cache': cache ? 'MISS' : 'BYPASS',
     });
     if (cache) {
@@ -945,7 +1018,7 @@ async function liveKline(request, env, url) {
     return jsonResponse(request, env, { error_code: 'INVALID_CODE', error: '请输入有效的六位A股代码' }, 400);
   }
   if (!KLINE_PERIODS.has(period)) {
-    return jsonResponse(request, env, { error_code: 'INVALID_PERIOD', error: '周期应为 30、60 或 d' }, 400);
+    return jsonResponse(request, env, { error_code: 'INVALID_PERIOD', error: '周期应为 5、15、30、60 或 d' }, 400);
   }
   const rawAdjust = url.searchParams.get('adjust');
   const rawYears = url.searchParams.get('years');

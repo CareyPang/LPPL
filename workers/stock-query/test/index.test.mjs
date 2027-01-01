@@ -4,6 +4,7 @@ import { AI_SYSTEM_PROMPT } from '../src/ai-policy.js';
 import worker, {
   replayFailureActive,
   dispatchesForSlot,
+  quoteCacheTtl,
   StockQueryState,
   QueryBudget,
   normalizeMarket,
@@ -1081,16 +1082,32 @@ test('GET /quote parses Tencent prices without returning names', async () => {
     assert.deepEqual(result.quotes.sh600519, {
       price: 1435.26, prev_close: 1410.27, open: 1404, high: 1437.69, low: 1394,
       change: 24.99, pct: 1.77, time: '20261113161455', tz: 'Asia/Shanghai',
+      book: {
+        bids: [[1435, 1], [1434.8, 1], [1434.68, 1], [1434.6, 1], [1434.55, 1]],
+        asks: [[1435.26, 2], [1435.27, 3], [1435.38, 6], [1435.49, 9], [1435.5, 9]],
+        volume_lots: 41780, outer_lots: 22449, inner_lots: 19331,
+        amount_yuan: 5954834070, turnover_pct: null, limit_up: null, limit_down: null, vol_ratio: null,
+      },
     });
     assert.deepEqual(result.quotes.sh000688, {
       price: 1279.66, prev_close: 1309.84, open: 1330.28, high: 1342.13, low: 1270.62,
       change: -30.18, pct: -2.3, time: '20261113161409', tz: 'Asia/Shanghai',
+      book: {
+        bids: [], asks: [],
+        volume_lots: 9685614, outer_lots: 0, inner_lots: 0,
+        amount_yuan: 100008480359, turnover_pct: null, limit_up: null, limit_down: null, vol_ratio: null,
+      },
     });
     assert.deepEqual(result.quotes.usAAPL, {
       price: 356.27, prev_close: 354.88, open: 357.96, high: 360.83, low: 355.75,
       change: 1.39, pct: 0.39, time: '2026-11-13 16:00:01', tz: 'America/New_York',
     });
     assert.equal(Object.hasOwn(result.quotes.sh600519, 'name'), false);
+    assert.equal(quoteCacheTtl(result.quotes, new Date('2026-11-13T08:15:00Z')), 60);
+    assert.equal(quoteCacheTtl(
+      { sh600519: { ...result.quotes.sh600519, time: '20261113092508' } },
+      new Date('2026-11-13T01:25:15Z'),
+    ), 5);
   });
 });
 
@@ -1295,13 +1312,14 @@ test('dispatchesForSlot maps every configured Beijing slot', () => {
     ['2026-11-16', '08:45', ['event_forecast']],
     ['2026-11-16', '09:00', ['event_forecast']],
     ['2026-11-16', '09:30', ['event_forecast']],
-    ['2026-11-16', '09:45', ['market_leaders']],
+    ['2026-11-16', '09:45', ['market_leaders', 'event_forecast']],
     ['2026-11-16', '10:15', ['market_leaders']],
     ['2026-11-16', '11:15', ['market_leaders']],
     ['2026-11-16', '11:45', ['event_forecast']],
     ['2026-11-16', '12:15', ['event_forecast']],
     ['2026-11-16', '13:30', ['market_leaders']],
     ['2026-11-16', '14:30', ['market_leaders']],
+    ['2026-11-16', '14:45', ['event_forecast']],
     ['2026-11-16', '15:15', ['market_leaders', 'event_forecast']],
     ['2026-11-16', '15:30', ['shortlab_dh_daily']],
     ['2026-11-16', '15:45', ['market_daily', 'index_daily']],

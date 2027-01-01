@@ -1,6 +1,8 @@
-/* 临界点 · 市场页「双核策略模拟账户与四层仓位风控台」组件
+/* 临界点 · 市场页「双核策略模拟账户、四层仓位风控与盘口动态滑点实时决策台」组件
    读取 market/paper_account_latest.json，严格分离「2026单次留存集历史回放段」与「2027自动前瞻记账段」。
-   本机试算沙盒（资金规模 / 个股波动率定仓试算）仅保存在当前页面会话内存，不写入 URL 或发送网络请求。
+   盘中通过现有 LPPL.quote（5秒缓存 L1 五档委买委卖 + 实时成交额/量比/涨跌停价）驱动与后端一致的
+   保护限价单、五档逐档扫单及四因子动态冲击滑点决策模拟。
+   本机试算沙盒与自动轮询开关仅保存在当前会话内存，绝不写入 URL 或发送额外远端存储请求。
    仅作量化策略前瞻验证与规则记账，不构成任何投资建议。 */
 (function (root, factory) {
   'use strict';
@@ -11,8 +13,8 @@
   'use strict';
 
   const RISK_BUDGET = 0.024;
-  const SLIP_SIDE = 0.001;
   const FEE_RATE = 0.00025;
+  const MAX_WINDOW_PART = 0.10;
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({
@@ -26,6 +28,9 @@
     const x = Number(v);
     return Number.isFinite(x) ? x.toFixed(d) : '—';
   }
+  function roundTick(px) {
+    return Math.round((Number(px) + 1e-9) * 100) / 100;
+  }
   function signedPct(v, d = 2) {
     const x = Number(v);
     if (!Number.isFinite(x)) return '—';
@@ -34,6 +39,7 @@
   function money(v) {
     const x = Number(v);
     if (!Number.isFinite(x)) return '—';
+    if (Math.abs(x) >= 1e8) return `${(x / 1e8).toFixed(2)}亿`;
     if (Math.abs(x) >= 1e4) return `${(x / 1e4).toFixed(2)}万`;
     return `${x.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}元`;
   }
@@ -48,12 +54,143 @@
     if (track === 'LHB-R3_B3') return '龙虎榜 R3';
     return String(track || '—');
   }
+  function toPrefixed(code) {
+    const c = String(code || '').trim().replace(/^(?:sh|sz|bj)/i, '');
+    if (!/^\d{6}$/.test(c)) return '';
+    if (c.startsWith('6') || c.startsWith('90')) return 'sh' + c;
+    if (/^(?:4|8|92)/.test(c)) return 'bj' + c;
+    return 'sz' + c;
+  }
+  function boardLimitPct(code, name) {
+    if (String(name || '').toUpperCase().includes('ST')) return 5;
+    const c = String(code || '').slice(-6);
+    if (c.startsWith('30') || c.startsWith('68')) return 20;
+    if (/^(?:43|83|87|92)/.test(c)) return 30;
+    return 10;
+  }
+
+  function currentBeijingPhase(now) {
+    const d = now == null ? new Date() : new Date(now);
+    if (Number.isNaN(d.getTime())) return 0;
+    const parts = {};
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(d).forEach((p) => { if (p.type !== 'literal') parts[p.type] = p.value; });
+    if (parts.weekday === 'Sat' || parts.weekday === 'Sun') return 0;
+    const m = Number(parts.hour) * 60 + Number(parts.minute);
+    if (m >= 9 * 60 + 15 && m < 9 * 60 + 30) return 1; // ② 09:25 竞价决策
+    if (m >= 9 * 60 + 30 && m < 9 * 60 + 40) return 2; // ③ 09:30 首分撮合
+    if (m >= 9 * 60 + 40 && m < 14 * 60 + 50) return 3; // ④ 盘中分时
+    if (m >= 14 * 60 + 50 && m <= 15 * 60 + 15) return 4; // ⑤ 尾盘平仓与结算
+    return 0; // ① 盘后备单
+  }
+
+  /** 在五档委买/委卖盘口上逐档扫单（与后端 sweep_order_book 严格同构） */
+  function sweepOrderBook(side, levels, desiredShares, limitPx) {
+    if (!Array.isArray(levels) || !levels.length || desiredShares < 100) {
+      return { sweptShares: 0, vwap: null, levelsUsed: 0, lastPx: null, residualShares: Math.max(0, desiredShares) };
+    }
+    let rem = Math.floor(desiredShares / 100) * 100;
+    let cost = 0, swept = 0, used = 0, lastPx = null;
+    for (const lv of levels) {
+      if (!Array.isArray(lv) || lv.length < 2) continue;
+      const px = Number(lv[0]), lots = Number(lv[1]);
+      if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(lots) || lots <= 0) continue;
+      if (side === 'buy' && isNum(limitPx) && px > limitPx + 1e-6) break;
+      if (side === 'sell' && isNum(limitPx) && px < limitPx - 1e-6) break;
+      const avail = Math.floor(lots) * 100;
+      if (avail < 100) continue;
+      const take = Math.floor(Math.min(rem, avail) / 100) * 100;
+      if (take < 100) break;
+      cost += take * px;
+      swept += take;
+      rem -= take;
+      used += 1;
+      lastPx = px;
+      if (rem < 100) break;
+    }
+    return {
+      sweptShares: swept,
+      vwap: swept > 0 ? cost / swept : null,
+      levelsUsed: used,
+      lastPx,
+      residualShares: Math.max(0, desiredShares - swept),
+    };
+  }
+
+  /** 四因子状态依赖动态滑点与执行窗口参与率估算（与后端 simulate_buy_execution 同构） */
+  function estimateExecutionSlippage(opts) {
+    const track = opts.track === 'LHB-R3_B3' ? 'LHB-R3_B3' : 'L-R9_Clean';
+    const price = Math.max(0.5, Number(opts.price) || 15.0);
+    const openPct = Number.isFinite(Number(opts.openPct)) ? Number(opts.openPct) : 3.5;
+    const atrFrac = Math.min(0.20, Math.max(0.025, (Number(opts.atrPct) || 5.5) / 100));
+    const dayAmtYuan = Math.max(2e7, (Number(opts.dayAmtYi) || 8.0) * 1e8);
+    const desiredYuan = Math.max(0, Number(opts.desiredYuan) || 200000);
+    const prevClose = price / Math.max(0.5, 1 + openPct / 100);
+    const limitUp = roundTick(prevClose * 1.10);
+    const protLimitPx = track === 'L-R9_Clean'
+      ? Math.min(limitUp - 0.01, roundTick(price * 1.016), roundTick(prevClose * 1.078))
+      : Math.min(limitUp - 0.01, roundTick(price * 1.014));
+
+    const winShare = track === 'L-R9_Clean' ? 0.045 : 0.032;
+    const winAmtYuan = isNum(opts.winAmtYuan) && opts.winAmtYuan > 0
+      ? opts.winAmtYuan
+      : Math.max(1.5e6, dayAmtYuan * winShare);
+    const capYuan = winAmtYuan * MAX_WINDOW_PART;
+    const execBudget = Math.min(desiredYuan, capYuan);
+    const partRatio = Math.min(MAX_WINDOW_PART, execBudget / Math.max(1, winAmtYuan));
+    const partialCapped = desiredYuan > 0 && execBudget < desiredYuan * 0.92;
+
+    const tickBps = Math.max(5.0, (0.01 / price) * 10000);
+    const urgencyBps = track === 'L-R9_Clean'
+      ? (10.0 + 3.0 * Math.max(0, openPct))
+      : (openPct > 1.5 ? 6.0 + 2.0 * openPct : 4.0);
+    const volBps = 120.0 * Math.max(0, atrFrac - 0.04);
+    const impactBps = 85.0 * Math.sqrt(Math.max(0, partRatio)) * (Math.max(0.03, atrFrac) / 0.05);
+    const modelBps = Math.min(135.0, Math.max(8.0, tickBps + urgencyBps + volBps + impactBps));
+
+    let fillPx = Math.min(Math.max(price, protLimitPx), price * (1 + modelBps / 10000));
+    let execSource = '四因子动态冲击模型';
+    const estShares = Math.floor(execBudget / (price * (1 + FEE_RATE)) / 100) * 100;
+    if (Array.isArray(opts.asks) && opts.asks.length && estShares >= 100) {
+      const sw = sweepOrderBook('buy', opts.asks, estShares, protLimitPx);
+      if (sw.sweptShares > 0 && isNum(sw.vwap)) {
+        execSource = `实盘五档卖盘扫单(${sw.levelsUsed}档)`;
+        if (sw.residualShares < 100) {
+          fillPx = Math.max(price, sw.vwap) + 0.005;
+        } else {
+          const tailPx = Math.max(sw.lastPx || fillPx, fillPx);
+          fillPx = (sw.sweptShares * sw.vwap + sw.residualShares * tailPx) / estShares;
+        }
+        fillPx = Math.min(Math.max(price, protLimitPx), fillPx);
+      }
+    }
+    const realizedBps = ((fillPx / price) - 1) * 10000;
+    return {
+      protLimitPx: Math.max(price, protLimitPx),
+      fillPx,
+      execBudget,
+      partialCapped,
+      partPct: partRatio * 100,
+      slipBps: Math.max(0, realizedBps),
+      tickBps,
+      urgencyBps,
+      volBps,
+      impactBps,
+      execSource,
+    };
+  }
 
   function calcTrialPosition(opts) {
     const capital = Math.max(10000, Number(opts.capital) || 1000000);
     const tier = String(opts.tier || 'S').toUpperCase() === 'S' ? 'S' : 'A';
+    const track = opts.track === 'LHB-R3_B3' ? 'LHB-R3_B3' : 'L-R9_Clean';
     const price = Math.max(0.5, Number(opts.price) || 15.0);
-    const atrPct = Math.min(0.20, Math.max(0.02, (Number(opts.atrPct) || 5.5) / 100));
+    const atrPctVal = Math.min(20, Math.max(2, Number(opts.atrPct) || 5.5));
+    const atrPct = atrPctVal / 100;
+    const openPct = Number.isFinite(Number(opts.openPct)) ? Number(opts.openPct) : 3.5;
+    const dayAmtYi = Math.max(0.4, Number(opts.dayAmtYi) || 8.0);
     const regimeMult = isNum(opts.regimeMult) ? opts.regimeMult : 1.0;
     const regimeMaxExp = isNum(opts.regimeMaxExp) ? opts.regimeMaxExp : 0.80;
     const ddPct = Number(opts.ddPct) || 0;
@@ -68,6 +205,11 @@
         lots: 0,
         amount: 0,
         maxRiskYuan: 0,
+        slipBps: 0,
+        protLimitPx: price,
+        fillPx: price,
+        partPct: 0,
+        partialCapped: false,
         reason: '当前市场制度触发硬停手（新开上限 0%），禁止新开仓位。',
       };
     }
@@ -75,10 +217,19 @@
     const estTail = Math.max(0.08, 1.6 * atrPct);
     const volCapW = Math.min(baseW, RISK_BUDGET / estTail);
     const finalW = Math.min(regimeMaxExp, volCapW * regimeMult * ddMult);
-    const budget = capital * finalW;
-    const fillPx = price * (1 + SLIP_SIDE);
-    const qty = Math.floor(budget / (fillPx * (1 + FEE_RATE)) / 100) * 100;
-    const actualAmt = qty >= 100 ? qty * fillPx : 0;
+    const rawBudget = capital * finalW;
+
+    const slip = estimateExecutionSlippage({
+      track,
+      price,
+      openPct,
+      atrPct: atrPctVal,
+      dayAmtYi,
+      desiredYuan: rawBudget,
+      asks: opts.asks,
+    });
+    const qty = Math.floor(slip.execBudget / (slip.fillPx * (1 + FEE_RATE)) / 100) * 100;
+    const actualAmt = qty >= 100 ? qty * slip.fillPx : 0;
     const actualW = capital > 0 ? (actualAmt / capital) * 100 : 0;
     return {
       allowed: qty >= 100,
@@ -93,9 +244,76 @@
       estTailPct: estTail * 100,
       ddMult,
       regimeMult,
+      protLimitPx: slip.protLimitPx,
+      fillPx: slip.fillPx,
+      slipBps: slip.slipBps,
+      tickBps: slip.tickBps,
+      urgencyBps: slip.urgencyBps,
+      volBps: slip.volBps,
+      impactBps: slip.impactBps,
+      partPct: slip.partPct,
+      partialCapped: slip.partialCapped,
       reason: qty >= 100
-        ? `${tier}档基准 ${Math.round(baseW * 100)}% × ATR波动压降（预估尾亏 ${num(estTail * 100, 1)}%）× 制度系数 ${num(regimeMult, 2)}${ddMult < 1 ? ` × 回撤系数 ${num(ddMult, 2)}` : ''}`
-        : '试算本金在当前股价下不足买进 1 手（100股）。',
+        ? `${tier}档 ${Math.round(baseW * 100)}% × ATR压降(尾亏 ${num(estTail * 100, 1)}%) × 制度 ${num(regimeMult, 2)}${ddMult < 1 ? ` × 回撤 ${num(ddMult, 2)}` : ''}${slip.partialCapped ? ' · 触发首分10%流动性上限缩量' : ''}`
+        : '试算本金或执行窗口流动性上限不足买进 1 手（100股）。',
+    };
+  }
+
+  /** 对单笔预备单或观察单用实时五档盘口执行盘中决策模拟 */
+  function evaluateLiveOrderTicket(item, q, budgetYuan) {
+    if (!q || !isNum(Number(q.price)) || Number(q.price) <= 0) return null;
+    const px = Number(q.price);
+    const open = isNum(Number(q.open)) && Number(q.open) > 0 ? Number(q.open) : px;
+    const pre = isNum(Number(q.prev_close)) && Number(q.prev_close) > 0 ? Number(q.prev_close) : Number(item.ref_close) || px;
+    const openPct = ((open / pre) - 1) * 100;
+    const livePct = ((px / pre) - 1) * 100;
+    const book = q.book || {};
+    const asks = Array.isArray(book.asks) ? book.asks : [];
+    const bids = Array.isArray(book.bids) ? book.bids : [];
+    const limPct = boardLimitPct(item.code, item.name);
+    const upPx = isNum(book.limit_up) && book.limit_up > 0 ? book.limit_up : roundTick(pre * (1 + limPct / 100));
+    const askDepth = asks.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
+    const bidDepth = bids.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
+
+    if (openPct >= limPct - 0.20 && asks.length === 0) {
+      return {
+        action: 'CANCELED_ONEWORD',
+        label: '涨停封死零卖盘 · 撤单',
+        openPct,
+        livePct,
+        detail: `卖盘五档为 0，买一封单 ${money(bidDepth)}，严禁虚计成交`,
+      };
+    }
+    const omin = isNum(item.open_min_pct) ? item.open_min_pct : -2.0;
+    const omax = isNum(item.open_max_pct) ? item.open_max_pct : 6.5;
+    if (isNum(item.open_min_pct) && (openPct < omin || openPct > omax)) {
+      return {
+        action: 'CANCELED_WINDOW',
+        label: `竞价 ${signedPct(openPct)} 越界撤单`,
+        openPct,
+        livePct,
+        detail: `越出策略许可窗口 [${signedPct(omin, 1)}, ${signedPct(omax, 1)}]`,
+      };
+    }
+    const slip = estimateExecutionSlippage({
+      track: item.track || 'L-R9_Clean',
+      price: px,
+      openPct,
+      atrPct: (Number(item.atr14_pct) || 0.055) * 100,
+      winAmtYuan: isNum(book.amount_yuan) && book.amount_yuan > 0 ? Math.max(2e6, book.amount_yuan * 0.08) : undefined,
+      desiredYuan: budgetYuan || 200000,
+      asks,
+    });
+    return {
+      action: 'EXECUTABLE_LIMIT',
+      label: `可挂保护限价 ≤${num(slip.protLimitPx, 2)}`,
+      openPct,
+      livePct,
+      fillPx: slip.fillPx,
+      slipBps: slip.slipBps,
+      askDepth,
+      bidDepth,
+      detail: `${slip.execSource} · 预估均价 ${num(slip.fillPx, 3)}（滑点 ${num(slip.slipBps, 1)}bp · 卖盘五档深 ${money(askDepth)}）`,
     };
   }
 
@@ -186,49 +404,68 @@
     </svg>`;
   }
 
-  function renderPositionsTab(data, scaleRatio, liveStatus) {
+  function renderPositionsTab(data, scaleRatio, liveStatus, liveQuotes) {
     const openPos = Array.isArray(data.open_positions) ? data.open_positions : [];
     const staged = Array.isArray(data.staged_orders) ? data.staged_orders : [];
     const watchQ = Array.isArray(data.watch_queue) ? data.watch_queue : [];
     const vetos = Array.isArray(data.vetoed_watch_examples) ? data.vetoed_watch_examples : [];
     const rb = data.regime_budget || {};
     const summ = data.summary || {};
+    const qmap = liveQuotes || {};
 
     const openHtml = openPos.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
-          <th>持仓标的</th><th>策略与档位</th><th class="r">建仓日 / 成本价</th>
-          <th class="r">持仓股数 / 占比</th><th class="r">最新价 / 浮动盈亏</th><th>T+1 状态与退出纪律</th>
+          <th>持仓标的</th><th>策略与档位</th><th class="r">建仓日 / 含滑成本</th>
+          <th class="r">持仓股数 / 占比</th><th class="r">最新价 / 浮动盈亏</th><th>盘口扫单平仓预演与 T+1 状态</th>
         </tr></thead><tbody>${openPos.map((p) => {
           const qtyScaled = Math.max(100, Math.floor(((Number(p.qty) || 0) * scaleRatio) / 100) * 100);
           const entryFill = Number(p.entry_fill) || Number(p.entry_open) || 0;
-          const lastPx = Number(p.last_px) || entryFill;
+          const q = qmap[toPrefixed(p.code)] || qmap[p.code];
+          const lastPx = (q && isNum(Number(q.price)) && Number(q.price) > 0) ? Number(q.price) : (Number(p.last_px) || entryFill);
           const uPnl = (lastPx - entryFill) * qtyScaled - (Number(p.buy_fee) || 5) * scaleRatio;
           const uPct = entryFill > 0 ? (lastPx / entryFill - 1) * 100 : 0;
           const cls = uPnl > 0 ? 'up' : uPnl < 0 ? 'dn' : '';
           const locked = p.entry_date === data.asof;
+          let bookNote = esc(p.exit_rule || '按 X2 / Wave_Close 尾盘 14:52 撮合');
+          if (q && q.book && Array.isArray(q.book.bids)) {
+            if (q.book.bids.length === 0 && isNum(q.book.limit_down) && lastPx <= q.book.limit_down + 0.01) {
+              bookNote = '跌停封死零买盘 · 严禁虚构平仓（顺延开板日）';
+            } else if (q.book.bids.length > 0) {
+              const sw = sweepOrderBook('sell', q.book.bids, qtyScaled, q.book.limit_down || 0);
+              if (sw.sweptShares > 0 && isNum(sw.vwap)) {
+                const sbps = ((1 - sw.vwap / lastPx) * 10000);
+                bookNote = `实时五档买盘扫单均价 ${num(sw.vwap, 3)}（吃 ${sw.levelsUsed} 档 · 卖滑点 ${num(Math.max(0, sbps), 1)}bp）`;
+              }
+            }
+          }
           return `<tr>
             <td><a href="stock.html?code=${encodeURIComponent(p.code)}">${esc(p.name)}</a> <small>${esc(p.code)}</small></td>
             <td><span class="pa-tag tier-${String(p.tier || 'a').toLowerCase()}">${esc(trackShort(p.track))} · ${esc(p.tier || 'A')}档</span></td>
-            <td class="r">${esc(p.entry_date)}<small>均价 ${num(entryFill, 2)}</small></td>
+            <td class="r">${esc(p.entry_date)}<small>成本 ${num(entryFill, 3)}（买滑 ${num(p.buy_slip_bps ?? 0, 1)}bp）</small></td>
             <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${num(p.target_weight_pct, 1)}%</small></td>
             <td class="r ${cls}">${num(lastPx, 2)}<small>${signedMoney(uPnl)}（${signedPct(uPct)}）</small></td>
-            <td><span class="pa-tag">${locked ? 'T+1 锁仓中' : `持仓第 ${p.hold_days || 1} 日·可平仓`}</span><small>${esc(p.exit_rule || '按 X2 / Wave_Close 收盘结算')}</small></td>
+            <td><span class="pa-tag">${locked ? 'T+1 锁仓中' : `持仓第 ${p.hold_days || 1} 日·可平仓`}</span><small>${bookNote}</small></td>
           </tr>`;
         }).join('')}</tbody></table></div>`
-      : `<div class="pa-empty"><strong>当前实盘持仓：0 只（100% 现金待命 · 可用现金 ${money((summ.cash || 0) * scaleRatio)}）</strong><br>最近一笔持仓（<code>002439 启明星辰</code>）已按断板收盘纪律自动平仓落袋；在无高性价比达标信号或节前情绪高潮兑现期，双核账户保持现金空仓以严控回撤。</div>`;
+      : `<div class="pa-empty"><strong>当前实盘持仓：0 只（100% 现金待命 · 可用现金 ${money((summ.cash || 0) * scaleRatio)}）</strong><br>最近一笔持仓（<code>002439 启明星辰</code>）已按断板尾盘纪律完成含滑点平仓落袋；在无高性价比达标信号或节前情绪高潮兑现期，双核账户保持现金空仓严控回撤。</div>`;
 
     const stagedHtml = staged.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
-          <th>预备标的</th><th>策略与档位</th><th class="r">09:25 允许开盘窗口</th>
-          <th class="r">拟配仓位 / 预估整手</th><th>定仓依据与退出规则</th>
+          <th>预备标的</th><th>策略与档位</th><th class="r">09:25 许可窗口 / 保护限价</th>
+          <th class="r">拟配仓位 / 预估整手</th><th>实时盘口决策与五档扫单模拟</th>
         </tr></thead><tbody>${staged.map((s) => {
           const qtyScaled = Math.max(100, Math.floor(((Number(s.est_qty) || 0) * scaleRatio) / 100) * 100);
+          const q = qmap[toPrefixed(s.code)] || qmap[s.code];
+          const liveTkt = evaluateLiveOrderTicket(s, q, (s.budget_yuan || 200000) * scaleRatio);
+          const liveCell = liveTkt
+            ? `<span class="pa-tag ${liveTkt.action === 'EXECUTABLE_LIMIT' ? 'tier-a' : 'tier-s'}">${esc(liveTkt.label)}</span><small>${esc(liveTkt.detail)}</small>`
+            : `<span class="pa-tag">${esc(s.order_state === 'SUBMITTED_WAIT_0930' ? `已锁保护单 ≤${num(s.prot_limit_px, 2)}` : '待 09:25 竞价喂数')}</span><small>${esc(s.prot_rule || s.sizing_note || '')}</small>`;
           return `<tr>
             <td><a href="stock.html?code=${encodeURIComponent(s.code)}">${esc(s.name)}</a> <small>${esc(s.code)}</small></td>
             <td><span class="pa-tag tier-${String(s.tier || 'a').toLowerCase()}">${esc(trackShort(s.track))} · ${esc(s.tier || 'A')}档</span></td>
-            <td class="r">${signedPct(s.open_min_pct, 1)} ～ ${signedPct(s.open_max_pct, 1)}<small>${num(s.open_min_px, 2)} ～ ${num(s.open_max_px, 2)} 元</small></td>
+            <td class="r">${signedPct(s.open_min_pct, 1)} ～ ${signedPct(s.open_max_pct, 1)}<small>${num(s.open_min_px, 2)}～${num(s.open_max_px, 2)} · 保护顶 ${num(s.max_prot_px || s.open_max_px, 2)}</small></td>
             <td class="r">${num(s.target_weight_pct, 1)}%<small>${qtyScaled.toLocaleString('zh-CN')}股（${money((s.budget_yuan || 0) * scaleRatio)}）</small></td>
-            <td>${esc(s.sizing_note || '')}<small>${esc(s.exit_rule || '')}</small></td>
+            <td>${liveCell}</td>
           </tr>`;
         }).join('')}</tbody></table></div>`
       : `<div class="pa-empty"><strong>下一交易日双核 09:25 隔夜预备单：0 只（主账本轮空待命）</strong><br>基于截至 <code>${esc(data.staged_asof || data.asof || '—')}</code> 盘后信号，<code>L-R9 Clean</code>（连板精选）与 <code>LHB-R3_B3</code>（龙虎榜精选）均已通过流动性、异动、振幅与游资出货硬否决拦截低质候选，当前制度状态：<strong>${esc(rb.label || '常态')}</strong>（${esc(rb.reason || '')}）。</div>`;
@@ -236,14 +473,23 @@
     const watchHtml = watchQ.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
           <th>观察标的（非主账本自动成交）</th><th>来源赛道</th><th>盘中 09:25 / 09:40 触发门控</th>
-          <th class="r">试错参考上限</th><th>催化与风控备注</th>
-        </tr></thead><tbody>${watchQ.map((w) => `<tr>
-          <td><a href="stock.html?code=${encodeURIComponent(w.code)}">${esc(w.name)}</a> <small>${esc(w.code)}</small></td>
-          <td><span class="pa-tag">${esc(w.source_track)}</span></td>
-          <td>${esc(w.gate_rule)}</td>
-          <td class="r">≤ ${num(w.trial_cap_pct, 0)}%<small>仅盘中确认观察</small></td>
-          <td>${esc(w.note || '')}</td>
-        </tr>`).join('')}</tbody></table></div>`
+          <th class="r">实时行情与五档滑点预演</th><th>催化与风控备注</th>
+        </tr></thead><tbody>${watchQ.map((w) => {
+          const q = qmap[toPrefixed(w.code)] || qmap[w.code];
+          const tkt = evaluateLiveOrderTicket({ ...w, track: 'LHB-R3_B3' }, q, 100000 * scaleRatio);
+          const rtHtml = tkt
+            ? `现 ${num(q.price, 2)}（${signedPct(tkt.livePct)}）<small>开 ${signedPct(tkt.openPct)} · 扫单滑点 ${num(tkt.slipBps || 0, 1)}bp</small>`
+            : (isNum(w.live_px)
+              ? `现 ${num(w.live_px, 2)}（${signedPct(w.live_pct)}）<small>${esc(w.intraday_status || '')}</small>`
+              : `≤ ${num(w.trial_cap_pct, 0)}% 试错上限<small>${esc(w.intraday_status || '待盘中喂数确认')}</small>`);
+          return `<tr>
+            <td><a href="stock.html?code=${encodeURIComponent(w.code)}">${esc(w.name)}</a> <small>${esc(w.code)}</small></td>
+            <td><span class="pa-tag">${esc(w.source_track)}</span></td>
+            <td>${esc(w.gate_rule)}</td>
+            <td class="r">${rtHtml}</td>
+            <td>${esc(w.note || '')}</td>
+          </tr>`;
+        }).join('')}</tbody></table></div>`
       : '<p class="note">当前无盘中观察沙盒候选。</p>';
 
     const vetoHtml = vetos.length
@@ -252,22 +498,22 @@
 
     return `<div class="pa-subsec">
         <div class="pa-subsec-h">
-          <h4>1. 当前实盘持仓（A 股 T+1 整手盯市）</h4>
+          <h4>1. 当前实盘持仓（A 股 T+1 整手盯市 + 五档买盘平仓深度监控）</h4>
           <span class="bwr-meta">${esc(liveStatus || `结算基准截至 ${data.asof || '—'}`)}</span>
         </div>
         ${openHtml}
       </div>
       <div class="pa-subsec">
         <div class="pa-subsec-h">
-          <h4>2. 下一交易日双核 09:25 集合竞价预备单（信号截止 ${esc(data.staged_asof || data.asof || '—')}）</h4>
-          <span class="pa-tag">09:26 工作流自动核验开盘价执行</span>
+          <h4>2. 下一交易日双核 09:25 集合竞价预备单（保护限价 + 09:30 五档/m1 连续撮合）</h4>
+          <span class="pa-tag">09:26 锁保护单 · 09:31 首分钟真实滑点撮合</span>
         </div>
         ${stagedHtml}
       </div>
       <div class="pa-subsec">
         <div class="pa-subsec-h">
           <h4>3. 盘中 09:40 分时点火 / 事件重组观察沙盒（独立隔离 · 不计入双核验证主账本净值）</h4>
-          <span class="pa-tag">跨周期分歧披露 · 仅作盘中门控对照</span>
+          <span class="pa-tag">实时喂数演练 · 跨周期分歧披露</span>
         </div>
         ${watchHtml}
         ${vetoHtml}
@@ -296,20 +542,22 @@
     const tableHtml = rows.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
           <th>单号 / 分段</th><th>标的</th><th>策略与档位</th>
-          <th class="r">建仓日 / 成交均价</th><th class="r">平仓日 / 成交均价</th>
-          <th class="r">整手股数 / 仓位</th><th class="r">税费摩擦</th><th class="r">净盈亏 / 净收益率</th><th>平仓规则与选股依据</th>
+          <th class="r">建仓开盘 → 含滑均价</th><th class="r">平仓参考 → 含滑均价</th>
+          <th class="r">双边动态滑点 / 税佣</th><th class="r">整手股数 / 仓位</th><th class="r">净盈亏 / 净收益率</th><th>平仓规则与选股依据</th>
         </tr></thead><tbody>${rows.map((t) => {
           const cls = Number(t.pnl_yuan) > 0 ? 'up' : Number(t.pnl_yuan) < 0 ? 'dn' : '';
           const isFwd = t.mode === 'live_forward';
           const qtyScaled = Math.max(100, Math.floor(((Number(t.qty) || 0) * scaleRatio) / 100) * 100);
+          const bSlip = Number(t.buy_slip_bps) || 0;
+          const sSlip = Number(t.sell_slip_bps) || 0;
           return `<tr>
             <td><code>${esc(t.trade_id)}</code><small><span class="pa-tag ${isFwd ? 'mode-fwd' : ''}">${isFwd ? '27前瞻记账' : '26留存回放'}</span></small></td>
             <td><a href="stock.html?code=${encodeURIComponent(t.code)}">${esc(t.name)}</a> <small>${esc(t.code)}</small></td>
             <td><span class="pa-tag tier-${String(t.tier || 'a').toLowerCase()}">${esc(trackShort(t.track))} · ${esc(t.tier)}档</span></td>
-            <td class="r">${esc(t.entry_date)}<small>开 ${num(t.entry_px, 2)} / 含滑 ${num(t.entry_fill, 3)}</small></td>
-            <td class="r">${esc(t.exit_date)}（${t.hold_days}日）<small>收 ${num(t.exit_px, 2)} / 含滑 ${num(t.exit_fill, 3)}</small></td>
+            <td class="r">${esc(t.entry_date)}<small>开 ${num(t.entry_px, 2)} → 成交 ${num(t.entry_fill, 3)}</small></td>
+            <td class="r">${esc(t.exit_date)}（${t.hold_days}日）<small>参 ${num(t.exit_px, 2)} → 成交 ${num(t.exit_fill, 3)}</small></td>
+            <td class="r">买 ${num(bSlip, 1)} / 卖 ${num(sSlip, 1)}bp<small>税佣 ${money((t.fees_yuan || 0) * scaleRatio)}</small></td>
             <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${num(t.weight_pct, 1)}%</small></td>
-            <td class="r">${money((t.fees_yuan || 0) * scaleRatio)}</td>
             <td class="r ${cls}"><strong>${signedMoney((t.pnl_yuan || 0) * scaleRatio)}</strong><small>${signedPct(t.ret_pct)}</small></td>
             <td>${esc(t.exit_reason)}<small>${esc(t.entry_reason || '')}</small></td>
           </tr>`;
@@ -322,17 +570,33 @@
   function renderSkippedTab(data) {
     const skipped = (Array.isArray(data.skipped_recent) ? data.skipped_recent : []).slice().reverse();
     if (!skipped.length) {
-      return '<div class="pa-empty">暂无因集合竞价越界或一字封死而撤单的记录。</div>';
+      return '<div class="pa-empty">暂无因集合竞价越界、一字封死或保护限价踏空而撤单的记录。</div>';
     }
-    return `<p class="note" style="margin:0 0 8px">以下为盘后入选但次日 <code>09:25</code> 集合竞价未落入有效窗口或一字涨停封死买不进、按机械纪律自动放弃的记录（严防回测偷吃一字板或盲接低开核按钮）：</p>
+    return `<p class="note" style="margin:0 0 8px">以下为盘后入选但次日 <code>09:25</code> 竞价越界、一字封死零卖盘、竞价巨量透支或 <code>09:30</code> 抢筹跳空越过保护限价而机械放弃的记录（杜绝回测偷吃一字板或无限追高）：</p>
       <div class="table-scroll"><table class="pa-table"><thead><tr>
-        <th>信号日 → 竞价日</th><th>标的</th><th>策略轨道</th><th class="r">09:25 竞价涨幅</th><th>纪律撤单原因</th>
+        <th>信号日 → 竞价日</th><th>标的</th><th>策略轨道</th><th class="r">09:25 竞价涨幅</th><th>纪律撤单 / 保护踏空原因</th>
       </tr></thead><tbody>${skipped.map((s) => `<tr>
         <td>${esc(s.sig_date)} → ${esc(s.entry_date)}</td>
         <td><a href="stock.html?code=${encodeURIComponent(s.code6 || s.code)}">${esc(s.name || s.code6 || s.code)}</a> <small>${esc(s.code6 || s.code)}</small></td>
         <td><span class="pa-tag">${esc(trackShort(s.track))}</span></td>
         <td class="r ${Number(s.open_pct) > 0 ? 'up' : Number(s.open_pct) < 0 ? 'dn' : ''}">${signedPct(s.open_pct)}</td>
         <td>${esc(s.skip_reason)}</td>
+      </tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function renderEventsTab(data) {
+    const evs = (Array.isArray(data.order_events) ? data.order_events : []).slice().reverse();
+    if (!evs.length) {
+      return '<div class="pa-empty">暂无模拟委托状态机事件流水（交易日 09:26 / 09:31 / 09:42 / 14:52 / 15:06 自动追加）。</div>';
+    }
+    return `<div class="table-scroll"><table class="pa-table"><thead><tr>
+        <th>触发时刻</th><th>决策时点阶段</th><th>标的</th><th>委托状态</th><th>盘口撮合与风控明细</th>
+      </tr></thead><tbody>${evs.map((e) => `<tr>
+        <td>${esc(String(e.time || '').replace('T', ' ').slice(0, 19))}</td>
+        <td><span class="pa-tag">${esc(e.phase || '')}</span></td>
+        <td><strong>${esc(e.name || e.code)}</strong> <small>${esc(e.code || '')}</small></td>
+        <td><code>${esc(e.status || '')}</code></td>
+        <td>${esc(e.detail || '')}</td>
       </tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -346,9 +610,14 @@
       tradeFilter: 'all',
       trialCapital: 1000000,
       trialTier: 'S',
+      trialTrack: 'L-R9_Clean',
       trialPrice: 16.5,
       trialAtrPct: 5.5,
+      trialOpenPct: 3.8,
+      trialDayAmtYi: 8.0,
       liveStatus: '',
+      autoPoll: false,
+      liveQuotes: {},
     }, uiState || {});
 
     const summ = data.summary || {};
@@ -375,33 +644,59 @@
     const trialPlan = calcTrialPosition({
       capital: eqScaled,
       tier: st.trialTier,
+      track: st.trialTrack,
       price: st.trialPrice,
       atrPct: st.trialAtrPct,
+      openPct: st.trialOpenPct,
+      dayAmtYi: st.trialDayAmtYi,
       regimeMult: isNum(rb.mult) ? rb.mult : 1.0,
       regimeMaxExp: isNum(rb.max_exposure) ? rb.max_exposure : 0.80,
       ddPct: Number(summ.current_dd_pct) || 0,
     });
 
     const layers = ((data.position_rules || {}).layers) || [];
+    const pipeSteps = Array.isArray(data.decision_pipeline) && data.decision_pipeline.length
+      ? data.decision_pipeline
+      : [
+          { step: '① 盘后备单 (17:30/22:02)', feed: 'daily_review + lhb_seats', action: '四层定仓锁定候选与保护限价公式' },
+          { step: '② 竞价决策 (09:25–09:29)', feed: 'L1 开盘价 + 竞价成交额 + 五档挂单', action: '筛除一字/爆量/越界，挂保护限价单' },
+          { step: '③ 首分撮合 (09:30–09:35)', feed: '五档卖盘 + 腾讯 m1 09:30/09:31', action: '逐档吃单 + 四因子滑点 + ≤10%参与率' },
+          { step: '④ 盘中分时 (09:40–11:36)', feed: '09:35/09:40 双 5m VWAP 与量比', action: '刷新持仓盯市与 09:40 观察池核验' },
+          { step: '⑤ 尾盘平仓 (14:52/15:06)', feed: '14:52 五档买盘 + 15:00 收盘价', action: 'T+1 扫买盘平仓（尾盘封跌停零买盘顺延）' },
+        ];
+    const activePhaseIdx = currentBeijingPhase();
 
     let bodyContent = '';
     if (st.tab === 'trades') bodyContent = renderTradesTab(data, st.tradeFilter, scaleRatio);
     else if (st.tab === 'skipped') bodyContent = renderSkippedTab(data);
-    else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus);
+    else if (st.tab === 'events') bodyContent = renderEventsTab(data);
+    else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus, st.liveQuotes);
 
-    return `<div class="pa-wrap" aria-label="双核策略模拟账户与四层仓位风控台">
+    const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 29.8;
+    const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 31.3;
+    const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 71.1;
+
+    return `<div class="pa-wrap" aria-label="双核策略模拟账户与真实盘口动态滑点决策台">
       <div class="pa-banner">
         <div>
-          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选）</strong>：严格分段展示
-          <code>2026-01-05..2026-12-31</code> 单次留存集历史回放段（${summ.n_holdout_trades ?? 27} 笔）与
-          <code>${esc(data.forward_since || '2027-01-04')}</code> 起盘中/盘后自动前瞻记账段（${summ.n_forward_trades ?? 0} 笔）。
-          全部成交按 100 股整手、佣金万2.5、卖出印花税万5、双边滑点 20bp 及 A 股 T+1 锁仓机械结算；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
+          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · 真实盘口微观结构版）</strong>：严格分段展示
+          <code>2026-01-05..2026-12-31</code> 单次留存集回放段（${summ.n_holdout_trades ?? 27} 笔）与
+          <code>${esc(data.forward_since || '2027-01-04')}</code> 起五时点自动前瞻记账段（${summ.n_forward_trades ?? 0} 笔）。
+          采用<strong>保护限价单 + 五档委买委卖扫单 + 四因子动态冲击滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，含税佣双边综合摩擦约 <code>${num(avgRtCost, 1)}bp</code>）及窗口 ≤10% 参与率、尾盘封跌停零买盘顺延结算；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
         </div>
         <div class="pa-badges">
-          <span class="pa-badge is-core">双核单次留存验证</span>
+          <span class="pa-badge is-core">五档+四因子真实滑点</span>
           <span class="pa-badge ${rbBadgeCls}">${esc(rb.label || '常态活跃档')}</span>
           ${scaleRatio !== 1 ? `<span class="pa-badge is-climax">本机试算折算：${money(trialCap)}本金</span>` : ''}
         </div>
+      </div>
+
+      <div class="pa-pipeline" aria-label="竞价与盘中五时点数据供给与模拟下单状态机">
+        ${pipeSteps.map((ps, idx) => `<div class="pa-pipe-step ${idx === activePhaseIdx ? 'is-active' : ''}">
+          <b>${esc(ps.step)}</b>
+          <small>数据源：${esc(ps.feed)}</small>
+          <span>${esc(ps.action)}</span>
+        </div>`).join('')}
       </div>
 
       <div class="pa-kpis">
@@ -411,9 +706,9 @@
           <span>净盈亏 ${signedMoney(pnlTotal)}（净值 ${num(summ.nav, 4)}）</span>
         </div>
         <div class="pa-kpi">
-          <small>累计净收益率 vs 沪深300</small>
+          <small>扣真实滑点净收益 vs 沪深300</small>
           <strong class="${Number(summ.total_return_pct) >= 0 ? 'up' : 'dn'}">${signedPct(summ.total_return_pct)}</strong>
-          <span>同期沪深300 ${signedPct(summ.hs300_return_pct)} · 超额 ${signedPct(summ.alpha_pct)}</span>
+          <span>沪深300 ${signedPct(summ.hs300_return_pct)} · 超额 ${signedPct(summ.alpha_pct)}</span>
         </div>
         <div class="pa-kpi">
           <small>当前仓位敞口 / 可用现金</small>
@@ -431,9 +726,9 @@
           <span>年化夏普 ${num(summ.sharpe, 2)} · 日均敞口 ${num(summ.avg_exposure_pct, 1)}%</span>
         </div>
         <div class="pa-kpi">
-          <small>已平仓盈亏比 PL / 利润因子 PF</small>
-          <strong>${num(summ.pl_ratio, 2)} / ${num(summ.pf, 2)}</strong>
-          <span>共 ${summ.n_trades ?? 0} 笔 · 正收益占比 ${num(summ.win_rate_pct, 1)}%</span>
+          <small>实测平均滑点 / 利润因子 PF</small>
+          <strong>${num(avgBuySlip, 1)} / ${num(avgSellSlip, 1)}bp</strong>
+          <span>PF ${num(summ.pf, 2)} · PL ${num(summ.pl_ratio, 2)}（${summ.n_trades ?? 0} 笔）</span>
         </div>
       </div>
 
@@ -448,7 +743,7 @@
             </div>
           </div>
           <div class="pa-legend">
-            <span><i class="pa-dot eq"></i>双核模拟账户净值</span>
+            <span><i class="pa-dot eq"></i>双核真实滑点净值</span>
             <span><i class="pa-dot hs"></i>同期沪深300基准</span>
             <span><i class="pa-dot dd"></i>水下回撤带（橙虚线为 -8% 半仓防守线，蓝柱为当日仓位%）</span>
           </div>
@@ -458,31 +753,43 @@
 
         <div class="pa-card">
           <div class="pa-card-head">
-            <h3>四层仓位风控与本机定仓试算器</h3>
-            <span class="bwr-meta">仅本机内存试算 · 不入网址</span>
+            <h3>四层仓位 + 动态滑点/冲击成本试算器</h3>
+            <span class="bwr-meta">本机内存推演 · 不入网址</span>
           </div>
           <div class="pa-sizer">
             <div class="pa-presets" role="group" aria-label="本机试算本金">
-              ${[[100000, '10万'], [500000, '50万'], [1000000, '100万(标准)'], [2000000, '200万']].map(([cap, lbl]) => (
+              ${[[100000, '10万'], [500000, '50万'], [1000000, '100万(标准)'], [2000000, '200万'], [5000000, '500万']].map(([cap, lbl]) => (
                 `<button type="button" class="pa-preset" data-pa-cap="${cap}" aria-pressed="${String(trialCap === cap)}">${lbl}</button>`
               )).join('')}
             </div>
             <div class="pa-form-row">
               <div class="pa-field">
-                <label for="pa-inp-tier">信号确信度档位</label>
-                <select id="pa-inp-tier" data-pa-input="trialTier">
-                  <option value="S" ${st.trialTier === 'S' ? 'selected' : ''}>S档（彩田合体/P82高效用·上限25%）</option>
-                  <option value="A" ${st.trialTier === 'A' ? 'selected' : ''}>A档（标准L-R9/动态EB·上限20%）</option>
+                <label for="pa-inp-tier">信号档位与赛道</label>
+                <select id="pa-inp-tier" data-pa-input="trialTierTrack">
+                  <option value="S:L-R9_Clean" ${st.trialTier === 'S' && st.trialTrack === 'L-R9_Clean' ? 'selected' : ''}>S档 · 连板加速 L-R9（上限25%）</option>
+                  <option value="S:LHB-R3_B3" ${st.trialTier === 'S' && st.trialTrack === 'LHB-R3_B3' ? 'selected' : ''}>S档 · 彩田合体 LHB-R3（上限25%）</option>
+                  <option value="A:L-R9_Clean" ${st.trialTier === 'A' && st.trialTrack === 'L-R9_Clean' ? 'selected' : ''}>A档 · 标准连板 L-R9（上限20%）</option>
+                  <option value="A:LHB-R3_B3" ${st.trialTier === 'A' && st.trialTrack === 'LHB-R3_B3' ? 'selected' : ''}>A档 · 标准席位 LHB-R3（上限20%）</option>
                 </select>
               </div>
               <div class="pa-field">
-                <label for="pa-inp-px">拟建仓参考股价（元）</label>
+                <label for="pa-inp-px">09:25 竞价触发价（元）</label>
                 <input id="pa-inp-px" type="number" min="1" max="500" step="0.5" value="${esc(st.trialPrice)}" data-pa-input="trialPrice" />
               </div>
             </div>
             <div class="pa-form-row">
               <div class="pa-field">
-                <label for="pa-inp-atr">个股日均波幅 ATR14%（越高越缩仓）</label>
+                <label for="pa-inp-open">09:25 开盘涨幅（%）</label>
+                <input id="pa-inp-open" type="number" min="-8" max="9.5" step="0.5" value="${esc(st.trialOpenPct)}" data-pa-input="trialOpenPct" />
+              </div>
+              <div class="pa-field">
+                <label for="pa-inp-amt">标的日成交规模（亿元）</label>
+                <input id="pa-inp-amt" type="number" min="0.5" max="300" step="0.5" value="${esc(st.trialDayAmtYi)}" data-pa-input="trialDayAmtYi" />
+              </div>
+            </div>
+            <div class="pa-form-row">
+              <div class="pa-field">
+                <label for="pa-inp-atr">日均波幅 ATR14%（越高越缩仓）</label>
                 <input id="pa-inp-atr" type="number" min="2" max="15" step="0.5" value="${esc(st.trialAtrPct)}" data-pa-input="trialAtrPct" />
               </div>
               <div class="pa-field">
@@ -491,9 +798,10 @@
               </div>
             </div>
             <div class="pa-sizer-out">
-              <div><strong>当前制度下实配单笔仓位：${num(trialPlan.weightPct, 1)}%（${trialPlan.lots} 手 / ${trialPlan.qty.toLocaleString('zh-CN')} 股）</strong></div>
-              <div>预算占用：${money(trialPlan.amount)} · 单笔 2.4% 风险预算对应最大容忍亏损：${money(trialPlan.maxRiskYuan)}</div>
-              <div style="color:var(--ink-3)">定仓拆解：${esc(trialPlan.reason)}</div>
+              <div><strong>实配单笔仓位：${num(trialPlan.weightPct, 1)}%（${trialPlan.lots} 手 / ${trialPlan.qty.toLocaleString('zh-CN')} 股 · 占用 ${money(trialPlan.amount)}）</strong></div>
+              <div>保护限价上限：<strong>≤ ${num(trialPlan.protLimitPx, 2)} 元</strong> · 含滑预估均价：<strong>${num(trialPlan.fillPx, 3)} 元</strong>（首分窗口参与率 ${num(trialPlan.partPct, 1)}%）</div>
+              <div>预估单边买滑点：<strong>${num(trialPlan.slipBps, 1)} bp</strong>（价差地板 ${num(trialPlan.tickBps, 1)} + 抢筹 ${num(trialPlan.urgencyBps, 1)} + 波动 ${num(trialPlan.volBps, 1)} + √冲击 ${num(trialPlan.impactBps, 1)} bp）</div>
+              <div style="color:var(--ink-3)">${esc(trialPlan.reason)} · 2.4%风险预算容忍极值 ${money(trialPlan.maxRiskYuan)}</div>
             </div>
             <div class="pa-layers">
               ${layers.map((l) => `<div><b>${esc(l.layer)}</b>：${esc(l.detail)}</div>`).join('')}
@@ -505,11 +813,15 @@
       <div class="pa-card">
         <div class="pa-card-head">
           <div class="pa-tabs" role="tablist" aria-label="模拟账户台账视图">
-            <button type="button" class="pa-tab" data-pa-tab="positions" aria-pressed="${String(st.tab === 'positions')}">今日持仓与待执行计划 (${(data.open_positions || []).length + (data.staged_orders || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="positions" aria-pressed="${String(st.tab === 'positions')}">今日持仓与盘中决策 (${(data.open_positions || []).length + (data.staged_orders || []).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="trades" aria-pressed="${String(st.tab === 'trades')}">历史交割流水 (${(data.closed_trades || []).length})</button>
-            <button type="button" class="pa-tab" data-pa-tab="skipped" aria-pressed="${String(st.tab === 'skipped')}">09:25 竞价纪律放弃 (${(data.skipped_recent || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="skipped" aria-pressed="${String(st.tab === 'skipped')}">竞价与保护撤单 (${(data.skipped_recent || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="events" aria-pressed="${String(st.tab === 'events')}">委托状态机日志 (${(data.order_events || []).length})</button>
           </div>
-          <button type="button" class="pa-rbtn" data-pa-refresh>刷新盘中盯市</button>
+          <div class="pa-live-btns">
+            <button type="button" class="pa-rbtn" data-pa-autopoll aria-pressed="${String(Boolean(st.autoPoll))}">${st.autoPoll ? '盘中15s喂数：开启中' : '盘中15s自动喂数'}</button>
+            <button type="button" class="pa-rbtn" data-pa-refresh>拉取五档盘口模拟决策</button>
+          </div>
         </div>
         ${bodyContent}
       </div>
@@ -520,15 +832,21 @@
     if (!el) return null;
     let currentData = initialData;
     const options = opts || {};
+    let pollTimer = null;
     const uiState = {
       tab: 'positions',
       range: 'all',
       tradeFilter: 'all',
       trialCapital: 1000000,
       trialTier: 'S',
+      trialTrack: 'L-R9_Clean',
       trialPrice: 16.5,
       trialAtrPct: 5.5,
+      trialOpenPct: 3.8,
+      trialDayAmtYi: 8.0,
       liveStatus: '',
+      autoPoll: false,
+      liveQuotes: {},
     };
 
     const draw = () => {
@@ -538,18 +856,26 @@
     async function refreshLiveQuotes() {
       if (!currentData || typeof options.quote !== 'function') return;
       const openPos = Array.isArray(currentData.open_positions) ? currentData.open_positions : [];
-      if (!openPos.length) {
-        uiState.liveStatus = `当前无在途持仓，无需盘中询价（结算截至 ${currentData.asof || '—'}）`;
+      const staged = Array.isArray(currentData.staged_orders) ? currentData.staged_orders : [];
+      const watchQ = Array.isArray(currentData.watch_queue) ? currentData.watch_queue : [];
+      const rawCodes = [
+        ...openPos.map((p) => p.code),
+        ...staged.map((s) => s.code),
+        ...watchQ.map((w) => w.code),
+      ].map(toPrefixed).filter(Boolean);
+      const uniq = [...new Set(rawCodes)];
+      if (!uniq.length) {
+        uiState.liveStatus = `当前无在途持仓或观察标的（结算截至 ${currentData.asof || '—'}）`;
         draw();
         return;
       }
       try {
-        const codes = openPos.map((p) => (String(p.code).startsWith('6') ? 'sh' : 'sz') + p.code);
-        const res = await options.quote(codes);
+        const res = await options.quote(uniq);
         const qmap = (res && res.quotes) || res || {};
-        let updated = 0;
+        uiState.liveQuotes = qmap;
+        let updated = 0, withBook = 0;
         openPos.forEach((p) => {
-          const sym = (String(p.code).startsWith('6') ? 'sh' : 'sz') + p.code;
+          const sym = toPrefixed(p.code);
           const q = qmap[sym] || qmap[p.code];
           const px = q && Number(q.price);
           if (Number.isFinite(px) && px > 0) {
@@ -557,11 +883,43 @@
             updated += 1;
           }
         });
-        uiState.liveStatus = updated > 0 ? `已刷新 ${updated} 只持仓盘中最新价` : `沿用最近结算快照（截至 ${currentData.asof || '—'}）`;
+        Object.values(qmap).forEach((q) => {
+          if (q && q.book && (Array.isArray(q.book.asks) || Array.isArray(q.book.bids))) withBook += 1;
+        });
+        uiState.liveStatus = `已喂入 ${Object.keys(qmap).length} 只实时行情（含 ${withBook} 只五档盘口 · 持仓更新 ${updated} 只）`;
       } catch (_err) {
-        uiState.liveStatus = `实时行情暂不可用，展示盘后结算快照（截至 ${currentData.asof || '—'}）`;
+        uiState.liveStatus = `实时盘口暂不可用，展示最近结算快照（截至 ${currentData.asof || '—'}）`;
       }
       draw();
+    }
+
+    function setAutoPoll(on) {
+      uiState.autoPoll = Boolean(on);
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (uiState.autoPoll) {
+        refreshLiveQuotes();
+        pollTimer = setInterval(() => {
+          if (!el.isConnected) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            return;
+          }
+          if (currentBeijingPhase() === 0) {
+            uiState.autoPoll = false;
+            clearInterval(pollTimer);
+            pollTimer = null;
+            uiState.liveStatus = '当前处于非交易时段，已自动暂停盘中轮询';
+            draw();
+            return;
+          }
+          refreshLiveQuotes();
+        }, 15000);
+      } else {
+        draw();
+      }
     }
 
     el.addEventListener('click', (ev) => {
@@ -589,6 +947,10 @@
         draw();
         return;
       }
+      if (ev.target.closest('[data-pa-autopoll]')) {
+        setAutoPoll(!uiState.autoPoll);
+        return;
+      }
       if (ev.target.closest('[data-pa-refresh]')) {
         refreshLiveQuotes();
       }
@@ -598,9 +960,14 @@
       const inp = ev.target.closest('[data-pa-input]');
       if (!inp) return;
       const key = inp.dataset.paInput;
-      if (key === 'trialTier') uiState.trialTier = inp.value === 'A' ? 'A' : 'S';
-      else if (key === 'trialPrice') uiState.trialPrice = Math.max(0.5, Number(inp.value) || 16.5);
+      if (key === 'trialTierTrack') {
+        const [tr, tk] = String(inp.value || 'S:L-R9_Clean').split(':');
+        uiState.trialTier = tr === 'A' ? 'A' : 'S';
+        uiState.trialTrack = tk === 'LHB-R3_B3' ? 'LHB-R3_B3' : 'L-R9_Clean';
+      } else if (key === 'trialPrice') uiState.trialPrice = Math.max(0.5, Number(inp.value) || 16.5);
       else if (key === 'trialAtrPct') uiState.trialAtrPct = Math.min(20, Math.max(2, Number(inp.value) || 5.5));
+      else if (key === 'trialOpenPct') uiState.trialOpenPct = Math.min(20, Math.max(-20, Number(inp.value) || 0));
+      else if (key === 'trialDayAmtYi') uiState.trialDayAmtYi = Math.min(500, Math.max(0.4, Number(inp.value) || 8.0));
       else if (key === 'trialCapWan') uiState.trialCapital = Math.max(10000, (Number(inp.value) || 100) * 10000);
       draw();
     });
@@ -629,11 +996,22 @@
         currentData = nextData;
         draw();
       },
+      stop() {
+        setAutoPoll(false);
+      },
       getState() {
         return Object.assign({}, uiState);
       },
     };
   }
 
-  return { calcTrialPosition, buildEquitySvg, html, mount };
+  return {
+    sweepOrderBook,
+    estimateExecutionSlippage,
+    evaluateLiveOrderTicket,
+    calcTrialPosition,
+    buildEquitySvg,
+    html,
+    mount,
+  };
 });

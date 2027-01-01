@@ -11,12 +11,14 @@ const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
 
 const BANNED_RE = /建议买入|值得买入|必涨|高胜率|保本|稳赚|NaN|undefined/;
 
-test('paper account seed has valid 2026 holdout replay summary and LHB cross-veto watch queue', () => {
+test('paper account seed has realistic dynamic slippage summary and LHB cross-veto watch queue', () => {
   assert.equal(seed.schema, 'paper_account.v1');
   assert.equal(seed.asof, '2026-12-31');
   assert.equal(seed.summary.init_capital, 1000000);
   assert.ok(seed.summary.equity > 1200000);
-  assert.equal(seed.summary.n_trades, 27);
+  assert.equal(seed.summary.n_trades, 26);
+  assert.ok(seed.summary.avg_buy_slip_bps > 20, 'Dynamic buy slippage should average >20bp');
+  assert.ok(seed.summary.avg_sell_slip_bps > 20, 'Dynamic sell slippage should average >20bp');
   assert.ok(seed.summary.max_dd_pct > -10 && seed.summary.max_dd_pct < 0);
   assert.equal(seed.open_positions.length, 0);
   assert.equal(seed.staged_orders.length, 0);
@@ -28,45 +30,92 @@ test('paper account seed has valid 2026 holdout replay summary and LHB cross-vet
   assert.ok(!watchCodes.includes('002474'), 'LHB retail-dump red-light stock 002474 must be cross-vetoed');
 });
 
+test('sweepOrderBook, dynamic slippage, liquidity participation cap, and live ticket evaluation work accurately', () => {
+  const asks = [[10.40, 20], [10.42, 30], [10.45, 50], [10.80, 100]];
+  const sw = PA.sweepOrderBook('buy', asks, 8000, 10.50);
+  assert.equal(sw.sweptShares, 8000);
+  assert.equal(sw.levelsUsed, 3);
+  assert.ok(Math.abs(sw.vwap - 10.42625) < 1e-4);
+
+  // Large 5M capital on thin 0.8B daily turnover stock triggers 10% opening window participation cap
+  const cappedPlan = PA.calcTrialPosition({
+    capital: 5000000,
+    tier: 'S',
+    track: 'L-R9_Clean',
+    price: 12.0,
+    atrPct: 5.0,
+    openPct: 4.5,
+    dayAmtYi: 0.8,
+    regimeMult: 1.0,
+    regimeMaxExp: 0.80,
+    ddPct: 0,
+  });
+  assert.equal(cappedPlan.partialCapped, true);
+  assert.ok(cappedPlan.slipBps >= 25);
+
+  // Live L1 one-word limit-up with zero asks cancels order instead of faking fill
+  const onewordTkt = PA.evaluateLiveOrderTicket(
+    { code: '002268', name: '电科网安', track: 'L-R9_Clean', open_min_pct: 2.0, open_max_pct: 6.5 },
+    { price: 19.80, open: 19.80, prev_close: 18.00, book: { asks: [], bids: [[19.80, 50000]], limit_up: 19.80 } },
+    200000,
+  );
+  assert.equal(onewordTkt.action, 'CANCELED_ONEWORD');
+
+  // Executable live L1 ticket sweeps 5-level asks and sets protection limit
+  const execTkt = PA.evaluateLiveOrderTicket(
+    { code: '002268', name: '电科网安', track: 'L-R9_Clean', open_min_pct: 2.0, open_max_pct: 6.5 },
+    {
+      price: 18.60, open: 18.54, prev_close: 18.00,
+      book: { asks: [[18.60, 200], [18.62, 500]], bids: [[18.59, 300]], amount_yuan: 4.5e7, limit_up: 19.80 },
+    },
+    200000,
+  );
+  assert.equal(execTkt.action, 'EXECUTABLE_LIMIT');
+  assert.ok(execTkt.fillPx >= 18.60);
+});
+
 test('calcTrialPosition applies 4-layer sizing: ATR inverse risk cap, regime cap, and drawdown breaker', () => {
   const stdPlan = PA.calcTrialPosition({
     capital: 1000000,
     tier: 'S',
     price: 15.0,
     atrPct: 4.5,
+    openPct: 3.0,
+    dayAmtYi: 12.0,
     regimeMult: 1.0,
     regimeMaxExp: 0.80,
     ddPct: 0,
   });
   assert.equal(stdPlan.allowed, true);
   assert.equal(stdPlan.qty % 100, 0);
-  assert.ok(stdPlan.weightPct <= 25.1 && stdPlan.weightPct >= 23.5);
+  assert.ok(stdPlan.weightPct <= 25.2 && stdPlan.weightPct >= 23.0);
 
-  // High ATR (10%) shrinks position weight below 25% S-tier cap
   const highVolPlan = PA.calcTrialPosition({
     capital: 1000000,
     tier: 'S',
     price: 15.0,
     atrPct: 10.0,
+    openPct: 3.0,
+    dayAmtYi: 12.0,
     regimeMult: 1.0,
     regimeMaxExp: 0.80,
     ddPct: 0,
   });
   assert.ok(highVolPlan.weightPct < 16.0 && highVolPlan.weightPct < stdPlan.weightPct);
 
-  // Drawdown <= -8% halves position size
   const ddHalfPlan = PA.calcTrialPosition({
     capital: 1000000,
     tier: 'S',
     price: 15.0,
     atrPct: 4.5,
+    openPct: 3.0,
+    dayAmtYi: 12.0,
     regimeMult: 1.0,
     regimeMaxExp: 0.80,
     ddPct: -8.5,
   });
   assert.ok(Math.abs(ddHalfPlan.weightPct - stdPlan.weightPct * 0.5) < 1.0);
 
-  // Halted regime blocks entry
   const halted = PA.calcTrialPosition({
     capital: 1000000,
     tier: 'S',
@@ -80,11 +129,20 @@ test('calcTrialPosition applies 4-layer sizing: ATR inverse risk cap, regime cap
   assert.equal(halted.qty, 0);
 });
 
-test('renders positions, trades, skipped views and scales session-only capital cleanly without banned words', () => {
-  const posHtml = PA.html(seed, { tab: 'positions', trialCapital: 500000 });
+test('renders pipeline, positions, trades, skipped, and events views cleanly without banned words', () => {
+  const posHtml = PA.html(seed, {
+    tab: 'positions',
+    trialCapital: 500000,
+    liveQuotes: {
+      sh600198: {
+        price: 10.42, open: 10.25, prev_close: 10.00,
+        book: { asks: [[10.42, 300], [10.43, 500]], bids: [[10.41, 400]], amount_yuan: 3.2e7, limit_up: 11.00 },
+      },
+    },
+  });
   assert.match(posHtml, /双核量化规则模拟账户/);
+  assert.match(posHtml, /竞价决策/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
-  assert.match(posHtml, /当前实盘持仓：0 只/);
   assert.match(posHtml, /大唐电信/);
   assert.match(posHtml, /不构成买卖依据或投资建议/);
   assert.match(posHtml, /<svg class="pa-svg"/);
@@ -92,10 +150,14 @@ test('renders positions, trades, skipped views and scales session-only capital c
 
   const tradesHtml = PA.html(seed, { tab: 'trades', tradeFilter: 'lhb' });
   assert.match(tradesHtml, /启明星辰/);
-  assert.match(tradesHtml, /26留存回放/);
+  assert.match(tradesHtml, /双边动态滑点/);
   assert.doesNotMatch(tradesHtml, BANNED_RE);
 
   const skippedHtml = PA.html(seed, { tab: 'skipped' });
   assert.match(skippedHtml, /09:25/);
   assert.doesNotMatch(skippedHtml, BANNED_RE);
+
+  const eventsHtml = PA.html(seed, { tab: 'events' });
+  assert.match(eventsHtml, /TAIL_EXIT_1455/);
+  assert.doesNotMatch(eventsHtml, BANNED_RE);
 });
