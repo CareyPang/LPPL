@@ -176,12 +176,17 @@ jobs:
         run: |
           set -euo pipefail
           previous="out/previous-market/lhb_seats_latest.json"
+          eb_prev="out/previous-market/lhb_eb_state.json"
+          eb_args=(--eb-out out/market/lhb_eb_state.json)
+          if [[ -f "$eb_prev" ]]; then
+            eb_args+=(--eb-state "$eb_prev")
+          fi
           if [[ -f "$previous" ]]; then
             python -m research.data.lhb_seats --date "${{ steps.fetch.outputs.asof }}" \
-              --out out/market/lhb_seats_latest.json --previous "$previous"
+              --out out/market/lhb_seats_latest.json --previous "$previous" "${eb_args[@]}"
           else
             python -m research.data.lhb_seats --date "${{ steps.fetch.outputs.asof }}" \
-              --out out/market/lhb_seats_latest.json
+              --out out/market/lhb_seats_latest.json "${eb_args[@]}"
           fi
       - name: Restore market breadth cache
         id: breadth_cache
@@ -416,6 +421,10 @@ jobs:
           if [[ -f out/market/lhb_seats_latest.json ]]; then
             cp out/market/lhb_seats_latest.json market/lhb_seats_latest.json
             git add market/lhb_seats_latest.json
+          fi
+          if [[ -f out/market/lhb_eb_state.json ]]; then
+            cp out/market/lhb_eb_state.json market/lhb_eb_state.json
+            git add market/lhb_eb_state.json
           fi
           if [[ "${{ steps.fetch.outputs.limit_ok }}" == "true" ]]; then
             publish_versioned market "$GITHUB_WORKSPACE/out/market/market_latest.json"

@@ -408,4 +408,67 @@ def test_l_r7_hard_veto_cross_checks_late_seal_abnormal_and_lhb_dump():
     assert "win_mode" in r7["dual_modes"] and "x2_mode" in r7["dual_modes"]
 
 
+def test_l_r7_early_brake_clean_seal_utility_and_lhb_positive_resonance():
+    one = _bars(FLAT + [11.0, 12.1], "000001", opens=FLAT + [10.0, 11.4], name="共振真龙")
+    two = _bars(FLAT + [11.0, 12.1], "000002", opens=FLAT + [10.0, 11.4], name="共振小弟")
+    bars = pd.concat([one, two], ignore_index=True)
+    bars["amount"] = 6.0e8
+    bars["volume"] = 5.0e7
+    asof = bars.date.max()
+    ind = pd.DataFrame({"code": ["000001", "000002"], "start": ["1991-01-01"] * 2, "ind": ["480101"] * 2})
+    window = dr.window_features(bars, ind, asof)
+    cand, _ = dr.candidate_rows(window, {"asof": window.date.min(), "codes": {}}, asof)
+    v2_model = {"L": _stump(window, "L", "streak"), "S": _stump(window, "S", "touch")}
+    lbh_ok = {"version": limit_v2.LBH_VERSION, "threshold": 0.265, "max_picks": 3, "L_bh": v2_model["L"]}
+    chosen = dr.choose(window[window.date == asof], MODEL, cand, v2_model, lbh_ok)
+    ledger = dr.update_ledger(pd.DataFrame(columns=dr.LEDGER_COLS), chosen, bars, asof)
+
+    # 涨停 30 家 / 炸板 25 家 -> 炸板率 45.5% >= 40%，触发打板退潮早刹预警（但未触发 G1 宽度硬停手）
+    market = {
+        "asof": asof,
+        "limit_pools": {
+            "date": asof.replace("-", ""),
+            "zt": 30,
+            "zb": 25,
+            "dt": 3,
+            "zt_rows": [
+                {"code": "000001", "name": "共振真龙", "streak": 2, "amount": 6e8, "first_seal": "09:42:00", "reason": "网安"},
+            ],
+        },
+    }
+    lhb_doc = {
+        "asof": asof,
+        "strategy": {
+            "picks": [{"code": "000001", "name": "共振真龙", "caitian_combo": True, "caitian_pick": True, "net": 95000000}],
+            "caution_orange": [],
+            "escape_red": [],
+        },
+        "youzi": [],
+    }
+    payload = dr.build(
+        window[window.date == asof],
+        chosen,
+        ledger,
+        RESULT,
+        asof,
+        market=market,
+        v2_result=V2_RESULT,
+        lbh_model=lbh_ok,
+        bars=bars,
+        lhb_payload=lhb_doc,
+    )
+    json.dumps(payload, allow_nan=False)
+    assert payload["market_regime"]["early_brake"] is True
+    assert payload["market_regime"]["bomb_rate"] == round(25 / 55, 4)
+    r7 = payload["l_r7"]
+    assert r7["early_brake"] is True
+    p0 = next(p for p in r7["clean_picks"] if p["code"] == "000001")
+    assert p0["lhb_resonance"] == "★ 龙头×彩田合体共振"
+    assert p0["clean_seal"] is True
+    assert p0["utility_score"] is not None
+    assert any("龙头×彩田合体共振" in tag for tag in p0["conviction_tags"])
+    assert any("低振幅干净板" in tag for tag in p0["conviction_tags"])
+
+
+
 

@@ -179,11 +179,24 @@
       : '';
     const g1StopNote = reg.block_entry
       ? '<p class="dr-g1-inline" role="alert"><b>今日已触发 G1 退潮硬停手</b>：下方名单仅作盘后复盘归档，次日禁开新仓。</p>'
+      : (r7.early_brake || reg.early_brake)
+        ? '<p class="dr-g1-inline" role="status"><b>打板退潮早刹预警</b>：' + esc(reg.early_brake_reason || ('全市场炸板率 ' + (finite(r7.bomb_rate) ? share(r7.bomb_rate, 1) : '≥40%') + ' 偏高')) + '——实证高炸板期接力期望下降，仅重点观察带「效用高确信 / 低振幅干净板 / 龙虎榜共振」标签的核心。</p>'
+        : '';
+    const uUpg = r7.utility_upgrade || null;
+    const uUpgHtml = uUpg && (uUpg.clean_seal_desc || uUpg.utility_gbm_desc)
+      ? '<div class="dr-upg"><b>多因子与单调效用树增强（胜率+盈亏比双升校验）</b>：' +
+        (uUpg.clean_seal_desc ? '<span>' + esc(uUpg.clean_seal_desc) + '</span>' : '') +
+        (uUpg.clean_seal_desc && uUpg.utility_gbm_desc ? ' · ' : '') +
+        (uUpg.utility_gbm_desc ? '<span>' + esc(uUpg.utility_gbm_desc) + '</span>' : '') +
+        '</div>'
+      : '';
+    const convictionBadges = p => Array.isArray(p.conviction_tags) && p.conviction_tags.length
+      ? ' ' + p.conviction_tags.map(t => '<span class="dr-tag" data-tone="' + (String(t).includes('★') ? 'hot' : 'cool') + '">' + esc(t) + '</span>').join(' ')
       : '';
     const listHtml = activePicks.length
       ? '<ol class="dr-cand">' + activePicks.map((p, i) => '<li><span class="dr-rank">' + (i + 1) + '</span><div><h4>' + link(p.code, p.name) +
-        (i === 0 ? ' <span class="dr-tag" data-tone="cool">#1 唯一龙头观察</span>' : '') + '</h4>' +
-        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + (p.first_seal ? '，首封 ' + esc(p.first_seal) : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
+        (i === 0 ? ' <span class="dr-tag" data-tone="cool">#1 唯一龙头观察</span>' : '') + convictionBadges(p) + '</h4>' +
+        '<p>收盘 ' + (finite(p.close) ? p.close.toFixed(2) : '—') + '（<span class="' + tone(p.pct) + '">' + (finite(p.pct) ? pct(p.pct / 100) : '—') + '</span>），' + esc(p.streak) + ' 连板' + (p.oneword ? '，一字板' : '') + (p.first_seal ? '，首封 ' + esc(p.first_seal) : '') + (finite(p.amplitude_pct) ? '，振幅 ' + p.amplitude_pct.toFixed(1) + '%' : '') + '，同行业涨停 ' + esc(p.industry_sealed) + ' 只，成交 ' + yi(p.amount) + (p.style ? ' <span class="dr-tag" data-tone="plain">' + esc(p.style) + '</span>' : '') + '</p>' +
         (p.reason ? '<p>涨停原因（同花顺）：' + esc(p.reason) + '</p>' : '') + riskFlags(p) + '</div>' + bar(p.score, top) + '</li>').join('') + '</ol>'
       : vetoedPicks.length
         ? '<p class="dr-empty"><b>今日过打分门槛的 ' + esc(vetoedPicks.length) + ' 只连板标的均被风控硬否决拦截</b>（成交额&lt;3亿 / 14:30后尾盘板 / 同业独苗 / 触发异动 / 龙虎榜排雷）——按纪律空仓观察，不推带病标的。</p>'
@@ -202,7 +215,7 @@
       '<span class="dr-tag" data-tone="hot">留存段通过（L_bh ≥ ' + esc(r7.threshold) + '，最多 ' + esc(r7.max_picks) + ' 只）</span>' +
       (reg.block_entry ? '<span class="dr-tag" data-tone="hot">退潮日仅观察·次日停手</span>' : '') +
       '<span class="dr-tag" data-tone="warn">非买入建议</span></header>' +
-      statsHtml + upgHtml + dmHtml + g1StopNote + listHtml + vetoHtml +
+      statsHtml + upgHtml + uUpgHtml + dmHtml + g1StopNote + listHtml + vetoHtml +
       '<p class="dr-line"><b>执行与 T+1 纪律</b>：' + esc(r7.open_rule || '') + '；' + esc(r7.exit_rule || '') + '</p>' +
       '<p class="dr-src">' + esc(r7.slippage_note || '') + ' ' + fwdLine + '</p></article>';
   }

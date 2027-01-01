@@ -32,6 +32,9 @@ LEDGER_COLS = [*style_picks.LEDGER_COLS, "score", "next_limit", "style", "miss"]
 MIN_DAYS = types.MIN_DAYS
 WEAK_M20 = -0.10
 LIQUIDITY_MIN_YUAN = 3e8
+CLEAN_SEAL_AMP_MAX_PCT = 8.5
+ROTTEN_BOARD_AMP_MIN_PCT = 12.0
+EARLY_BRAKE_BOMB_RATE = 0.40
 RULES = {
     "Z1": {
         "name": "次日涨停打分第一（含一字板）",
@@ -428,6 +431,12 @@ def _lhb_veto_index(payload: dict[str, Any] | None, asof: str) -> dict[str, list
             alerts.setdefault(c, []).append(f"龙虎榜橙灯（{it.get('tag') or '做T/强兑现'}）")
 
     # 检查已识别游资（如彩田路等）在单只标的上的大额净出货（>=1000万）
+    # 若该股同日已由彩田合体/单核重仓主导进入 strategy.picks（净买远大于配角卖盘），不因另一配角游资小卖单误否决
+    caitian_dom_codes = {
+        str(it.get("code") or "").strip()
+        for it in (st.get("picks") or [])
+        if it.get("caitian_pick") and not it.get("caitian_exit")
+    }
     by_code_yz: dict[str, dict[str, float]] = {}
     for grp in payload.get("youzi") or []:
         alias = str(grp.get("alias") or "").strip()
@@ -442,10 +451,61 @@ def _lhb_veto_index(payload: dict[str, Any] | None, asof: str) -> dict[str, list
             net_map = by_code_yz.setdefault(c, {})
             net_map[alias] = net_map.get(alias, 0.0) + (amt if side == "in" else -amt if side == "out" else 0.0)
     for c, alias_map in by_code_yz.items():
+        if c in caitian_dom_codes and alias_map.get("彩田路", 0.0) > 0:
+            continue
         sellers = [f"{al}净卖{abs(v)/1e4:.0f}万" for al, v in alias_map.items() if v <= -1e7]
         if sellers:
             alerts.setdefault(c, []).append("龙虎榜游资出货（" + "、".join(sellers[:2]) + "）")
     return alerts
+
+
+def _lhb_positive_index(payload: dict[str, Any] | None, asof: str) -> dict[str, dict[str, Any]]:
+    """从当日 lhb_seats_latest.json 提取纯买锁仓精选命中（彩田合体/单核主导/经验贝叶斯正期望/机构纯买），供龙头正向共振高亮。"""
+    if not payload or not isinstance(payload, dict):
+        return {}
+    p_asof = str(payload.get("asof") or payload.get("trade_date") or "")
+    badge = str(payload.get("date_badge") or "")
+    if p_asof and p_asof != asof:
+        return {}
+    if not p_asof and asof.replace("-", ".") not in badge and asof not in badge:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    st = payload.get("strategy") or {}
+    for it in st.get("picks") or []:
+        c = str(it.get("code") or "").strip()
+        if c and c not in out:
+            out[c] = {
+                "tag": str(it.get("tag") or "龙虎榜纯买精选"),
+                "caitian_combo": bool(it.get("caitian_combo")),
+                "caitian_pick": bool(it.get("caitian_pick") or it.get("caitian_combo")),
+                "eb_positive": bool(it.get("eb_positive")),
+                "net": float(it.get("net") or 0.0),
+            }
+    return out
+
+
+def _score_utility_map(
+    df_sub: pd.DataFrame | None,
+    utility_model: dict[str, Any] | None,
+) -> dict[str, tuple[float, bool]]:
+    """对候选集合计算单调效用回归树预测值与高确信标记（>= 历史 P82 分位）。"""
+    if df_sub is None or df_sub.empty or not isinstance(utility_model, dict):
+        return {}
+    tree_spec = utility_model.get("model")
+    if not isinstance(tree_spec, dict) or not tree_spec.get("trees"):
+        return {}
+    try:
+        ux = limit_v2.utility_X(df_sub)
+        preds = limit_v2.predict_reg(tree_spec, ux)
+    except Exception:
+        return {}
+    p82 = float(utility_model.get("p82_threshold", 0.0277))
+    out: dict[str, tuple[float, bool]] = {}
+    for code_six, val in zip(df_sub["six"].astype(str), preds, strict=False):
+        if np.isfinite(val):
+            v = float(val)
+            out[code_six] = (round(v, 4), bool(v >= p82))
+    return out
 
 
 def _norm_seal_hhmm(val: Any) -> str | None:
@@ -464,6 +524,8 @@ def _pick(
     abnormal: dict[str, dict[str, Any]] | None = None,
     first_seals: dict[str, str] | None = None,
     lhb_alerts: dict[str, list[str]] | None = None,
+    lhb_positives: dict[str, dict[str, Any]] | None = None,
+    utility_scores: dict[str, tuple[float, bool]] | None = None,
 ) -> dict[str, Any]:
     ab = (abnormal or {}).get(r.six)
     amt = float(r.amt)
@@ -471,6 +533,13 @@ def _pick(
     seal_hhmm = _norm_seal_hhmm(first_seal)
     is_late_seal = bool(seal_hhmm and seal_hhmm >= "14:30")
     lhb_reasons = list((lhb_alerts or {}).get(r.six) or [])
+    raw_amp = getattr(r, "amp", np.nan)
+    amp_pct = round(float(raw_amp) * 100.0, 2) if (raw_amp is not None and np.isfinite(raw_amp)) else None
+    is_clean_seal = bool(amp_pct is not None and amp_pct <= CLEAN_SEAL_AMP_MAX_PCT and not bool(r.oneword))
+    u_pair = (utility_scores or {}).get(r.six)
+    u_score = u_pair[0] if u_pair is not None else None
+    u_high = bool(u_pair[1]) if u_pair is not None else False
+    pos_hit = (lhb_positives or {}).get(r.six)
 
     flags: list[str] = []
     veto_reasons: list[str] = []
@@ -494,9 +563,28 @@ def _pick(
         flags.append(ab_msg)
         if ab.get("triggered"):
             veto_reasons.append("已触发异动")
+    if amp_pct is not None and amp_pct > ROTTEN_BOARD_AMP_MIN_PCT:
+        flags.append(f"日内高振幅烂板（振幅{amp_pct:.1f}%>12%，次日溢价偏弱）")
     for lr in lhb_reasons:
         flags.append(lr)
         veto_reasons.append(lr)
+
+    lhb_resonance: str | None = None
+    conviction_tags: list[str] = []
+    if pos_hit and not veto_reasons:
+        if pos_hit.get("caitian_combo"):
+            lhb_resonance = "★ 龙头×彩田合体共振"
+        elif pos_hit.get("caitian_pick"):
+            lhb_resonance = "★ 龙头×彩田纯买共振"
+        elif pos_hit.get("eb_positive"):
+            lhb_resonance = "★ 龙头×EB正期望席位共振"
+        else:
+            lhb_resonance = "★ 龙头×龙虎榜纯买共振"
+        conviction_tags.append(lhb_resonance)
+    if u_high and not veto_reasons:
+        conviction_tags.append("效用高确信(PF 2.12)")
+    if is_clean_seal and not veto_reasons:
+        conviction_tags.append(f"低振幅干净板({amp_pct:.1f}%)")
 
     return {
         "code": r.six,
@@ -513,6 +601,12 @@ def _pick(
         "volume_ratio": round(float(r.vr), 2) if np.isfinite(r.vr) else None,
         "last_limit_days": int(r.lastlim) if r.lastlim < 999 else None,
         "score": round(float(r.p), 4) if np.isfinite(r.p) else None,
+        "amplitude_pct": amp_pct,
+        "clean_seal": is_clean_seal,
+        "utility_score": u_score,
+        "utility_high": u_high,
+        "lhb_resonance": lhb_resonance,
+        "conviction_tags": conviction_tags,
         "style": getattr(r, "style", None) or None,
         "reason": reasons.get(r.six),
         "liquidity_ok": amt >= LIQUIDITY_MIN_YUAN,
@@ -567,7 +661,11 @@ def _l_r7_summary(
     bars: pd.DataFrame | None = None,
     first_seals: dict[str, str] | None = None,
     lhb_alerts: dict[str, list[str]] | None = None,
+    lhb_positives: dict[str, dict[str, Any]] | None = None,
+    utility_model: dict[str, Any] | None = None,
     regime_blocked: bool = False,
+    early_brake: bool = False,
+    bomb_rate: float | None = None,
 ) -> dict[str, Any] | None:
     if lbh_model is None or chosen_l3 is None:
         return None
@@ -581,8 +679,17 @@ def _l_r7_summary(
                 x2_rets.append(float(res["r_x2"]))
                 if res.get("in_r8"):
                     r8_rets.append(float(res["r_x2"]))
+    u_map = _score_utility_map(chosen_l3, utility_model)
     raw_picks = [
-        _pick(r, reasons, abnormal, first_seals=first_seals, lhb_alerts=lhb_alerts)
+        _pick(
+            r,
+            reasons,
+            abnormal,
+            first_seals=first_seals,
+            lhb_alerts=lhb_alerts,
+            lhb_positives=lhb_positives,
+            utility_scores=u_map,
+        )
         for r in chosen_l3.itertuples()
     ]
     clean_picks = [p for p in raw_picks if not p.get("vetoed")]
@@ -594,12 +701,18 @@ def _l_r7_summary(
         "max_picks": int(lbh_model.get("max_picks", limit_v2.LBH_TOP_N)),
         "open_window": list(lbh_model.get("open_window", limit_v2.LBH_OPEN_WINDOW)),
         "open_rule": "L-R8 执行观察：次日 09:25 开盘涨幅 +2%（含）至 +6%（不含）；唯一龙头锁溢价模式取 #1 + +3%～+8%",
-        "exit_rule": "骑板模式（X2）：T+1 收盘未封涨停离场，封板续拿；锁溢价模式（E7）：T+1 封板后 T+2 不开一字早盘落袋",
+        "exit_rule": "骑板模式（X2）：T+1 收盘未封涨停离场（不踩 T+2 早盘竞价核按钮割肉坑），封板续拿；锁溢价模式（E7）：T+1 封板后 T+2 不开一字早盘落袋",
         "slippage_note": "短线实盘须按双边 0.5%–0.8% 含滑点口径评估；已自动硬否决拦截成交额<3亿、14:30后尾盘板、同业独苗、触发异动及龙虎榜做T/散户/游资出货标的。",
         "train_to": (lbh_model.get("L_bh") or {}).get("train_to"),
         "holdout": lbh_model.get("holdout"),
         "dual_modes": DUAL_MODES_SPEC,
+        "utility_upgrade": {
+            "clean_seal_desc": "低振幅干净板（信号日振幅 ≤ 8.5% + 炸板率 < 42%）：2025–2026 历史重算胜率 57.7% / PF 1.66，2017–2026 十年胜率 50.6% / PF 1.53",
+            "utility_gbm_desc": "单调效用回归树高确信档（≥历史 P82 分位 + 09:25 +2.5%～+7% + X2）：2025–2026 历史重算胜率 53.5% / 盈亏比 1.84 / PF 2.12（均值 +4.01%）",
+        },
         "regime_blocked": bool(regime_blocked),
+        "early_brake": bool(early_brake),
+        "bomb_rate": round(float(bomb_rate), 4) if (bomb_rate is not None and np.isfinite(bomb_rate)) else None,
         "empty_day": len(chosen_l3) == 0,
         "clean_empty": len(clean_picks) == 0,
         "picks": raw_picks,
@@ -735,6 +848,7 @@ def build(
     bars: pd.DataFrame | None = None,
     dh_payload: dict[str, Any] | None = None,
     lhb_payload: dict[str, Any] | None = None,
+    utility_model: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     view = market_view(market or {}, asof)
     zt_rows = ((market or {}).get("limit_pools") or {}).get("zt_rows") or []
@@ -750,6 +864,9 @@ def build(
     }
     abnormal = _abnormal_index(abnormal_payload, asof)
     lhb_alerts = _lhb_veto_index(lhb_payload, asof)
+    lhb_positives = _lhb_positive_index(lhb_payload, asof)
+    if utility_model is None and (V2_DIR / "model_utility.json").is_file():
+        utility_model = style_picks._load(V2_DIR / "model_utility.json")
     m20 = float(rows.m20.iloc[0]) if len(rows) and np.isfinite(rows.m20.iloc[0]) else None
     model = result["limit_model"]
     rules = []
@@ -785,6 +902,22 @@ def build(
             for r in styles_payload.get("rules") or []
         ]
     mkt_regime, pb_watch = _pullback_watch_summary(bars, asof, view, dh_payload)
+    bomb_rate: float | None = None
+    if view and view.get("sealed") is not None and view.get("broken") is not None:
+        tot_touch = int(view["sealed"] or 0) + int(view["broken"] or 0)
+        if tot_touch > 0:
+            bomb_rate = int(view["broken"] or 0) / tot_touch
+    elif len(rows) and "nlim_d" in rows.columns and "touch" in rows.columns:
+        n_touch = int(rows["touch"].sum())
+        n_lim = int(rows["lim"].sum()) if "lim" in rows.columns else 0
+        if n_touch > 0:
+            bomb_rate = max(0.0, 1.0 - n_lim / n_touch)
+    early_brake = bool(not mkt_regime.get("block_entry") and bomb_rate is not None and bomb_rate >= EARLY_BRAKE_BOMB_RATE)
+    mkt_regime["bomb_rate"] = round(float(bomb_rate), 4) if bomb_rate is not None else None
+    mkt_regime["early_brake"] = early_brake
+    mkt_regime["early_brake_reason"] = (
+        f"全市场炸板率 {bomb_rate * 100:.1f}% ≥ 40%（打板接力退潮早刹预警）" if early_brake and bomb_rate is not None else ""
+    )
     return {
         "schema": SCHEMA,
         "version": types.VERSION,
@@ -815,7 +948,11 @@ def build(
             bars=bars,
             first_seals=first_seals,
             lhb_alerts=lhb_alerts,
+            lhb_positives=lhb_positives,
+            utility_model=utility_model,
             regime_blocked=bool(mkt_regime.get("block_entry")),
+            early_brake=early_brake,
+            bomb_rate=bomb_rate,
         ),
         "pullback_watch": pb_watch,
         "history": history(ledger, asof),

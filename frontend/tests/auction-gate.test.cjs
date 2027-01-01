@@ -64,12 +64,23 @@ test('evaluates acceleration modes (L-R8 vs #1 win mode), pullback nuclear rejec
   assert.equal(AG.evaluate(pb, { open: 11.55, prev_close: 11.48, price: 11.60, pct: 1.05, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'watch');
   assert.equal(AG.evaluate(pb, { open: 11.80, prev_close: 11.48, price: 11.90, pct: 3.66, time: '20261231093900' }, { signalAsof: '2026-12-30' }).status, 'overheat');
 
-  // LHB pick/green: +2%~+7% passes; negative gap strictly rejected
-  const lhb = { code: '002439', name: '启明星辰', rule: 'lhb_pick', groupKey: 'lhb_pick', groupLabel: '★ 彩田合体', rank: 1 };
+  // LHB pick/green without caitianMode: +2%~+7% passes; negative gap strictly rejected
+  const lhb = { code: '002439', name: '启明星辰', rule: 'lhb_pick', groupKey: 'lhb_pick', groupLabel: '纯买精选 #1', rank: 1 };
   assert.equal(AG.evaluate(lhb, { open: 22.15, prev_close: 21.30, price: 22.50, pct: 5.63, time: '20261231092600' }, { signalAsof: '2026-12-30' }).status, 'pass');
   const lhbWeak = AG.evaluate(lhb, { open: 21.06, prev_close: 21.30, price: 21.60, pct: 1.41, time: '20261231092600' }, { signalAsof: '2026-12-30' });
   assert.equal(lhbWeak.status, 'reject');
   assert.match(lhbWeak.label, /低开禁吸/);
+
+  // Caitian mode-decoupled gates: M1/M3 non-limit [-6%, +3.5%] passes -1.9% open; M2 limit-up [-2%, +6.5%] passes -0.9% open
+  const ctM13 = { code: '002439', name: '启明星辰', rule: 'lhb_pick', groupKey: 'lhb_pick', groupLabel: '★ 彩田合体', caitianMode: 'caitian_m13', rank: 1 };
+  const ctM13Eval = AG.evaluate(ctM13, { open: 17.26, prev_close: 17.60, price: 18.20, pct: 3.41, time: '20261229092600' }, { signalAsof: '2026-12-28' });
+  assert.equal(ctM13Eval.status, 'pass');
+  assert.match(ctM13Eval.label, /彩田低平开/);
+  assert.equal(AG.evaluate(ctM13, { open: 18.45, prev_close: 17.60, price: 18.10, pct: 2.84, time: '20261229092600' }, { signalAsof: '2026-12-28' }).status, 'overheat');
+
+  const ctM2 = { code: '002212', name: '天融信', rule: 'lhb_pick', groupKey: 'lhb_pick', groupLabel: '★ 彩田单核', caitianMode: 'caitian_m2', rank: 1 };
+  assert.equal(AG.evaluate(ctM2, { open: 9.24, prev_close: 9.32, price: 10.25, pct: 9.98, time: '20261229092600' }, { signalAsof: '2026-12-28' }).status, 'pass');
+  assert.equal(AG.evaluate(ctM2, { open: 8.95, prev_close: 9.32, price: 8.80, pct: -5.58, time: '20261229092600' }, { signalAsof: '2026-12-28' }).status, 'reject');
 });
 
 test('renders leaders and LHB live panels safely with escaping and zero banned words', () => {

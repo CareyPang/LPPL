@@ -192,3 +192,52 @@ def test_short_seat_label_preserves_broker_prefix_without_left_truncation():
     assert lhb_strategy._short_seat_label("国泰海通证券股份有限公司上海自贸试验区第二分公司", None).startswith("国泰海通")
 
 
+def test_caitian_price_board_filter_single_core_dominance_mode_split_and_eb_seat():
+    summary = [
+        # 1) 17.60元主板非板吸筹双马甲 (启明星辰 12-28 真实例子: 15~25元主板必须保留，识别为 caitian_m13)
+        {**_summary_row("002439", "启明星辰", "t1", 120_000_000, 10_000_000), "CLOSE_PRICE": 17.60, "CHANGE_RATE": 1.15},
+        # 2) 8.47元<15元甜点主板涨停单核重仓 8500万 + 配角国新北京 2000万 -> 单核重仓穿透直通 picks 且 caitian_m2
+        {**_summary_row("002212", "天融信", "t2", 120_000_000, 15_000_000), "CLOSE_PRICE": 8.47, "CHANGE_RATE": 10.00},
+        # 3) >=25元高价主板德明利 (273.97元) -> 严禁进入彩田精选 picks
+        {**_summary_row("001309", "德明利", "t3", 250_000_000, 10_000_000), "CLOSE_PRICE": 273.97, "CHANGE_RATE": 10.00},
+        # 4) 300 创业板猎奇智能 -> 非主板严禁进入彩田精选 picks
+        {**_summary_row("301661", "猎奇智能", "t4", 80_000_000, 5_000_000), "CLOSE_PRICE": 12.50, "CHANGE_RATE": 20.00},
+        # 5) 经验贝叶斯动态正期望席位 (eb_positive) 纯买 <25元主板 -> 自动入选路线B+
+        {**_summary_row("600100", "同方股份", "t5", 45_000_000, 5_000_000), "CLOSE_PRICE": 9.80, "CHANGE_RATE": 10.01},
+    ]
+    buys = [
+        _detail_row("t1", "002439", "启明星辰", "d1", "国泰海通证券股份有限公司杭州文一西路证券营业部", 73_000_000, 0),
+        _detail_row("t1", "002439", "启明星辰", "d2", "中国中金财富证券有限公司湖南分公司", 35_000_000, 0),
+        _detail_row("t2", "002212", "天融信", "d3", "华泰证券股份有限公司深圳彩田路证券营业部", 85_000_000, 0),
+        _detail_row("t2", "002212", "天融信", "d4", "国新证券股份有限公司北京分公司", 20_000_000, 0),
+        _detail_row("t3", "001309", "德明利", "d5", "中国中金财富证券有限公司湖南分公司", 220_000_000, 0),
+        _detail_row("t3", "001309", "德明利", "d6", "华泰证券股份有限公司深圳彩田路证券营业部", 30_000_000, 0),
+        _detail_row("t4", "301661", "猎奇智能", "d7", "华泰证券股份有限公司深圳彩田路证券营业部", 50_000_000, 0),
+        _detail_row("t4", "301661", "猎奇智能", "d8", "华泰证券股份有限公司长沙湘江中路证券营业部", 30_000_000, 0),
+        _detail_row("t5", "600100", "同方股份", "d9", "东方证券股份有限公司杭州龙井路证券营业部", 32_000_000, 0),
+    ]
+    sells = [
+        _detail_row("t1", "002439", "启明星辰", "s1", "普通卖出营业部", 0, 10_000_000),
+        _detail_row("t2", "002212", "天融信", "s2", "普通卖出营业部", 0, 15_000_000),
+        _detail_row("t3", "001309", "德明利", "s3", "普通卖出营业部", 0, 10_000_000),
+        _detail_row("t4", "301661", "猎奇智能", "s4", "普通卖出营业部", 0, 5_000_000),
+        _detail_row("t5", "600100", "同方股份", "s5", "普通卖出营业部", 0, 5_000_000),
+    ]
+    eb_mock = {
+        "东方证券杭州龙井路证券营业部": {"n_eff": 6.2, "post_mu": 0.0185, "tier": "eb_positive"},
+    }
+    st = lhb_seats.aggregate_lhb_seats("2026-12-28", summary, buys, sells, eb_seats=eb_mock)["strategy"]
+    by_code = {p["code"]: p for p in st["picks"]}
+    assert set(by_code) == {"002439", "002212", "600100"}
+    assert "001309" not in by_code and "301661" not in by_code
+    assert by_code["002439"]["caitian_mode"] == "caitian_m13"
+    assert by_code["002439"]["caitian_sweet_spot"] is False
+    assert by_code["002212"]["track"] == "彩田系单核重仓主导"
+    assert by_code["002212"]["caitian_mode"] == "caitian_m2"
+    assert by_code["002212"]["caitian_sweet_spot"] is True
+    assert "002212" not in {c["code"] for c in st["caution_orange"]}
+    assert by_code["600100"]["eb_positive"] is True
+    assert by_code["600100"]["track"] == "路线B+·经验贝叶斯正期望"
+
+
+

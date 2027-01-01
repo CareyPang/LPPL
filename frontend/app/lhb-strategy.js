@@ -13,15 +13,25 @@
 
   function renderItem(it, tone) {
     const isCombo = Boolean(it.caitian_combo);
+    const isCaitianPick = Boolean(it.caitian_pick || isCombo);
     const isExit = Boolean(it.caitian_exit);
-    const itemCls = 'lhb-strat-item' + (isCombo ? ' is-caitian-combo' : '') + (isExit ? ' is-caitian-exit' : '');
-    const badgeTone = isCombo ? 'caitian' : tone;
+    const itemCls = 'lhb-strat-item' + (isCaitianPick ? ' is-caitian-combo' : '') + (isExit ? ' is-caitian-exit' : '');
+    const badgeTone = isCaitianPick ? 'caitian' : tone;
     const hasDistinctName = Boolean(it.name && String(it.name).trim() && String(it.name).trim() !== String(it.code));
     const stockLabel = hasDistinctName
       ? esc(it.name) + ' <small>' + esc(it.code) + '</small>'
       : esc(it.code);
-    const chips = isCombo && Array.isArray(it.caitian_seats) && it.caitian_seats.length
-      ? '<div class="lhb-strat-chips">' + it.caitian_seats.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
+    const extraChips = [];
+    if (Array.isArray(it.caitian_seats)) {
+      it.caitian_seats.forEach(s => extraChips.push(s));
+    }
+    if (it.caitian_sweet_spot) extraChips.push('★<15元黄金甜点');
+    else if (isCaitianPick && finite(it.close) && it.close < 25) extraChips.push('<25元主板(' + it.close.toFixed(2) + ')');
+    if (it.caitian_mode === 'caitian_m2') extraChips.push('M2涨停主升 · 竞价[-2%,+6.5%]');
+    else if (it.caitian_mode === 'caitian_m13') extraChips.push('M1/M3非板吸筹 · 竞价[-6%,+3.5%]');
+    if (it.eb_positive) extraChips.push('EB动态正期望');
+    const chips = extraChips.length
+      ? '<div class="lhb-strat-chips">' + extraChips.map(s => '<span class="lhb-strat-chip">' + esc(s) + '</span>').join('') + '</div>'
       : '';
     const searchText = [it.code, it.name, it.tag, it.reason].filter(Boolean).join(' ').toLowerCase();
     return '<li class="' + itemCls + '" data-lhb-q="' + esc(searchText) + '">' +
@@ -71,6 +81,9 @@
     const comboPill = (c.caitian_combo || 0) > 0
       ? '<span class="lhb-strat-badge caitian">★ 彩田系合体 ' + esc(c.caitian_combo) + '</span>'
       : '';
+    const ebPill = (c.eb_positive || 0) > 0
+      ? '<span class="lhb-strat-badge green">EB正期望 ' + esc(c.eb_positive) + '</span>'
+      : '';
     const exitPill = (c.caitian_exit || 0) > 0
       ? '<span class="lhb-strat-badge orange">彩田清仓预警 ' + esc(c.caitian_exit) + '</span>'
       : '';
@@ -79,6 +92,7 @@
       '<h3>龙虎榜席位选股与持仓避雷 <span class="lhb-strat-badge warn">前瞻观察·非买卖建议</span></h3>' +
       '<div class="lhb-strat-pills">' +
       comboPill +
+      ebPill +
       '<span class="lhb-strat-badge pick">纯买精选 ' + esc(c.picks ?? 0) + '</span>' +
       '<span class="lhb-strat-badge green">绿灯锁仓 ' + esc(c.hold_green ?? 0) + '</span>' +
       exitPill +

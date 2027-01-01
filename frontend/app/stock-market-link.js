@@ -48,6 +48,7 @@
           net: it.net,
           reason: it.reason || '',
           hint: it.action_hint || '',
+          caitianMode: it.caitian_mode || null,
           caitianSeats: Array.isArray(it.caitian_seats) ? it.caitian_seats : [],
         };
         break;
@@ -82,11 +83,15 @@
     if (cleanIdx >= 0) {
       const p = clean[cleanIdx];
       const rank = cleanIdx + 1;
+      const boostTxt = Array.isArray(p.conviction_tags) && p.conviction_tags.length
+        ? ' · 增强信号：' + p.conviction_tags.join(' / ')
+        : '';
       hits.push({
         tone: 'pass',
-        badge: '连板精选 L-R7 #' + rank,
+        badge: '连板精选 L-R7 #' + rank + (p.lhb_resonance ? ' · ' + p.lhb_resonance : ''),
         text: (p.streak ? p.streak + '连板 · ' : '') +
           (rank === 1 ? '唯一第1名：可对照锁溢价版（09:25 +3%~+8% · E7早盘落袋）或骑板版（+2%~+6% · X2）' : '对照 L-R8 骑板版（09:25 +2%~+6% · 纯 X2 骑行）') +
+          boostTxt +
           (p.reason ? ' · 原因：' + p.reason : ''),
       });
       auctionItem = { code, name: p.name || code, rule: 'accel', groupKey: 'l_r7', groupLabel: '路线一·L-R7 #' + rank, rank };
@@ -244,6 +249,7 @@
           rule: lhbInfo.matched.rule,
           groupKey: lhbInfo.matched.bucket,
           groupLabel: lhbInfo.matched.label,
+          caitianMode: lhbInfo.matched.caitianMode || null,
           rank: lhbInfo.matched.rank,
         }
       : null);

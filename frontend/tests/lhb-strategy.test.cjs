@@ -12,13 +12,16 @@ test('returns empty string when strategy payload is missing or wrong schema', ()
 test('renders all four LHB strategy buckets, Caitianlu combo & exit highlights, escapes untrusted text, and avoids promo wording', () => {
   const html = render({
     schema: 'lhb_strategy.v1',
-    counts: { picks: 2, caitian_combo: 1, hold_green: 1, caution_orange: 2, caitian_exit: 1, escape_red: 1 },
+    counts: { picks: 2, caitian_combo: 1, eb_positive: 1, hold_green: 1, caution_orange: 2, caitian_exit: 1, escape_red: 1 },
     picks: [
       {
         code: '002439',
         name: '启明星辰',
+        close: 17.60,
         net: 95000000,
         caitian_combo: true,
+        caitian_pick: true,
+        caitian_mode: 'caitian_m13',
         caitian_seats: ['彩田路·杭州文一(净+7302万)', '彩田路·中金湖南(净+3526万)'],
         tag: '★ 彩田系双马甲先行合体',
         reason: '彩田路系 2 席位同日联手净买',
@@ -29,6 +32,7 @@ test('renders all four LHB strategy buckets, Caitianlu combo & exit highlights, 
         name: '<b>彩田龙</b>',
         net: 52000000,
         caitian_combo: false,
+        eb_positive: true,
         tag: '纯买锁仓·双线共振',
         reason: '彩田路·主号(纯买4000万)、机构(纯买5000万)',
         action_hint: '前瞻观察：剔除一字板',
@@ -50,6 +54,9 @@ test('renders all four LHB strategy buckets, Caitianlu combo & exit highlights, 
   });
   assert.match(html, /龙虎榜席位选股与持仓避雷/);
   assert.match(html, /★ 彩田系合体 1/);
+  assert.match(html, /EB正期望 1/);
+  assert.match(html, /M1\/M3非板吸筹/);
+  assert.match(html, /EB动态正期望/);
   assert.match(html, /彩田清仓预警 1/);
   assert.match(html, /is-caitian-combo/);
   assert.match(html, /is-caitian-exit/);

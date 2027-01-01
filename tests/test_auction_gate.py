@@ -132,3 +132,24 @@ def test_g1_regime_override_blocks_passing_auction(tmp_path: Path) -> None:
     ev = ag.evaluate_item(item, q, signal_asof="2026-12-30", regime_blocked=True)
     assert ev["status"] == "blocked"
     assert "退潮停手" in ev["label"]
+
+
+def test_caitian_mode_decoupled_auction_windows() -> None:
+    # 1) 彩田 M1/M3 非板吸筹 (如 12-28 启明星辰 +1.15% -> 次日开 -1.9% 通过，高开 +4.8% 判防透支)
+    m13 = {"code": "002439", "name": "启明星辰", "rule": "lhb_pick", "group_key": "lhb_pick", "group_label": "★ 彩田合体", "caitian_mode": "caitian_m13", "rank": 1}
+    ev_low_ok = ag.evaluate_item(m13, {"open": 17.26, "prev_close": 17.60, "price": 18.20, "pct": 3.41, "time": "20261229092600"}, signal_asof="2026-12-28", regime_blocked=False)
+    assert ev_low_ok["status"] == "pass"
+    assert "彩田低平开" in ev_low_ok["label"]
+
+    ev_over = ag.evaluate_item(m13, {"open": 18.45, "prev_close": 17.60, "price": 18.00, "pct": 2.27, "time": "20261229092600"}, signal_asof="2026-12-28", regime_blocked=False)
+    assert ev_over["status"] == "overheat"
+
+    # 2) 彩田 M2 涨停主升 (如 12-28 天融信涨停 -> 次日开 -0.9% 通过，低开 -3.5% 淘汰)
+    m2 = {"code": "002212", "name": "天融信", "rule": "lhb_pick", "group_key": "lhb_pick", "group_label": "★ 彩田单核", "caitian_mode": "caitian_m2", "rank": 1}
+    ev_m2_ok = ag.evaluate_item(m2, {"open": 9.24, "prev_close": 9.32, "price": 10.25, "pct": 9.98, "time": "20261229092600"}, signal_asof="2026-12-28", regime_blocked=False)
+    assert ev_m2_ok["status"] == "pass"
+    assert "彩田主升" in ev_m2_ok["label"]
+
+    ev_m2_rej = ag.evaluate_item(m2, {"open": 8.95, "prev_close": 9.32, "price": 8.80, "pct": -5.58, "time": "20261229092600"}, signal_asof="2026-12-28", regime_blocked=False)
+    assert ev_m2_rej["status"] == "reject"
+
