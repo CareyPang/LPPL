@@ -31,7 +31,9 @@ function setup(handler = async () => response({ ok: true })) {
   const context = vm.createContext({
     window, Date: ClockDate, AbortController,
     fetch: (url, options) => { requests.push({ url, options }); return handler(url, options); },
-    setTimeout: (fn, delay) => { const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
+    setTimeout: (fn, delay) => {
+      if (delay < 5000) { Promise.resolve().then(fn); return 0; } // 重试等待立即放行
+      const id = ++nextTimer; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id),
   });
   vm.runInContext(source, context, { filename: 'lppl-data.js' });
@@ -146,10 +148,32 @@ test('concurrent reads share a pending static request', async () => {
 
 test('a failed static request is removed from cache so a retry can succeed', async () => {
   let count = 0;
-  const h = setup(async () => ++count === 1 ? response({}, 503) : response({ version: 2 }));
+  const h = setup(async () => ++count <= 3 ? response({}, 503) : response({ version: 2 }));
   assert.equal(await h.api.stock.latest('000001'), null);
+  assert.equal(h.requests.length, 3);
   assert.equal((await h.api.stock.latest('000001')).version, 2);
-  assert.equal(h.requests.length, 2);
+  assert.equal(h.requests.length, 4);
+});
+
+test('transient failures on read requests are retried; other failures and writes are not', async () => {
+  let count = 0;
+  const flaky = setup(async () => ++count === 1 ? response({}, 503) : response({ version: 2 }));
+  assert.equal((await flaky.api.stock.latest('000001')).version, 2);
+  assert.equal(flaky.requests.length, 2);
+
+  let drops = 0;
+  const offline = setup(async () => { if (++drops <= 2) throw new TypeError('Failed to fetch'); return response({ version: 3 }); });
+  assert.equal((await offline.api.stock.latest('000001')).version, 3);
+  assert.equal(offline.requests.length, 3);
+
+  for (const status of [400, 404, 429, 500]) {
+    const h = setup(async () => response({}, status));
+    await assert.rejects(h.api.stock.market('000001'));
+    assert.equal(h.requests.length, 1, 'HTTP ' + status);
+  }
+  const post = setup(async () => response({}, 503));
+  await assert.rejects(post.api.stock.request('000001'));
+  assert.equal(post.requests.length, 1);
 });
 
 test('missing remote result returns null but other server failures are not silently treated as absent', async () => {
