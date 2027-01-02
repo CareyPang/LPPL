@@ -444,6 +444,7 @@ def build_lhb_strategy(
         ct_blocked_hits: list[str] = []
 
         caitian_core_buys: list[tuple[str, float, float]] = []
+        caitian_core_sell_ratios: list[float] = []
         caitian_ally_buys: list[tuple[str, float, float]] = []
 
         for s in buy_side:
@@ -473,6 +474,7 @@ def build_lhb_strategy(
                 if ct_filter_ok:
                     if ct_tier == "core":
                         caitian_core_buys.append((ct_label or lbl, buy, net))
+                        caitian_core_sell_ratios.append(sell_ratio)
                     else:
                         caitian_ally_buys.append((ct_label or lbl, buy, net))
                 else:
@@ -522,22 +524,24 @@ def build_lhb_strategy(
         inst_sell_amt = sum(s["sell"] for s in sell_side if s["seat_code"] == "0" or INST_RE.match(s["seat"]))
         north_sell_amt = sum(s["sell"] for s in sell_side if NORTH_RE.match(s["seat"]))
         caitian_core_sells: list[tuple[str, float]] = []
+        caitian_core_net_sell = 0.0
         big_sellers: list[str] = []
         for s in sell_side:
             ct_tier, ct_label = match_caitian_seat(s["seat"])
             if (
                 ct_tier == "core"
-                and s["sell"] >= 1.5e7
                 and s["sell"] > s["buy"]
                 and (s["buy"] / s["sell"]) <= 0.15
             ):
-                caitian_core_sells.append((ct_label or s["seat"], s["sell"]))
+                caitian_core_net_sell += s["sell"] - s["buy"]
+                if s["sell"] >= 1.5e7:
+                    caitian_core_sells.append((ct_label or s["seat"], s["sell"]))
         for s in sell_side[:3]:
             if s["sell"] >= 1.5e7:
                 sk = "institution" if (s["seat_code"] == "0" or INST_RE.match(s["seat"])) else "northbound" if NORTH_RE.match(s["seat"]) else "dept"
                 big_sellers.append(f"{_short_seat_label(s['seat'], alias_lookup(s['seat'], sk))}卖{_wan(s['sell'])}")
 
-        # 彩田路系双马甲合体、单核心重仓主导(>=5000万) & 双席同步清仓判定（均须通过 <25元非ST沪深主板过滤）
+        # 彩田路系双马甲合体、单核心重仓主导(>=5000万) & 双席同步清仓/单核重仓清仓(净卖>=5000万)判定
         core_combo_net = sum(n for _, _, n in caitian_core_buys)
         all_combo_list = caitian_core_buys + caitian_ally_buys
         all_combo_net = sum(n for _, _, n in all_combo_list)
@@ -557,6 +561,8 @@ def build_lhb_strategy(
         )
         caitian_combo = caitian_core_combo or caitian_ally_combo
         caitian_sync_exit = len(caitian_core_sells) >= 2
+        caitian_heavy_single_exit = (not caitian_sync_exit) and len(caitian_core_sells) >= 1 and caitian_core_net_sell >= 5.0e7
+        caitian_exit_hit = caitian_sync_exit or caitian_heavy_single_exit
 
         base = {
             "code": code,
@@ -576,25 +582,28 @@ def build_lhb_strategy(
 
         # 1. 红灯逃命：散户大本营买五 >= 2 家（实证 T+1 均开 -2.88%~-3.17%，大面率 38.3%~38.9%）
         if n_retail_buy >= 2:
-            severe = lhb_net < 0 or (inst_sell_amt >= 2e7) or caitian_sync_exit
+            severe = lhb_net < 0 or (inst_sell_amt >= 2e7) or caitian_exit_hit
             reasons = [f"买五出现 {n_retail_buy} 家散户大本营（{'、'.join(retail_buy_labels[:3])}）"]
-            if caitian_sync_exit:
+            if caitian_exit_hit:
                 exit_str = "、".join(f"{lbl}卖{_wan(amt)}" for lbl, amt in caitian_core_sells[:3])
-                reasons.append(f"彩田路系 {len(caitian_core_sells)} 家核心席位同日同步清仓（{exit_str}）")
+                if caitian_sync_exit:
+                    reasons.append(f"彩田路系 {len(caitian_core_sells)} 家核心席位同日同步清仓（{exit_str}）")
+                else:
+                    reasons.append(f"彩田路系核心席位单日重仓清仓净卖 {_wan(caitian_core_net_sell)}（{exit_str}）")
             if lhb_net < 0:
                 reasons.append(f"龙虎榜净卖出 {_wan(abs(lhb_net))}")
-            if big_sellers and not caitian_sync_exit:
+            if big_sellers and not caitian_exit_hit:
                 reasons.append("卖方主力出货：" + "、".join(big_sellers[:2]))
             red_tag = (
                 "红灯必跑·散户接盘+彩田清仓"
-                if caitian_sync_exit
+                if caitian_exit_hit
                 else ("红灯必跑·散户接盘" if severe else "红灯避雷·拉萨聚集")
             )
             escape_red.append(
                 {
                     **base,
                     "level": "red_severe" if severe else "red",
-                    "caitian_exit": caitian_sync_exit,
+                    "caitian_exit": caitian_exit_hit,
                     "tag": red_tag,
                     "reason": "；".join(reasons),
                     "action_hint": "持股次日竞价/冲高优先撤退，空仓严禁接飞刀",
@@ -603,37 +612,56 @@ def build_lhb_strategy(
             continue
 
         # 彩田核心双/三马甲或单主号重仓(>=5000万)绝对主导买盘（无直接砸盘席位如安贞门/上塘路、且彩田核心净买 >= 2 倍配角强兑现净买、全榜净买 > 0）
-        # 可穿透单家配角或 1 家做T席位直通精选，同时避免 L-R7 真龙头被配角橙灯误否决
+        # 以及 V2 C2 中军换庄穿透（>=2家彩田核心零卖出纯买>=8000万 + 卖方>=35%为机构/北向换手 + 零散户 + 全榜净差>=-1.2亿）
         dom_floor = 2.5e7 if caitian_core_combo else CAITIAN_SINGLE_DOM_MIN
+        caitian_strict_core_buys = [
+            item for item, sr in zip(caitian_core_buys, caitian_core_sell_ratios, strict=True) if sr <= 0.05
+        ]
+        inst_north_sell_share = (inst_sell_amt + north_sell_amt) / max(1.0, tot_sell) if tot_sell > 0 else 0.0
+        caitian_handover_override = (
+            ct_filter_ok
+            and len(caitian_strict_core_buys) >= 2
+            and sum(n for _, _, n in caitian_strict_core_buys) >= 8.0e7
+            and inst_north_sell_share >= 0.35
+            and -1.2e8 <= lhb_net <= 0.0
+            and not has_direct_crash_seat
+            and not caitian_exit_hit
+            and n_retail_buy == 0
+            and n_cautious_buy == 0
+            and n_twoway_buy <= 1
+        )
         caitian_dominant_override = (
             (caitian_core_combo or caitian_single_dom)
             and ct_filter_ok
             and not has_direct_crash_seat
-            and not caitian_sync_exit
+            and not caitian_exit_hit
             and n_retail_buy == 0
             and lhb_net > 0
             and core_combo_net >= max(dom_floor, 2.0 * cautious_net)
             and n_twoway_buy <= 1
         )
 
-        # 2. 橙灯谨慎：安贞门/上塘路/桑田/红宝石等强兑现席位净买 >= 1000 万，或买五 >= 2 家双向做T量化，或彩田系核心双席同步清仓
-        if not caitian_dominant_override and (
-            (n_cautious_buy >= 1 and cautious_net >= 1e7) or n_twoway_buy >= 2 or caitian_sync_exit
+        # 2. 橙灯谨慎：安贞门/上塘路/桑田/红宝石等强兑现席位净买 >= 1000 万，或买五 >= 2 家双向做T量化，或彩田系核心清仓
+        if not (caitian_dominant_override or caitian_handover_override) and (
+            (n_cautious_buy >= 1 and cautious_net >= 1e7) or n_twoway_buy >= 2 or caitian_exit_hit
         ):
             reasons = []
-            if caitian_sync_exit:
+            if caitian_exit_hit:
                 exit_str = "、".join(f"{lbl}卖{_wan(amt)}" for lbl, amt in caitian_core_sells[:3])
-                reasons.append(f"彩田路系 {len(caitian_core_sells)} 家核心席位同日同步清仓（{exit_str}）")
+                if caitian_sync_exit:
+                    reasons.append(f"彩田路系 {len(caitian_core_sells)} 家核心席位同日同步清仓（{exit_str}）")
+                else:
+                    reasons.append(f"彩田路系核心席位单日重仓清仓净卖 {_wan(caitian_core_net_sell)}（{exit_str}）")
             if n_cautious_buy >= 1 and cautious_net >= 1e7:
                 reasons.append("强兑现/砸盘席位主买：" + "、".join(cautious_labels[:2]))
             if n_twoway_buy >= 2:
                 reasons.append(f"买五含 {n_twoway_buy} 家同日双向做T席位（{'、'.join(twoway_labels[:2])}）")
             if n_retail_buy == 1:
                 reasons.append(f"夹杂 1 家散户大本营（{retail_buy_labels[0]}）")
-            if caitian_sync_exit and not has_direct_crash_seat:
+            if caitian_exit_hit and not has_direct_crash_seat:
                 level = "orange_caitian_exit"
-                tag = "橙灯预警·彩田双席清仓"
-                hint = "彩田路系核心马甲同日同步出清（历史实证次日均开 -1.99%、5日 -4.34%），警惕板块退潮，持股优先止盈"
+                tag = "橙灯预警·彩田双席清仓" if caitian_sync_exit else "橙灯预警·彩田重仓清仓"
+                hint = "彩田路系核心马甲大额出清（历史实证次日均开 -1.99%、5日 -4.34%），警惕主线退潮，持仓次日开盘优先止盈"
             elif has_direct_crash_seat:
                 level = "orange_crash"
                 tag = "橙灯高危·防核按钮"
@@ -646,7 +674,7 @@ def build_lhb_strategy(
                 {
                     **base,
                     "level": level,
-                    "caitian_exit": caitian_sync_exit,
+                    "caitian_exit": caitian_exit_hit,
                     "tag": tag,
                     "reason": "；".join(reasons),
                     "action_hint": hint,
@@ -654,9 +682,9 @@ def build_lhb_strategy(
             )
             continue
 
-        # 3. 空仓纯买锁仓精选（含彩田路系双马甲合体、单核重仓主导及经验贝叶斯动态正期望席位）
+        # 3. 空仓纯买锁仓精选（含彩田路系双马甲合体、C2中军换庄穿透、单核重仓主导及经验贝叶斯动态正期望席位）
         clean_lock = (n_retail_buy == 0) and (n_cautious_buy == 0) and (n_twoway_buy == 0) and (lhb_net > 0)
-        combo_allowed = (caitian_combo and caitian_dominant_override) or (
+        combo_allowed = (caitian_combo and (caitian_dominant_override or caitian_handover_override)) or (
             caitian_combo
             and (n_retail_buy == 0)
             and (n_cautious_buy == 0)
@@ -705,8 +733,12 @@ def build_lhb_strategy(
                 if caitian_core_combo:
                     has_main = any("主号" in lbl for lbl, _, _ in caitian_core_buys)
                     role_label = "主号+马甲合体" if has_main else "双马甲先行合体"
-                    track = "彩田系合体+机构共振" if smart_hit else "彩田系核心双马甲合体"
-                    tag = f"★ 彩田系{role_label}" + ("·机构共振" if smart_hit else "")
+                    if caitian_handover_override:
+                        track = "彩田系合体·中军换庄穿透"
+                        tag = f"★ 彩田系{role_label}·中军换庄穿透"
+                    else:
+                        track = "彩田系合体+机构共振" if smart_hit else "彩田系核心双马甲合体"
+                        tag = f"★ 彩田系{role_label}" + ("·机构共振" if smart_hit else "")
                 else:
                     role_label = "核心+同盟合体"
                     track = "彩田系主盟合体+机构" if smart_hit else "彩田系主盟合体"
@@ -718,10 +750,16 @@ def build_lhb_strategy(
                     caveats.append(f"同榜含 {n_twoway_buy} 家做T席位（{'、'.join(twoway_labels[:2])}）")
                 extra_caveat = f"；注意：{'、'.join(caveats)}" if caveats else "；买五零散户、零砸盘、零做T"
                 extra_smart = f"；叠加 {'、'.join(smart_labels[:2])}" if smart_hit and smart_labels else ""
+                net_clause = (
+                    f"卖方 {inst_north_sell_share * 100:.0f}% 为老机构/北向换手致表面净差 -{_wan(abs(lhb_net))}（C2中军换庄穿透）"
+                    if caitian_handover_override
+                    else f"全榜净买 +{_wan(lhb_net)}"
+                )
                 picks.append(
                     {
                         **base,
                         "caitian_combo": True,
+                        "caitian_handover": bool(caitian_handover_override),
                         "caitian_pick": True,
                         "caitian_mode": ct_mode,
                         "caitian_sweet_spot": ct_sweet_spot,
@@ -733,7 +771,7 @@ def build_lhb_strategy(
                         "seats_hit": (combo_seats_fmt + smart_labels)[:5],
                         "reason": (
                             f"彩田路系 {len(all_combo_list)} 席位同日联手净买（{'、'.join(combo_seats_fmt[:4])}，合计净 +{_wan(all_combo_net)}）"
-                            f"{extra_smart}；全榜净买 +{_wan(lhb_net)}{extra_caveat}"
+                            f"{extra_smart}；{net_clause}{extra_caveat}"
                         ),
                         "action_hint": _caitian_action_hint(ct_mode, ct_sweet_spot),
                     }

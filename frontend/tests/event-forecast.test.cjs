@@ -166,5 +166,24 @@ test('groups stocks into catalyst tiers with clear reason lines and separates bl
   assert.doesNotMatch(html, /建议买入|值得买入|必涨/);
 });
 
+test('sorts freshest current target date to the top and folds older-date stale current sessions', () => {
+  const stalePre = group({
+    date: '2026-12-25', session: 'pre', label: '盘前', target: '当天',
+    frozen_at: '2026-12-25T09:15:00+08:00', score_date: '2026-12-24', done: true,
+    picks: [stock({code: '600111', name: '旧盘前股', limited: false, pct: 1.2})],
+  });
+  const freshClose = group({
+    date: '2027-01-04', session: 'close', label: '收盘后', target: '下一交易日',
+    frozen_at: '2026-12-31T22:02:00+08:00', score_date: '2026-12-31', done: false,
+    picks: [stock({code: '600198', name: '新收盘重组股'})],
+  });
+  const html = render(data({current: {pre: stalePre, noon: null, close: freshClose}}));
+  const idxFresh = html.indexOf('新收盘重组股');
+  const idxStale = html.indexOf('旧盘前股');
+  assert.ok(idxFresh > 0 && idxStale > idxFresh, 'Fresh 2027-01-04 close forecast must render above stale 2026-12-25 pre snapshot');
+  assert.match(html, /ef-stale-current/);
+  assert.match(html, /较早时点快照（已折叠）：2026-12-25 盘前名单/);
+});
+
 
 

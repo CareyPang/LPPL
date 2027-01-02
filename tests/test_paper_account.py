@@ -1058,4 +1058,73 @@ def test_caitian_v2_split50_ma10_ride_and_wujiang_fast_knife_and_plain_chinese_s
         assert len(str(pos.get("entry_reason") or "")) > 30
 
 
+def test_morning_0931_core_lhb_exit_wujiang_veto_and_vol_parity_and_portfolio_synergy():
+    seed_doc = json.loads((Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json").read_text(encoding="utf-8"))
+    assert seed_doc["accounts"]["caitian_v2"]["asof"] == "2026-12-31"
+    assert seed_doc["accounts"]["caitian_v2"]["staged_asof"] == "2026-12-31"
+    syn = seed_doc.get("portfolio_synergy") or {}
+    assert syn.get("combined_return_2026_pct") == pytest.approx(22.21, abs=0.1)
+    assert syn.get("combined_monthly_sharpe_2026") > 1.32
+
+    # 1) On 2027-01-04 09:31 morning open (BEFORE 09:45 intraday patrol!), 002439 (which triggered 12-31 1.45B Caitian LHB dump)
+    # MUST exit immediately at morning open, while 002268 (no Caitian sell alert, above MA10) MUST remain open!
+    q_0104_open = {
+        "sz002268": {
+            "open": 33.20, "prev_close": 33.04, "high": 33.50, "low": 33.00, "price": 33.25,
+            "amount_yuan": 1.2e8, "limit_down": 29.74, "time": "20270104093110",
+            "bids": [[33.24, 800], [33.23, 1200]],
+        },
+        "sz002439": {
+            "open": 22.10, "prev_close": 22.82, "high": 22.20, "low": 21.95, "price": 22.05,
+            "amount_yuan": 8.5e7, "limit_down": 20.54, "time": "20270104093110",
+            "bids": [[22.05, 900], [22.04, 1500]],
+        },
+    }
+    after_open, ch_open = pa.mark_and_settle_close(
+        seed_doc,
+        q_0104_open,
+        "2027-01-04",
+        is_after_close=False,
+        is_tail_exit_window=False,
+        is_intraday_patrol=False,
+        recorded_at="2027-01-04T09:31:10+08:00",
+    )
+    assert ch_open is True
+    rem_codes = [p["code"] for p in after_open["open_positions"]]
+    assert rem_codes == ["002268"]
+    last_closed = after_open["closed_trades"][-1]
+    assert last_closed["code"] == "002439"
+    assert last_closed["mode"] == "live_forward"
+    assert "龙虎榜" in last_closed["exit_reason"]
+
+    # 2) stage_wujiang_from_published blocks vetoed / <3B illiquid candidates (605255) and halves 300 20cm weight (4.0% in chaos_probe)
+    dr_mock = {
+        "asof": "2027-01-04",
+        "market_regime": {"breadth": 0.55, "bomb_rate": 0.22, "limit_down": 4},
+        "market": {"sealed": 48, "limit_down": 4, "max_streak": 3},
+        "rules": [
+            {
+                "key": "L3",
+                "picks": [
+                    {"code": "605255", "name": "天普股份", "close": 32.79, "streak": 3, "amount": 2.24e8, "amplitude_pct": 12.04, "vetoed": True, "reason": "超跌修复"},
+                    {"code": "300502", "name": "新易盛", "close": 120.0, "streak": 2, "amount": 1.8e9, "amplitude_pct": 9.5, "vetoed": False, "reason": "光通信"},
+                    {"code": "600176", "name": "中国巨石", "close": 14.0, "streak": 2, "amount": 1.2e9, "amplitude_pct": 6.2, "vetoed": False, "reason": "玻纤涨价"},
+                ],
+            }
+        ],
+    }
+    wj_staged = pa.stage_wujiang_from_published(seed_doc["accounts"]["wujiang_v1"], dr_mock, {})
+    st_by_code = {s["code"]: s for s in wj_staged["staged_orders"]}
+    assert "605255" not in st_by_code
+    assert st_by_code["300502"]["target_weight_pct"] == pytest.approx(14.0)
+    assert st_by_code["600176"]["target_weight_pct"] == pytest.approx(28.0)
+
+    dr_probe = {**dr_mock, "market": {"sealed": 20, "limit_down": 4, "max_streak": 2}}
+    wj_probe = pa.stage_wujiang_from_published(seed_doc["accounts"]["wujiang_v1"], dr_probe, {})
+    pr_by_code = {s["code"]: s for s in wj_probe["staged_orders"]}
+    assert pr_by_code["300502"]["target_weight_pct"] == pytest.approx(4.0)
+    assert pr_by_code["600176"]["target_weight_pct"] == pytest.approx(8.0)
+
+
+
 

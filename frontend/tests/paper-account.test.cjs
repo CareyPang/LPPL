@@ -198,6 +198,9 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(posHtml, /50%底仓·MA10骑乘/);
   assert.match(posHtml, /电科网安/);
   assert.match(posHtml, /启明星辰/);
+  assert.match(posHtml, /盘后榜预警·次日09:30清仓/);
+  assert.match(posHtml, /【盘后龙虎榜清仓预警】/);
+  assert.match(posHtml, /14528万/);
   assert.match(posHtml, /非手工跟单彩田实盘/);
   assert.match(posHtml, /【建仓理由】/);
   assert.match(posHtml, /【半仓锁利】/);
@@ -262,20 +265,29 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(csvOut, /交割单号,关联交易单,成交时间\(精确到秒\)/);
   assert.match(csvOut, /DL26-068,PA26-032,2026-12-31 14:50:05/);
 
-  // Wujiang Wangyue account view renders cleanly with 300 20cm & Main Board trades, 5D audit, and zero banned words
+  // Wujiang Wangyue V2 (20cm statutory volatility-parity) account view renders cleanly with 300 20cm & Main Board trades, 5D audit, and zero banned words
   const wjTradesHtml = PA.html(seed, { account: 'wujiang_v1', tab: 'trades', tradeFilter: 'all' });
   assert.match(wjTradesHtml, /乌江望月超短主线快刀模拟账户/);
   assert.match(wjTradesHtml, /中国巨石/);
   assert.match(wjTradesHtml, /川金诺/);
   assert.match(wjTradesHtml, /创业板300 20cm \(5\)/);
-  assert.match(wjTradesHtml, /EPV=12\.67/);
-  assert.match(wjTradesHtml, /DSR=30\.9%/);
+  assert.match(wjTradesHtml, /EPV=13\.33/);
+  assert.match(wjTradesHtml, /DSR=38\.9%/);
   assert.doesNotMatch(wjTradesHtml, BANNED_RE);
   assert.doesNotMatch(wjTradesHtml, /u=0\.|动态EB/);
 
-  // Dual-account side-by-side comparison & 2026 Caitian Real-LHB matrix view
+  // Wujiang trial calculator enforces 10%/20% statutory volatility parity (Main 28%/8% vs ChiNext 20cm 14%/4%)
+  const wjMainPlan = PA.calcTrialPosition({ capital: 1000000, tier: 'S', track: 'WJ_Main_Dragon', price: 15.0, atrPct: 6.0, openPct: 3.0, dayAmtYi: 15.0, regimeMult: 1.0, regimeMaxExp: 0.56, ddPct: 0 });
+  const wj20Plan = PA.calcTrialPosition({ capital: 1000000, tier: 'S', track: 'WJ_20cm_Dragon', price: 15.0, atrPct: 9.0, openPct: 3.0, dayAmtYi: 15.0, regimeMult: 1.0, regimeMaxExp: 0.56, ddPct: 0 });
+  assert.ok(wjMainPlan.weightPct >= 26.5 && wjMainPlan.weightPct <= 28.1);
+  assert.ok(wj20Plan.weightPct >= 13.0 && wj20Plan.weightPct <= 14.2);
+
+  // Dual-account side-by-side comparison, 50/50 orthogonal portfolio synergy & 2026 Caitian Real-LHB matrix view
   const cmpHtml = PA.html(seed, { account: 'compare' });
   assert.match(cmpHtml, /data-pa-dual-svg="1"/);
+  assert.match(cmpHtml, /50\/50 双核正交均衡组合/);
+  assert.match(cmpHtml, /\+22\.21%/);
+  assert.match(cmpHtml, /1\.67/);
   assert.match(cmpHtml, /彩田路 V1 vs V2 vs 2026 真实龙虎榜实盘全量逐战对比矩阵/);
   assert.match(cmpHtml, /电科网安/);
   assert.match(cmpHtml, /启明星辰/);
