@@ -202,8 +202,34 @@
       b.rows.map(r => '<tr><td>' + esc(r.label) + '</td><td class="r">' + cell(r.pre) + '</td><td class="r">' + cell(r.close) + '</td><td class="r">没有回测</td></tr>').join('') + '</tbody></table></div>';
   }
   function render(d) {
-    const now = d.sessions.map(s => d.current[s.key] ? group(d.current[s.key], false)
-      : '<article class="ef-group"><header><h4>' + esc(s.label) + '名单 → 预测' + esc(s.target) + '</h4>' + tag('还没有记录') + '</header></article>').join('');
+    const activeGroups = d.sessions
+      .map(s => ({ s, g: d.current[s.key] || null }))
+      .filter(x => x.g);
+    const maxTargetDate = activeGroups.reduce((mx, x) => (String(x.g.date || '') > mx ? String(x.g.date) : mx), '');
+    const sortedSessions = d.sessions.slice().sort((a, b) => {
+      const ga = d.current[a.key] || null;
+      const gb = d.current[b.key] || null;
+      if (!!ga !== !!gb) return ga ? -1 : 1;
+      if (!ga && !gb) return 0;
+      const fa = String(ga.date || '') === maxTargetDate ? 1 : 0;
+      const fb = String(gb.date || '') === maxTargetDate ? 1 : 0;
+      if (fa !== fb) return fb - fa;
+      const dtCmp = String(gb.date || '').localeCompare(String(ga.date || ''));
+      if (dtCmp !== 0) return dtCmp;
+      return String(gb.frozen_at || '').localeCompare(String(ga.frozen_at || ''));
+    });
+    const now = sortedSessions.map(s => {
+      const g = d.current[s.key];
+      if (!g) {
+        return '<article class="ef-group"><header><h4>' + esc(s.label) + '名单 → 预测' + esc(s.target) + '</h4>' + tag('还没有记录') + '</header></article>';
+      }
+      if (maxTargetDate && String(g.date || '') < maxTargetDate) {
+        const hits = g.picks.filter(p => p.limited === true).length;
+        return '<details class="ev-day ef-stale-current"><summary>较早时点快照（已折叠）：' + esc(g.date) + ' ' + esc(g.label) + '名单（' +
+          (g.done ? '已回填 ' + hits + ' / ' + g.picks.length + ' 只涨停' : '待回填') + '）</summary>' + group(g, false) + '</details>';
+      }
+      return group(g, false);
+    }).join('');
     return '<div class="dr-sec"><h3>事件驱动个股：按催化分级排序与政策题材映射 <small>' + esc(String(d.generated_at).slice(0, 16).replace('T', ' ')) + ' 更新</small></h3>' +
       '<p class="dr-warning" role="note">' + esc(d.note) + '</p>' +
       (d.problems.length ? '<p class="dr-warning" role="status">' + d.problems.map(esc).join('；') + '</p>' : '') +

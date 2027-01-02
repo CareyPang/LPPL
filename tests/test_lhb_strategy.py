@@ -271,5 +271,36 @@ def test_lhb_r3_blocks_overheated_r20_above_40pct_and_demotes_standalone_route_a
     assert "40%" in green_by_code["002100"]["reason"]
 
 
+def test_caitian_v2_c2_institutional_handover_penetration_and_single_seat_heavy_exit():
+    summary = [
+        # 1) 12-28 启明星辰原型：杭州文一7302万 + 中金湖南3528万零卖出纯买1.083亿，卖方老机构卖出1.25亿致全榜净差 -8500万 -> C2中军换庄穿透进 picks!
+        {**_summary_row("002439", "启明星辰", "t1", 115_000_000, 200_000_000), "CLOSE_PRICE": 17.60, "CHANGE_RATE": 1.15, "RCHANGE_20DC": 15.0},
+        # 2) 12-31 启明星辰原型：单家彩田核心席位重仓清仓卖出 1.456亿（买仅36万） -> 触发 orange_caitian_exit 且 caitian_exit=True!
+        {**_summary_row("002440", "单席清仓股", "t2", 40_000_000, 220_000_000), "CLOSE_PRICE": 22.82, "CHANGE_RATE": 3.50, "RCHANGE_20DC": 32.0},
+    ]
+    buys = [
+        _detail_row("t1", "002439", "启明星辰", "d1", "国泰海通证券股份有限公司杭州文一西路证券营业部", 73_020_000, 0),
+        _detail_row("t1", "002439", "启明星辰", "d2", "中国中金财富证券有限公司湖南分公司", 35_280_000, 0),
+        _detail_row("t2", "002440", "单席清仓股", "d3", "普通接盘营业部", 40_000_000, 0),
+    ]
+    sells = [
+        _detail_row("t1", "002439", "启明星辰", "0", "机构专用", 0, 125_000_000),
+        _detail_row("t1", "002439", "启明星辰", "s1", "普通卖出营业部", 0, 75_000_000),
+        _detail_row("t2", "002440", "单席清仓股", "s2", "中国中金财富证券有限公司湖南分公司", 360_000, 145_640_000),
+        _detail_row("t2", "002440", "单席清仓股", "s3", "普通卖出营业部", 0, 74_360_000),
+    ]
+    st = lhb_seats.aggregate_lhb_seats("2026-12-31", summary, buys, sells)["strategy"]
+    assert [p["code"] for p in st["picks"]] == ["002439"]
+    assert st["picks"][0]["caitian_handover"] is True
+    assert "中军换庄穿透" in st["picks"][0]["tag"]
+    assert "C2中军换庄穿透" in st["picks"][0]["reason"]
+
+    assert [c["code"] for c in st["caution_orange"]] == ["002440"]
+    assert st["caution_orange"][0]["caitian_exit"] is True
+    assert st["caution_orange"][0]["level"] == "orange_caitian_exit"
+    assert st["counts"]["caitian_exit"] == 1
+
+
+
 
 

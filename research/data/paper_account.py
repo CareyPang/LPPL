@@ -1037,7 +1037,7 @@ def _append_order_event(state: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def _extract_lhb_veto_codes(lhb_doc: dict[str, Any] | None) -> dict[str, str]:
-    """提取最新龙虎榜红灯逃命与橙灯出货代码，用于对盘中观察沙盒队列做交叉排雷。"""
+    """提取最新龙虎榜红灯逃命与橙灯出货代码，用于对盘中观察沙盒队列与新开仓候选做交叉排雷。"""
     veto: dict[str, str] = {}
     if not isinstance(lhb_doc, dict):
         return veto
@@ -1062,6 +1062,46 @@ def _extract_lhb_veto_codes(lhb_doc: dict[str, Any] | None) -> dict[str, str]:
                 if c and (s_v - b_v) >= 1.5e7 and c not in veto:
                     veto[c] = f"顶级游资净卖排雷（{alias}净卖{(s_v - b_v) / 1e4:.0f}万）"
     return veto
+
+
+def _extract_lhb_core_exit_alerts(lhb_doc: dict[str, Any] | None) -> dict[str, str]:
+    """提取在途 50% 底仓（partial_riding）专属清仓触发信号（与彩田 V2 回测 lhb_exit_alerts 严格同构）：
+    1) 彩田路核心席位同日双席清仓，或彩田路单日合计净卖出 >= 5,000 万元（如 2026-12-31 启明星辰净卖 1.45 亿）；
+    2) 买榜出现 >= 2 家散户大本营且全榜净卖出 < 0（散户接盘红灯）。
+    普通非彩田配角做 T 橙灯不会误杀在途趋势底仓。
+    """
+    alerts: dict[str, str] = {}
+    if not isinstance(lhb_doc, dict):
+        return alerts
+    for y in lhb_doc.get("youzi") or []:
+        alias = str(y.get("alias") or y.get("name") or "")
+        if "彩田" in alias and "同盟" not in alias:
+            for tr in y.get("trades") or y.get("stocks") or y.get("top") or []:
+                if not isinstance(tr, dict):
+                    continue
+                c = bare_code(tr.get("code"))
+                b_v = float(tr.get("buy") or 0.0)
+                s_v = float(tr.get("sell") or 0.0)
+                if c and (s_v - b_v) >= 5.0e7:
+                    alerts[c] = f"彩田路核心席位大幅净卖出{(s_v - b_v) / 1e4:.0f}万（卖{s_v / 1e4:.0f}万/买{b_v / 1e4:.0f}万）"
+    st = lhb_doc.get("strategy") or {}
+    for r in [*(st.get("caution_orange") or []), *(st.get("escape_red") or [])]:
+        if not isinstance(r, dict):
+            continue
+        c = bare_code(r.get("code"))
+        if not c:
+            continue
+        if r.get("caitian_exit") and c not in alerts:
+            alerts[c] = f"彩田路核心席位清仓预警（{str(r.get('reason') or r.get('tag') or '')[:48]}）"
+    for r in st.get("escape_red") or []:
+        if not isinstance(r, dict):
+            continue
+        c = bare_code(r.get("code"))
+        n_ret = int(_num(r.get("n_retail_buy")) or 2)
+        net_v = _num(r.get("net"))
+        if c and c not in alerts and n_ret >= 2 and (net_v is None or net_v < 0 or r.get("level") == "red_severe"):
+            alerts[c] = f"买榜出现{n_ret}家拉萨散户接盘且全榜净卖出（{str(r.get('reason') or '')[:44]}）"
+    return alerts
 
 
 def extract_prev_relay_and_theme_leaders(
@@ -1332,7 +1372,16 @@ def stage_from_published(
 
     raw_cands: list[dict[str, Any]] = []
     if dr_asof == sig_asof:
-        for p in (lr7_node.get("lr9_picks") or [])[:2]:
+        lr9_src = list(lr7_node.get("lr9_picks") or [])
+        if not lr9_src:
+            for rule in dr.get("rules") or []:
+                if isinstance(rule, dict) and rule.get("key") == "L3":
+                    lr9_src = [
+                        p for p in (rule.get("picks") or [])
+                        if isinstance(p, dict) and p.get("lr9_clean_pass") and not p.get("vetoed")
+                    ]
+                    break
+        for p in lr9_src[:2]:
             c6 = bare_code(p.get("code"))
             px = _num(p.get("close"))
             if not c6 or not px or px <= 0:
@@ -1387,6 +1436,7 @@ def stage_from_published(
             pct0 = _num(p.get("pct")) or 0.0
             lim0 = pct0 >= 9.5
             is_ct_combo = bool(p.get("caitian_combo") or "双马甲" in str(p.get("tag") or ""))
+            is_handover = bool(p.get("caitian_handover") or "换庄穿透" in str(p.get("tag") or ""))
             is_s = bool(is_ct_combo or "彩田" in str(p.get("tag") or ""))
             # C3 冰点首阴豁免：仅因高炸板率停手（非G1崩盘跌停潮）时，对彩田双核心马甲逆势首阴水下承接予以0.75倍仓位豁免
             is_ice_yin = bool((not hard_g1_block) and rb["state"] == "halted" and is_ct_combo and (not lim0))
@@ -1423,6 +1473,7 @@ def stage_from_published(
                 "atr14_pct": 0.055,
                 "reason": (
                     f"盘后公开龙虎榜确认：{plain_lhb_rsn}（当日收盘{px:.2f}元，涨跌幅{pct0:+.2f}%，买五零拉萨散户接盘）"
+                    + (" · 触发C2中军换庄穿透" if is_handover else "")
                     + (" · 触发冰点期双核心逆势首阴0.75倍仓位豁免" if is_ice_yin else "")
                 ),
             })
@@ -1484,9 +1535,39 @@ def stage_from_published(
 
     # Build cross-vetoed intraday observation sandbox (`watch_queue`, strictly separated from core auto-fills!)
     lhb_vetos = _extract_lhb_veto_codes(lhb if lhb_asof == sig_asof else None)
+    lhb_core_exits = _extract_lhb_core_exit_alerts(lhb if lhb_asof == sig_asof else None)
     if lhb_asof == sig_asof:
         out["latest_lhb_vetos"] = lhb_vetos
+        out["latest_lhb_core_exits"] = lhb_core_exits
         out["latest_lhb_asof"] = lhb_asof
+        for pos in out.get("open_positions") or []:
+            c_pos = bare_code(pos.get("code"))
+            if (
+                pos.get("partial_riding")
+                and c_pos in lhb_core_exits
+                and str(pos.get("entry_date") or "") <= lhb_asof
+            ):
+                alert_txt = lhb_core_exits[c_pos]
+                pos["pending_lhb_exit_asof"] = lhb_asof
+                pos["pending_lhb_exit_alert"] = (
+                    f"{lhb_asof} 17:35 盘后龙虎榜清仓预警：{alert_txt} → 已锁定下一交易日 09:30 开盘优先清仓剩余50%底仓"
+                )
+                pos["exit_rule"] = f"【已触发盘后榜清仓预警 · 下一交易日09:30开盘卖出】{alert_txt}"
+                if not any(
+                    ev.get("phase") == "LHB_CORE_EXIT_PREWARN"
+                    and bare_code(ev.get("code")) == c_pos
+                    and ev.get("trade_date") == lhb_asof
+                    for ev in (out.get("order_events") or [])
+                ):
+                    _append_order_event(out, {
+                        "time": f"{lhb_asof}T17:40:00+08:00",
+                        "trade_date": lhb_asof,
+                        "phase": "LHB_CORE_EXIT_PREWARN",
+                        "code": c_pos,
+                        "name": str(pos.get("name") or c_pos),
+                        "status": "LOCKED_NEXT_OPEN_EXIT",
+                        "detail": f"盘后龙虎榜监测到在途50%底仓触发清仓信号：{alert_txt}，已挂入下一交易日 09:30 开盘优先清仓队列",
+                    })
     watch_q: list[dict[str, Any]] = []
     seen_w = {s["code"] for s in staged} | held_codes
 
@@ -2176,7 +2257,25 @@ def mark_and_settle_close(
                     pos["last_px"] = round(px, 2)
                     changed = True
 
-        if not (can_tail_exit or can_anti_nuke):
+        lhb_core_map = out.get("latest_lhb_core_exits") or {}
+        lhb_veto_map = out.get("latest_lhb_vetos") or {}
+        lhb_veto_dt = str(pos.get("pending_lhb_exit_asof") or out.get("latest_lhb_asof") or "")
+        raw_core_alert = lhb_core_map.get(c6) or pos.get("pending_lhb_exit_alert") or (
+            lhb_veto_map.get(c6) if ("红灯" in str(lhb_veto_map.get(c6) or "") or "彩田" in str(lhb_veto_map.get(c6) or "")) else None
+        )
+        prior_lhb_alert = (
+            raw_core_alert
+            if (raw_core_alert and str(pos.get("entry_date") or "") <= lhb_veto_dt < trade_date)
+            else None
+        )
+        can_morning_lhb_exit = bool(
+            (not already_settled)
+            and (not can_tail_exit)
+            and pos.get("partial_riding")
+            and prior_lhb_alert
+        )
+
+        if not (can_tail_exit or can_anti_nuke or can_morning_lhb_exit):
             still_open.append(pos)
             continue
 
@@ -2189,6 +2288,9 @@ def mark_and_settle_close(
         h_px = _num(q.get("high")) or c_px
         l_px = _num(q.get("low")) or c_px
         if not qdt or qdt[0] != trade_date or not c_px or not pre_px or pre_px <= 0:
+            still_open.append(pos)
+            continue
+        if can_morning_lhb_exit and not (can_tail_exit or can_anti_nuke) and qdt[1] < 9 * 60 + 30:
             still_open.append(pos)
             continue
 
@@ -2211,16 +2313,9 @@ def mark_and_settle_close(
 
         entry_fill_ref = max(0.01, float(pos.get("entry_fill") or pos.get("entry_open") or c_px))
         cur_ret = c_px / entry_fill_ref - 1.0
-        lhb_veto_map = out.get("latest_lhb_vetos") or {}
-        lhb_veto_dt = str(out.get("latest_lhb_asof") or "")
-        prior_lhb_alert = (
-            lhb_veto_map.get(c6)
-            if (c6 in lhb_veto_map and str(pos.get("entry_date") or "") <= lhb_veto_dt < trade_date)
-            else None
-        )
 
-        # V4 盘中 09:45–14:45 封单质量监控（封成比/买一封单留存率）+ 同题材高标跳水联动 + 非对称反核巡检：
-        if can_anti_nuke:
+        # V4 盘中 09:30+ 底仓盘后榜优先清仓 + 09:45–14:45 封单质量监控 + 同题材高标跳水联动 + 非对称反核巡检：
+        if can_anti_nuke or can_morning_lhb_exit:
             if pos.get("partial_riding"):
                 if prior_lhb_alert:
                     cur_hold = int(pos.get("hold_days") or 1) + (0 if pos.get("last_hold_mark_date") == trade_date else 1)
@@ -2957,23 +3052,43 @@ def stage_wujiang_from_published(
     dd_mult = 0.25 if dd_now <= -15.0 else (0.50 if dd_now <= -8.0 else 1.0)
 
     lr7_node = dr.get("l_r7") or {}
-    raw_picks = list(lr7_node.get("lr9_picks") or []) + list(lr7_node.get("picks") or [])
+    l3_rule_picks: list[dict[str, Any]] = []
+    for r in dr.get("rules") or []:
+        if isinstance(r, dict) and r.get("key") == "L3":
+            l3_rule_picks = [p for p in (r.get("picks") or []) if isinstance(p, dict)]
+            break
+    raw_picks = (
+        list(lr7_node.get("lr9_picks") or [])
+        + list(lr7_node.get("clean_picks") or [])
+        + l3_rule_picks
+        + list(lr7_node.get("picks") or [])
+    )
     staged: list[dict[str, Any]] = []
     seen_c: set[str] = set(held)
     for p in raw_picks:
         if len(staged) >= 2:
             break
+        if not isinstance(p, dict) or p.get("vetoed"):
+            continue
         c6 = bare_code(p.get("code"))
         px = _num(p.get("close"))
         if not c6 or c6 in seen_c or c6 in lhb_vetos or not px or px <= 0:
             continue
         if not c6.startswith(("00", "60", "300", "301")):
             continue
+        is_20 = c6.startswith(("300", "301"))
+        amt_p = _num(p.get("amount"))
+        if amt_p is not None and amt_p < 3.0e8:
+            continue
+        amp_p = _num(p.get("amplitude_pct"))
+        if amp_p is not None and amp_p > (15.0 if is_20 else 11.5):
+            continue
         streak = int(_num(p.get("streak")) or 1)
         if streak > 3:
             continue
-        is_20 = c6.startswith(("300", "301"))
-        target_w = (0.25 if (is_20 and node_info["node"] == "main_wave_heavy") else float(node_info["single_w"])) * dd_mult
+        # W5 涨跌停制度波动率等风险配平（主板10cm 1.0x -> 8%/28%；创业板20cm 0.5x -> 4%/14%，零额外魔法参数）
+        vol_parity_mult = 0.50 if is_20 else 1.0
+        target_w = float(node_info["single_w"]) * vol_parity_mult * dd_mult
         bud = round(min(float(out.get("cash") or INIT_CAPITAL) * 0.95, eq_now * target_w), 2)
         est_qty = int(math.floor(bud / (px * 1.02) / 100.0)) * 100
         if est_qty < 100:
@@ -2983,6 +3098,11 @@ def stage_wujiang_from_published(
         omax = 9.5 if is_20 else 6.5
         omin = -2.0 if is_20 else -1.5
         track_lbl = "WJ_20cm_Dragon" if is_20 else "WJ_Main_Dragon"
+        sz_note = (
+            f"{node_info['label']} · 创业板20cm等风险折半拟配 {target_w * 100:.1f}%"
+            if is_20
+            else f"{node_info['label']} · 拟配 {target_w * 100:.1f}%"
+        )
         seen_c.add(c6)
         staged.append({
             "track": track_lbl,
@@ -2991,7 +3111,7 @@ def stage_wujiang_from_published(
             "tier": "S" if node_info["node"] == "main_wave_heavy" else "A",
             "signal_asof": sig_asof,
             "ref_close": round(px, 2),
-            "prev_amount_yuan": _num(p.get("amount")),
+            "prev_amount_yuan": amt_p,
             "lim_t0": True,
             "open_min_pct": omin,
             "open_max_pct": omax,
@@ -3003,7 +3123,7 @@ def stage_wujiang_from_published(
             "target_weight_pct": round(target_w * 100.0, 1),
             "budget_yuan": bud,
             "est_qty": est_qty,
-            "sizing_note": f"{node_info['label']} · 拟配 {target_w * 100:.1f}%",
+            "sizing_note": sz_note,
             "reason": f"{sig_asof} 主线{streak}板高辨识度干净K线龙头（{p.get('reason') or '主线领涨'}，收盘{px:.2f}元）",
         })
     out["staged_orders"] = staged
@@ -3355,6 +3475,7 @@ def _sync_caitian_account_mirror(state: dict[str, Any]) -> None:
         return
     ct_obj = accts["caitian_v2"]
     for k in (
+        "asof", "staged_asof",
         "cash", "open_positions", "staged_orders", "pending_tranches",
         "watch_queue", "vetoed_watch_examples", "regime_budget",
         "closed_trades", "delivery_ledger", "skipped_recent",
@@ -3398,6 +3519,8 @@ def run_paper_account(
             )
             or any(r.get("mode") == "live_forward" for r in (state.get("nav_series") or []))
         )
+        wj_cur_meta = (((state.get("accounts") or {}).get("wujiang_v1")) or {}).get("microstructure_audit")
+        wj_seed_meta = (((seed.get("accounts") or {}).get("wujiang_v1")) or {}).get("microstructure_audit")
         needs_meta_upgrade = (
             state.get("evidence_tier") != seed.get("evidence_tier")
             or state.get("microstructure_audit") != seed.get("microstructure_audit")
@@ -3406,8 +3529,10 @@ def run_paper_account(
             or "five_year_trade_sharpe" not in (state.get("summary") or {})
             or not isinstance(state.get("delivery_ledger"), list)
             or not isinstance(state.get("accounts"), dict)
+            or wj_cur_meta != wj_seed_meta
             or state.get("caitian_real_comparison") != seed.get("caitian_real_comparison")
             or state.get("intraday_t_audit") != seed.get("intraday_t_audit")
+            or state.get("portfolio_synergy") != seed.get("portfolio_synergy")
         )
         if not has_forward and needs_meta_upgrade:
             state = deepcopy(seed)
@@ -3420,6 +3545,7 @@ def run_paper_account(
                 "position_rules", "active_account_default", "account_order",
                 "caitian_real_comparison",
                 "intraday_t_audit",
+                "portfolio_synergy",
             ):
                 if seed.get(meta_key) is not None:
                     state[meta_key] = deepcopy(seed[meta_key])
@@ -3428,6 +3554,13 @@ def run_paper_account(
                 for ak, av in seed["accounts"].items():
                     if ak not in cur_accts:
                         cur_accts[ak] = deepcopy(av)
+                    elif ak == "wujiang_v1":
+                        wj_obj = cur_accts[ak]
+                        wj_has_fwd = any(t.get("mode") == "live_forward" for t in (wj_obj.get("closed_trades") or [])) or any(
+                            p.get("mode") == "live_forward" for p in (wj_obj.get("open_positions") or [])
+                        )
+                        if not wj_has_fwd:
+                            cur_accts[ak] = deepcopy(av)
                 state["accounts"] = cur_accts
             state["summary"] = recompute_summary(state)
             _sync_caitian_account_mirror(state)
