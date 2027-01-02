@@ -813,43 +813,218 @@
       </div>`;
   }
 
+  function inferExitTriggerTag(t) {
+    if (t.exit_trigger_type) return String(t.exit_trigger_type);
+    const rsn = String(t.exit_reason || '');
+    const win = Number(t.pnl_yuan) >= 0;
+    if (rsn.includes('盘中') || rsn.includes('反核')) return '止损·盘中破VWAP反核';
+    if (rsn.includes('T+2未走强')) return '止损·T+2未走强尾盘截亏';
+    if (rsn.includes('T+4')) return win ? '止盈·T+4波段到期' : '止损·T+4波段到期';
+    if (t.track === 'L-R9_Clean') return win ? '止盈·X2断板尾盘锁利' : '止损·X2断板尾盘截亏';
+    return win ? '止盈·连板断板尾盘锁利' : '止损·断板回落尾盘平仓';
+  }
+
+  function inferExitTimes(t) {
+    if (t.exit_time) {
+      return {
+        sigTime: t.exit_signal_time || t.exit_time,
+        execTime: t.exit_time,
+      };
+    }
+    const m = String(t.exit_reason || '').match(/盘中\s*(\d{2}:\d{2})/);
+    if (m) {
+      return {
+        sigTime: `${t.exit_date} ${m[1]}:00`,
+        execTime: `${t.exit_date} ${m[1]}:05`,
+      };
+    }
+    return {
+      sigTime: `${t.exit_date} 14:50:00`,
+      execTime: `${t.exit_date} 14:50:05`,
+    };
+  }
+
+  function resolveDeliveryLedger(data) {
+    if (Array.isArray(data && data.delivery_ledger) && data.delivery_ledger.length) {
+      return data.delivery_ledger;
+    }
+    // 兼容旧版缓存 JSON：由 closed_trades 还原买卖双边交割单流水
+    const closed = Array.isArray(data && data.closed_trades) ? data.closed_trades : [];
+    const out = [];
+    let runningCash = Number((data && data.init_capital) || 1000000);
+    closed.forEach((t, idx) => {
+      const qty = Number(t.qty) || 0;
+      const bFill = Number(t.entry_fill) || Number(t.entry_px) || 0;
+      const sFill = Number(t.exit_fill) || Number(t.exit_px) || 0;
+      const bGross = Math.round(qty * bFill * 100) / 100;
+      const bComm = Math.max(5, Math.round(bGross * FEE_RATE * 100) / 100);
+      const bXfer = Math.round(bGross * 0.00001 * 100) / 100;
+      const bFee = Math.round((bComm + bXfer) * 100) / 100;
+      runningCash = Math.round((runningCash - bGross - bFee) * 100) / 100;
+      const entryTs = t.entry_time || `${t.entry_date} 09:30:05`;
+      out.push({
+        fill_id: `DL-${String(idx * 2 + 1).padStart(3, '0')}`,
+        trade_id: t.trade_id,
+        datetime: entryTs,
+        trigger_time: `${t.entry_date} 09:25:05`,
+        code: t.code,
+        name: t.name,
+        track: t.track,
+        tier: t.tier,
+        side: 'BUY',
+        action: '买入建仓',
+        order_px: t.prot_limit_px || bFill,
+        ref_px: t.entry_px,
+        fill_px: bFill,
+        slip_bps: t.buy_slip_bps,
+        qty,
+        gross_yuan: bGross,
+        commission_yuan: bComm,
+        stamp_tax_yuan: 0,
+        transfer_fee_yuan: bXfer,
+        fees_yuan: bFee,
+        net_cash_flow: -(bGross + bFee),
+        cash_after: runningCash,
+        note: t.entry_reason || '',
+      });
+      const sGross = Math.round(qty * sFill * 100) / 100;
+      const sComm = Math.max(5, Math.round(sGross * FEE_RATE * 100) / 100);
+      const sTax = Math.round(sGross * 0.0005 * 100) / 100;
+      const sXfer = Math.round(sGross * 0.00001 * 100) / 100;
+      const sFee = Math.round((sComm + sTax + sXfer) * 100) / 100;
+      const netIn = Math.round((sGross - sFee) * 100) / 100;
+      runningCash = Math.round((runningCash + netIn) * 100) / 100;
+      const exTimes = inferExitTimes(t);
+      const trigTag = inferExitTriggerTag(t);
+      out.push({
+        fill_id: `DL-${String(idx * 2 + 2).padStart(3, '0')}`,
+        trade_id: t.trade_id,
+        datetime: exTimes.execTime,
+        trigger_time: exTimes.sigTime,
+        code: t.code,
+        name: t.name,
+        track: t.track,
+        tier: t.tier,
+        side: 'SELL',
+        action: trigTag,
+        order_px: t.exit_px,
+        ref_px: t.exit_px,
+        fill_px: sFill,
+        slip_bps: t.sell_slip_bps,
+        qty,
+        gross_yuan: sGross,
+        commission_yuan: sComm,
+        stamp_tax_yuan: sTax,
+        transfer_fee_yuan: sXfer,
+        fees_yuan: sFee,
+        net_cash_flow: netIn,
+        cash_after: runningCash,
+        realized_pnl_yuan: t.pnl_yuan,
+        realized_ret_pct: t.ret_pct,
+        note: t.exit_reason || '',
+      });
+    });
+    return out;
+  }
+
+  function buildDeliveryCsv(data, scaleRatio) {
+    const rows = resolveDeliveryLedger(data);
+    const header = [
+      '交割单号', '关联交易单', '成交时间(精确到秒)', '信号/止盈止损触发时刻', '证券代码', '证券名称',
+      '策略轨道', '档位', '方向', '业务动作(买入/止盈/止损)', '委托限价/参考价', '含滑成交均价',
+      '实测滑点(bp)', '成交股数', '成交金额(元)', '佣金(元)', '印花税(元)', '过户费(元)',
+      '总税费(元)', '资金发生净额(元)', '交割后现金余额(元)', '实现净盈亏(元)', '备注',
+    ];
+    const escCsv = (v) => {
+      const s = String(v ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [header.join(',')];
+    rows.forEach((r) => {
+      const qtyS = Math.max(100, Math.floor(((Number(r.qty) || 0) * scaleRatio) / 100) * 100);
+      const ratio = (Number(r.qty) || 0) > 0 ? (qtyS / Number(r.qty)) : scaleRatio;
+      lines.push([
+        r.fill_id,
+        r.trade_id,
+        r.datetime,
+        r.trigger_time || '',
+        r.code,
+        r.name,
+        r.track || '',
+        r.tier || '',
+        r.side === 'BUY' ? '证券买入' : '证券卖出',
+        r.action || '',
+        num(r.order_px ?? r.ref_px, 2),
+        num(r.fill_px, 3),
+        num(r.slip_bps, 1),
+        qtyS,
+        num((Number(r.gross_yuan) || 0) * ratio, 2),
+        num((Number(r.commission_yuan) || 0) * ratio, 2),
+        num((Number(r.stamp_tax_yuan) || 0) * ratio, 2),
+        num((Number(r.transfer_fee_yuan) || 0) * ratio, 2),
+        num((Number(r.fees_yuan) || 0) * ratio, 2),
+        num((Number(r.net_cash_flow) || 0) * ratio, 2),
+        num((Number(r.cash_after) || 0) * scaleRatio, 2),
+        isNum(Number(r.realized_pnl_yuan)) && r.realized_pnl_yuan !== '' ? num(Number(r.realized_pnl_yuan) * ratio, 2) : '',
+        r.note || '',
+      ].map(escCsv).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
   function renderTradesTab(data, filterTrack, scaleRatio) {
     const all = (Array.isArray(data.closed_trades) ? data.closed_trades : []).slice().reverse();
     const rows = all.filter((t) => {
       if (filterTrack === 'lr9') return t.track === 'L-R9_Clean';
       if (filterTrack === 'lhb') return t.track === 'LHB-R3_B3';
+      if (filterTrack === 'tp') return inferExitTriggerTag(t).startsWith('止盈');
+      if (filterTrack === 'sl') return inferExitTriggerTag(t).startsWith('止损');
       if (filterTrack === 'forward') return t.mode === 'live_forward';
       return true;
     });
     const nLr9 = all.filter((t) => t.track === 'L-R9_Clean').length;
     const nLhb = all.filter((t) => t.track === 'LHB-R3_B3').length;
+    const nTp = all.filter((t) => inferExitTriggerTag(t).startsWith('止盈')).length;
+    const nSl = all.filter((t) => inferExitTriggerTag(t).startsWith('止损')).length;
     const nFwd = all.filter((t) => t.mode === 'live_forward').length;
 
     const filterBtns = [
-      ['all', `全部交割 (${all.length})`],
+      ['all', `全部回合 (${all.length})`],
+      ['tp', `止盈落袋 (${nTp})`],
+      ['sl', `止损离场 (${nSl})`],
       ['lr9', `连板 L-R9 (${nLr9})`],
       ['lhb', `龙虎榜 LHB-R3 (${nLhb})`],
       ['forward', `2027前瞻实盘 (${nFwd})`],
     ].map(([id, lbl]) => `<button type="button" class="pa-rbtn" data-pa-tfilter="${id}" aria-pressed="${String(filterTrack === id)}">${esc(lbl)}</button>`).join('');
 
+    const ca = data.causal_audit || {};
+    const causalNote = `<div class="pa-veto-box" style="margin:0 0 10px"><b>无未来函数因果时间线核验</b>：选股锁定 <code>${esc(ca.model_train_cutoff || 'T0 15:05/17:35 盘后客观数据（模型训练截止 <=2024-12-13）')}</code> → 买入决策 <code>T1 09:25:05</code> 挂保护限价单、<code>09:30:05</code>（水下A档第2笔 <code>09:35:05/09:40:05</code>）连续竞价成交 → 卖出严格受 <code>T+1</code> 锁仓约束，盘中止损在 5m 收盘 <code>HH:MM:00</code> 触发并于下一 5m 开盘 <code>HH:MM:05</code> 成交，尾盘止盈/截亏严格在 <code>14:50:00</code> 判板并于 <code>14:50:05</code> 成交（绝不偷看 <code>15:00</code> 收盘价）。</div>`;
+
     const tableHtml = rows.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
-          <th>单号 / 分段</th><th>标的</th><th>策略与档位</th>
-          <th class="r">建仓开盘 → 含滑均价</th><th class="r">平仓参考 → 含滑均价</th>
-          <th class="r">双边动态滑点 / 税佣</th><th class="r">整手股数 / 仓位</th><th class="r">净盈亏 / 净收益率</th><th>平仓规则与选股依据</th>
+          <th>单号 / 分段</th><th>标的 / 轨道</th>
+          <th class="r">选股时间 → 买入成交时间与均价</th><th class="r">止盈/止损类型 · 触发与平仓时间</th>
+          <th class="r">双边滑点 / 佣金·税·过户费</th><th class="r">整手股数 / 仓位</th><th class="r">净盈亏 / 净收益率</th><th>因果触发与定仓依据</th>
         </tr></thead><tbody>${rows.map((t) => {
           const cls = Number(t.pnl_yuan) > 0 ? 'up' : Number(t.pnl_yuan) < 0 ? 'dn' : '';
           const isFwd = t.mode === 'live_forward';
           const qtyScaled = Math.max(100, Math.floor(((Number(t.qty) || 0) * scaleRatio) / 100) * 100);
           const bSlip = Number(t.buy_slip_bps) || 0;
           const sSlip = Number(t.sell_slip_bps) || 0;
+          const sigTs = t.signal_time || `${t.sig_date || ''} ${t.track === 'L-R9_Clean' ? '15:05:00' : '17:35:00'}`;
+          const buyTs = t.entry_time || `${t.entry_date} 09:30:05`;
+          const exTimes = inferExitTimes(t);
+          const trigTag = inferExitTriggerTag(t);
+          const isTp = trigTag.startsWith('止盈');
+          const feeDetail = isNum(Number(t.commission_yuan))
+            ? `佣${num(t.commission_yuan * scaleRatio, 1)}/税${num((t.stamp_tax_yuan || 0) * scaleRatio, 1)}/过${num((t.transfer_fee_yuan || 0) * scaleRatio, 1)}`
+            : `税佣 ${money((t.fees_yuan || 0) * scaleRatio)}`;
           return `<tr>
-            <td><code>${esc(t.trade_id)}</code><small><span class="pa-tag ${isFwd ? 'mode-fwd' : ''}">${isFwd ? '27前瞻记账' : '26留存回放'}</span></small></td>
-            <td><a href="stock.html?code=${encodeURIComponent(t.code)}">${esc(t.name)}</a> <small>${esc(t.code)}</small></td>
-            <td><span class="pa-tag tier-${String(t.tier || 'a').toLowerCase()}">${esc(trackShort(t.track))} · ${esc(t.tier)}档</span></td>
-            <td class="r">${esc(t.entry_date)}<small>开 ${num(t.entry_px, 2)} → 成交 ${num(t.entry_fill, 3)}</small></td>
-            <td class="r">${esc(t.exit_date)}（${t.hold_days}日）<small>参 ${num(t.exit_px, 2)} → 成交 ${num(t.exit_fill, 3)}</small></td>
-            <td class="r">买 ${num(bSlip, 1)} / 卖 ${num(sSlip, 1)}bp<small>税佣 ${money((t.fees_yuan || 0) * scaleRatio)}</small></td>
+            <td><code>${esc(t.trade_id)}</code><small><span class="pa-tag ${isFwd ? 'mode-fwd' : ''}">${isFwd ? '27前瞻记账' : '26因果回放'}</span></small></td>
+            <td><a href="stock.html?code=${encodeURIComponent(t.code)}">${esc(t.name)}</a> <small>${esc(t.code)} · ${esc(trackShort(t.track))} ${esc(t.tier)}档</small></td>
+            <td class="r"><strong>${esc(buyTs)}</strong><small>选股 ${esc(sigTs.slice(5))} · 开 ${num(t.entry_px, 2)} → 买 ${num(t.entry_fill, 3)}</small></td>
+            <td class="r"><span class="pa-tag ${isTp ? 'tier-s' : 'mode-fwd'}">${esc(trigTag)}</span><small>触发 ${esc(exTimes.sigTime.slice(5))} → 卖 ${esc(exTimes.execTime.slice(11))} @${num(t.exit_fill, 3)}（${t.hold_days}日）</small></td>
+            <td class="r">买 ${num(bSlip, 1)} / 卖 ${num(sSlip, 1)}bp<small>${esc(feeDetail)}</small></td>
             <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${num(t.weight_pct, 1)}%</small></td>
             <td class="r ${cls}"><strong>${signedMoney((t.pnl_yuan || 0) * scaleRatio)}</strong><small>${signedPct(t.ret_pct)}</small></td>
             <td>${esc(t.exit_reason)}<small>${esc(t.entry_reason || '')}</small></td>
@@ -857,7 +1032,63 @@
         }).join('')}</tbody></table></div>`
       : '<div class="pa-empty">该筛选条件下暂无已平仓交割记录（2027-01-04 开市后自动追加前瞻交割单）。</div>';
 
-    return `<div class="pa-sub-filters" role="group" aria-label="交割流水筛选">${filterBtns}</div>${tableHtml}`;
+    return `${causalNote}<div class="pa-sub-filters" role="group" aria-label="交割流水筛选">${filterBtns}</div>${tableHtml}`;
+  }
+
+  function renderDeliveryTab(data, dFilter, scaleRatio) {
+    const all = resolveDeliveryLedger(data).slice().reverse();
+    const rows = all.filter((r) => {
+      if (dFilter === 'buy') return r.side === 'BUY';
+      if (dFilter === 'tp') return r.side === 'SELL' && String(r.action || '').startsWith('止盈');
+      if (dFilter === 'sl') return r.side === 'SELL' && String(r.action || '').startsWith('止损');
+      if (dFilter === 'forward') return String(r.fill_id || '').startsWith('DL27-');
+      return true;
+    });
+    const nBuy = all.filter((r) => r.side === 'BUY').length;
+    const nTp = all.filter((r) => r.side === 'SELL' && String(r.action || '').startsWith('止盈')).length;
+    const nSl = all.filter((r) => r.side === 'SELL' && String(r.action || '').startsWith('止损')).length;
+    const nFwd = all.filter((r) => String(r.fill_id || '').startsWith('DL27-')).length;
+
+    const filterBtns = [
+      ['all', `全部逐笔交割 (${all.length})`],
+      ['buy', `证券买入 (${nBuy})`],
+      ['tp', `止盈卖出 (${nTp})`],
+      ['sl', `止损卖出 (${nSl})`],
+      ['forward', `2027前瞻交割 (${nFwd})`],
+    ].map(([id, lbl]) => `<button type="button" class="pa-rbtn" data-pa-dfilter="${id}" aria-pressed="${String(dFilter === id)}">${esc(lbl)}</button>`).join('');
+
+    const tableHtml = rows.length
+      ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
+          <th>交割单号 / 关联单</th><th>成交时间（精确到秒） / 触发时刻</th><th>证券代码与名称</th><th>业务方向与止盈止损标注</th>
+          <th class="r">保护/参考价 → 成交均价</th><th class="r">成交股数 / 成交金额</th>
+          <th class="r">佣金 / 印花税 / 过户费</th><th class="r">资金发生净额 / 交割后现金</th><th>撮合与风控交割说明</th>
+        </tr></thead><tbody>${rows.map((r) => {
+          const isBuy = r.side === 'BUY';
+          const isTp = !isBuy && String(r.action || '').startsWith('止盈');
+          const qtyScaled = Math.max(100, Math.floor(((Number(r.qty) || 0) * scaleRatio) / 100) * 100);
+          const ratio = (Number(r.qty) || 0) > 0 ? (qtyScaled / Number(r.qty)) : scaleRatio;
+          const tagCls = isBuy ? 'tier-a' : (isTp ? 'tier-s' : 'mode-fwd');
+          const pnlNote = (!isBuy && isNum(Number(r.realized_pnl_yuan)) && r.realized_pnl_yuan !== '')
+            ? ` · 实现净利 ${signedMoney(Number(r.realized_pnl_yuan) * ratio)}（${signedPct(r.realized_ret_pct)}）`
+            : '';
+          return `<tr>
+            <td><code>${esc(r.fill_id)}</code><small>关联 <code>${esc(r.trade_id)}</code></small></td>
+            <td><strong>${esc(r.datetime)}</strong><small>信号/触发 ${esc(r.trigger_time || '—')}</small></td>
+            <td><a href="stock.html?code=${encodeURIComponent(r.code)}">${esc(r.name)}</a> <small>${esc(r.code)} · ${esc(trackShort(r.track))}</small></td>
+            <td><span class="pa-tag ${tagCls}">${isBuy ? '买入 · ' : '卖出 · '}${esc(r.action)}</span></td>
+            <td class="r">${num(r.ref_px, 2)} → <strong>${num(r.fill_px, 3)}</strong><small>限价 ${num(r.order_px ?? r.ref_px, 2)} · 滑点 ${num(r.slip_bps, 1)}bp</small></td>
+            <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${money((Number(r.gross_yuan) || 0) * ratio)}</small></td>
+            <td class="r">佣 ${num((Number(r.commission_yuan) || 0) * ratio, 2)} / 税 ${num((Number(r.stamp_tax_yuan) || 0) * ratio, 2)}<small>过户 ${num((Number(r.transfer_fee_yuan) || 0) * ratio, 2)}（合 ${num((Number(r.fees_yuan) || 0) * ratio, 2)}元）</small></td>
+            <td class="r ${isBuy ? '' : (isTp ? 'up' : 'dn')}"><strong>${signedMoney((Number(r.net_cash_flow) || 0) * ratio)}</strong><small>余 ${money((Number(r.cash_after) || 0) * scaleRatio)}</small></td>
+            <td>${esc(r.note || '')}${esc(pnlNote)}</td>
+          </tr>`;
+        }).join('')}</tbody></table></div>`
+      : '<div class="pa-empty">该筛选条件下暂无逐笔交割单记录。</div>';
+
+    return `<div class="pa-sub-filters" style="justify-content:space-between" role="group" aria-label="券商交割单筛选与导出">
+      <div style="display:flex;flex-wrap:wrap;gap:5px">${filterBtns}</div>
+      <button type="button" class="pa-rbtn" data-pa-export-csv>导出券商交割单 CSV (${all.length}笔)</button>
+    </div>${tableHtml}`;
   }
 
   function renderSkippedTab(data) {
@@ -984,6 +1215,7 @@
       tab: 'positions',
       range: 'all',
       tradeFilter: 'all',
+      deliveryFilter: 'all',
       trialCapital: 1000000,
       trialTier: 'S',
       trialTrack: 'L-R9_Clean',
@@ -1047,6 +1279,7 @@
 
     let bodyContent = '';
     if (st.tab === 'trades') bodyContent = renderTradesTab(data, st.tradeFilter, scaleRatio);
+    else if (st.tab === 'delivery') bodyContent = renderDeliveryTab(data, st.deliveryFilter, scaleRatio);
     else if (st.tab === 'skipped') bodyContent = renderSkippedTab(data);
     else if (st.tab === 'events') bodyContent = renderEventsTab(data);
     else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus, st.liveQuotes, st.auctionFrames, st.sealSeries);
@@ -1201,7 +1434,8 @@
         <div class="pa-card-head">
           <div class="pa-tabs" role="tablist" aria-label="模拟账户台账视图">
             <button type="button" class="pa-tab" data-pa-tab="positions" aria-pressed="${String(st.tab === 'positions')}">今日持仓与盘中决策 (${(data.open_positions || []).length + (data.staged_orders || []).length})</button>
-            <button type="button" class="pa-tab" data-pa-tab="trades" aria-pressed="${String(st.tab === 'trades')}">历史交割流水 (${(data.closed_trades || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="trades" aria-pressed="${String(st.tab === 'trades')}">回合盈亏与止盈止损时间 (${(data.closed_trades || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="delivery" aria-pressed="${String(st.tab === 'delivery')}">券商逐笔交割单 (${resolveDeliveryLedger(data).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="skipped" aria-pressed="${String(st.tab === 'skipped')}">竞价与保护撤单 (${(data.skipped_recent || []).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="events" aria-pressed="${String(st.tab === 'events')}">委托状态机日志 (${(data.order_events || []).length})</button>
           </div>
@@ -1225,6 +1459,7 @@
       tab: 'positions',
       range: 'all',
       tradeFilter: 'all',
+      deliveryFilter: 'all',
       trialCapital: 1000000,
       trialTier: 'S',
       trialTrack: 'L-R9_Clean',
@@ -1363,6 +1598,29 @@
         draw();
         return;
       }
+      const dfBtn = ev.target.closest('[data-pa-dfilter]');
+      if (dfBtn) {
+        uiState.deliveryFilter = dfBtn.dataset.paDfilter;
+        draw();
+        return;
+      }
+      if (ev.target.closest('[data-pa-export-csv]')) {
+        if (currentData && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof document !== 'undefined') {
+          const baseCap = Number((currentData.summary || {}).init_capital) || 1000000;
+          const sr = Math.max(10000, Number(uiState.trialCapital) || baseCap) / baseCap;
+          const csv = buildDeliveryCsv(currentData, sr);
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `lppl_paper_delivery_ledger_${currentData.asof || 'latest'}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        return;
+      }
       const capBtn = ev.target.closest('[data-pa-cap]');
       if (capBtn) {
         uiState.trialCapital = Number(capBtn.dataset.paCap) || 1000000;
@@ -1436,6 +1694,8 @@
     evaluateLiveOrderTicket,
     calcTrialPosition,
     computeRealisticRiskMetrics,
+    resolveDeliveryLedger,
+    buildDeliveryCsv,
     buildEquitySvg,
     html,
     mount,

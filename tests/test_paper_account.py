@@ -219,11 +219,15 @@ def test_full_lifecycle_stage_auction_t1_lock_and_close_exit(tmp_path: Path):
     assert res is not None
     assert (out_dir / "paper_account_latest.json").is_file()
     assert (out_dir / "paper_account_ledger.csv").is_file()
+    assert (out_dir / "paper_delivery_ledger.csv").is_file()
     assert (out_dir / "paper_account_nav.csv").is_file()
     loaded = json.loads((out_dir / "paper_account_latest.json").read_text(encoding="utf-8"))
     assert loaded["summary"]["n_trades"] == 26
+    assert len(loaded["delivery_ledger"]) == 54
+    assert all(float(t["sell_slip_bps"]) > 0.0 for t in loaded["closed_trades"])
+    assert all(t.get("entry_time") and t.get("exit_time") and t.get("exit_trigger_type") for t in loaded["closed_trades"])
     assert loaded["summary"]["avg_buy_slip_bps"] > 20.0
-    assert loaded["summary"]["avg_sell_slip_bps"] > 20.0
+    assert loaded["summary"]["avg_sell_slip_bps"] > 30.0
 
 
 def test_orderbook_sweep_protection_limit_participation_cap_and_limit_down_lock():

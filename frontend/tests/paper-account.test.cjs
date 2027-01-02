@@ -192,18 +192,19 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(posHtml, /09:20–09:25 竞价四帧轨迹/);
   assert.match(posHtml, /Cloudflare DO 亚分钟边缘撮合/);
   assert.match(posHtml, /真实月频夏普（扣2%无风险）/);
-  assert.match(posHtml, /1\.48 \/ 5\.93/);
+  assert.match(posHtml, /1\.41 \/ 5\.65/);
   assert.match(posHtml, /5年全周期夏普 1\.03/);
+  assert.match(posHtml, /券商逐笔交割单 \(54\)/);
   assert.match(posHtml, /前3单占/);
   assert.doesNotMatch(posHtml, /2\.21/);
 
-  // Even when given a legacy V3 JSON whose summary.sharpe was 2.21, computeRealisticRiskMetrics recomputes true monthly Sharpe (~1.48) from nav_series
+  // Even when given a legacy V3 JSON whose summary.sharpe was 2.21, computeRealisticRiskMetrics recomputes true monthly Sharpe (~1.41) from nav_series
   const legacyV3 = JSON.parse(JSON.stringify(seed));
   delete legacyV3.summary.sharpe_method;
   legacyV3.summary.sharpe = 2.21;
   const legacyHtml = PA.html(legacyV3, { tab: 'positions' });
   assert.doesNotMatch(legacyHtml, /2\.21/);
-  assert.match(legacyHtml, /1\.48 \/ 5\.93/);
+  assert.match(legacyHtml, /1\.41 \/ 5\.65/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
   assert.match(posHtml, /盘口微观结构策略四代演进/);
@@ -214,14 +215,27 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
 
   const tradesHtml = PA.html(seed, { tab: 'trades', tradeFilter: 'lhb' });
   assert.match(tradesHtml, /启明星辰/);
-  assert.match(tradesHtml, /双边动态滑点/);
+  assert.match(tradesHtml, /无未来函数因果时间线核验/);
+  assert.match(tradesHtml, /止盈·连板断板尾盘锁利/);
+  assert.match(tradesHtml, /14:50:00/);
+  assert.match(tradesHtml, /09:30:05/);
   assert.doesNotMatch(tradesHtml, BANNED_RE);
+
+  const deliveryHtml = PA.html(seed, { tab: 'delivery', deliveryFilter: 'all' });
+  assert.match(deliveryHtml, /DL26-054/);
+  assert.match(deliveryHtml, /DL26-001/);
+  assert.match(deliveryHtml, /导出券商交割单 CSV \(54笔\)/);
+  assert.match(deliveryHtml, /止损·盘中破VWAP反核/);
+  assert.doesNotMatch(deliveryHtml, BANNED_RE);
+  const csvOut = PA.buildDeliveryCsv(seed, 1.0);
+  assert.match(csvOut, /交割单号,关联交易单,成交时间\(精确到秒\)/);
+  assert.match(csvOut, /DL26-054,PA26-026,2026-12-31 14:50:05/);
 
   const skippedHtml = PA.html(seed, { tab: 'skipped' });
   assert.match(skippedHtml, /09:25/);
   assert.doesNotMatch(skippedHtml, BANNED_RE);
 
   const eventsHtml = PA.html(seed, { tab: 'events' });
-  assert.match(eventsHtml, /TAIL_EXIT_1455/);
+  assert.match(eventsHtml, /TAIL_EXIT_145[05]/);
   assert.doesNotMatch(eventsHtml, BANNED_RE);
 });
