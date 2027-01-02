@@ -2445,14 +2445,34 @@ def run_paper_account(
     recorded_iso = clock.isoformat(timespec="seconds")
 
     state = _load_json(prev_dir / "paper_account_latest.json")
+    seed = _load_json(seed_path or DEFAULT_SEED_PATH)
     bootstrapped = False
     if not state or state.get("schema") != SCHEMA:
-        seed = _load_json(seed_path or DEFAULT_SEED_PATH)
         if not seed:
             return None
         state = deepcopy(seed)
         state["schema"] = SCHEMA
         bootstrapped = True
+    elif seed:
+        has_forward = (
+            any(t.get("mode") == "live_forward" for t in (state.get("closed_trades") or []))
+            or bool(state.get("open_positions"))
+            or any(r.get("mode") == "live_forward" for r in (state.get("nav_series") or []))
+        )
+        needs_meta_upgrade = (
+            state.get("microstructure_audit") != seed.get("microstructure_audit")
+            or "five_year_trade_sharpe" not in (state.get("summary") or {})
+        )
+        if not has_forward and needs_meta_upgrade:
+            state = deepcopy(seed)
+            state["schema"] = SCHEMA
+            bootstrapped = True
+        elif has_forward and needs_meta_upgrade:
+            for meta_key in ("microstructure_audit", "decision_pipeline", "position_rules"):
+                if seed.get(meta_key) is not None:
+                    state[meta_key] = deepcopy(seed[meta_key])
+            state["summary"] = recompute_summary(state)
+            bootstrapped = True
 
     dr = _load_json(prev_dir / "daily_review_latest.json")
     lhb = _load_json(prev_dir / "lhb_seats_latest.json")

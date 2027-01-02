@@ -820,3 +820,74 @@ def test_honest_rf2_sharpe_worker_do_edge_merge_and_consecutive_70pct_seal_shado
     assert held_pos["seal_monitor"]["preemptive_shadow_signal"] is True
     assert held_pos["sector_leader_tape"]["blown_board"] is True
 
+
+def test_run_paper_account_upgrades_stale_preforward_seed_while_preserving_forward_ledger(tmp_path: Path):
+    seed_file = Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json"
+    seed_doc = json.loads(seed_file.read_text(encoding="utf-8"))
+
+    # Case 1: Pre-2027 stale V3 holdout file on stock-results (0 forward trades) upgrades cleanly to V4 seed
+    prev_dir = tmp_path / "prev_v3"
+    out_dir = tmp_path / "out_v4"
+    prev_dir.mkdir()
+    stale_v3 = json.loads(seed_file.read_text(encoding="utf-8"))
+    stale_v3["microstructure_audit"] = {"generations": [{"ver": "V3"}]}
+    stale_v3["summary"].pop("five_year_trade_sharpe", None)
+    stale_v3["summary"]["pf"] = 2.95
+    (prev_dir / "paper_account_latest.json").write_text(json.dumps(stale_v3), encoding="utf-8")
+
+    res = pa.run_paper_account(
+        prev_dir,
+        out_dir,
+        seed_path=seed_file,
+        now=datetime.fromisoformat("2027-01-02T12:00:00+08:00"),
+    )
+    assert res is not None
+    upgraded = json.loads((out_dir / "paper_account_latest.json").read_text(encoding="utf-8"))
+    assert upgraded["summary"]["pf"] == pytest.approx(seed_doc["summary"]["pf"])
+    assert upgraded["summary"]["five_year_trade_sharpe"] == pytest.approx(1.03)
+    assert len(upgraded["microstructure_audit"]["generations"]) == len(seed_doc["microstructure_audit"]["generations"])
+
+    # Case 2: Once 2027 live_forward trades exist, metadata upgrades NEVER overwrite forward trades or cash
+    prev_fwd = tmp_path / "prev_fwd"
+    out_fwd = tmp_path / "out_fwd"
+    prev_fwd.mkdir()
+    fwd_doc = json.loads(seed_file.read_text(encoding="utf-8"))
+    fwd_doc["microstructure_audit"] = {"generations": [{"ver": "V3"}]}
+    fwd_doc["summary"].pop("five_year_trade_sharpe", None)
+    fwd_doc["cash"] = 1_310_000.0
+    fwd_doc["closed_trades"].append({
+        "trade_id": "PA-0999",
+        "mode": "live_forward",
+        "track": "L-R9_Clean",
+        "code": "002268",
+        "name": "电科网安",
+        "tier": "S",
+        "entry_date": "2027-01-05",
+        "exit_date": "2027-01-06",
+        "hold_days": 1,
+        "entry_px": 18.54,
+        "entry_fill": 18.58,
+        "exit_px": 20.40,
+        "exit_fill": 20.35,
+        "qty": 10000,
+        "weight_pct": 18.5,
+        "pnl_yuan": 17500.0,
+        "ret_pct": 9.4,
+        "fees_yuan": 150.0,
+        "buy_slip_bps": 21.5,
+        "sell_slip_bps": 24.5,
+        "exit_reason": "14:52尾盘撮合",
+    })
+    (prev_fwd / "paper_account_latest.json").write_text(json.dumps(fwd_doc), encoding="utf-8")
+    pa.run_paper_account(
+        prev_fwd,
+        out_fwd,
+        seed_path=seed_file,
+        now=datetime.fromisoformat("2027-01-09T12:00:00+08:00"),
+    )
+    kept = json.loads((out_fwd / "paper_account_latest.json").read_text(encoding="utf-8"))
+    assert kept["cash"] == pytest.approx(1_310_000.0)
+    assert any(t.get("trade_id") == "PA-0999" for t in kept["closed_trades"])
+    assert kept["summary"]["n_forward_trades"] == 1
+    assert kept["summary"]["five_year_trade_sharpe"] == pytest.approx(1.03)
+
