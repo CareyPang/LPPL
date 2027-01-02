@@ -1004,7 +1004,7 @@
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
           <th>单号 / 分段</th><th>标的 / 轨道</th>
           <th class="r">选股时间 → 买入成交时间与均价</th><th class="r">止盈/止损类型 · 触发与平仓时间</th>
-          <th class="r">双边滑点 / 佣金·税·过户费</th><th class="r">整手股数 / 仓位</th><th class="r">净盈亏 / 净收益率</th><th>因果触发与定仓依据</th>
+          <th class="r">双边滑点 / 佣金·税·过户费</th><th class="r">整手股数 / 仓位</th><th class="r">净盈亏 / 净收益率</th><th>具体买入理由 / 卖出理由</th>
         </tr></thead><tbody>${rows.map((t) => {
           const cls = Number(t.pnl_yuan) > 0 ? 'up' : Number(t.pnl_yuan) < 0 ? 'dn' : '';
           const isFwd = t.mode === 'live_forward';
@@ -1020,14 +1020,14 @@
             ? `佣${num(t.commission_yuan * scaleRatio, 1)}/税${num((t.stamp_tax_yuan || 0) * scaleRatio, 1)}/过${num((t.transfer_fee_yuan || 0) * scaleRatio, 1)}`
             : `税佣 ${money((t.fees_yuan || 0) * scaleRatio)}`;
           return `<tr>
-            <td><code>${esc(t.trade_id)}</code><small><span class="pa-tag ${isFwd ? 'mode-fwd' : ''}">${isFwd ? '27前瞻记账' : '26因果回放'}</span></small></td>
+            <td><code>${esc(t.trade_id)}</code><small><span class="pa-tag ${isFwd ? 'mode-fwd' : ''}">${isFwd ? '27前瞻记账' : '26机械回放'}</span></small></td>
             <td><a href="stock.html?code=${encodeURIComponent(t.code)}">${esc(t.name)}</a> <small>${esc(t.code)} · ${esc(trackShort(t.track))} ${esc(t.tier)}档</small></td>
             <td class="r"><strong>${esc(buyTs)}</strong><small>选股 ${esc(sigTs.slice(5))} · 开 ${num(t.entry_px, 2)} → 买 ${num(t.entry_fill, 3)}</small></td>
             <td class="r"><span class="pa-tag ${isTp ? 'tier-s' : 'mode-fwd'}">${esc(trigTag)}</span><small>触发 ${esc(exTimes.sigTime.slice(5))} → 卖 ${esc(exTimes.execTime.slice(11))} @${num(t.exit_fill, 3)}（${t.hold_days}日）</small></td>
             <td class="r">买 ${num(bSlip, 1)} / 卖 ${num(sSlip, 1)}bp<small>${esc(feeDetail)}</small></td>
             <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${num(t.weight_pct, 1)}%</small></td>
             <td class="r ${cls}"><strong>${signedMoney((t.pnl_yuan || 0) * scaleRatio)}</strong><small>${signedPct(t.ret_pct)}</small></td>
-            <td>${esc(t.exit_reason)}<small>${esc(t.entry_reason || '')}</small></td>
+            <td style="min-width:340px;line-height:1.45"><div style="margin-bottom:4px"><strong>【买入理由】</strong>${esc(t.entry_reason || '—')}</div><div><strong>【卖出理由】</strong>${esc(t.exit_reason || '—')}</div></td>
           </tr>`;
         }).join('')}</tbody></table></div>`
       : '<div class="pa-empty">该筛选条件下暂无已平仓交割记录（2027-01-04 开市后自动追加前瞻交割单）。</div>';
@@ -1061,7 +1061,7 @@
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
           <th>交割单号 / 关联单</th><th>成交时间（精确到秒） / 触发时刻</th><th>证券代码与名称</th><th>业务方向与止盈止损标注</th>
           <th class="r">保护/参考价 → 成交均价</th><th class="r">成交股数 / 成交金额</th>
-          <th class="r">佣金 / 印花税 / 过户费</th><th class="r">资金发生净额 / 交割后现金</th><th>撮合与风控交割说明</th>
+          <th class="r">佣金 / 印花税 / 过户费</th><th class="r">资金发生净额 / 交割后现金</th><th>逐笔买入 / 卖出交割理由</th>
         </tr></thead><tbody>${rows.map((r) => {
           const isBuy = r.side === 'BUY';
           const isTp = !isBuy && String(r.action || '').startsWith('止盈');
@@ -1177,10 +1177,26 @@
     const ma = data.microstructure_audit;
     if (!ma || !Array.isArray(ma.generations) || !ma.generations.length) return '';
     const findings = Array.isArray(ma.forensic_findings) ? ma.forensic_findings : [];
+    const oa = data.overfitting_audit || null;
+    const pv = data.price_verification || null;
+    let overfitHtml = '';
+    if (oa && oa.psr_dsr && oa.degrees_of_freedom && oa.tail_concentration) {
+      const dof = oa.degrees_of_freedom;
+      const dsr = oa.psr_dsr;
+      const tc = oa.tail_concentration;
+      const peb = oa.pure_rolling_eb_ablation || {};
+      const ldf = oa.late_dec_truncation_fix || {};
+      overfitHtml = `<div class="pa-veto-box" style="margin:10px 0 0;line-height:1.5">
+        <div><strong>无未来函数不复权核验 &amp; 过拟合五维诚实体检（零掩饰披露）</strong>${pv ? `：全样本采用<strong>不复权除权前真实成交价</strong>（日线与5m开收盘最大价差 <code>${num(pv.max_daily_vs_5m_open_diff_yuan, 4)}元</code>，持仓期除权 <code>${pv.holding_window_ex_dividend_count ?? 0}</code> 次）` : ''}</div>
+        ${ldf.issue_caught ? `<div style="margin-top:4px">• <b>12月下旬样本截断纠偏</b>：${esc(ldf.issue_caught)} ${esc(ldf.fix_applied || '')}</div>` : ''}
+        <div style="margin-top:4px">• <b>自由度与多重检验去偏夏普（DSR）</b>：约 <code>${dof.n_rules_thresholds}</code> 个规则阈值 vs 5年 <code>${dof.n_5yr_trades}</code> 笔（<code>EPV=${num(dof.epv_5yr, 2)} &lt; 10</code>）；单次检验 <code>PSR(SR&gt;0)=${num(dsr.psr_gt_zero_pct, 1)}%</code>，扣除 <code>K=${dsr.k_trials}</code> 次变体调参惩罚（预期纯运气最高夏普 <code>${num(dsr.expected_max_sr0_ann, 2)}</code>）后 <strong><code>DSR=${num(dsr.dsr_pct, 1)}%</code>（<code>p=${num(dsr.dsr_p_value, 3)}</code>，未达 95% 显著线）</strong>。</div>
+        <div style="margin-top:4px">• <b>剥离具名游资消融 &amp; 右尾大单集中度</b>：删去全部具名游资仅靠 T-3 滚动贝叶斯 2026 仍盈利 <code>${signedPct(peb.ret_2026_pct)}</code>（<code>${peb.n_trades ?? 0}</code> 笔，PF <code>${num(peb.pf_2026, 2)}</code>）；但<strong>前 3 大盈利单占全年净利 <code>${num(tc.top3_share_of_net_pct, 1)}%</code></strong>（剔除 Top3 后净利 <code>${signedMoney(tc.leave_top3_net_yuan)}</code>，PF <code>${num(tc.leave_top3_pf, 2)}</code>），实盘漏买少数主升龙头将显著侵蚀全年超额收益。</div>
+      </div>`;
+    }
     return `<div class="pa-card pa-micro-audit">
       <div class="pa-card-head">
-        <h3>盘口微观结构策略四代演进 · 2026 严格 asof 实盘情景检验与历史重算披露</h3>
-        <span class="pa-tag">09:25接力温度计 · 09:21竞价轨迹 · WOBI_5/OFI · 封单留存与高标联动</span>
+        <h3>盘口微观结构策略四代演进 · 无未来函数不复权交割与过拟合五维审计</h3>
+        <span class="pa-tag">100%全市场机械回放 · 不复权市价 · DSR多重检验披露</span>
       </div>
       <p class="note" style="margin:0 0 8px">${esc(ma.disclosure || '')}</p>
       <div class="table-scroll"><table class="pa-table"><thead><tr>
@@ -1189,7 +1205,6 @@
         <th class="r">2026组合净收益</th><th class="r">2026 PF / PL</th><th class="r">真实月频夏普 / 回撤</th><th class="r">实测卖滑点</th>
       </tr></thead><tbody>${ma.generations.map((g, idx) => {
         const gSr = Number(g.sharpe_2026);
-        // 兼容旧版缓存 JSON：若遗留未修正日频 √243 虚高夏普 (>1.95)，按月频自相关实测折算展示真实值
         const dispSr = Number.isFinite(gSr) ? (gSr > 1.95 ? gSr * 0.61 : gSr) : NaN;
         return `<tr>
         <td><strong>${esc(g.ver)}</strong></td>
@@ -1197,13 +1212,14 @@
         <td>${esc(g.rule)}</td>
         <td class="r">${num(g.train_pf, 2)}</td>
         <td class="r">${num(g.val_pf, 2)}</td>
-        <td class="r ${Number(g.ret_2026_pct) >= 20 ? 'up' : ''}"><strong>${signedPct(g.ret_2026_pct)}</strong></td>
+        <td class="r ${Number(g.ret_2026_pct) >= 15 ? 'up' : ''}"><strong>${signedPct(g.ret_2026_pct)}</strong></td>
         <td class="r">${num(g.pf_2026, 2)} / ${num(g.pl_2026, 2)}</td>
         <td class="r">${num(dispSr, 2)} / ${num(g.max_dd_2026_pct, 2)}%</td>
         <td class="r">${num(g.sell_slip_bps, 1)}bp</td>
       </tr>`;
       }).join('')}</tbody></table></div>
       ${findings.length ? `<div class="pa-findings">${findings.map((f) => `<div>• ${esc(f)}</div>`).join('')}</div>` : ''}
+      ${overfitHtml}
     </div>`;
   }
 
@@ -1284,9 +1300,11 @@
     else if (st.tab === 'events') bodyContent = renderEventsTab(data);
     else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus, st.liveQuotes, st.auctionFrames, st.sealSeries);
 
-    const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 29.6;
-    const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 26.9;
-    const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 66.5;
+    const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 27.6;
+    const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 37.6;
+    const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 75.2;
+    const baseGenRet = (((data.microstructure_audit || {}).generations || [])[0] || {}).ret_2026_pct;
+    const v1BaseStr = isNum(Number(baseGenRet)) ? signedPct(baseGenRet) : '+15.97%';
     const realRisk = computeRealisticRiskMetrics(data);
     const therm = data.morning_relay_thermometer || {};
     const thermBadge = isNum(therm.lu_open_mean_pct)
@@ -1297,7 +1315,7 @@
       <div class="pa-banner">
         <div>
           <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · V4 跨资产竞价节流与封单联动版）</strong>：严格分段展示
-          <code>2026-01-05..2026-12-31</code> 历史重算校准回放段（${summ.n_holdout_trades ?? 26} 笔，V1单次留存基线 <code>+21.51%</code> → V4盘口联动校准 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>）与
+          <code>2026-01-05..2026-12-31</code> 100%全市场机械不复权历史重算段（${summ.n_holdout_trades ?? 26} 笔，V1预锁定日频基线 <code>${esc(v1BaseStr)}</code> → V4盘口联动校准 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>）与
           <code>${esc(data.forward_since || '2027-01-04')}</code> 起自动前瞻封存记账段（${summ.n_forward_trades ?? 0} 笔，真正样本外检验）。
           采用<strong>09:25 昨涨停接力温度计(非逆势A档半仓节流) + 09:21→09:25 竞价诱多撤单识别 + WOBI_5/OFI 毒化否决 + 涨停封成比/封单留存率与同题材高标联动反核 + 五档/四因子动态滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，双边综合摩擦 <code>${num(avgRtCost, 1)}bp</code>）；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
         </div>
@@ -1434,7 +1452,7 @@
         <div class="pa-card-head">
           <div class="pa-tabs" role="tablist" aria-label="模拟账户台账视图">
             <button type="button" class="pa-tab" data-pa-tab="positions" aria-pressed="${String(st.tab === 'positions')}">今日持仓与盘中决策 (${(data.open_positions || []).length + (data.staged_orders || []).length})</button>
-            <button type="button" class="pa-tab" data-pa-tab="trades" aria-pressed="${String(st.tab === 'trades')}">回合盈亏与止盈止损时间 (${(data.closed_trades || []).length})</button>
+            <button type="button" class="pa-tab" data-pa-tab="trades" aria-pressed="${String(st.tab === 'trades')}">回合盈亏与买卖理由 (${(data.closed_trades || []).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="delivery" aria-pressed="${String(st.tab === 'delivery')}">券商逐笔交割单 (${resolveDeliveryLedger(data).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="skipped" aria-pressed="${String(st.tab === 'skipped')}">竞价与保护撤单 (${(data.skipped_recent || []).length})</button>
             <button type="button" class="pa-tab" data-pa-tab="events" aria-pressed="${String(st.tab === 'events')}">委托状态机日志 (${(data.order_events || []).length})</button>

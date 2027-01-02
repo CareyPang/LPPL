@@ -207,7 +207,7 @@ DECISION_PIPELINE_SPEC = [
 POSITION_RULES_SPEC = {
     "base_capital": INIT_CAPITAL,
     "lot_size": 100,
-    "fee_desc": "佣金万2.5（最低5元）+ 卖出印花税万5 + 五档/四因子动态滑点（V4实测买均29.6bp、卖均26.9bp，双边综合摩擦66.5bp）",
+    "fee_desc": "佣金万2.5（最低5元）+ 卖出印花税万5 + 双边十万分之1过户费 + 五档/四因子动态滑点（V4实测买均27.6bp、卖均37.6bp，双边综合摩擦75.2bp）",
     "t1_rule": "严格 A 股 T+1 锁仓；09:25 一字或秒冲越保护限价不虚计成交；09:25 接力骤冷对非逆势A档自动半仓节流；T+2无封板垫破VWAP盘中反核；尾盘封跌停强制顺延。",
     "layers": [
         {
@@ -1813,7 +1813,7 @@ def execute_morning_auction(
             "cash_after": cash,
             "realized_pnl_yuan": "",
             "realized_ret_pct": "",
-            "note": f"信号 {sig_ts} → 09:25:05 竞价 {open_pct:+.2f}% 锁保护限价 ≤{exec_res['prot_limit_px']:.2f}元 → {exec_ts[-8:]} 撮合成交",
+            "note": f"【买入理由】{ord_item.get('reason') or track_name}；{trade_date} 09:25 竞价 {open_pct:+.2f}% 锁保护限价 ≤{exec_res['prot_limit_px']:.2f}元 → {exec_ts[-8:]} 成交 {fill_px:.3f}元(滑点{exec_res['slip_bps']:.1f}bp)",
         })
         out["delivery_ledger"] = dl_list
         if use_split_60_40 and full_budget * 0.40 >= open_px * 100:
@@ -1857,7 +1857,10 @@ def execute_morning_auction(
             "atr14_pct": _num(ord_item.get("atr14_pct")) or 0.055,
             "target_weight_pct": actual_w_pct,
             "sizing_note": f"{plan['sizing_note']}{throt_str}{part_tag}{split_tag}（买滑点 {exec_res['slip_bps']:.1f}bp · {exec_res['exec_source']}）",
-            "reason": str(ord_item.get("reason") or ""),
+            "reason": (
+                f"{sig_ts} {ord_item.get('reason') or track_name} → {trade_date} 09:25 竞价开 {open_px:.2f}元({open_pct:+.2f}%，保护限价≤{exec_res['prot_limit_px']:.2f}元)，"
+                f"实配仓位 {actual_w_pct:.1f}%（{exec_ts[-8:]} 成交 {fill_px:.3f}元 · 滑点 {exec_res['slip_bps']:.1f}bp）"
+            ),
             "exit_rule": str(ord_item.get("exit_rule") or ""),
             "hold_days": 0,
             "t1_sealed": None,
@@ -2684,7 +2687,9 @@ def run_paper_account(
             or any(r.get("mode") == "live_forward" for r in (state.get("nav_series") or []))
         )
         needs_meta_upgrade = (
-            state.get("microstructure_audit") != seed.get("microstructure_audit")
+            state.get("evidence_tier") != seed.get("evidence_tier")
+            or state.get("microstructure_audit") != seed.get("microstructure_audit")
+            or state.get("overfitting_audit") != seed.get("overfitting_audit")
             or (state.get("summary") or {}).get("sharpe_method") != "monthly_excess_rf2_ddof1"
             or "five_year_trade_sharpe" not in (state.get("summary") or {})
             or not isinstance(state.get("delivery_ledger"), list)
@@ -2694,7 +2699,7 @@ def run_paper_account(
             state["schema"] = SCHEMA
             bootstrapped = True
         elif has_forward and needs_meta_upgrade:
-            for meta_key in ("microstructure_audit", "decision_pipeline", "position_rules"):
+            for meta_key in ("evidence_tier", "microstructure_audit", "overfitting_audit", "causal_audit", "price_verification", "decision_pipeline", "position_rules"):
                 if seed.get(meta_key) is not None:
                     state[meta_key] = deepcopy(seed[meta_key])
             state["summary"] = recompute_summary(state)

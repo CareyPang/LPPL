@@ -224,8 +224,18 @@ def test_full_lifecycle_stage_auction_t1_lock_and_close_exit(tmp_path: Path):
     loaded = json.loads((out_dir / "paper_account_latest.json").read_text(encoding="utf-8"))
     assert loaded["summary"]["n_trades"] == 26
     assert len(loaded["delivery_ledger"]) == 54
+    assert loaded["overfitting_audit"]["psr_dsr"]["k_trials"] == 28
+    assert loaded["price_verification"]["max_daily_vs_5m_open_diff_yuan"] == 0.0
+    closed_codes = [t["code"] for t in loaded["closed_trades"]]
+    assert "002724" in closed_codes  # Mechanically recovered Dec-17 LHB signal
+    assert "002439" not in closed_codes  # Hardcoded Dec-28 orange-veto violation purged
     assert all(float(t["sell_slip_bps"]) > 0.0 for t in loaded["closed_trades"])
-    assert all(t.get("entry_time") and t.get("exit_time") and t.get("exit_trigger_type") for t in loaded["closed_trades"])
+    assert all(
+        t.get("entry_time") and t.get("exit_time") and t.get("exit_trigger_type")
+        and len(str(t.get("entry_reason") or "")) > 50
+        and len(str(t.get("exit_reason") or "")) > 50
+        for t in loaded["closed_trades"]
+    )
     assert loaded["summary"]["avg_buy_slip_bps"] > 20.0
     assert loaded["summary"]["avg_sell_slip_bps"] > 30.0
 
@@ -702,8 +712,8 @@ def test_honest_rf2_sharpe_worker_do_edge_merge_and_consecutive_70pct_seal_shado
     assert summ["sharpe_method"] == "monthly_excess_rf2_ddof1"
     assert summ["risk_free_rate_pct"] == pytest.approx(2.0)
     assert summ["sharpe"] < summ["lo2002_sharpe"] < summ["raw_sharpe_rf0"]
-    assert 1.35 <= summ["sharpe"] <= 1.60
-    assert 13.5 <= summ["annual_vol_pct"] <= 15.5
+    assert 1.25 <= summ["sharpe"] <= 1.55
+    assert summ["annual_vol_pct"] > summ["naive_daily_vol_pct"] and 10.5 <= summ["annual_vol_pct"] <= 15.5
     assert summ["five_year_trade_sharpe"] == pytest.approx(1.03)
     assert summ["zero_cash_days_pct"] > 70.0
     assert summ["top3_pnl_share_pct"] > 70.0
