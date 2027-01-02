@@ -3407,6 +3407,7 @@ def run_paper_account(
             or not isinstance(state.get("delivery_ledger"), list)
             or not isinstance(state.get("accounts"), dict)
             or state.get("caitian_real_comparison") != seed.get("caitian_real_comparison")
+            or state.get("intraday_t_audit") != seed.get("intraday_t_audit")
         )
         if not has_forward and needs_meta_upgrade:
             state = deepcopy(seed)
@@ -3418,6 +3419,7 @@ def run_paper_account(
                 "causal_audit", "price_verification", "decision_pipeline",
                 "position_rules", "active_account_default", "account_order",
                 "caitian_real_comparison",
+                "intraday_t_audit",
             ):
                 if seed.get(meta_key) is not None:
                     state[meta_key] = deepcopy(seed[meta_key])

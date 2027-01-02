@@ -75,6 +75,7 @@
       morning_relay_thermometer: rootData.morning_relay_thermometer,
       auction_trajectories: rootData.auction_trajectories,
       caitian_real_comparison: rootData.caitian_real_comparison,
+      intraday_t_audit: rootData.intraday_t_audit,
       active_account_id: key,
     });
   }
@@ -790,7 +791,7 @@
     const openHtml = openPos.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
           <th>持仓标的</th><th>策略与档位</th><th class="r">建仓日 / 含滑成本</th>
-          <th class="r">持仓股数 / 占比</th><th class="r">最新价 / 浮动盈亏</th><th>盘口扫单平仓预演与 T+1 状态</th>
+          <th class="r">持仓股数 / 占比</th><th class="r">最新价 / 浮动盈亏</th><th>盘口扫单平仓预演与 T+1 状态</th><th>建仓买入理由 &amp; 半仓锁利轨迹</th>
         </tr></thead><tbody>${openPos.map((p) => {
           const qtyScaled = Math.max(100, Math.floor(((Number(p.qty) || 0) * scaleRatio) / 100) * 100);
           const entryFill = Number(p.entry_fill) || Number(p.entry_open) || 0;
@@ -830,6 +831,10 @@
           const statusTag = locked
             ? 'T+1 锁仓中'
             : (isPartialRide ? `50%底仓·MA10骑乘(第${p.hold_days || 1}日)` : `持仓第 ${p.hold_days || 1} 日·可平仓`);
+          const buyReasonText = String(p.entry_reason || p.reason || p.sizing_note || '—');
+          const partialNoteHtml = p.partial_note
+            ? `<div style="margin-top:4px"><strong>【半仓锁利】</strong>${esc(p.partial_note)}</div>`
+            : '';
           return `<tr>
             <td><a href="stock.html?code=${encodeURIComponent(p.code)}">${esc(p.name)}</a> <small>${esc(p.code)}${esc(lockedHalfPnl)}</small></td>
             <td><span class="pa-tag tier-${String(p.tier || 'a').toLowerCase()}">${esc(trackShort(p.track))} · ${esc(p.tier || 'A')}档</span></td>
@@ -837,6 +842,7 @@
             <td class="r">${qtyScaled.toLocaleString('zh-CN')}股<small>${num(p.target_weight_pct, 1)}%</small></td>
             <td class="r ${cls}">${num(lastPx, 2)}<small>${signedMoney(uPnl)}（${signedPct(uPct)}）</small></td>
             <td><span class="pa-tag ${isPartialRide ? 'tier-s' : ''}">${esc(statusTag)}</span><small>${bookNote}</small></td>
+            <td style="min-width:340px;line-height:1.45"><div><strong>【建仓理由】</strong>${esc(buyReasonText)}</div>${partialNoteHtml}</td>
           </tr>`;
         }).join('')}</tbody></table></div>`
       : `<div class="pa-empty"><strong>当前实盘持仓：0 只（100% 现金待命 · 可用现金 ${money((summ.cash || 0) * scaleRatio)}）</strong><br>当前处于节前分歧或无达标右侧主线买点窗口，账户保持现金空仓严控回撤，待下一交易日竞价/早盘分时右侧信号触发后自动记账。</div>`;
@@ -1347,6 +1353,40 @@
       }).join('')}</tbody></table></div>
       ${findings.length ? `<div class="pa-findings">${findings.map((f) => `<div>• ${esc(f)}</div>`).join('')}</div>` : ''}
       ${overfitHtml}
+    </div>${!isWj ? renderIntradayTAuditCard(data.intraday_t_audit) : ''}`;
+  }
+
+  function renderIntradayTAuditCard(ita) {
+    if (!ita || !Array.isArray(ita.variants) || !ita.variants.length) return '';
+    const findings = Array.isArray(ita.findings) ? ita.findings : [];
+    const failed = String(ita.status || '') === 'failed' || !ita.enabled_in_auto;
+    return `<div class="pa-card pa-micro-audit" style="margin-top:12px">
+      <div class="pa-card-head">
+        <h3>彩田波段 · 日内做 T（T+0）增强模块 2024–2026 真实 5 分钟分时实证检验</h3>
+        <span class="pa-tag ${failed ? 'mode-fwd' : 'tier-s'}">${esc(ita.verdict_badge || '检验未通过 · 维持关闭')}</span>
+      </div>
+      <p class="note" style="margin:0 0 8px"><strong>检验结论：</strong>${esc(ita.conclusion || '')}</p>
+      <p class="note" style="margin:0 0 8px">${esc(ita.sample_scope || '')}</p>
+      <div class="table-scroll"><table class="pa-table"><thead><tr>
+        <th>做 T 策略变体（30% T仓 / 70% 底仓不动）</th><th>日内触发与还原规则</th>
+        <th class="r">2024 训练（广义强势日）</th><th class="r">2025 验证（广义强势日）</th>
+        <th class="r">2026 留存（广义强势日）</th><th class="r">叠加 2026 彩田 V2 实际持仓（71日）</th>
+      </tr></thead><tbody>${ita.variants.map((v) => {
+        const b24 = v.broad_2024 || {};
+        const b25 = v.broad_2025 || {};
+        const b26 = v.broad_2026 || {};
+        const v26 = v.v2_2026 || {};
+        const cls26 = Number(v26.tot_net_yuan) > 0 ? 'up' : (Number(v26.tot_net_yuan) < 0 ? 'dn' : '');
+        return `<tr>
+          <td><strong>${esc(v.name)}</strong></td>
+          <td>${esc(v.rule)}</td>
+          <td class="r">${signedPct(b24.avg_net_pct)}<small>${b24.n ?? 0}笔 · 胜${num(b24.wr_pct, 0)}% · ${signedMoney(b24.tot_net_yuan)}</small></td>
+          <td class="r">${signedPct(b25.avg_net_pct)}<small>${b25.n ?? 0}笔 · 胜${num(b25.wr_pct, 0)}% · ${signedMoney(b25.tot_net_yuan)}</small></td>
+          <td class="r">${signedPct(b26.avg_net_pct)}<small>${b26.n ?? 0}笔 · 胜${num(b26.wr_pct, 0)}% · 卖飞${b26.trapped ?? 0}次</small></td>
+          <td class="r ${cls26}"><strong>${signedMoney(v26.tot_net_yuan)}（${signedPct(v26.delta_equity_pct)}）</strong><small>${v26.n ?? 0}笔 · 胜${num(v26.wr_pct, 1)}% · 税佣${money(v26.tot_fees_yuan)} · 锁死${v26.trapped ?? 0}次</small></td>
+        </tr>`;
+      }).join('')}</tbody></table></div>
+      ${findings.length ? `<div class="pa-findings">${findings.map((f) => `<div>• ${esc(f)}</div>`).join('')}</div>` : ''}
     </div>`;
   }
 
@@ -1566,11 +1606,11 @@
 
     const isWjBanner = activeKey === 'wujiang_v1';
     const bannerTitle = isWjBanner
-      ? '乌江望月超短主线快刀模拟账户（00/60主板 + 300创业板20cm · 三态情绪节点 + 早盘09:35快刀 + MA5锁仓）'
-      : '双核量化规则模拟账户（连板精选 + 彩田路策略 V2 分批骑乘·换庄穿透·冰点首阴版）';
+      ? '乌江望月超短主线快刀模拟账户（100% 策略规则机械执行 · 00/60主板 + 300创业板20cm）'
+      : '双核量化规则模拟账户（100% 策略规则全市场机械执行 · 非手工跟单彩田实盘）';
     const bannerBody = isWjBanner
       ? `严格按 <code>2022-2024训练 → 2025验证</code> 锁定低自由度纯裸K价格行为规则，对 <code>2026-01-05..2026-12-31</code> 做<strong>单次零调参留存盲测</strong>（${summ.n_holdout_trades ?? 11} 笔，净收益 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>，最大回撤 <code>${num(summ.max_dd_pct, 2)}%</code>），并于 <code>${esc(data.forward_since || '2027-01-04')}</code> 起进入实盘前瞻自动记账（${summ.n_forward_trades ?? 0} 笔）。执行<strong>退潮空仓(0%) → 混沌试错(≤8%轻仓探路) → 主升重仓(25%~28%集中总龙)</strong>三态仓位机与<strong>未封板次日09:35破均价快刀立砍、封板总龙锁5日线吃主升</strong>纪律（买均滑点 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>）`
-      : `严格分段展示 <code>2026-01-05..2026-12-31</code> 100%全市场机械不复权历史重算段（${summ.n_holdout_trades ?? 32} 笔已平 + ${summ.n_open_positions ?? 0} 只在途50%底仓，V1预锁定基线 <code>${esc(v1BaseStr)}</code> → V2升级版 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>）与 <code>${esc(data.forward_since || '2027-01-04')}</code> 起自动前瞻封存记账段（${summ.n_forward_trades ?? 0} 笔）。集成<strong>容量总龙断板站稳MA5半仓锁利+余50%骑乘MA10 + 中军换庄穿透 + 冰点首阴豁免 + 09:25接力温度计 + 五档/四因子动态滑点</strong>（买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，双边摩擦 <code>${num(avgRtCost, 1)}bp</code>）`;
+      : `所有建仓、减仓与止损均由<strong>「连板精选 + 盘后龙虎榜量化精选（含彩田四马甲与全市场正期望游资席位）」</strong>在全市场按统一规则机械触发，<strong>绝非手工跟踪或抄写彩田路实盘交割</strong>（例如电科网安系 12-07 盘后龙虎榜命中三马甲纯买锁仓后次日 09:25 竞价达标买入，彩田实盘买过但超涨幅红线/带散户红灯的标的则一股不买）。严格分段展示 <code>2026-01-05..2026-12-31</code> 历史重算段（${summ.n_holdout_trades ?? 32} 笔已平 + ${summ.n_open_positions ?? 0} 只在途50%底仓，V1预锁定基线 <code>${esc(v1BaseStr)}</code> → V2升级版 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>）与 <code>${esc(data.forward_since || '2027-01-04')}</code> 起自动前瞻封存记账段（${summ.n_forward_trades ?? 0} 笔）；买均滑点 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>`;
 
     return `<div class="pa-wrap" aria-label="双核策略模拟账户与真实盘口动态滑点决策台">
       ${acctSwitchHtml}

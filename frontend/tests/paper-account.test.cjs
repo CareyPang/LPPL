@@ -198,6 +198,15 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(posHtml, /50%底仓·MA10骑乘/);
   assert.match(posHtml, /电科网安/);
   assert.match(posHtml, /启明星辰/);
+  assert.match(posHtml, /非手工跟单彩田实盘/);
+  assert.match(posHtml, /【建仓理由】/);
+  assert.match(posHtml, /【半仓锁利】/);
+  assert.match(posHtml, /彩田路·主号/);
+  assert.match(posHtml, /中军换庄穿透/);
+  assert.match(posHtml, /日内做 T（T\+0）增强模块/);
+  assert.match(posHtml, /检验未通过 · 维持关闭/);
+  assert.match(posHtml, /T1c · 高位脉冲倒T/);
+  assert.match(posHtml, /T2 · 强趋势踩支撑右侧止跌正T/);
   assert.match(posHtml, /竞价轨迹与温度/);
   assert.match(posHtml, /09:20–09:25 竞价四帧轨迹/);
   assert.match(posHtml, /Cloudflare DO 亚分钟边缘撮合/);
