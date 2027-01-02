@@ -1,5 +1,13 @@
 /* 临界点 · 市场页「模拟仓（双核策略模拟账户、四层仓位风控与盘口动态滑点撮合）」样式 */
 .pa-wrap { display: grid; gap: 16px; min-width: 0; max-width: 100%; }
+.pa-acct-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.pa-acct-btn { min-width: 0; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-top: 3px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color 0.15s, background 0.15s; }
+.pa-acct-btn:hover { border-color: color-mix(in srgb, var(--real) 50%, var(--line)); }
+.pa-acct-btn[aria-pressed="true"] { border-color: var(--real); border-top-color: var(--real); background: color-mix(in srgb, var(--real) 7%, var(--surface)); }
+.pa-acct-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.pa-acct-top strong { font: 700 13.5px/1.3 var(--f-u); color: var(--ink); }
+.pa-acct-meta { font: 11.5px/1.4 var(--f-m); color: var(--ink-2); overflow-wrap: anywhere; }
+.pa-acct-sub { font-size: 11.5px; line-height: 1.4; color: var(--ink-3); }
 .pa-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--real); background: var(--surface-2); font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
 .pa-banner strong { color: var(--ink); }
 .pa-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -38,6 +46,7 @@
 .pa-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11.5px; color: var(--ink-2); margin-bottom: 6px; }
 .pa-dot { display: inline-block; width: 11px; height: 3px; vertical-align: middle; margin-right: 4px; }
 .pa-dot.eq { background: var(--up); }
+.pa-dot.wj { background: #1f5fd6; }
 .pa-dot.hs { background: #64748b; }
 .pa-dot.dd { height: 8px; background: rgba(17, 132, 90, 0.20); border: 1px solid rgba(17, 132, 90, 0.55); }
 .pa-hover { font: 12px/1.45 var(--f-m); color: var(--ink-2); margin-bottom: 6px; min-height: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -73,17 +82,22 @@
 .pa-tag.tier-s { border-color: color-mix(in srgb, var(--up) 45%, var(--line)); color: var(--up); background: color-mix(in srgb, var(--up) 8%, var(--surface)); }
 .pa-tag.tier-a { border-color: color-mix(in srgb, var(--real) 45%, var(--line)); color: var(--real); background: color-mix(in srgb, var(--real) 8%, var(--surface)); }
 .pa-tag.mode-fwd { border-color: color-mix(in srgb, var(--dn) 45%, var(--line)); color: var(--dn); }
+.pa-tag.tone-win { border-color: color-mix(in srgb, var(--up) 48%, var(--line)); color: var(--up); background: color-mix(in srgb, var(--up) 9%, var(--surface)); }
+.pa-tag.tone-guard { border-color: color-mix(in srgb, var(--real) 48%, var(--line)); color: var(--real); background: color-mix(in srgb, var(--real) 9%, var(--surface)); }
+.pa-tag.tone-loss { border-color: color-mix(in srgb, var(--dn) 48%, var(--line)); color: var(--dn); background: color-mix(in srgb, var(--dn) 9%, var(--surface)); }
+.pa-cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; margin-top: 12px; }
 .pa-veto-box { margin-top: 10px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line)); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); font-size: 12px; line-height: 1.55; color: var(--ink-2); }
 .pa-veto-box b { color: var(--warn); }
 .pa-findings { margin-top: 10px; padding: 9px 12px; border: 1px solid var(--grid); background: var(--surface-2); display: grid; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--ink-2); }
 
 @media (max-width: 1100px) {
+  .pa-acct-bar { grid-template-columns: minmax(0, 1fr); }
   .pa-pipeline, .pa-edge-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pa-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pa-grid { grid-template-columns: minmax(0, 1fr); }
+  .pa-grid, .pa-cmp-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-  .pa-pipeline, .pa-edge-bar { grid-template-columns: minmax(0, 1fr); }
+  .pa-acct-bar, .pa-pipeline, .pa-edge-bar, .pa-cmp-grid { grid-template-columns: minmax(0, 1fr); }
   .pa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pa-form-row { grid-template-columns: minmax(0, 1fr); }
   .pa-kpi strong { font-size: 16px; }
