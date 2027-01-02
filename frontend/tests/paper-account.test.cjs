@@ -11,22 +11,26 @@ const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
 
 const BANNED_RE = /建议买入|值得买入|必涨|高胜率|保本|稳赚|NaN|undefined/;
 
-test('paper account seed has realistic dynamic slippage summary and LHB cross-veto watch queue', () => {
+test('paper account seed has realistic dynamic slippage summary, dual accounts, and LHB cross-veto watch queue', () => {
   assert.equal(seed.schema, 'paper_account.v1');
   assert.equal(seed.asof, '2026-12-31');
   assert.equal(seed.summary.init_capital, 1000000);
-  assert.ok(seed.summary.equity > 1200000);
-  assert.equal(seed.summary.n_trades, 26);
+  assert.ok(seed.summary.equity > 1280000);
+  assert.equal(seed.summary.n_trades, 32);
+  assert.equal(seed.summary.n_open_positions, 2);
   assert.ok(seed.summary.avg_buy_slip_bps > 20, 'Dynamic buy slippage should average >20bp');
   assert.ok(seed.summary.avg_sell_slip_bps > 20, 'Dynamic sell slippage should average >20bp');
   assert.ok(seed.summary.max_dd_pct > -10 && seed.summary.max_dd_pct < 0);
-  assert.equal(seed.open_positions.length, 0);
+  assert.equal(seed.open_positions.length, 2);
   assert.equal(seed.staged_orders.length, 0);
   assert.equal(seed.regime_budget.state, 'climax_cap');
+  assert.ok(seed.accounts && seed.accounts.caitian_v2 && seed.accounts.wujiang_v1);
+  assert.equal(seed.accounts.wujiang_v1.summary.n_trades, 11);
+  assert.ok(Array.isArray(seed.caitian_real_comparison) && seed.caitian_real_comparison.length >= 12);
 
   const watchCodes = seed.watch_queue.map((w) => w.code);
   assert.ok(watchCodes.includes('600198'), 'Grade-A M&A hard catalyst 600198 should be in watch_queue');
-  assert.ok(!watchCodes.includes('002439'), 'LHB hot-money dump stock 002439 must be cross-vetoed');
+  assert.ok(!watchCodes.includes('002439'), 'Already-held 002439 must not duplicate in watch_queue');
   assert.ok(!watchCodes.includes('002474'), 'LHB retail-dump red-light stock 002474 must be cross-vetoed');
 });
 
@@ -188,30 +192,94 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
     },
   });
   assert.match(posHtml, /双核量化规则模拟账户/);
+  assert.match(posHtml, /账户 A · 双核彩田波段 V2/);
+  assert.match(posHtml, /账户 B · 乌江望月超短快刀/);
+  assert.match(posHtml, /双账户同屏对比/);
+  assert.match(posHtml, /50%底仓·MA10骑乘/);
+  assert.match(posHtml, /电科网安/);
+  assert.match(posHtml, /启明星辰/);
   assert.match(posHtml, /竞价轨迹与温度/);
   assert.match(posHtml, /09:20–09:25 竞价四帧轨迹/);
   assert.match(posHtml, /Cloudflare DO 亚分钟边缘撮合/);
-  assert.match(posHtml, /扣2%无风险夏普/);
-  assert.match(posHtml, /5年逐笔夏普/);
+  assert.match(posHtml, /真实月频夏普（扣2%无风险）/);
+  assert.match(posHtml, /1\.32 \/ 6\.17/);
+  assert.match(posHtml, /5年全周期夏普 1\.03/);
+  assert.match(posHtml, /券商逐笔交割单 \(68\)/);
+  assert.match(posHtml, /DSR=66\.8%/);
   assert.match(posHtml, /前3单占/);
+  assert.doesNotMatch(posHtml, /2\.21/);
+
+  // Even when given a legacy V3 JSON whose summary.sharpe was 2.21, computeRealisticRiskMetrics recomputes true monthly Sharpe (~1.32) from nav_series
+  const legacyV3 = JSON.parse(JSON.stringify(seed));
+  delete legacyV3.summary.sharpe_method;
+  delete legacyV3.accounts.caitian_v2.summary.sharpe_method;
+  legacyV3.summary.sharpe = 2.21;
+  legacyV3.accounts.caitian_v2.summary.sharpe = 2.21;
+  const legacyHtml = PA.html(legacyV3, { tab: 'positions' });
+  assert.doesNotMatch(legacyHtml, /2\.21/);
+  assert.match(legacyHtml, /1\.32 \/ 6\.17/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
-  assert.match(posHtml, /盘口微观结构策略四代演进/);
+  assert.match(posHtml, /双核彩田波段策略 V2 · 正交消融演进/);
   assert.match(posHtml, /历史重算/);
   assert.match(posHtml, /不构成买卖依据或投资建议/);
   assert.match(posHtml, /<svg class="pa-svg"/);
   assert.doesNotMatch(posHtml, BANNED_RE);
 
   const tradesHtml = PA.html(seed, { tab: 'trades', tradeFilter: 'lhb' });
+  assert.ok(!seed.closed_trades.some((t) => t.code === '002474'), 'Retail-trap red-light 002474 must not be in closed_trades');
+  assert.match(tradesHtml, /海洋王/);
   assert.match(tradesHtml, /启明星辰/);
-  assert.match(tradesHtml, /双边动态滑点/);
+  assert.match(tradesHtml, /国光电器/);
+  assert.doesNotMatch(tradesHtml, /stock\.html\?code=002474/);
+  assert.doesNotMatch(tradesHtml, /u=0\.|动态EB/);
+  assert.match(tradesHtml, /无未来函数因果时间线核验/);
+  assert.match(tradesHtml, /【买入理由】/);
+  assert.match(tradesHtml, /【卖出理由】/);
+  assert.match(tradesHtml, /止盈·断板站稳5日线半仓锁利/);
+  assert.match(tradesHtml, /14:50:00/);
+  assert.match(tradesHtml, /09:30:05/);
   assert.doesNotMatch(tradesHtml, BANNED_RE);
+
+  const deliveryHtml = PA.html(seed, { tab: 'delivery', deliveryFilter: 'all' });
+  assert.match(deliveryHtml, /DL26-068/);
+  assert.match(deliveryHtml, /DL26-001/);
+  assert.match(deliveryHtml, /导出券商交割单 CSV \(68笔\)/);
+  assert.match(deliveryHtml, /止损·盘中跌破均价线反核离场/);
+  assert.match(deliveryHtml, /【买入交割】/);
+  assert.match(deliveryHtml, /【半仓锁利交割】/);
+  assert.doesNotMatch(deliveryHtml, BANNED_RE);
+  const csvOut = PA.buildDeliveryCsv(seed, 1.0);
+  assert.match(csvOut, /交割单号,关联交易单,成交时间\(精确到秒\)/);
+  assert.match(csvOut, /DL26-068,PA26-032,2026-12-31 14:50:05/);
+
+  // Wujiang Wangyue account view renders cleanly with 300 20cm & Main Board trades, 5D audit, and zero banned words
+  const wjTradesHtml = PA.html(seed, { account: 'wujiang_v1', tab: 'trades', tradeFilter: 'all' });
+  assert.match(wjTradesHtml, /乌江望月超短主线快刀模拟账户/);
+  assert.match(wjTradesHtml, /中国巨石/);
+  assert.match(wjTradesHtml, /川金诺/);
+  assert.match(wjTradesHtml, /创业板300 20cm \(5\)/);
+  assert.match(wjTradesHtml, /EPV=12\.67/);
+  assert.match(wjTradesHtml, /DSR=30\.9%/);
+  assert.doesNotMatch(wjTradesHtml, BANNED_RE);
+  assert.doesNotMatch(wjTradesHtml, /u=0\.|动态EB/);
+
+  // Dual-account side-by-side comparison & 2026 Caitian Real-LHB matrix view
+  const cmpHtml = PA.html(seed, { account: 'compare' });
+  assert.match(cmpHtml, /data-pa-dual-svg="1"/);
+  assert.match(cmpHtml, /彩田路 V1 vs V2 vs 2026 真实龙虎榜实盘全量逐战对比矩阵/);
+  assert.match(cmpHtml, /电科网安/);
+  assert.match(cmpHtml, /启明星辰/);
+  assert.match(cmpHtml, /国光电器/);
+  assert.match(cmpHtml, /榕基软件/);
+  assert.match(cmpHtml, /太极股份/);
+  assert.doesNotMatch(cmpHtml, BANNED_RE);
 
   const skippedHtml = PA.html(seed, { tab: 'skipped' });
   assert.match(skippedHtml, /09:25/);
   assert.doesNotMatch(skippedHtml, BANNED_RE);
 
   const eventsHtml = PA.html(seed, { tab: 'events' });
-  assert.match(eventsHtml, /TAIL_EXIT_1455/);
+  assert.match(eventsHtml, /TAIL_EXIT_145[05]/);
   assert.doesNotMatch(eventsHtml, BANNED_RE);
 });

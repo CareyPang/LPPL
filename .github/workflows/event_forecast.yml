@@ -93,6 +93,10 @@ jobs:
           if [[ -f ../out/paper_account_latest.json ]]; then
             cp ../out/paper_account_latest.json ../out/paper_account_ledger.csv ../out/paper_account_nav.csv market/
             git add -- market/paper_account_latest.json market/paper_account_ledger.csv market/paper_account_nav.csv
+            if [[ -f ../out/paper_delivery_ledger.csv ]]; then
+              cp ../out/paper_delivery_ledger.csv market/
+              git add -- market/paper_delivery_ledger.csv
+            fi
             if [[ -f ../out/paper_auction_factors_ledger.csv ]]; then
               cp ../out/paper_auction_factors_ledger.csv market/
               git add -- market/paper_auction_factors_ledger.csv
