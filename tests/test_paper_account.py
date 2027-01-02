@@ -1048,4 +1048,14 @@ def test_caitian_v2_split50_ma10_ride_and_wujiang_fast_knife_and_plain_chinese_s
     assert len(wj_cut["closed_trades"]) == 1
     assert "早盘" in wj_cut["closed_trades"][0]["exit_trigger_type"]
 
+    # 4. Seed embeds honest intraday T+0 falsification audit & non-empty open_positions entry_reason
+    seed_doc = json.loads((Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json").read_text(encoding="utf-8"))
+    ita = seed_doc.get("intraday_t_audit") or {}
+    assert ita.get("status") == "failed"
+    assert ita.get("enabled_in_auto") is False
+    assert len(ita.get("variants") or []) == 5
+    for pos in seed_doc.get("open_positions") or []:
+        assert len(str(pos.get("entry_reason") or "")) > 30
+
+
 
