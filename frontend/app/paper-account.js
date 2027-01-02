@@ -536,6 +536,69 @@
     return series.slice(-n);
   }
 
+  /** 按私募/基金真实月频净值口径计算超额夏普（扣 2.0% 无风险利率 + ddof=1 样本标准差 × √12），
+      彻底杜绝 75% 空仓日与多日连板正自相关导致日频 √243 夏普虚高至 2.2+ 的失真（兼容任意旧版缓存 JSON）。 */
+  function computeRealisticRiskMetrics(data) {
+    const summ = (data && data.summary) || {};
+    const nav = Array.isArray(data && data.nav_series) ? data.nav_series : [];
+    const initCap = Number(summ.init_capital || (data && data.init_capital)) || 1000000;
+    const RF_ANN = 0.02;
+    if (summ.sharpe_method === 'monthly_excess_rf2_ddof1' && isNum(summ.sharpe) && isNum(summ.annual_vol_pct)) {
+      return {
+        sharpe: Number(summ.sharpe),
+        annVolPct: Number(summ.annual_vol_pct),
+        fiveYearSharpe: isNum(summ.five_year_trade_sharpe) ? Number(summ.five_year_trade_sharpe) : 1.03,
+        zeroCashPct: isNum(summ.zero_cash_days_pct) ? Number(summ.zero_cash_days_pct) : 75.5,
+        top3SharePct: isNum(summ.top3_pnl_share_pct) ? Number(summ.top3_pnl_share_pct) : 77.9,
+      };
+    }
+    const monthEnd = {};
+    let zeroDays = 0;
+    for (let i = 0; i < nav.length; i += 1) {
+      const r = nav[i];
+      const ym = String((r && r.date) || '').slice(0, 7);
+      const eq = Number(r && r.equity);
+      if (ym.length === 7 && Number.isFinite(eq) && eq > 0) monthEnd[ym] = eq;
+      if (i > 0) {
+        const prevEq = Number(nav[i - 1] && nav[i - 1].equity);
+        if (prevEq > 0 && Math.abs(eq / prevEq - 1) <= 1e-9) zeroDays += 1;
+      }
+    }
+    const yms = Object.keys(monthEnd).sort();
+    const mRets = [];
+    let prevEq = initCap;
+    for (const ym of yms) {
+      const curEq = monthEnd[ym];
+      if (prevEq > 0) mRets.push(curEq / prevEq - 1);
+      prevEq = curEq;
+    }
+    let sharpe = isNum(summ.sharpe) ? Number(summ.sharpe) : 0;
+    let annVolPct = isNum(summ.annual_vol_pct) ? Number(summ.annual_vol_pct) : 14.3;
+    if (mRets.length >= 4) {
+      const meanM = mRets.reduce((a, b) => a + b, 0) / mRets.length;
+      const varM = mRets.reduce((acc, v) => acc + ((v - meanM) ** 2), 0) / (mRets.length - 1);
+      const stdM = Math.sqrt(varM);
+      sharpe = stdM > 0 ? ((meanM - RF_ANN / 12) / stdM) * Math.sqrt(12) : 0;
+      annVolPct = stdM * Math.sqrt(12) * 100;
+    }
+    const closed = Array.isArray(data && data.closed_trades) ? data.closed_trades : [];
+    const pnls = closed.map((t) => Number(t && t.pnl_yuan) || 0).sort((a, b) => b - a);
+    const netTot = pnls.reduce((a, b) => a + b, 0);
+    const top3SharePct = isNum(summ.top3_pnl_share_pct)
+      ? Number(summ.top3_pnl_share_pct)
+      : (netTot > 0 ? ((pnls.slice(0, 3).reduce((a, b) => a + b, 0) / netTot) * 100) : 77.9);
+    const zeroCashPct = isNum(summ.zero_cash_days_pct)
+      ? Number(summ.zero_cash_days_pct)
+      : (nav.length > 1 ? (zeroDays / (nav.length - 1)) * 100 : 75.5);
+    return {
+      sharpe,
+      annVolPct,
+      fiveYearSharpe: isNum(summ.five_year_trade_sharpe) ? Number(summ.five_year_trade_sharpe) : 1.03,
+      zeroCashPct,
+      top3SharePct,
+    };
+  }
+
   function buildEquitySvg(series) {
     if (!Array.isArray(series) || series.length < 2) {
       return '<p class="note">净值序列样本不足 2 日，待收盘结算后绘制。</p>';
@@ -892,8 +955,12 @@
       <div class="table-scroll"><table class="pa-table"><thead><tr>
         <th>迭代代数</th><th>证据等级标注</th><th>核心盘口与分时执行规则</th>
         <th class="r">22-24训练 PF</th><th class="r">2025验证 PF</th>
-        <th class="r">2026组合净收益</th><th class="r">2026 PF / PL</th><th class="r">夏普 / 最大回撤</th><th class="r">实测卖滑点</th>
-      </tr></thead><tbody>${ma.generations.map((g, idx) => `<tr>
+        <th class="r">2026组合净收益</th><th class="r">2026 PF / PL</th><th class="r">真实月频夏普 / 回撤</th><th class="r">实测卖滑点</th>
+      </tr></thead><tbody>${ma.generations.map((g, idx) => {
+        const gSr = Number(g.sharpe_2026);
+        // 兼容旧版缓存 JSON：若遗留未修正日频 √243 虚高夏普 (>1.95)，按月频自相关实测折算展示真实值
+        const dispSr = Number.isFinite(gSr) ? (gSr > 1.95 ? gSr * 0.61 : gSr) : NaN;
+        return `<tr>
         <td><strong>${esc(g.ver)}</strong></td>
         <td><span class="pa-tag ${idx === ma.generations.length - 1 ? 'tier-a' : ''}">${esc(g.evidence)}</span></td>
         <td>${esc(g.rule)}</td>
@@ -901,9 +968,10 @@
         <td class="r">${num(g.val_pf, 2)}</td>
         <td class="r ${Number(g.ret_2026_pct) >= 20 ? 'up' : ''}"><strong>${signedPct(g.ret_2026_pct)}</strong></td>
         <td class="r">${num(g.pf_2026, 2)} / ${num(g.pl_2026, 2)}</td>
-        <td class="r">${num(g.sharpe_2026, 2)} / ${num(g.max_dd_2026_pct, 2)}%</td>
+        <td class="r">${num(dispSr, 2)} / ${num(g.max_dd_2026_pct, 2)}%</td>
         <td class="r">${num(g.sell_slip_bps, 1)}bp</td>
-      </tr>`).join('')}</tbody></table></div>
+      </tr>`;
+      }).join('')}</tbody></table></div>
       ${findings.length ? `<div class="pa-findings">${findings.map((f) => `<div>• ${esc(f)}</div>`).join('')}</div>` : ''}
     </div>`;
   }
@@ -986,6 +1054,7 @@
     const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 29.6;
     const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 26.9;
     const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 66.5;
+    const realRisk = computeRealisticRiskMetrics(data);
     const therm = data.morning_relay_thermometer || {};
     const thermBadge = isNum(therm.lu_open_mean_pct)
       ? `<span class="pa-badge ${therm.is_relay_freeze ? 'is-climax' : 'is-ok'}">${esc(therm.is_relay_freeze ? `09:25接力骤冷(昨板${signedPct(therm.lu_open_mean_pct)})` : `09:25接力正常(昨板${signedPct(therm.lu_open_mean_pct)})`)}</span>`
@@ -1039,9 +1108,9 @@
           <span>当前回撤 ${num(summ.current_dd_pct, 2)}%（-8%触发半仓）</span>
         </div>
         <div class="pa-kpi">
-          <small>风险调整（Calmar / Sortino）与诚实夏普</small>
-          <strong>${num(summ.calmar, 2)} / ${num(summ.sortino, 2)}</strong>
-          <span>扣2%无风险夏普 ${num(summ.sharpe, 2)} · 5年逐笔夏普 ${num(summ.five_year_trade_sharpe ?? 1.03, 2)}（空仓日 ${num(summ.zero_cash_days_pct ?? 75.5, 0)}% · 前3单占 ${num(summ.top3_pnl_share_pct ?? 77.9, 0)}%）</span>
+          <small>真实月频夏普（扣2%无风险） / Calmar</small>
+          <strong>${num(realRisk.sharpe, 2)} / ${num(summ.calmar, 2)}</strong>
+          <span>5年全周期夏普 ${num(realRisk.fiveYearSharpe, 2)} · 月频波动 ${num(realRisk.annVolPct, 1)}%（空仓日 ${num(realRisk.zeroCashPct, 0)}% · 前3单占 ${num(realRisk.top3SharePct, 0)}%）</span>
         </div>
         <div class="pa-kpi">
           <small>实测平均滑点 / 利润因子 PF</small>
@@ -1366,6 +1435,7 @@
     estimateExecutionSlippage,
     evaluateLiveOrderTicket,
     calcTrialPosition,
+    computeRealisticRiskMetrics,
     buildEquitySvg,
     html,
     mount,

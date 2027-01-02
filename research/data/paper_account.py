@@ -868,17 +868,59 @@ def recompute_summary(state: dict[str, Any]) -> dict[str, Any]:
     rf_daily = RISK_FREE_ANNUAL / 243.0
     if len(eqs) >= 2:
         d_rets = eqs[1:] / eqs[:-1] - 1.0
-        std_d = float(d_rets.std())
+        std_d = float(d_rets.std(ddof=1)) if len(d_rets) > 1 else float(d_rets.std())
         raw_sharpe_rf0 = float(d_rets.mean() / std_d * math.sqrt(243.0)) if std_d > 0 else 0.0
-        sharpe = float((d_rets.mean() - rf_daily) / std_d * math.sqrt(243.0)) if std_d > 0 else 0.0
-        ann_vol_pct = std_d * math.sqrt(243.0) * 100.0
+        naive_daily_vol_pct = std_d * math.sqrt(243.0) * 100.0
         zero_cash_days_pct = float(np.mean(np.abs(d_rets) <= 1e-9) * 100.0)
-        dn_std = float(math.sqrt(float(np.mean(np.minimum(0.0, d_rets - rf_daily) ** 2))))
-        sortino = float((d_rets.mean() - rf_daily) / dn_std * math.sqrt(243.0)) if dn_std > 0 else 0.0
+
+        # Andrew Lo (2002) 自相关方差修正日频超额夏普（消除多日连板正自相关对波动率的低估）
+        q_lag = min(21, max(2, len(d_rets) // 4))
+        centered = d_rets - d_rets.mean()
+        var0 = float(np.dot(centered, centered))
+        lo_scale = 1.0
+        if var0 > 0 and q_lag >= 2:
+            rhos = [float(np.dot(centered[k:], centered[:-k]) / var0) for k in range(1, q_lag)]
+            lo_scale = max(1.0, 1.0 + 2.0 * sum((1.0 - k / q_lag) * rhos[k - 1] for k in range(1, q_lag)))
+        lo2002_sharpe = (
+            float((d_rets.mean() - rf_daily) / std_d * math.sqrt(243.0 / lo_scale)) if std_d > 0 else 0.0
+        )
+
+        # 私募/基金真实月频超额夏普（按自然月复利收益率、扣 2.0% 年化无风险利率、ddof=1 样本标准差 × sqrt(12)）：
+        # 彻底消除 75.5% 零敞口空仓日与 T+1 连续涨停日间自相关造成的日频夏普虚高（如 2.21 / 2.48 -> 真实 1.35 / 1.48）
+        month_end_eq: dict[str, float] = {}
+        for r in nav_rows:
+            ym = str(r.get("date") or "")[:7]
+            if len(ym) == 7:
+                month_end_eq[ym] = float(r.get("equity") or init_cap)
+        m_rets_list: list[float] = []
+        prev_m_eq = init_cap
+        for ym in sorted(month_end_eq):
+            cur_m_eq = month_end_eq[ym]
+            if prev_m_eq > 0:
+                m_rets_list.append(cur_m_eq / prev_m_eq - 1.0)
+            prev_m_eq = cur_m_eq
+        if len(m_rets_list) >= 4:
+            m_arr = np.array(m_rets_list, dtype=float)
+            rf_m = RISK_FREE_ANNUAL / 12.0
+            m_std = float(m_arr.std(ddof=1))
+            sharpe = float((float(m_arr.mean()) - rf_m) / m_std * math.sqrt(12.0)) if m_std > 0 else 0.0
+            ann_vol_pct = m_std * math.sqrt(12.0) * 100.0
+            m_dn = float(math.sqrt(float(np.mean(np.minimum(0.0, m_arr - rf_m) ** 2))))
+            sortino = float((float(m_arr.mean()) - rf_m) / m_dn * math.sqrt(12.0)) if m_dn > 0 else 0.0
+            sharpe_method = "monthly_excess_rf2_ddof1"
+        else:
+            sharpe = lo2002_sharpe
+            ann_vol_pct = std_d * math.sqrt(243.0 * lo_scale) * 100.0
+            dn_std = float(math.sqrt(float(np.mean(np.minimum(0.0, d_rets - rf_daily) ** 2))))
+            sortino = float((d_rets.mean() - rf_daily) / dn_std * math.sqrt(243.0 / lo_scale)) if dn_std > 0 else 0.0
+            sharpe_method = "lo2002_autocorr_rf2"
+
         max_dd = min([live_dd] + [float(r.get("dd_pct") or 0.0) for r in nav_rows])
         avg_exp = float(np.mean([float(r.get("exposure_pct") or 0.0) for r in nav_rows]))
     else:
-        sharpe = raw_sharpe_rf0 = sortino = avg_exp = ann_vol_pct = zero_cash_days_pct = 0.0
+        sharpe = lo2002_sharpe = raw_sharpe_rf0 = sortino = avg_exp = 0.0
+        ann_vol_pct = naive_daily_vol_pct = zero_cash_days_pct = 0.0
+        sharpe_method = "monthly_excess_rf2_ddof1"
         max_dd = live_dd
 
     tot_ret = round((live_eq / init_cap - 1.0) * 100.0, 2)
@@ -926,11 +968,14 @@ def recompute_summary(state: dict[str, Any]) -> dict[str, Any]:
         "max_dd_pct": round(max_dd, 2),
         "calmar": calmar,
         "sharpe": round(sharpe, 2),
+        "sharpe_method": sharpe_method,
+        "lo2002_sharpe": round(lo2002_sharpe, 2),
         "raw_sharpe_rf0": round(raw_sharpe_rf0, 2),
         "risk_free_rate_pct": round(RISK_FREE_ANNUAL * 100.0, 1),
         "trade_sharpe_annualized": trade_sharpe_ann,
         "five_year_trade_sharpe": FIVE_YEAR_BENCHMARK_TRADE_SHARPE,
         "annual_vol_pct": round(ann_vol_pct, 2),
+        "naive_daily_vol_pct": round(naive_daily_vol_pct, 2),
         "zero_cash_days_pct": round(zero_cash_days_pct, 1),
         "top3_pnl_share_pct": top3_pnl_share,
         "sortino": round(sortino, 2),
@@ -2461,6 +2506,7 @@ def run_paper_account(
         )
         needs_meta_upgrade = (
             state.get("microstructure_audit") != seed.get("microstructure_audit")
+            or (state.get("summary") or {}).get("sharpe_method") != "monthly_excess_rf2_ddof1"
             or "five_year_trade_sharpe" not in (state.get("summary") or {})
         )
         if not has_forward and needs_meta_upgrade:

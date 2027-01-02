@@ -191,9 +191,19 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   assert.match(posHtml, /竞价轨迹与温度/);
   assert.match(posHtml, /09:20–09:25 竞价四帧轨迹/);
   assert.match(posHtml, /Cloudflare DO 亚分钟边缘撮合/);
-  assert.match(posHtml, /扣2%无风险夏普/);
-  assert.match(posHtml, /5年逐笔夏普/);
+  assert.match(posHtml, /真实月频夏普（扣2%无风险）/);
+  assert.match(posHtml, /1\.48 \/ 5\.93/);
+  assert.match(posHtml, /5年全周期夏普 1\.03/);
   assert.match(posHtml, /前3单占/);
+  assert.doesNotMatch(posHtml, /2\.21/);
+
+  // Even when given a legacy V3 JSON whose summary.sharpe was 2.21, computeRealisticRiskMetrics recomputes true monthly Sharpe (~1.48) from nav_series
+  const legacyV3 = JSON.parse(JSON.stringify(seed));
+  delete legacyV3.summary.sharpe_method;
+  legacyV3.summary.sharpe = 2.21;
+  const legacyHtml = PA.html(legacyV3, { tab: 'positions' });
+  assert.doesNotMatch(legacyHtml, /2\.21/);
+  assert.match(legacyHtml, /1\.48 \/ 5\.93/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
   assert.match(posHtml, /盘口微观结构策略四代演进/);

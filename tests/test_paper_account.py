@@ -694,10 +694,12 @@ def test_honest_rf2_sharpe_worker_do_edge_merge_and_consecutive_70pct_seal_shado
     seed_file = Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json"
     seed_doc = json.loads(seed_file.read_text(encoding="utf-8"))
     summ = pa.recompute_summary(seed_doc)
-    # Honest rf=2.0% excess Sharpe is strictly lower than raw rf=0 Sharpe, alongside 5-year trade Sharpe & concentration
+    # Realistic monthly excess Sharpe (rf=2.0%, ddof=1) eliminates 75.5% idle-day & T+1 limit-up autocorrelation distortion (1.48 vs raw 2.48)
+    assert summ["sharpe_method"] == "monthly_excess_rf2_ddof1"
     assert summ["risk_free_rate_pct"] == pytest.approx(2.0)
-    assert summ["sharpe"] < summ["raw_sharpe_rf0"]
-    assert 2.15 <= summ["sharpe"] <= 2.35
+    assert summ["sharpe"] < summ["lo2002_sharpe"] < summ["raw_sharpe_rf0"]
+    assert 1.35 <= summ["sharpe"] <= 1.60
+    assert 13.5 <= summ["annual_vol_pct"] <= 15.5
     assert summ["five_year_trade_sharpe"] == pytest.approx(1.03)
     assert summ["zero_cash_days_pct"] > 70.0
     assert summ["top3_pnl_share_pct"] > 70.0
