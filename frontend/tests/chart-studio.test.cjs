@@ -62,7 +62,9 @@ if (process.env.LPPL_PLAYWRIGHT_MODULE) test('studies, logical range and late pe
     function same(a,b) {
       assert.ok(Math.abs(a.from-b.from) < .2 && Math.abs(a.to-b.to) < .2, JSON.stringify({a,b}));
     }
-    await page.goto(origin + '/chart.html?kind=stock&code=600519');
+    // Only the app and chart state below are prerequisites. Avoid waiting for
+    // the window load event of unrelated assets on a busy test machine.
+    await page.goto(origin + '/chart.html?kind=stock&code=600519', {waitUntil:'domcontentloaded'});
     await ready();
     await page.waitForFunction(() => document.querySelector('#chart-page').dataset.modelStatus !== 'loading');
     await settle();
@@ -167,7 +169,7 @@ if (process.env.LPPL_PLAYWRIGHT_MODULE) test('studies, logical range and late pe
     same(view,await range());
     assert.equal(await page.evaluate(() => window.mounts),1);
     assert.deepEqual(calls,['30','60','60']);
-    await page.goto(origin + '/chart.html?kind=index&code=sh000001');
+    await page.goto(origin + '/chart.html?kind=index&code=sh000001', {waitUntil:'domcontentloaded'});
     await ready();
     assert.match(await page.textContent('#studio-values'), /EMA12/);
     assert.match(await page.textContent('#studio-sub-values'), /RSI 7/);
