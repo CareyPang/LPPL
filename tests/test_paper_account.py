@@ -546,3 +546,277 @@ def test_adaptive_60_40_underwater_split_and_asymmetric_t2_intraday_anti_nuke():
     assert s_patrol["closed_trades"][0]["code"] == "000066"
     assert "T+2接力失败破VWAP反核截亏" in s_patrol["closed_trades"][0]["exit_reason"]
     assert s_patrol["order_events"][-1]["phase"] == "INTRADAY_ANTI_NUKE"
+
+
+def test_v4_morning_relay_thermometer_auction_trajectory_seal_decay_and_theme_leadlag():
+    # 1. 09:21 -> 09:25 auction trajectory detects fake limit-up cancel vs genuine late bid surge
+    fake_trj = pa.analyze_auction_trajectory(
+        [{"hm": "09:21", "pct": 8.6, "bid_depth_yuan": 4.5e7}],
+        final_open_pct=2.4,
+        final_bid_depth=8.0e6,
+    )
+    assert fake_trj["fake_wall_cancel"] is True
+    assert fake_trj["tag"] == "FAKE_LIMIT_CANCEL_WARN"
+
+    surge_trj = pa.analyze_auction_trajectory(
+        [{"hm": "09:21", "pct": 1.4, "bid_depth_yuan": 1.2e7}],
+        final_open_pct=3.1,
+        final_bid_depth=2.5e7,
+    )
+    assert surge_trj["late_bid_surge"] is True
+    assert surge_trj["tag"] == "AUCTION_BID_SURGE"
+
+    # 2. 09:25 Morning Relay Thermometer throttles non-counter-trend A-tier by 50%,
+    #    while preserving 100% full budget on counter-trend A-tier (>= +1.5%)!
+    state = {
+        "schema": pa.SCHEMA,
+        "asof": "2027-01-04",
+        "staged_asof": "2027-01-04",
+        "init_capital": 1_000_000.0,
+        "cash": 1_000_000.0,
+        "hs300_base_px": 4000.0,
+        "regime_budget": {"state": "normal_active", "label": "常态活跃档", "max_exposure": 0.80, "mult": 1.0},
+        "prev_relay_pool_codes": ["600001", "600002", "600003", "600004"],
+        "theme_leader_map": {"网络安全": {"code": "002212", "name": "天融信", "streak": 5}},
+        "open_positions": [],
+        "staged_orders": [
+            {
+                "track": "LHB-R3_B3",
+                "code": "002788",
+                "name": "鹭燕医药",
+                "tier": "A",
+                "theme": "网络安全",
+                "signal_asof": "2027-01-04",
+                "ref_close": 20.00,
+                "lim_t0": False,
+                "open_min_pct": -5.5,
+                "open_max_pct": 3.5,
+                "atr14_pct": 0.045,
+                "reason": "单席",
+            },
+            {
+                "track": "LHB-R3_B3",
+                "code": "600127",
+                "name": "金健米业",
+                "tier": "A",
+                "theme": "消费",
+                "signal_asof": "2027-01-04",
+                "ref_close": 10.00,
+                "lim_t0": True,
+                "open_min_pct": -1.5,
+                "open_max_pct": 6.5,
+                "atr14_pct": 0.045,
+                "reason": "冰点逆势卡位",
+            },
+        ],
+        "closed_trades": [],
+        "skipped_recent": [],
+        "nav_series": [],
+    }
+    q_freeze = {
+        # Yesterday's limit-up pool opens in nuclear freeze (mean = -2.75%, nuke >= 15%)
+        "sh600001": {"open": 9.55, "prev_close": 10.00, "price": 9.55, "time": "20270105093105"},
+        "sh600002": {"open": 9.60, "prev_close": 10.00, "price": 9.60, "time": "20270105093105"},
+        "sh600003": {"open": 9.85, "prev_close": 10.00, "price": 9.85, "time": "20270105093105"},
+        "sh600004": {"open": 9.90, "prev_close": 10.00, "price": 9.90, "time": "20270105093105"},
+        # 002788 opens +0.5% (< +1.5% non-counter-trend) -> throttled 50% (~10% weight)!
+        "sz002788": {
+            "open": 20.10, "prev_close": 20.00, "high": 20.20, "low": 20.05, "price": 20.12,
+            "amount_yuan": 9.0e7, "limit_up": 22.00, "time": "20270105093105",
+            "asks": [[20.12, 3000]], "bids": [[20.11, 2800]],
+        },
+        # 600127 opens +4.0% (>= +1.5% counter-trend strong!) -> full 100% A-tier (~20% weight)!
+        "sh600127": {
+            "open": 10.40, "prev_close": 10.00, "high": 10.60, "low": 10.38, "price": 10.45,
+            "amount_yuan": 9.5e7, "limit_up": 11.00, "time": "20270105093105",
+            "asks": [[10.42, 4000]], "bids": [[10.41, 4200]],
+        },
+    }
+    s_am, ch = pa.execute_morning_auction(state, q_freeze, "2027-01-05", "2027-01-05T09:31:10+08:00")
+    assert ch is True
+    assert s_am["morning_relay_thermometer"]["is_relay_freeze"] is True
+    p_weak = next(p for p in s_am["open_positions"] if p["code"] == "002788")
+    p_strong = next(p for p in s_am["open_positions"] if p["code"] == "600127")
+    assert 9.0 <= p_weak["target_weight_pct"] <= 11.0
+    assert 18.5 <= p_strong["target_weight_pct"] <= 20.5
+
+    # End of T+1: 600127 seals +10%, 002788 closes flat at 20.00 (no profit cushion)
+    q_eod1 = {
+        "sz002788": {"open": 20.10, "prev_close": 20.00, "high": 20.30, "low": 19.90, "price": 20.00, "time": "20270105150600"},
+        "sh600127": {"open": 10.40, "prev_close": 10.00, "high": 11.00, "low": 10.38, "price": 11.00, "time": "20270105150600"},
+    }
+    s_eod1, _ = pa.mark_and_settle_close(s_am, q_eod1, "2027-01-05", is_after_close=True, recorded_at="2027-01-05T15:06:00+08:00")
+
+    # 3. T+2 09:50: 600127 is sealed at 12.10 with 6,000w peak seal; at 10:30 seal decays to 800w (<25% retention & <1.2% turnover) -> SEAL_DECAY_ALERT!
+    #    Meanwhile sector dragon 002212 天融信 plunges -5.5% below VWAP, tightening 002788's T+2 anti-nuke line to -2.5% -> 002788 (-2.8% vs cost) exits!
+    q_0950 = {
+        "sh600127": {
+            "open": 12.10, "prev_close": 11.00, "high": 12.10, "low": 12.00, "price": 12.10,
+            "amount_yuan": 4.0e8, "limit_down": 9.90, "time": "20270106095000",
+            "asks": [], "bids": [[12.10, 50000]],  # ~6,050w seal
+        },
+        "sz002788": {
+            "open": 19.90, "prev_close": 20.00, "high": 19.95, "low": 19.80, "price": 19.85,
+            "amount_yuan": 1.0e8, "volume_lots": 50200, "limit_down": 18.00, "time": "20270106095000",
+            "asks": [[19.86, 500]], "bids": [[19.85, 600]],
+        },
+    }
+    s_p1, _ = pa.mark_and_settle_close(
+        s_eod1, q_0950, "2027-01-06", is_after_close=False, is_intraday_patrol=True, recorded_at="2027-01-06T09:50:05+08:00"
+    )
+    q_1030 = {
+        "sh600127": {
+            "open": 12.10, "prev_close": 11.00, "high": 12.10, "low": 12.00, "price": 12.10,
+            "amount_yuan": 9.0e8, "limit_down": 9.90, "time": "20270106103000",
+            "asks": [], "bids": [[12.10, 6000]],  # Decayed to 726w (12% retention, 0.81% seal/turnover)
+        },
+        "sz002212": {
+            "open": 10.20, "prev_close": 10.00, "high": 10.30, "low": 9.40, "price": 9.45,  # -5.5% below VWAP 9.85!
+            "amount_yuan": 9.85e8, "volume_lots": 1000000, "time": "20270106103000",
+        },
+        "sz002788": {
+            "open": 19.90, "prev_close": 20.00, "high": 19.95, "low": 19.50, "price": 19.52,  # -2.98% vs cost 20.12 (tightened -2.5% fires!)
+            "amount_yuan": 1.98e8, "volume_lots": 100000, "limit_down": 18.00, "time": "20270106103000",
+            "asks": [[19.53, 800]], "bids": [[19.52, 2000]],
+        },
+    }
+    s_p2, ch_p2 = pa.mark_and_settle_close(
+        s_p1, q_1030, "2027-01-06", is_after_close=False, is_intraday_patrol=True, recorded_at="2027-01-06T10:30:05+08:00"
+    )
+    assert ch_p2 is True
+    assert any(e["status"] == "SEAL_DECAY_ALERT" for e in s_p2["order_events"])
+    assert len(s_p2["closed_trades"]) == 1
+    assert s_p2["closed_trades"][0]["code"] == "002788"
+    assert "同题材高标天融信跳水先行联动" in s_p2["closed_trades"][0]["exit_reason"]
+
+
+def test_honest_rf2_sharpe_worker_do_edge_merge_and_consecutive_70pct_seal_shadow():
+    seed_file = Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json"
+    seed_doc = json.loads(seed_file.read_text(encoding="utf-8"))
+    summ = pa.recompute_summary(seed_doc)
+    # Honest rf=2.0% excess Sharpe is strictly lower than raw rf=0 Sharpe, alongside 5-year trade Sharpe & concentration
+    assert summ["risk_free_rate_pct"] == pytest.approx(2.0)
+    assert summ["sharpe"] < summ["raw_sharpe_rf0"]
+    assert 2.15 <= summ["sharpe"] <= 2.35
+    assert summ["five_year_trade_sharpe"] == pytest.approx(1.03)
+    assert summ["zero_cash_days_pct"] > 70.0
+    assert summ["top3_pnl_share_pct"] > 70.0
+
+    # Cloudflare DO /paper-edge merge replaces delayed morning quote with exact 09:30:10 5-level book & logs auction factors
+    base = {
+        "schema": pa.SCHEMA,
+        "asof": "2027-01-04",
+        "staged_asof": "2027-01-04",
+        "init_capital": 1_000_000.0,
+        "cash": 1_000_000.0,
+        "open_positions": [
+            {
+                "trade_id": "PA-0099",
+                "track": "L-R9_Clean",
+                "code": "600127",
+                "name": "金健米业",
+                "tier": "S",
+                "theme": "网络安全",
+                "entry_date": "2027-01-04",
+                "entry_open": 10.00,
+                "entry_fill": 10.02,
+                "qty": 10000,
+                "buy_fee": 25.0,
+                "target_weight_pct": 10.0,
+                "last_px": 11.00,
+            }
+        ],
+        "staged_orders": [{"code": "002268", "name": "电科网安", "track": "L-R9_Clean", "tier": "S"}],
+        "theme_leader_map": {"网络安全": {"code": "002212", "name": "天融信", "streak": 5}},
+        "closed_trades": [],
+        "nav_series": [],
+    }
+    edge_doc = {
+        "schema": "paper_edge.v1",
+        "ready": True,
+        "trade_date": "2027-01-05",
+        "stages_completed": ["09:19:50", "09:20:02", "09:22:02", "09:24:02", "09:25:05", "09:30:10"],
+        "updated_at": "2027-01-05T01:30:10Z",
+        "auction_frames": {
+            "002268": [
+                {"stage": "09:20:02", "px": 18.20, "pct": 1.11, "bid1_lots": 1000, "bid_depth_yuan": 1.2e7, "wobi5": 0.25},
+                {"stage": "09:24:02", "px": 18.36, "pct": 2.00, "bid1_lots": 1500, "bid_depth_yuan": 1.6e7, "wobi5": 0.35},
+                {"stage": "09:25:05", "px": 18.54, "pct": 3.00, "bid1_lots": 2600, "bid_depth_yuan": 2.8e7, "wobi5": 0.55},
+            ]
+        },
+        "auction_metrics": {
+            "002268": {
+                "n_frames": 3,
+                "early_peak_pct": 1.11,
+                "final_open_pct": 3.00,
+                "trial_cancel_ratio_0920": 0.0,
+                "late_90s_bid_slope_pct": 75.0,
+                "late_90s_px_slope_pct": 1.0,
+                "final_bid_depth_yuan": 2.8e7,
+                "signal": "LATE_90S_BID_SURGE",
+            }
+        },
+        "quotes_093010": {
+            "002268": {
+                "price": 18.56,
+                "prev_close": 18.00,
+                "open": 18.54,
+                "high": 18.60,
+                "low": 18.52,
+                "book": {
+                    "asks": [[18.56, 900], [18.57, 1200]],
+                    "bids": [[18.55, 1100]],
+                    "amount_yuan": 3.6e7,
+                    "volume_lots": 19400,
+                    "limit_up": 19.80,
+                    "limit_down": 16.20,
+                },
+            }
+        },
+    }
+    delayed_quotes = {
+        "sz002268": {"price": 19.50, "prev_close": 18.00, "open": 18.54, "high": 19.60, "low": 18.50}
+    }
+    merged_state, merged_quotes, fac_rows, m_ch = pa.merge_worker_edge_snapshot(
+        base, edge_doc, delayed_quotes, "2027-01-05", []
+    )
+    assert m_ch is True
+    assert merged_quotes["sz002268"]["price"] == pytest.approx(18.56)
+    assert merged_quotes["sz002268"]["edge_093010"] is True
+    assert len(fac_rows) == 1
+    assert fac_rows[0]["signal"] == "LATE_90S_BID_SURGE"
+    assert merged_state["edge_sync"]["auction_factor_samples"] == 1
+    assert merged_state["edge_sync"]["auction_factor_gate_active"] is False
+
+    # Consecutive two >70% seal drops + seal/turnover < 1.5% fires SHADOW_PREEMPTIVE_LOCK & attaches sector_leader_tape
+    st_cur = merged_state
+    for hm, lots in [("09:50:00", 250000), ("09:55:00", 50000), ("10:00:00", 8000)]:
+        q_step = {
+            "sh600127": {
+                "open": 12.10, "prev_close": 11.00, "high": 12.10, "low": 12.00, "price": 12.10,
+                "amount_yuan": 1.0e9, "limit_down": 9.90, "time": "20270105" + hm.replace(":", ""),
+                "asks": [], "bids": [[12.10, lots]],
+            },
+            "sz002212": {
+                "open": 10.20, "prev_close": 10.00, "high": 11.00, "low": 9.60, "price": 9.65,
+                "amount_yuan": 9.9e8, "volume_lots": 1000000, "limit_up": 11.00,
+                "asks": [[9.66, 900]], "bids": [[9.65, 300]],
+            },
+        }
+        st_cur, _ = pa.mark_and_settle_close(
+            st_cur,
+            q_step,
+            "2027-01-05",
+            is_after_close=False,
+            is_intraday_patrol=True,
+            recorded_at=f"2027-01-05T{hm}+08:00",
+        )
+    seal_rows = st_cur.get("seal_decay_shadow_records") or []
+    assert len(seal_rows) == 1
+    assert seal_rows[0]["shadow_lock_px"] == pytest.approx(12.10)
+    assert any(e["status"] == "SHADOW_PREEMPTIVE_LOCK" for e in st_cur["order_events"])
+    # Position remains held (shadow logging only until 2027 L1 series backtest validation) and carries sector_leader_tape
+    held_pos = st_cur["open_positions"][0]
+    assert held_pos["seal_monitor"]["preemptive_shadow_signal"] is True
+    assert held_pos["sector_leader_tape"]["blown_board"] is True
+

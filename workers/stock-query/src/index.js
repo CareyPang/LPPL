@@ -1129,6 +1129,168 @@ class SerializedObject {
     this.tail = operation.catch(() => {});
     return operation;
   }
+  alarm(alarmInfo) {
+    const operation = this.tail.then(() => this.onAlarm(alarmInfo));
+    this.tail = operation.catch(() => {});
+    return operation;
+  }
+  async onAlarm() {}
+}
+
+export const PAPER_EDGE_OBJECT_NAME = 'paper-edge';
+const WOBI_EDGE_WEIGHTS = [1.0, 0.6065, 0.3679, 0.2231, 0.1353];
+export const PAPER_SUBMINUTE_STAGES = [
+  { id: '09:19:50', secOfDay: 9 * 3600 + 19 * 60 + 50, kind: 'auction_trial', dispatchSync: false },
+  { id: '09:20:02', secOfDay: 9 * 3600 + 20 * 60 + 2,  kind: 'auction_frame', dispatchSync: false },
+  { id: '09:22:02', secOfDay: 9 * 3600 + 22 * 60 + 2,  kind: 'auction_frame', dispatchSync: false },
+  { id: '09:24:02', secOfDay: 9 * 3600 + 24 * 60 + 2,  kind: 'auction_frame', dispatchSync: false },
+  { id: '09:25:05', secOfDay: 9 * 3600 + 25 * 60 + 5,  kind: 'auction_lock',  dispatchSync: true },
+  { id: '09:30:10', secOfDay: 9 * 3600 + 30 * 60 + 10, kind: 'open_match',    dispatchSync: true },
+  { id: '09:40:05', secOfDay: 9 * 3600 + 40 * 60 + 5,  kind: 'vwap_confirm',  dispatchSync: true },
+];
+
+function shanghaiClock(nowMs = Date.now()) {
+  const sh = new Date(nowMs + BEIJING_OFFSET_MS);
+  const iso = sh.toISOString();
+  return {
+    tradeDate: iso.slice(0, 10),
+    weekday: sh.getUTCDay(),
+    secOfDay: sh.getUTCHours() * 3600 + sh.getUTCMinutes() * 60 + sh.getUTCSeconds(),
+    hmSec: iso.slice(11, 19),
+    dayStartUtcMs: Date.UTC(sh.getUTCFullYear(), sh.getUTCMonth(), sh.getUTCDate()) - BEIJING_OFFSET_MS,
+  };
+}
+
+function toPrefixedCN(raw) {
+  const c = String(raw || '').trim().replace(/^(?:sh|sz|bj)/i, '');
+  if (!/^\d{6}$/.test(c)) return null;
+  if (c.startsWith('6') || c.startsWith('90')) return `sh${c}`;
+  if (/^(?:4|8|92)/.test(c)) return `bj${c}`;
+  return `sz${c}`;
+}
+
+export function computeEdgeMicroAndWobi5(bids = [], asks = []) {
+  const vb = (Array.isArray(bids) ? bids : []).filter(lv => Array.isArray(lv) && lv[0] > 0 && lv[1] > 0).slice(0, 5);
+  const va = (Array.isArray(asks) ? asks : []).filter(lv => Array.isArray(lv) && lv[0] > 0 && lv[1] > 0).slice(0, 5);
+  const wBid = vb.reduce((acc, lv, i) => acc + WOBI_EDGE_WEIGHTS[i] * Number(lv[1]), 0);
+  const wAsk = va.reduce((acc, lv, i) => acc + WOBI_EDGE_WEIGHTS[i] * Number(lv[1]), 0);
+  const wobi5 = (wBid + wAsk) > 0 ? Number(((wBid - wAsk) / (wBid + wAsk)).toFixed(4)) : 0;
+  let micro_px = null;
+  if (vb.length && va.length) {
+    const [pb1, qb1] = vb[0];
+    const [pa1, qa1] = va[0];
+    if ((qb1 + qa1) > 0) micro_px = Number(((qb1 * pa1 + qa1 * pb1) / (qb1 + qa1)).toFixed(4));
+  } else if (vb.length) micro_px = Number(vb[0][0]);
+  else if (va.length) micro_px = Number(va[0][0]);
+  const bid_depth_yuan = Math.round(vb.reduce((acc, lv) => acc + Number(lv[0]) * Number(lv[1]) * 100, 0));
+  const ask_depth_yuan = Math.round(va.reduce((acc, lv) => acc + Number(lv[0]) * Number(lv[1]) * 100, 0));
+  return { micro_px, wobi5, bid_depth_yuan, ask_depth_yuan };
+}
+
+export function sweepEdgeOrderBook(side, levels, desiredShares, limitPx = null) {
+  if (!Array.isArray(levels) || !levels.length || desiredShares < 100) {
+    return { swept_shares: 0, vwap: null, levels_used: 0, residual_shares: Math.max(0, desiredShares) };
+  }
+  let rem = Math.floor(desiredShares / 100) * 100;
+  let cost = 0, swept = 0, used = 0;
+  for (const lv of levels) {
+    if (!Array.isArray(lv) || lv.length < 2) continue;
+    const px = Number(lv[0]), lots = Number(lv[1]);
+    if (!Number.isFinite(px) || px <= 0 || !Number.isFinite(lots) || lots <= 0) continue;
+    if (side === 'buy' && Number.isFinite(limitPx) && px > limitPx + 1e-6) break;
+    if (side === 'sell' && Number.isFinite(limitPx) && px < limitPx - 1e-6) break;
+    const avail = Math.floor(lots) * 100;
+    const take = Math.floor(Math.min(rem, avail) / 100) * 100;
+    if (take < 100) continue;
+    cost += take * px;
+    swept += take;
+    rem -= take;
+    used += 1;
+    if (rem < 100) break;
+  }
+  return {
+    swept_shares: swept,
+    vwap: swept > 0 ? Number((cost / swept).toFixed(4)) : null,
+    levels_used: used,
+    residual_shares: Math.max(0, desiredShares - swept),
+  };
+}
+
+export function aggregateAuctionFrames(frames = []) {
+  const flist = (Array.isArray(frames) ? frames : []).filter(f => f && Number.isFinite(Number(f.pct)));
+  if (!flist.length) return null;
+  const trialFrames = flist.filter(f => String(f.stage || f.hm_sec || '') <= '09:20:30');
+  const f0924 = [...flist].reverse().find(f => String(f.stage || f.hm_sec || '').startsWith('09:24')) || flist[Math.max(0, flist.length - 2)];
+  const lastF = flist[flist.length - 1];
+  const peakEarlyBid = trialFrames.length
+    ? Math.max(...trialFrames.map(f => Number(f.bid_depth_yuan) || 0))
+    : (Number(flist[0].bid_depth_yuan) || 0);
+  const earlyPeakPct = trialFrames.length
+    ? Math.max(...trialFrames.map(f => Number(f.pct) || -99))
+    : Number(flist[0].pct);
+  const endBid = Number(lastF.bid_depth_yuan) || 0;
+  const endPct = Number(lastF.pct);
+  const trial_cancel_ratio_0920 = peakEarlyBid > 1e5
+    ? Number(Math.max(0, 1 - endBid / peakEarlyBid).toFixed(4))
+    : 0;
+  const bid0924 = Number(f0924?.bid_depth_yuan) || 0;
+  const pct0924 = Number.isFinite(Number(f0924?.pct)) ? Number(f0924.pct) : endPct;
+  const late_90s_bid_slope_pct = bid0924 > 1e5
+    ? Number((((endBid - bid0924) / bid0924) * 100).toFixed(2))
+    : 0;
+  const late_90s_px_slope_pct = Number((endPct - pct0924).toFixed(2));
+  let signal = 'STEADY';
+  if (trialFrames.length && earlyPeakPct >= 7.0 && (trial_cancel_ratio_0920 >= 0.65 || (endPct - earlyPeakPct) <= -3.5)) {
+    signal = 'FAKE_TRIAL_CANCEL';
+  } else if (late_90s_bid_slope_pct >= 30.0 && late_90s_px_slope_pct >= 0.5) {
+    signal = 'LATE_90S_BID_SURGE';
+  }
+  return {
+    n_frames: flist.length,
+    early_peak_pct: Number(earlyPeakPct.toFixed(2)),
+    final_open_pct: Number(endPct.toFixed(2)),
+    trial_cancel_ratio_0920,
+    late_90s_bid_slope_pct,
+    late_90s_px_slope_pct,
+    final_bid_depth_yuan: endBid,
+    signal,
+  };
+}
+
+export function appendSealSnapshot(prevSeries = [], quote, recordedAt) {
+  const book = quote?.book;
+  if (!book || !Array.isArray(book.asks) || book.asks.length > 0 || !Array.isArray(book.bids) || !book.bids.length) {
+    return { series: Array.isArray(prevSeries) ? prevSeries.slice(-12) : [], preemptive_signal: false };
+  }
+  const sealYuan = Math.round(Number(book.bids[0][0]) * Number(book.bids[0][1]) * 100);
+  const amtYuan = Number(book.amount_yuan) || 0;
+  const sealToTurnPct = amtYuan > 0 ? Number(((sealYuan / amtYuan) * 100).toFixed(3)) : 10.0;
+  const series = Array.isArray(prevSeries) ? prevSeries.slice(-11) : [];
+  const prev = series.length ? series[series.length - 1] : null;
+  const dropFromPrevPct = (prev && prev.seal_yuan > 0)
+    ? Number(((1 - sealYuan / prev.seal_yuan) * 100).toFixed(2))
+    : 0;
+  const snap = {
+    ts: recordedAt,
+    seal_yuan: sealYuan,
+    amount_yuan: amtYuan,
+    seal_to_turnover_pct: sealToTurnPct,
+    drop_from_prev_pct: dropFromPrevPct,
+  };
+  series.push(snap);
+  const n = series.length;
+  const consecutiveTwoDrops70 = n >= 3
+    && series[n - 2].drop_from_prev_pct > 70.0
+    && series[n - 1].drop_from_prev_pct > 70.0;
+  const preemptive_signal = Boolean(sealToTurnPct < 1.5 && consecutiveTwoDrops70);
+  const shadow_lock_px = preemptive_signal ? Number(book.bids[0][0]) : null;
+  return {
+    series,
+    preemptive_signal,
+    consecutive_two_drops_gt70: consecutiveTwoDrops70,
+    seal_to_turnover_pct: sealToTurnPct,
+    shadow_lock_px,
+  };
 }
 
 export class QueryBudget extends SerializedObject {
@@ -1401,7 +1563,306 @@ export class StockQueryState extends SerializedObject {
     if (path === '/query') return this.query(input);
     if (path === '/status') return this.status(input);
     if (path === '/result') return this.result(input);
+    if (path === '/paper-arm') return this.paperArm(input);
+    if (path === '/paper-edge') return this.paperEdgeRead(input);
     return failure('NOT_FOUND', '接口不存在', 404);
+  }
+
+  async loadPublishedPaperAccount() {
+    try {
+      const res = await fetchJSON(
+        `https://api.github.com/repos/${repo(this.env)}/contents/market/paper_account_latest.json?ref=stock-results`,
+        { headers: githubHeaders(this.env, 'application/vnd.github.raw') },
+      );
+      if (res.status === 200 && res.data && typeof res.data === 'object') return res.data;
+    } catch { /* Graceful degradation if stock-results ledger is not yet seeded. */ }
+    return null;
+  }
+
+  async ensurePaperEdgeState(tradeDate) {
+    const key = `paper_edge:${tradeDate}`;
+    let st = await this.ctx.storage.get(key);
+    if (!st) {
+      const pub = await this.loadPublishedPaperAccount();
+      const staged = Array.isArray(pub?.staged_orders) ? pub.staged_orders : [];
+      const openPos = Array.isArray(pub?.open_positions) ? pub.open_positions : [];
+      const watchQ = Array.isArray(pub?.watch_queue) ? pub.watch_queue : [];
+      const relayCodes = Array.isArray(pub?.prev_relay_pool_codes) ? pub.prev_relay_pool_codes : [];
+      const themeMap = (pub?.theme_leader_map && typeof pub.theme_leader_map === 'object') ? pub.theme_leader_map : {};
+      st = {
+        schema: 'paper_edge.v1',
+        trade_date: tradeDate,
+        source_staged_asof: pub?.staged_asof || pub?.asof || null,
+        staged_orders: staged,
+        open_positions: openPos,
+        watch_codes: watchQ.map(w => String(w?.code || '').slice(-6)).filter(c => /^\d{6}$/.test(c)),
+        relay_codes: relayCodes.map(c => String(c || '').slice(-6)).filter(c => /^\d{6}$/.test(c)),
+        theme_leader_map: themeMap,
+        stages_completed: [],
+        next_stage_idx: 0,
+        auction_frames: {},
+        auction_metrics: {},
+        relay_thermometer_0925: null,
+        locked_orders_092505: {},
+        quotes_093010: {},
+        edge_matches_093010: {},
+        quotes_094005: {},
+        seal_series: {},
+        seal_preemptive_alerts: [],
+        leader_leadlag: {},
+        updated_at: new Date().toISOString(),
+      };
+      await this.ctx.storage.put(key, st);
+    }
+    return st;
+  }
+
+  async scheduleNextPaperStage(st, clock, nowMs = Date.now()) {
+    if (typeof this.ctx.storage.setAlarm !== 'function') return null;
+    while (st.next_stage_idx < PAPER_SUBMINUTE_STAGES.length &&
+           PAPER_SUBMINUTE_STAGES[st.next_stage_idx].secOfDay < clock.secOfDay - 20) {
+      st.next_stage_idx += 1;
+    }
+    if (st.next_stage_idx >= PAPER_SUBMINUTE_STAGES.length) return null;
+    const nextStage = PAPER_SUBMINUTE_STAGES[st.next_stage_idx];
+    const targetMs = clock.dayStartUtcMs + nextStage.secOfDay * 1000;
+    await this.ctx.storage.setAlarm(Math.max(nowMs + 250, targetMs));
+    return nextStage.id;
+  }
+
+  async executePaperStage(st, stage, nowMs) {
+    const recordedAt = new Date(nowMs).toISOString();
+    const cands = [
+      ...st.staged_orders.map(s => String(s?.code || '').slice(-6)),
+      ...st.open_positions.map(p => String(p?.code || '').slice(-6)),
+      ...st.watch_codes,
+      ...(stage.kind === 'auction_lock' ? st.relay_codes : []),
+      ...Object.values(st.theme_leader_map || {}).map(v => String(v?.code || '').slice(-6)),
+    ].filter(c => /^\d{6}$/.test(c));
+    const prefCodes = [...new Set(cands.map(toPrefixedCN).filter(Boolean))].slice(0, 60);
+    if (!prefCodes.length) {
+      st.stages_completed.push(stage.id);
+      st.updated_at = recordedAt;
+      return;
+    }
+    let qmap = {};
+    try {
+      const res = await fetchTencentQuotes(prefCodes);
+      qmap = res.quotes || {};
+    } catch { return; }
+
+    // 1. Call-Auction 4-Frame Trajectory + Trial Cancel Ratio & Late 90s Slope
+    if (['auction_trial', 'auction_frame', 'auction_lock'].includes(stage.kind)) {
+      const trackTargets = new Set([
+        ...st.staged_orders.map(s => String(s?.code || '').slice(-6)),
+        ...st.watch_codes,
+      ]);
+      for (const c6 of trackTargets) {
+        const q = qmap[toPrefixedCN(c6)];
+        if (!q || !(Number(q.prev_close) > 0)) continue;
+        const px = Number(q.open) > 0 ? Number(q.open) : Number(q.price);
+        if (!(px > 0)) continue;
+        const bm = computeEdgeMicroAndWobi5(q.book?.bids, q.book?.asks);
+        const frame = {
+          stage: stage.id,
+          ts: recordedAt,
+          px,
+          pct: Number((((px / Number(q.prev_close)) - 1) * 100).toFixed(2)),
+          bid1_lots: q.book?.bids?.[0]?.[1] || 0,
+          bid_depth_yuan: bm.bid_depth_yuan,
+          ask_depth_yuan: bm.ask_depth_yuan,
+          wobi5: bm.wobi5,
+        };
+        const arr = Array.isArray(st.auction_frames[c6]) ? st.auction_frames[c6] : [];
+        arr.push(frame);
+        st.auction_frames[c6] = arr.slice(-8);
+        st.auction_metrics[c6] = aggregateAuctionFrames(st.auction_frames[c6]);
+      }
+      if (stage.kind === 'auction_lock') {
+        const relayOpens = st.relay_codes.map(rc => {
+          const rq = qmap[toPrefixedCN(rc)];
+          return (rq && Number(rq.open) > 0 && Number(rq.prev_close) > 0)
+            ? ((Number(rq.open) / Number(rq.prev_close)) - 1) * 100
+            : null;
+        }).filter(v => v !== null);
+        if (relayOpens.length >= 4) {
+          const meanPct = Number((relayOpens.reduce((a, b) => a + b, 0) / relayOpens.length).toFixed(2));
+          const nukePct = Number(((relayOpens.filter(v => v <= -3.0).length / relayOpens.length) * 100).toFixed(1));
+          const redPct = Number(((relayOpens.filter(v => v > 0).length / relayOpens.length) * 100).toFixed(1));
+          st.relay_thermometer_0925 = {
+            n_sample: relayOpens.length,
+            lu_open_mean_pct: meanPct,
+            lu_nuke_pct: nukePct,
+            lu_red_pct: redPct,
+            is_relay_freeze: meanPct <= -0.45 || nukePct >= 15.0 || redPct < 22.0,
+          };
+        }
+        for (const ord of st.staged_orders) {
+          const c6 = String(ord?.code || '').slice(-6);
+          const q = qmap[toPrefixedCN(c6)];
+          if (!q || !(Number(q.open) > 0) || !(Number(q.prev_close) > 0)) continue;
+          const openPx = Number(q.open), prePx = Number(q.prev_close);
+          const openPct = Number((((openPx / prePx) - 1) * 100).toFixed(2));
+          const limUp = Number(q.book?.limit_up) || Math.round(prePx * 110) / 100;
+          const protPx = ord.track === 'L-R9_Clean'
+            ? Math.min(limUp - 0.01, Math.round(openPx * 101.6) / 100, Math.round(prePx * 107.8) / 100)
+            : Math.min(limUp - 0.01, Math.round(openPx * 101.4) / 100);
+          st.locked_orders_092505[c6] = {
+            locked_at: recordedAt,
+            open_px: openPx,
+            prev_close: prePx,
+            open_pct: openPct,
+            prot_limit_px: Number(Math.max(openPx, protPx).toFixed(2)),
+            auction_amount_yuan: q.book?.amount_yuan ?? null,
+          };
+        }
+      }
+    }
+
+    // 2. 09:30:10 Sub-Minute Continuous Trading 5-Level Orderbook Match
+    if (stage.kind === 'open_match') {
+      for (const ord of st.staged_orders) {
+        const c6 = String(ord?.code || '').slice(-6);
+        const q = qmap[toPrefixedCN(c6)];
+        if (!q) continue;
+        const bm = computeEdgeMicroAndWobi5(q.book?.bids, q.book?.asks);
+        st.quotes_093010[c6] = { ...q, micro_px: bm.micro_px, wobi5: bm.wobi5, captured_at: recordedAt };
+        const lock = st.locked_orders_092505[c6];
+        const protPx = lock?.prot_limit_px ?? (Math.round(Number(q.price) * 101.5) / 100);
+        const budget = Number(ord.budget_yuan) || 200_000;
+        const estShares = Math.floor(budget / Math.max(0.5, Number(q.price)) / 100) * 100;
+        const sw = sweepEdgeOrderBook('buy', q.book?.asks || [], estShares, protPx);
+        st.edge_matches_093010[c6] = {
+          matched_at: recordedAt,
+          prot_limit_px: protPx,
+          est_shares: estShares,
+          ...sw,
+          wobi5: bm.wobi5,
+          micro_px: bm.micro_px,
+        };
+      }
+    }
+
+    // 3. 09:40:05 & Intraday Seal-Decay + Cross-Asset Sector Dragon Lead-Lag Snapshot
+    if (['vwap_confirm', 'intraday_patrol'].includes(stage.kind)) {
+      if (stage.kind === 'vwap_confirm') {
+        for (const [sym, q] of Object.entries(qmap)) {
+          const c6 = sym.slice(-6);
+          const bm = computeEdgeMicroAndWobi5(q.book?.bids, q.book?.asks);
+          st.quotes_094005[c6] = { ...q, micro_px: bm.micro_px, wobi5: bm.wobi5, captured_at: recordedAt };
+        }
+      }
+      for (const pos of st.open_positions) {
+        const c6 = String(pos?.code || '').slice(-6);
+        const q = qmap[toPrefixedCN(c6)];
+        if (!q) continue;
+        const upd = appendSealSnapshot(st.seal_series[c6] || [], q, recordedAt);
+        st.seal_series[c6] = upd.series;
+        if (upd.preemptive_signal) {
+          st.seal_preemptive_alerts.push({
+            code: c6,
+            ts: recordedAt,
+            seal_to_turnover_pct: upd.seal_to_turnover_pct,
+            shadow_lock_px: upd.shadow_lock_px,
+          });
+        }
+      }
+      for (const [theme, ldr] of Object.entries(st.theme_leader_map || {})) {
+        const lc6 = String(ldr?.code || '').slice(-6);
+        const lq = qmap[toPrefixedCN(lc6)];
+        if (!lq || !(Number(lq.prev_close) > 0)) continue;
+        const bm = computeEdgeMicroAndWobi5(lq.book?.bids, lq.book?.asks);
+        const lotShares = (lc6.startsWith('688') || lc6.startsWith('689')) ? 1 : 100;
+        const cumVwap = (Number(lq.book?.amount_yuan) > 0 && Number(lq.book?.volume_lots) > 0)
+          ? Number((Number(lq.book.amount_yuan) / (Number(lq.book.volume_lots) * lotShares)).toFixed(4))
+          : Number(lq.price);
+        const limUp = Number(lq.book?.limit_up) || Math.round(Number(lq.prev_close) * 110) / 100;
+        const touchedLim = Number(lq.high) >= limUp - 0.02;
+        const sealedNow = Array.isArray(lq.book?.asks) && lq.book.asks.length === 0 && Number(lq.price) >= limUp - 0.02;
+        st.leader_leadlag[theme] = {
+          code: lc6,
+          name: ldr.name || lc6,
+          streak: ldr.streak || 3,
+          price: lq.price,
+          cum_vwap: cumVwap,
+          wobi5: bm.wobi5,
+          sealed_up: sealedNow,
+          blown_board_below_vwap: Boolean(touchedLim && !sealedNow && Number(lq.price) < cumVwap * 0.998),
+          updated_at: recordedAt,
+        };
+      }
+    }
+
+    if (!st.stages_completed.includes(stage.id)) st.stages_completed.push(stage.id);
+    st.updated_at = recordedAt;
+
+    if (stage.dispatchSync && this.env?.GH_TOKEN) {
+      try {
+        await fetchJSON(`https://api.github.com/repos/${repo(this.env)}/dispatches`, {
+          method: 'POST',
+          headers: githubHeaders(this.env),
+          body: JSON.stringify({
+            event_type: 'event_forecast',
+            client_payload: { source: 'do_subminute_alarm', stage: stage.id, trade_date: st.trade_date },
+          }),
+        });
+      } catch { /* DO local snapshot remains durable even if GitHub webhook transient fails. */ }
+    }
+  }
+
+  async paperArm({ now_ms, trigger = 'arm_morning' }) {
+    const ts = Number.isFinite(Number(now_ms)) ? Number(now_ms) : Date.now();
+    const clock = shanghaiClock(ts);
+    if (clock.weekday < 1 || clock.weekday > 5) {
+      return Response.json({ ok: true, skipped: 'weekend', trade_date: clock.tradeDate });
+    }
+    const st = await this.ensurePaperEdgeState(clock.tradeDate);
+    let nextAlarm = null;
+    if (trigger === 'intraday_patrol') {
+      await this.executePaperStage(st, { id: clock.hmSec, kind: 'intraday_patrol', dispatchSync: false }, ts);
+    } else {
+      nextAlarm = await this.scheduleNextPaperStage(st, clock, ts);
+    }
+    await this.ctx.storage.put(`paper_edge:${clock.tradeDate}`, st);
+    return Response.json({ ok: true, trade_date: clock.tradeDate, next_alarm_stage: nextAlarm, stages_completed: st.stages_completed });
+  }
+
+  async onAlarm(alarmInfo) {
+    const nowMs = (typeof alarmInfo === 'number' && Number.isFinite(alarmInfo)) ? alarmInfo : Date.now();
+    const clock = shanghaiClock(nowMs);
+    if (clock.weekday < 1 || clock.weekday > 5) return;
+    const key = `paper_edge:${clock.tradeDate}`;
+    const st = await this.ensurePaperEdgeState(clock.tradeDate);
+    while (st.next_stage_idx < PAPER_SUBMINUTE_STAGES.length) {
+      const stage = PAPER_SUBMINUTE_STAGES[st.next_stage_idx];
+      if (stage.secOfDay > clock.secOfDay + 2) break;
+      st.next_stage_idx += 1;
+      if (clock.secOfDay - stage.secOfDay <= 90) {
+        await this.executePaperStage(st, stage, nowMs);
+      }
+    }
+    const nextAlarm = await this.scheduleNextPaperStage(st, clock, nowMs);
+    st.next_alarm_stage = nextAlarm;
+    await this.ctx.storage.put(key, st);
+  }
+
+  async paperEdgeRead({ date }) {
+    const targetDate = validAsOfDate(date) ? date : shanghaiClock(Date.now()).tradeDate;
+    const st = await this.ctx.storage.get(`paper_edge:${targetDate}`);
+    if (!st) {
+      return Response.json({
+        schema: 'paper_edge.v1',
+        trade_date: targetDate,
+        ready: false,
+        stages_completed: [],
+        auction_frames: {},
+        auction_metrics: {},
+        edge_matches_093010: {},
+        seal_series: {},
+        leader_leadlag: {},
+      });
+    }
+    return Response.json({ ...st, ready: true });
   }
 
   async observeResult(data, kind) {
@@ -1660,6 +2121,18 @@ async function legacyStatus(request, env, code, since) {
 
 export default {
   async scheduled(event, env = {}, ctx) {
+    const slotInfo = beijingSlot(event?.scheduledTime);
+    if (slotInfo && bindingsReady(env) && slotInfo.weekday >= 1 && slotInfo.weekday <= 5) {
+      if (slotInfo.minuteOfDay === 9 * 60 + 15) {
+        ctx.waitUntil(internal(env.STOCK_JOBS, PAPER_EDGE_OBJECT_NAME, '/paper-arm', {
+          now_ms: event.scheduledTime, trigger: 'arm_morning',
+        }).catch(() => {}));
+      } else if (slotInfo.minuteOfDay >= 9 * 60 + 45 && slotInfo.minuteOfDay <= 14 * 60 + 45) {
+        ctx.waitUntil(internal(env.STOCK_JOBS, PAPER_EDGE_OBJECT_NAME, '/paper-arm', {
+          now_ms: event.scheduledTime, trigger: 'intraday_patrol',
+        }).catch(() => {}));
+      }
+    }
     const eventTypes = dispatchesForSlot(event?.scheduledTime);
     if (!eventTypes.length) return;
     if (!env.GH_TOKEN) {
@@ -1708,8 +2181,19 @@ export default {
         ai_key: !!env.DEEPSEEK_API_KEY,
         repo: repo(env),
         allowed_origin: env.ALLOWED_ORIGIN || DEFAULT_ORIGIN,
-        routes: ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/query', '/status', '/result', '/replay', '/replay/result'],
+        routes: ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/paper-edge', '/query', '/status', '/result', '/replay', '/replay/result'],
       }, ok ? 200 : 503);
+    }
+    if (url.pathname === '/paper-edge') {
+      if (request.method !== 'GET') {
+        return jsonResponse(request, env, { error_code: 'METHOD_NOT_ALLOWED', error: '请求方法不支持' }, 405);
+      }
+      if (!bindingsReady(env)) {
+        return jsonResponse(request, env, { error_code: 'COORDINATOR_UNAVAILABLE', error: '边缘持久对象尚未绑定' }, 503);
+      }
+      const date = url.searchParams.get('date') || undefined;
+      const response = await internal(env.STOCK_JOBS, PAPER_EDGE_OBJECT_NAME, '/paper-edge', { date });
+      return jsonResponse(request, env, await response.json(), response.status);
     }
     if (url.pathname === '/kline') return liveKline(request, env, url);
     if (url.pathname === '/news') {

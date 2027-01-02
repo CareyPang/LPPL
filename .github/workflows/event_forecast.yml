@@ -6,7 +6,8 @@ on:
   schedule:
     - cron: "40 0 * * 1-5"  # 08:40 Asia/Shanghai 盘前
     - cron: "0 1 * * 1-5"   # 09:00 盘前补一次
-    - cron: "26 1 * * 1-5"  # 09:26 集合竞价 09:25 门控确认与保护限价单锁定
+    - cron: "21 1 * * 1-5"  # 09:21 集合竞价不可撤单段起点五档快照采样（对比 09:25 识别诱多撤单与末段抢筹）
+    - cron: "26 1 * * 1-5"  # 09:26 集合竞价 09:25 门控确认、昨涨停接力温度计与保护限价单锁定
     - cron: "31 1 * * 1-5"  # 09:31 首分钟连续竞价撮合成交确认（含五档/m1冲击成本与参与率上限）
     - cron: "42 1 * * 1-5"  # 09:42 早盘两根 5m (09:35/09:40) 承接、水下第2笔加仓与点火确认
     - cron: "52 1 * * 1-5"  # 09:52 补录 09:45 执行代理价与早盘 T+2 分时反核巡检
@@ -92,6 +93,14 @@ jobs:
           if [[ -f ../out/paper_account_latest.json ]]; then
             cp ../out/paper_account_latest.json ../out/paper_account_ledger.csv ../out/paper_account_nav.csv market/
             git add -- market/paper_account_latest.json market/paper_account_ledger.csv market/paper_account_nav.csv
+            if [[ -f ../out/paper_auction_factors_ledger.csv ]]; then
+              cp ../out/paper_auction_factors_ledger.csv market/
+              git add -- market/paper_auction_factors_ledger.csv
+            fi
+            if [[ -f ../out/paper_seal_decay_ledger.csv ]]; then
+              cp ../out/paper_seal_decay_ledger.csv market/
+              git add -- market/paper_seal_decay_ledger.csv
+            fi
           fi
           if compgen -G "../out/m5_archive/m5_*.csv" > /dev/null; then
             mkdir -p market/m5_archive

@@ -166,6 +166,130 @@
     return { midPx, microPx, microDriftBps, wobi5, activeBuyPct, cumVwap };
   }
 
+  /** 对比 09:20–09:24 试盘帧与 09:25 定型帧，识别「诱多撤单」与「末段真金抢筹上翘」（与后端 analyze_auction_trajectory 同构） */
+  function analyzeAuctionTrajectory(frames, finalOpenPct, finalBidDepth) {
+    const flist = (Array.isArray(frames) ? frames : []).filter((f) => f && isNum(Number(f.pct)));
+    if (!flist.length) return { tag: 'NO_TRAJECTORY', fakeWallCancel: false, lateBidSurge: false, label: '' };
+    const early = flist.filter((f) => String(f.hm || '') <= '09:24');
+    const baseF = early.length ? early[0] : flist[0];
+    const endPct = isNum(finalOpenPct) ? finalOpenPct : Number(flist[flist.length - 1].pct);
+    const endBid = isNum(finalBidDepth) ? finalBidDepth : (Number(flist[flist.length - 1].bid_depth_yuan) || 0);
+    const basePct = Number(baseF.pct);
+    const baseBid = Number(baseF.bid_depth_yuan) || 0;
+    const deltaPct = endPct - basePct;
+    const bidRet = baseBid > 1e5 ? endBid / baseBid : null;
+
+    const fakeWallCancel = Boolean(
+      early.length
+      && basePct >= 7.0
+      && (deltaPct <= -3.5 || (isNum(bidRet) && bidRet <= 0.35 && deltaPct <= -1.5))
+    );
+    const lateBidSurge = Boolean(
+      early.length
+      && !fakeWallCancel
+      && deltaPct >= 0.8
+      && (!isNum(bidRet) || bidRet >= 1.30)
+    );
+    if (fakeWallCancel) {
+      return {
+        tag: 'FAKE_LIMIT_CANCEL_WARN',
+        fakeWallCancel: true,
+        lateBidSurge: false,
+        deltaPct,
+        bidRet,
+        label: `竞价诱多撤单警示(${baseF.hm}虚顶${signedPct(basePct, 1)}→09:25落至${signedPct(endPct, 1)})`,
+      };
+    }
+    if (lateBidSurge) {
+      return {
+        tag: 'AUCTION_BID_SURGE',
+        fakeWallCancel: false,
+        lateBidSurge: true,
+        deltaPct,
+        bidRet,
+        label: `竞价末段抢筹上翘(${baseF.hm} ${signedPct(basePct, 1)}→09:25 ${signedPct(endPct, 1)})`,
+      };
+    }
+    return {
+      tag: 'AUCTION_STEADY',
+      fakeWallCancel: false,
+      lateBidSurge: false,
+      deltaPct,
+      bidRet,
+      label: early.length ? `竞价轨迹平稳(Δ${signedPct(deltaPct, 2)})` : '',
+    };
+  }
+
+  /** 涨停持仓实时封单质量监控（封成比 <1.5% + 连续两帧锐减 >70% 阴影锁利信号 & 峰值留存率） */
+  function evaluateSealMonitor(pos, q, liveSealSeries) {
+    const sm = (pos && pos.seal_monitor) || {};
+    const book = (q && q.book) || {};
+    const asks = Array.isArray(book.asks) ? book.asks : null;
+    const bids = Array.isArray(book.bids) ? book.bids : null;
+    const baseSeries = Array.isArray(liveSealSeries) && liveSealSeries.length
+      ? liveSealSeries
+      : (Array.isArray(sm.seal_series) ? sm.seal_series : []);
+
+    function checkConsecutive70Drop(seriesLots, curLots) {
+      const nums = seriesLots
+        .map((x) => (typeof x === 'object' && x !== null ? Number(x.bid1_lots ?? x.lots) : Number(x)))
+        .filter((v) => Number.isFinite(v) && v >= 0);
+      if (Number.isFinite(curLots) && curLots >= 0) {
+        if (!nums.length || nums[nums.length - 1] !== curLots) nums.push(curLots);
+      }
+      if (nums.length < 3) return { twoDrop70: false, d1Pct: 0, d2Pct: 0 };
+      const [s0, s1, s2] = nums.slice(-3);
+      if (s0 <= 0 || s1 <= 0) return { twoDrop70: false, d1Pct: 0, d2Pct: 0 };
+      const d1 = (1 - (s1 / s0)) * 100;
+      const d2 = (1 - (s2 / s1)) * 100;
+      return { twoDrop70: d1 > 70 && d2 > 70, d1Pct: d1, d2Pct: d2 };
+    }
+
+    if (asks && asks.length === 0 && bids && bids.length > 0) {
+      const bid1Px = Number(bids[0][0]) || 0;
+      const bid1Lots = Number(bids[0][1]) || 0;
+      const sealYuan = bid1Px * bid1Lots * 100;
+      const peakYuan = Math.max(Number(sm.peak_seal_yuan) || 0, sealYuan);
+      const amtNow = Number(book.amount_yuan) || 0;
+      const retPct = peakYuan > 0 ? (sealYuan / peakYuan) * 100 : 100;
+      const turnPct = amtNow > 0 ? (sealYuan / amtNow) * 100 : 10;
+      const dropInfo = checkConsecutive70Drop(baseSeries, bid1Lots);
+      const preemptiveShadow = Boolean((turnPct < 1.5 && dropInfo.twoDrop70) || sm.preemptive_shadow_signal || sm.preemptive_shadow_fired);
+      const alert = preemptiveShadow || (peakYuan >= 3e7 && retPct <= 25 && turnPct < 1.2);
+      const prefix = preemptiveShadow
+        ? '【阴影抢跑锁利信号·待27回测启用】'
+        : (alert ? '【薄封骤减预警】' : '涨停封单监控：');
+      return {
+        sealed: true,
+        sealYuan,
+        peakYuan,
+        retPct,
+        turnPct,
+        twoDrop70: dropInfo.twoDrop70,
+        preemptiveShadow,
+        shadowLockPx: bid1Px,
+        alert,
+        label: `${prefix}买一封单 ${money(sealYuan)}（留存 ${num(retPct, 0)}% · 封成比 ${num(turnPct, 2)}%${dropInfo.twoDrop70 ? ' · 连续两帧跌>70%' : ''}）`,
+      };
+    }
+    if (isNum(sm.seal_yuan) && sm.seal_yuan > 0) {
+      const preemptiveShadow = Boolean(sm.preemptive_shadow_signal || sm.preemptive_shadow_fired || sm.consecutive_two_drops_gt70 || sm.consecutive_70pct_drop);
+      const alert = preemptiveShadow || ((Number(sm.peak_seal_yuan) || 0) >= 3e7 && (Number(sm.retention_pct) || 100) <= 25 && (Number(sm.seal_to_turnover_pct) || 10) < 1.2);
+      const prefix = preemptiveShadow ? '【阴影抢跑锁利记录】' : (alert ? '【薄封骤减记录】' : '封单快照：');
+      return {
+        sealed: false,
+        sealYuan: sm.seal_yuan,
+        peakYuan: sm.peak_seal_yuan,
+        retPct: sm.retention_pct,
+        turnPct: sm.seal_to_turnover_pct,
+        preemptiveShadow,
+        alert,
+        label: `${prefix}封单 ${money(sm.seal_yuan)}（留存 ${num(sm.retention_pct, 0)}% · 封成比 ${num(sm.seal_to_turnover_pct, 2)}%）`,
+      };
+    }
+    return null;
+  }
+
   /** 四因子状态依赖动态滑点与执行窗口参与率估算（与后端 simulate_buy_execution 同构） */
   function estimateExecutionSlippage(opts) {
     const track = opts.track === 'LHB-R3_B3' ? 'LHB-R3_B3' : 'L-R9_Clean';
@@ -306,9 +430,10 @@
     };
   }
 
-  /** 对单笔预备单或观察单用实时五档盘口执行盘中决策模拟 */
-  function evaluateLiveOrderTicket(item, q, budgetYuan) {
+  /** 对单笔预备单或观察单用实时五档盘口执行盘中决策模拟（含 V4 09:25 接力骤冷节流与竞价轨迹识别） */
+  function evaluateLiveOrderTicket(item, q, budgetYuan, extraOpts) {
     if (!q || !isNum(Number(q.price)) || Number(q.price) <= 0) return null;
+    const xopts = extraOpts || {};
     const px = Number(q.price);
     const open = isNum(Number(q.open)) && Number(q.open) > 0 ? Number(q.open) : px;
     const pre = isNum(Number(q.prev_close)) && Number(q.prev_close) > 0 ? Number(q.prev_close) : Number(item.ref_close) || px;
@@ -318,10 +443,10 @@
     const asks = Array.isArray(book.asks) ? book.asks : [];
     const bids = Array.isArray(book.bids) ? book.bids : [];
     const limPct = boardLimitPct(item.code, item.name);
-    const upPx = isNum(book.limit_up) && book.limit_up > 0 ? book.limit_up : roundTick(pre * (1 + limPct / 100));
     const askDepth = asks.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
     const bidDepth = bids.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
     const micro = computeMicroPriceAndWobi5(bids, asks, book, item.code);
+    const traj = analyzeAuctionTrajectory(xopts.auctionFrames, openPct, bidDepth);
 
     if (openPct >= limPct - 0.20 && asks.length === 0) {
       return {
@@ -359,8 +484,13 @@
         detail: `五档卖压失衡 WOBI_5=${num(micro.wobi5, 2)} (≤-0.60) 且外盘主动买 ${num(micro.activeBuyPct, 1)}% (<32%)，防接瀑布飞刀`,
       };
     }
-    const isSplit60 = (item.track === 'LHB-R3_B3') && String(item.tier || 'A').toUpperCase() !== 'S' && openPct < 0;
-    const effBudget = (budgetYuan || 200000) * (isSplit60 ? 0.60 : 1.0);
+    const tierUp = String(item.tier || 'A').toUpperCase();
+    const relayThrottled = Boolean(xopts.relayFreeze && tierUp !== 'S' && openPct < 1.5);
+    const fakeCancelThrottled = Boolean(traj.fakeWallCancel && tierUp !== 'S');
+    const throttledHalf = relayThrottled || fakeCancelThrottled;
+    const throttleMult = throttledHalf ? 0.50 : 1.0;
+    const isSplit60 = (item.track === 'LHB-R3_B3') && tierUp !== 'S' && openPct < 0;
+    const effBudget = (budgetYuan || 200000) * throttleMult * (isSplit60 ? 0.60 : 1.0);
     const slip = estimateExecutionSlippage({
       track: item.track || 'L-R9_Clean',
       price: px,
@@ -375,11 +505,13 @@
       `WOBI_5 ${micro.wobi5 >= 0 ? '+' : ''}${num(micro.wobi5, 2)}`,
       isNum(micro.activeBuyPct) ? `主动买 ${num(micro.activeBuyPct, 0)}%` : '',
       isNum(micro.cumVwap) ? `VWAP ${num(micro.cumVwap, 2)}` : '',
+      traj.label || '',
     ].filter(Boolean).join(' · ');
+    const throtNote = relayThrottled ? ' · 09:25接力骤冷A档半仓' : (fakeCancelThrottled ? ' · 诱多撤单半仓防守' : '');
     const splitNote = isSplit60 ? ' · 水下A档首笔60%(余40%待09:40站VWAP)' : '';
     return {
       action: 'EXECUTABLE_LIMIT',
-      label: `${isSplit60 ? '首笔60% ' : ''}保护限价 ≤${num(slip.protLimitPx, 2)}`,
+      label: `${throttledHalf ? '半仓节流 ' : ''}${isSplit60 ? '首笔60% ' : ''}保护限价 ≤${num(slip.protLimitPx, 2)}`,
       openPct,
       livePct,
       fillPx: slip.fillPx,
@@ -391,7 +523,9 @@
       activeBuyPct: micro.activeBuyPct,
       cumVwap: micro.cumVwap,
       isSplit60,
-      detail: `${slip.execSource} · 均价 ${num(slip.fillPx, 3)}（滑点 ${num(slip.slipBps, 1)}bp） · ${microTag}${splitNote}`,
+      throttledHalf,
+      trajTag: traj.tag,
+      detail: `${slip.execSource} · 均价 ${num(slip.fillPx, 3)}（滑点 ${num(slip.slipBps, 1)}bp） · ${microTag}${throtNote}${splitNote}`,
     };
   }
 
@@ -482,7 +616,7 @@
     </svg>`;
   }
 
-  function renderPositionsTab(data, scaleRatio, liveStatus, liveQuotes) {
+  function renderPositionsTab(data, scaleRatio, liveStatus, liveQuotes, liveTrajMap, liveSealMap) {
     const openPos = Array.isArray(data.open_positions) ? data.open_positions : [];
     const staged = Array.isArray(data.staged_orders) ? data.staged_orders : [];
     const watchQ = Array.isArray(data.watch_queue) ? data.watch_queue : [];
@@ -490,6 +624,10 @@
     const rb = data.regime_budget || {};
     const summ = data.summary || {};
     const qmap = liveQuotes || {};
+    const therm = data.morning_relay_thermometer || {};
+    const savedTraj = ((data.auction_trajectories || {}).by_code) || {};
+    const trajMap = Object.assign({}, savedTraj, liveTrajMap || {});
+    const sealMap = liveSealMap || {};
 
     const openHtml = openPos.length
       ? `<div class="table-scroll"><table class="pa-table"><thead><tr>
@@ -505,7 +643,11 @@
           const cls = uPnl > 0 ? 'up' : uPnl < 0 ? 'dn' : '';
           const locked = p.entry_date === data.asof;
           let bookNote = esc(p.exit_rule || '按 X2 / Wave_Close 尾盘 14:52 撮合');
-          if (q && q.book && Array.isArray(q.book.bids)) {
+          const c6 = String(p.code || '').slice(-6);
+          const sealInfo = evaluateSealMonitor(p, q, sealMap[c6]);
+          if (sealInfo && sealInfo.sealed) {
+            bookNote = esc(sealInfo.label);
+          } else if (q && q.book && Array.isArray(q.book.bids)) {
             if (q.book.bids.length === 0 && isNum(q.book.limit_down) && lastPx <= q.book.limit_down + 0.01) {
               bookNote = '跌停封死零买盘 · 严禁虚构平仓（顺延开板日）';
             } else if (q.book.bids.length > 0) {
@@ -515,6 +657,13 @@
                 bookNote = `实时五档买盘扫单均价 ${num(sw.vwap, 3)}（吃 ${sw.levelsUsed} 档 · 卖滑点 ${num(Math.max(0, sbps), 1)}bp）`;
               }
             }
+          } else if (sealInfo) {
+            bookNote = `${esc(sealInfo.label)} · ${bookNote}`;
+          }
+          const slt = p.sector_leader_tape;
+          if (slt && slt.code && slt.code !== c6) {
+            const sltTag = `同题材${slt.streak ? `${slt.streak}板` : ''}总龙[${slt.name || slt.code}] WOBI_5=${Number(slt.wobi5) >= 0 ? '+' : ''}${num(slt.wobi5, 2)}${slt.blown_board ? ' · 炸板破VWAP联动收紧反核(-2.5%)' : (slt.sealed_up ? ' · 封板稳固' : '')}`;
+            bookNote = `${bookNote} · ${esc(sltTag)}`;
           }
           return `<tr>
             <td><a href="stock.html?code=${encodeURIComponent(p.code)}">${esc(p.name)}</a> <small>${esc(p.code)}</small></td>
@@ -534,7 +683,10 @@
         </tr></thead><tbody>${staged.map((s) => {
           const qtyScaled = Math.max(100, Math.floor(((Number(s.est_qty) || 0) * scaleRatio) / 100) * 100);
           const q = qmap[toPrefixed(s.code)] || qmap[s.code];
-          const liveTkt = evaluateLiveOrderTicket(s, q, (s.budget_yuan || 200000) * scaleRatio);
+          const liveTkt = evaluateLiveOrderTicket(s, q, (s.budget_yuan || 200000) * scaleRatio, {
+            relayFreeze: Boolean(therm.is_relay_freeze),
+            auctionFrames: trajMap[String(s.code || '').slice(-6)],
+          });
           const liveCell = liveTkt
             ? `<span class="pa-tag ${liveTkt.action === 'EXECUTABLE_LIMIT' ? 'tier-a' : 'tier-s'}">${esc(liveTkt.label)}</span><small>${esc(liveTkt.detail)}</small>`
             : `<span class="pa-tag">${esc(s.order_state === 'SUBMITTED_WAIT_0930' ? `已锁保护单 ≤${num(s.prot_limit_px, 2)}` : '待 09:25 竞价喂数')}</span><small>${esc(s.prot_rule || s.sizing_note || '')}</small>`;
@@ -678,14 +830,63 @@
       </tr>`).join('')}</tbody></table></div>`;
   }
 
+  function renderEdgeMicrostructureBar(data, edgeDoc) {
+    const rawEs = data.edge_sync || {};
+    const edgeStages = (edgeDoc && Array.isArray(edgeDoc.stages_completed) && edgeDoc.stages_completed)
+      || (Array.isArray(rawEs.stages_completed) ? rawEs.stages_completed : (Array.isArray(rawEs.stages_done) ? rawEs.stages_done : []));
+    const lastStage = edgeDoc && edgeDoc.last_stage
+      ? edgeDoc.last_stage
+      : (rawEs.last_stage || (edgeStages.length ? edgeStages[edgeStages.length - 1] : ''));
+    const sampleN = Number(rawEs.auction_factor_samples) || 0;
+    const targetN = Number(rawEs.auction_factor_target ?? rawEs.auction_factor_gate_target) || 60;
+    const gateReady = Boolean(rawEs.auction_factor_gate_active || rawEs.auction_factor_gate_ready || sampleN >= targetN);
+    const edgeFactors = (edgeDoc && (edgeDoc.auction_metrics || edgeDoc.auction_factors)) || {};
+    const savedFactors = ((data.auction_trajectories || {}).by_code) || {};
+    const factorCount = Math.max(Object.keys(edgeFactors).length, Object.keys(savedFactors).length);
+
+    const edgeAlertsN = (edgeDoc && Array.isArray(edgeDoc.seal_preemptive_alerts)) ? edgeDoc.seal_preemptive_alerts.length : 0;
+    const shadowFiredN = edgeAlertsN
+      + (Array.isArray(data.seal_decay_shadow_records) ? data.seal_decay_shadow_records.length : 0)
+      + (Array.isArray(data.open_positions) ? data.open_positions.filter((p) => p && p.seal_monitor && (p.seal_monitor.preemptive_shadow_signal || p.seal_monitor.preemptive_shadow_fired)).length : 0);
+
+    const themeMap = data.theme_leader_map || {};
+    const themeEntries = Object.entries(themeMap).slice(0, 3);
+    const themeDesc = themeEntries.length
+      ? themeEntries.map(([th, ld]) => `${th}→${ld.name || ld.code}(${ld.streak || 3}板)`).join(' · ')
+      : '盘后自动挂载 ≥3板同题材最高标，总龙炸板破分时 VWAP 时提前收紧跟风仓反核线(-3.5%→-2.5%)';
+
+    const stagesDone = edgeStages.length
+      ? edgeStages.join(' → ')
+      : '交易日 09:15 自动挂载边缘闹钟（09:20/22/24/25:05/30:10/40:05）';
+
+    return `<div class="pa-edge-bar" aria-label="机构级盘口因子沉淀与边缘亚分钟撮合状态">
+      <div class="pa-edge-item">
+        <div class="pa-edge-top"><b>① 09:20–09:25 竞价四帧轨迹</b><span class="pa-tag ${gateReady ? 'tier-a' : ''}">样本 ${sampleN}/${targetN}</span></div>
+        <span>09:20→09:25 试盘撤单比 &amp; 末90秒委买斜率${factorCount ? `（当期采集 ${factorCount} 只）` : ''}；${gateReady ? '已满60样本·核心门控激活' : '前瞻攒满60样本后升格核心硬门控'}</span>
+      </div>
+      <div class="pa-edge-item">
+        <div class="pa-edge-top"><b>② 涨停封成比 &amp; 连续衰减监控</b><span class="pa-tag">阴影记录态${shadowFiredN ? ` · 触发${shadowFiredN}` : ''}</span></div>
+        <span>5秒 L1 <code>bids[0][1]</code> 封成比 &lt;1.5% 且连续两帧锐减 &gt;70% 记录抢买一阴影锁利价（待2027封单序列回测后启用）</span>
+      </div>
+      <div class="pa-edge-item">
+        <div class="pa-edge-top"><b>③ 同板块总龙盘口先行联动</b><span class="pa-tag">${Object.keys(themeMap).length} 条主线锚点</span></div>
+        <span>同步追踪总龙 <code>WOBI_5</code> 与炸板破 <code>VWAP</code> 状态：${esc(themeDesc)}</span>
+      </div>
+      <div class="pa-edge-item">
+        <div class="pa-edge-top"><b>④ Cloudflare DO 亚分钟边缘撮合</b><span class="pa-tag ${lastStage ? 'tier-a' : ''}">${esc(lastStage || '边缘待命')}</span></div>
+        <span>复用 <code>StockQueryState</code> 边缘节点毫秒级扫五档落库并回写账本：${esc(stagesDone)}</span>
+      </div>
+    </div>`;
+  }
+
   function renderMicrostructureAudit(data) {
     const ma = data.microstructure_audit;
     if (!ma || !Array.isArray(ma.generations) || !ma.generations.length) return '';
     const findings = Array.isArray(ma.forensic_findings) ? ma.forensic_findings : [];
     return `<div class="pa-card pa-micro-audit">
       <div class="pa-card-head">
-        <h3>盘口微观结构策略三代演进 · 2026 严格 asof 实盘情景检验与历史重算披露</h3>
-        <span class="pa-tag">Stoikov Micro-Price · WOBI_5 · OFI 主动流 · 盈利垫非对称反核</span>
+        <h3>盘口微观结构策略四代演进 · 2026 严格 asof 实盘情景检验与历史重算披露</h3>
+        <span class="pa-tag">09:25接力温度计 · 09:21竞价轨迹 · WOBI_5/OFI · 封单留存与高标联动</span>
       </div>
       <p class="note" style="margin:0 0 8px">${esc(ma.disclosure || '')}</p>
       <div class="table-scroll"><table class="pa-table"><thead><tr>
@@ -694,7 +895,7 @@
         <th class="r">2026组合净收益</th><th class="r">2026 PF / PL</th><th class="r">夏普 / 最大回撤</th><th class="r">实测卖滑点</th>
       </tr></thead><tbody>${ma.generations.map((g, idx) => `<tr>
         <td><strong>${esc(g.ver)}</strong></td>
-        <td><span class="pa-tag ${idx === 2 ? 'tier-a' : ''}">${esc(g.evidence)}</span></td>
+        <td><span class="pa-tag ${idx === ma.generations.length - 1 ? 'tier-a' : ''}">${esc(g.evidence)}</span></td>
         <td>${esc(g.rule)}</td>
         <td class="r">${num(g.train_pf, 2)}</td>
         <td class="r">${num(g.val_pf, 2)}</td>
@@ -725,6 +926,9 @@
       liveStatus: '',
       autoPoll: false,
       liveQuotes: {},
+      auctionFrames: {},
+      sealSeries: {},
+      edgeDoc: null,
     }, uiState || {});
 
     const summ = data.summary || {};
@@ -777,23 +981,28 @@
     if (st.tab === 'trades') bodyContent = renderTradesTab(data, st.tradeFilter, scaleRatio);
     else if (st.tab === 'skipped') bodyContent = renderSkippedTab(data);
     else if (st.tab === 'events') bodyContent = renderEventsTab(data);
-    else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus, st.liveQuotes);
+    else bodyContent = renderPositionsTab(data, scaleRatio, st.liveStatus, st.liveQuotes, st.auctionFrames, st.sealSeries);
 
-    const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 29.8;
-    const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 31.3;
-    const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 71.1;
+    const avgBuySlip = isNum(summ.avg_buy_slip_bps) ? summ.avg_buy_slip_bps : 29.6;
+    const avgSellSlip = isNum(summ.avg_sell_slip_bps) ? summ.avg_sell_slip_bps : 26.9;
+    const avgRtCost = isNum(summ.avg_roundtrip_cost_bps) ? summ.avg_roundtrip_cost_bps : 66.5;
+    const therm = data.morning_relay_thermometer || {};
+    const thermBadge = isNum(therm.lu_open_mean_pct)
+      ? `<span class="pa-badge ${therm.is_relay_freeze ? 'is-climax' : 'is-ok'}">${esc(therm.is_relay_freeze ? `09:25接力骤冷(昨板${signedPct(therm.lu_open_mean_pct)})` : `09:25接力正常(昨板${signedPct(therm.lu_open_mean_pct)})`)}</span>`
+      : '';
 
     return `<div class="pa-wrap" aria-label="双核策略模拟账户与真实盘口动态滑点决策台">
       <div class="pa-banner">
         <div>
-          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · V3 盘口微观结构反核版）</strong>：严格分段展示
-          <code>2026-01-05..2026-12-31</code> 历史重算校准回放段（${summ.n_holdout_trades ?? 26} 笔，V1单次留存基线 <code>+21.51%</code> → V3盘口反核校准 <code>${signedPct(summ.total_return_pct)}</code>）与
+          <strong>双核量化规则模拟账户（L-R9 Clean 连板精选 + LHB-R3_B3 龙虎榜精选 · V4 跨资产竞价节流与封单联动版）</strong>：严格分段展示
+          <code>2026-01-05..2026-12-31</code> 历史重算校准回放段（${summ.n_holdout_trades ?? 26} 笔，V1单次留存基线 <code>+21.51%</code> → V4盘口联动校准 <code>${signedPct(summ.total_return_pct)}</code>，PF <code>${num(summ.pf, 2)}</code>）与
           <code>${esc(data.forward_since || '2027-01-04')}</code> 起自动前瞻封存记账段（${summ.n_forward_trades ?? 0} 笔，真正样本外检验）。
-          采用<strong>Stoikov微观价 + 五档衰减失衡 WOBI_5/OFI 毒化否决 + 水下A档 60/40 分批 + T+2 无封板垫破 VWAP 盘中反核 + 五档/四因子动态滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，双边综合摩擦 <code>${num(avgRtCost, 1)}bp</code>）；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
+          采用<strong>09:25 昨涨停接力温度计(非逆势A档半仓节流) + 09:21→09:25 竞价诱多撤单识别 + WOBI_5/OFI 毒化否决 + 涨停封成比/封单留存率与同题材高标联动反核 + 五档/四因子动态滑点</strong>（实测买均 <code>${num(avgBuySlip, 1)}bp</code> / 卖均 <code>${num(avgSellSlip, 1)}bp</code>，双边综合摩擦 <code>${num(avgRtCost, 1)}bp</code>）；<strong>仅作策略前瞻检验，不构成买卖依据或投资建议。</strong>
         </div>
         <div class="pa-badges">
-          <span class="pa-badge is-core">WOBI_5盘口+分时反核</span>
+          <span class="pa-badge is-core">V4 竞价轨迹+封单联动</span>
           <span class="pa-badge ${rbBadgeCls}">${esc(rb.label || '常态活跃档')}</span>
+          ${thermBadge}
           ${scaleRatio !== 1 ? `<span class="pa-badge is-climax">本机试算折算：${money(trialCap)}本金</span>` : ''}
         </div>
       </div>
@@ -805,6 +1014,8 @@
           <span>${esc(ps.action)}</span>
         </div>`).join('')}
       </div>
+
+      ${renderEdgeMicrostructureBar(data, st.edgeDoc)}
 
       <div class="pa-kpis">
         <div class="pa-kpi">
@@ -828,9 +1039,9 @@
           <span>当前回撤 ${num(summ.current_dd_pct, 2)}%（-8%触发半仓）</span>
         </div>
         <div class="pa-kpi">
-          <small>风险调整收益（Calmar / Sortino）</small>
+          <small>风险调整（Calmar / Sortino）与诚实夏普</small>
           <strong>${num(summ.calmar, 2)} / ${num(summ.sortino, 2)}</strong>
-          <span>年化夏普 ${num(summ.sharpe, 2)} · 日均敞口 ${num(summ.avg_exposure_pct, 1)}%</span>
+          <span>扣2%无风险夏普 ${num(summ.sharpe, 2)} · 5年逐笔夏普 ${num(summ.five_year_trade_sharpe ?? 1.03, 2)}（空仓日 ${num(summ.zero_cash_days_pct ?? 75.5, 0)}% · 前3单占 ${num(summ.top3_pnl_share_pct ?? 77.9, 0)}%）</span>
         </div>
         <div class="pa-kpi">
           <small>实测平均滑点 / 利润因子 PF</small>
@@ -955,6 +1166,9 @@
       liveStatus: '',
       autoPoll: false,
       liveQuotes: {},
+      auctionFrames: {},
+      sealSeries: {},
+      edgeDoc: null,
     };
 
     const draw = () => {
@@ -972,8 +1186,14 @@
         ...watchQ.map((w) => w.code),
       ].map(toPrefixed).filter(Boolean);
       const uniq = [...new Set(rawCodes)];
+      if (typeof options.paperEdge === 'function') {
+        try {
+          const edgeRes = await options.paperEdge();
+          if (edgeRes && edgeRes.schema === 'paper_edge.v1') uiState.edgeDoc = edgeRes;
+        } catch (_e) { /* optional edge sync */ }
+      }
       if (!uniq.length) {
-        uiState.liveStatus = `当前无在途持仓或观察标的（结算截至 ${currentData.asof || '—'}）`;
+        uiState.liveStatus = `当前无在途持仓或观察标的（结算截至 ${currentData.asof || '—'}${uiState.edgeDoc && uiState.edgeDoc.last_stage ? ` · DO边缘 ${uiState.edgeDoc.last_stage}` : ''}）`;
         draw();
         return;
       }
@@ -990,9 +1210,34 @@
             p.last_px = px;
             updated += 1;
           }
+          const c6 = String(p.code || '').slice(-6);
+          if (q && q.book && Array.isArray(q.book.asks) && q.book.asks.length === 0 && Array.isArray(q.book.bids) && q.book.bids.length > 0) {
+            const b1Lots = Number(q.book.bids[0][1]) || 0;
+            const arr = Array.isArray(uiState.sealSeries[c6]) ? uiState.sealSeries[c6].slice() : [];
+            arr.push(b1Lots);
+            uiState.sealSeries[c6] = arr.slice(-8);
+          }
         });
-        Object.values(qmap).forEach((q) => {
+        Object.entries(qmap).forEach(([symKey, q]) => {
           if (q && q.book && (Array.isArray(q.book.asks) || Array.isArray(q.book.bids))) withBook += 1;
+          // 09:15–09:29 集合竞价阶段在浏览器内存中自动累积多帧五档轨迹
+          if (currentBeijingPhase() === 1 && q && isNum(Number(q.prev_close)) && Number(q.prev_close) > 0) {
+            const c6 = String(symKey || '').slice(-6);
+            const indPx = Number(q.open) || Number(q.price);
+            if (/^\d{6}$/.test(c6) && indPx > 0) {
+              const nowParts = {};
+              new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                .formatToParts(new Date()).forEach((pt) => { if (pt.type !== 'literal') nowParts[pt.type] = pt.value; });
+              const hm = `${nowParts.hour}:${nowParts.minute}`;
+              const bList = (q.book && Array.isArray(q.book.bids)) ? q.book.bids : [];
+              const bidDepth = bList.reduce((acc, lv) => acc + (Number(lv[0]) || 0) * (Number(lv[1]) || 0) * 100, 0);
+              const prevArr = Array.isArray(uiState.auctionFrames[c6]) ? uiState.auctionFrames[c6].slice() : [];
+              if (!prevArr.some((f) => f.hm === hm)) {
+                prevArr.push({ hm, px: indPx, pct: ((indPx / Number(q.prev_close)) - 1) * 100, bid_depth_yuan: bidDepth });
+                uiState.auctionFrames[c6] = prevArr.slice(-6);
+              }
+            }
+          }
         });
         uiState.liveStatus = `已喂入 ${Object.keys(qmap).length} 只实时行情（含 ${withBook} 只五档盘口 · 持仓更新 ${updated} 只）`;
       } catch (_err) {
@@ -1116,6 +1361,8 @@
   return {
     sweepOrderBook,
     computeMicroPriceAndWobi5,
+    analyzeAuctionTrajectory,
+    evaluateSealMonitor,
     estimateExecutionSlippage,
     evaluateLiveOrderTicket,
     calcTrialPosition,
