@@ -167,6 +167,9 @@ def test_hynix_defaults_to_naver_and_allows_yahoo_primary_for_cross_check(monkey
     assert info['data_quality']['status'] == 'provider_price_basis'
     assert 'index_level_basis' not in info
     assert frame.close.tolist() == [1000., 1001., 625.5]
+    assert frame.adj_close.isna().all()
+    with pytest.raises(source.StockAdjustmentError):
+        source.require_stock_fit_basis('KR_SKHYNIX', frame, info)
 
     yahoo_payload = payload()
     yahoo_payload['chart']['result'][0]['meta'].update(

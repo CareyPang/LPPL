@@ -208,7 +208,10 @@ def fetch_tencent(
         )
         response.raise_for_status()
         data = (response.json().get("data") or {}).get(symbol) or {}
-        rows = data.get(key) or data.get("day") or []
+        # A raw "day" segment mixed into qfqday/hfqday creates a fictitious jump.
+        if fq and not data.get(key) and data.get("day"):
+            raise SourceError(f"tencent 仅返回未复权数据: {symbol} {year} {key}")
+        rows = data.get(key) or []
         if rows:
             parsed = [
                 [row[0], row[1], row[3], row[4], row[2], row[5], None] for row in rows

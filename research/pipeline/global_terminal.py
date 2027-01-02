@@ -26,8 +26,10 @@ import pandas as pd
 
 from ..data.global_terminal import (
     ASSETS,
+    StockAdjustmentError,
     fetch_cross_check,
     fetch_snapshot,
+    require_stock_fit_basis,
     validate_market_sessions,
 )
 from ..data.trading_calendar import future_calendar_metadata
@@ -477,6 +479,26 @@ def preserved_catalog_entries(output: Path, asset_ids: list[str]) -> dict[str, d
     }
 
 
+def _adjustment_hold(output: Path, asset_id: str, metadata: dict, error: StockAdjustmentError) -> dict:
+    """Keep old files readable. A new quote date must not become a new model date."""
+    entry = {
+        "id": asset_id, "symbol": asset_id, **ASSETS[asset_id],
+        "status": "adjustment_unverified", "error": str(error),
+        "source_meta": metadata, "source_asof": metadata.get("asof"), "asof": None,
+    }
+    latest_path = output / f"{asset_id}_latest.json"
+    if latest_path.is_file():
+        try:
+            previous = json.loads(latest_path.read_text(encoding="utf-8"))
+            if previous.get("symbol") == asset_id and previous.get("asof"):
+                entry.update(asof=previous["asof"], latest_path=f"global/{asset_id}_latest.json")
+                if (output / f"{asset_id}_history.json").is_file():
+                    entry["history_path"] = f"global/{asset_id}_history.json"
+        except (OSError, json.JSONDecodeError):
+            pass
+    return entry
+
+
 def run(root: Path, asset_ids: list[str], workers: int, budget_seconds: float, refresh: bool = False) -> dict:
     root = checked_root(root)
     start = time.perf_counter()
@@ -488,6 +510,7 @@ def run(root: Path, asset_ids: list[str], workers: int, budget_seconds: float, r
         if time.perf_counter() - start >= budget_seconds:
             entries[asset_id] = {"id": asset_id, "symbol": asset_id, **ASSETS[asset_id], "status": "source_pending"}
             continue
+        metadata = {}
         try:
             frame, metadata = fetch_snapshot(
                 asset_id, root, refresh=refresh, provider=primary_provider_for_asset(asset_id),
@@ -512,6 +535,7 @@ def run(root: Path, asset_ids: list[str], workers: int, budget_seconds: float, r
             metadata["public_redistribution"] = metadata.get(
                 "public_redistribution", "NOT_ESTABLISHED"
             )
+            require_stock_fit_basis(asset_id, frame, metadata)
             selected_asofs(frame)  # Reject too-short sources here, not outside the source error boundary.
             time.sleep(0.5)
             metadata["cross_check"] = fetch_cross_check(asset_id, frame, fetched_at)
@@ -544,6 +568,9 @@ def run(root: Path, asset_ids: list[str], workers: int, budget_seconds: float, r
                 "asof": metadata["asof"], "source": metadata["display_source"], "source_meta": metadata,
                 "latest_path": f"global/{asset_id}_latest.json", "history_path": f"global/{asset_id}_history.json"}
             print(json.dumps({"event": "source", "id": asset_id, "asof": metadata["asof"], "rows": len(frame)}), flush=True)
+        except StockAdjustmentError as error:
+            entries[asset_id] = _adjustment_hold(output, asset_id, metadata, error)
+            print(json.dumps({"event": "adjustment_unverified", "id": asset_id, "reason": str(error)}), flush=True)
         except Exception as error:
             failures[asset_id] = f"{type(error).__name__}: {error}"
             entries[asset_id] = {"id": asset_id, "symbol": asset_id, **ASSETS[asset_id], "status": "source_failed", "error": failures[asset_id]}
@@ -551,10 +578,12 @@ def run(root: Path, asset_ids: list[str], workers: int, budget_seconds: float, r
     counters = {"expected": sum(sum(n <= len(f[f.date <= date]) for n in WINDOWS) for f, _ in sources.values() for date in selected_asofs(f)),
                 "completed": 0, "failed": 0, "pending": 0, "source_failed": len(failures),
                 "source_mismatch": sum(entry["status"] == "source_mismatch" for entry in entries.values()),
+                "adjustment_unverified": sum(entry["status"] == "adjustment_unverified" for entry in entries.values()),
                 "exports_expected": len(sources) * 3, "exports_completed": 0, "exports_failed": 0}
     def save_progress():
         counters["pending"] = counters["expected"] - counters["completed"] - counters["failed"]
-        terminal_statuses = {"complete_sample", "source_mismatch"}
+        # A quarantined quote must not prevent unrelated indices from being refreshed.
+        terminal_statuses = {"complete_sample", "source_mismatch", "adjustment_unverified"}
         status = "complete" if (not counters["pending"] and not counters["failed"] and not failures
             and counters["exports_completed"] == counters["exports_expected"] and not counters["exports_failed"]
             and all(entry["status"] in terminal_statuses for entry in entries.values())) else "partial"

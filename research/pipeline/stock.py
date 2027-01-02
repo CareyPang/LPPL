@@ -197,9 +197,12 @@ def _validate_source_history(
 def _apply_stock_hfq(
     raw: pd.DataFrame, factors: pd.DataFrame, source: str
 ) -> pd.DataFrame:
-    adjusted = apply_factors(raw, factors, "hfq")
+    adjusted = apply_factors(raw, factors, "hfq", for_fit=True)
     adjusted.attrs["source"] = source
     return adjusted
+
+
+US_FIT_BASIS = "multiplicative back-adjusted (splits + cash dividends)"
 
 
 def load_stock(
@@ -232,6 +235,9 @@ def load_stock(
             )
             if fallback_source != "tencent_sina":
                 raise RuntimeError(f"unexpected HFQ fallback source: {fallback_source}")
+            if (adjusted.attrs.get("adjustment") != "hfq"
+                    or adjusted.attrs.get("factor_hash") != factor_hash):
+                raise RuntimeError("fallback HFQ factors do not match the requested vintage")
             adjusted = adjusted.loc[
                 pd.to_datetime(adjusted.date) >= pd.Timestamp(requested_start)
             ]
@@ -285,6 +291,7 @@ def load_stock(
         "n_bars": int(len(ohlc)),
         "ipo_in_range": bool(ipo_in_range),
         "fit_first_date": str(pd.Timestamp(ohlc.date.iloc[0]).date()),
+        "adjustment": "hfq",
         "dropped_ipo_bars": 60 if ipo_in_range else 0,
         "dropped_unclosed_bar": dropped_unclosed_bar,
         "reference_cutoff": cutoff,
@@ -322,6 +329,7 @@ def load_us_stock(
         "reference_cutoff": cutoff,
         "source": "sina_us_daily+sina_qfq_factor",
         "market": "us",
+        "adjustment": US_FIT_BASIS,
         **history_meta,
     }
     data_version = f"us_{code[3:]}_{last:%Y%m%d}_{version}"
@@ -691,6 +699,30 @@ def _snapshot_through(
     return ohlc, data_version, meta
 
 
+def _checked_stock_logp(
+    code: str, ohlc: pd.DataFrame, data_version: str, meta: dict,
+) -> pd.Series:
+    """Validate the price contract before both current and historical cache lookups."""
+    us = code.startswith("US_")
+    required = US_FIT_BASIS if us else "hfq"
+    basis = meta.get("adjustment")
+    if "adjustment" not in meta:
+        # Older sealed snapshots predate the explicit field. Only accept the
+        # exact versions produced by the two known adjusted-price loaders.
+        if us:
+            if (meta.get("source") == "sina_us_daily+sina_qfq_factor"
+                    and re.fullmatch(rf"{re.escape(code)}_\d{{8}}_[0-9a-f]{{16}}", data_version, re.I)):
+                basis = US_FIT_BASIS
+        elif re.fullmatch(r"vintage_\d{8}_(?:tencent_sina|sina)_hfq_[0-9a-f]{8}", data_version):
+            basis = "hfq"
+    if basis != required:
+        raise ValueError(f"{code}: 股票拟合缺少可核验的复权口径，拒绝读取拟合缓存或计算")
+    close = ohlc.close.to_numpy(dtype=float)
+    if not len(close) or not np.isfinite(close).all() or (close <= 0).any():
+        raise ValueError(f"{code}: 复权收盘价必须为有限正数")
+    return _fit_logp(ohlc)
+
+
 def _fit_logp(ohlc: pd.DataFrame) -> pd.Series:
     return pd.Series(
         np.log(ohlc.close.to_numpy(dtype=float)),
@@ -782,7 +814,7 @@ def _record(
                 "evidence": STOCK_EVIDENCE,
                 "source": "sina_us_daily+sina_qfq_factor",
                 "license_note": "新浪美股数据，许可未确认，仅供个人研究",
-                "adjust": "multiplicative back-adjusted (splits + cash dividends)",
+                "adjust": US_FIT_BASIS,
                 "dip": None,
                 "dip_note": "美股暂无抄底事件库",
             }
@@ -809,7 +841,7 @@ def predict(
     if variant not in ("stk_lite", "stk_full"):
         raise ValueError(f"unknown stock variant: {variant}")
     ohlc, data_version, meta = load_stock(code)
-    full_logp = _fit_logp(ohlc)
+    full_logp = _checked_stock_logp(code, ohlc, data_version, meta)
     cutoff = pd.Timestamp(asof).normalize() if asof is not None else full_logp.index[-1]
     available = full_logp.loc[full_logp.index <= cutoff]
     if available.empty:
@@ -980,7 +1012,7 @@ def history(
     ohlc, data_version, meta = (
         price_snapshot if price_snapshot is not None else load_stock(code)
     )
-    logp = _fit_logp(ohlc)
+    logp = _checked_stock_logp(code, ohlc, data_version, meta)
     asofs = _weekly_asofs(logp, weeks)
     windows = _variant_windows(variant, len(logp))
     fits_by_date = _cached_fits(code, variant, logp, asofs, windows, procs, cache_dir)
@@ -1041,7 +1073,7 @@ def history(
                 "evidence": STOCK_EVIDENCE,
                 "source": "sina_us_daily+sina_qfq_factor",
                 "license_note": "新浪美股数据，许可未确认，仅供个人研究",
-                "adjust": "multiplicative back-adjusted (splits + cash dividends)",
+                "adjust": US_FIT_BASIS,
                 "dip": None,
                 "dip_note": "美股暂无抄底事件库",
             }

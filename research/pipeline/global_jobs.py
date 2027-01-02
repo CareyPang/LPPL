@@ -15,7 +15,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..data.global_terminal import ASSETS, fetch_snapshot, load_cached_snapshot
+from ..data.global_terminal import (
+    ASSETS,
+    fetch_snapshot,
+    load_cached_snapshot,
+    require_stock_fit_basis,
+)
 from .global_terminal import (
     WINDOWS,
     atomic_json,
@@ -215,6 +220,7 @@ class GlobalJobs:
             except Exception as error:
                 frame, metadata = load_cached_snapshot(symbol, self.source_root)
                 source_note = f'刷新失败，使用有来源的缓存：{type(error).__name__}: {error}'
+            require_stock_fit_basis(symbol, frame, metadata)
             actual = requested or str(frame.date.iloc[-1].date())
             asof = pd.Timestamp(actual)
             prefix = frame[frame.date <= asof].copy()

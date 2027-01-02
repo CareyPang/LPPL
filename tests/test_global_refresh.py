@@ -137,6 +137,20 @@ def test_changed_method_does_not_reuse_old_analysis(harness, monkeypatch):
     assert audit["counts"]["updated"] == 2 and len(calls["start"]) == 4
 
 
+def test_unadjusted_stock_rejected_before_unchanged_or_enqueue(config, harness):
+    calls, _, _, _, service, _, _ = harness
+    config.update(symbols=["KR_SKHYNIX"], minimum_rows={"KR_SKHYNIX": 10})
+
+    def unverified(symbol, *_a, **_k):
+        frame = pd.DataFrame({"date": pd.bdate_range("2026-11-02", periods=12), "close": 100.})
+        return frame, {"id": symbol, "ticker": "000660.KS", "adjustment": "none"}
+
+    audit, code = refresh.run_config(config, fetcher=unverified, job_factory=service)
+    assert code == 1 and audit["counts"]["failed"] == 1
+    assert audit["counts"]["unchanged"] == 0 and not calls["start"]
+    assert "复权" in audit["assets"][0]["error"]
+
+
 def test_source_failure_retains_last_good_and_continues_other_asset(config, harness):
     calls, _, failures, _, _, _, run = harness
     run()

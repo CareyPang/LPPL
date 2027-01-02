@@ -77,6 +77,26 @@ def harness(config, monkeypatch):
                 run=execute, method_hash=method_hash)
 
 
+def test_quote_only_prices_do_not_enter_long_fits_or_reuse(tmp_path, monkeypatch):
+    symbol = "KR_SKHYNIX"
+    quotes = pd.DataFrame({"date": pd.bdate_range("2000-01-01", periods=6700),
+                           "close": np.linspace(100, 200, 6700)})
+    row = {"status": "unchanged", "source_status": "ready"}
+    config = {"source_root": tmp_path, "long_window_rows": 6700}
+    info = {"id": symbol, "ticker": "000660.KS", "adjustment": "none"}
+
+    def loader(*_a, **_k):
+        return quotes, info
+
+    with pytest.raises(ValueError, match="复权"):
+        daily._verified_input(symbol, config, row, loader)
+    monkeypatch.setattr(daily.long_rolling, "fetch_snapshot", loader)
+    monkeypatch.setattr(daily.long_rolling, "experiment_method", lambda: {"fixture": True})
+    with pytest.raises(ValueError, match="复权"):
+        daily.long_rolling.run(tmp_path / "output", tmp_path / "source", assets=[symbol])
+    assert not list((tmp_path / "output").rglob("*.json"))
+
+
 def test_dry_run_has_no_files_network_models_or_news(config, tmp_path):
     def forbidden(*args, **kwargs):
         pytest.fail('dry run invoked an external action')

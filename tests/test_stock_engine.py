@@ -532,6 +532,90 @@ def test_reference_calendar_failure_keeps_eligibility_and_records_null(monkeypat
     assert "参考指数交易日历获取失败" in meta["eligibility_note"]
 
 
+@pytest.mark.parametrize("factor", [0.0, -1.0, np.nan, np.inf])
+def test_cn_stock_fit_rejects_invalid_factors(factor):
+    raw = _ohlc(4)
+    factors = pd.DataFrame({"date": ["1900-01-01"], "factor": [factor]})
+    with pytest.raises(sources.SourceError, match="复权因子"):
+        stock._apply_stock_hfq(raw, factors, "fixture")
+
+
+def test_split_never_enters_log_fit_as_a_crash_or_changes_volume():
+    raw = _ohlc(5)
+    raw["close"] = [100.0, 102.0, 51.0, 52.0, 53.0]
+    factors = pd.DataFrame({"date": [raw.date.iloc[0], raw.date.iloc[2]], "factor": [1.0, 2.0]})
+    adjusted = stock._apply_stock_hfq(raw, factors, "fixture")
+    np.testing.assert_allclose(stock._fit_logp(adjusted), np.log([100, 102, 102, 104, 106]))
+    np.testing.assert_allclose(raw.close, [100, 102, 51, 52, 53])
+    np.testing.assert_array_equal(adjusted.volume, raw.volume)
+    with pytest.raises(sources.SourceError, match="未覆盖"):
+        stock._apply_stock_hfq(raw, factors.iloc[1:], "fixture")
+    for invalid in (factors.iloc[::-1], pd.concat([factors, factors.tail(1)])):
+        with pytest.raises(sources.SourceError, match="复权因子"):
+            stock._apply_stock_hfq(raw, invalid, "fixture")
+
+
+@pytest.mark.parametrize("basis", [None, "qfq", "raw", "none", ""])
+def test_current_and_history_refuse_unverified_prices_before_lookup(monkeypatch, tmp_path, basis):
+    snapshot = (_ohlc(610), "vintage_20261215_tencent_sina_hfq_23826c9b", {"adjustment": basis})
+    monkeypatch.setattr(stock, "load_stock", lambda _code: snapshot)
+    monkeypatch.setattr(stock, "_cached_fits", lambda *_: pytest.fail("unverified cache lookup"))
+    monkeypatch.setattr(stock, "_fit_logp", lambda *_: pytest.fail("unverified fit"))
+    with pytest.raises(ValueError, match="复权"):
+        stock.predict("600519", cache_dir=tmp_path)
+    with pytest.raises(ValueError, match="复权"):
+        stock.history("600519", price_snapshot=snapshot, cache_dir=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_sealed_stock_fit_requires_a_known_adjusted_vintage_or_basis():
+    prices = _ohlc(610)
+    expected = stock._fit_logp(prices)
+    cases = [
+        ("600519", "vintage_20261215_sina_hfq_23826c9b", {}),
+        ("600519", "vintage_20261215_tencent_sina_hfq_23826c9b", {}),
+        ("US_MRVL", "us_MRVL_20261214_0123456789abcdef", {"source": "sina_us_daily+sina_qfq_factor"}),
+        ("US_MRVL", "new", {"adjustment": stock.US_FIT_BASIS}),
+    ]
+    for code, version, meta in cases:
+        pd.testing.assert_series_equal(stock._checked_stock_logp(code, prices, version, meta), expected)
+    for code, version in [("600519", "raw"), ("600519", "vintage_20261215_sina_raw_23826c9b"),
+                          ("US_MRVL", "us_MRVL_20261214_0123456789abcdef"),
+                          ("US_MRVL", "vintage_20261215_sina_hfq_23826c9b")]:
+        with pytest.raises(ValueError, match="复权"):
+            stock._checked_stock_logp(code, prices, version, {})
+    prices.loc[1, "close"] = np.nan
+    with pytest.raises(ValueError, match="有限正数"):
+        stock._checked_stock_logp("600519", prices, "new", {"adjustment": "hfq"})
+
+
+def test_stock_fallback_rejects_unproven_adjustment_and_uses_verified_sina(monkeypatch):
+    raw = _ohlc(600)
+    factors = pd.DataFrame({"date": ["1900-01-01"], "factor": [2.0]})
+
+    def no_tencent(*_a, **_k):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(stock, "tencent_raw", no_tencent)
+    monkeypatch.setattr(stock, "sina_factors", lambda *_: factors)
+    monkeypatch.setattr(stock.cache, "download", lambda *_a, **_k: (raw.copy(), "tencent_sina"))
+    monkeypatch.setattr(stock, "sina_raw_daily", lambda _: raw.copy())
+    ohlc, version, _ = stock.load_stock("600519", start="2020-01-01")
+    assert "_sina_hfq_" in version
+    np.testing.assert_allclose(ohlc.close, raw.close * 2)
+
+
+def test_stock_fallback_preserves_exact_factor_vintage(monkeypatch):
+    raw = _ohlc(600)
+    factors = pd.DataFrame({"date": ["1900-01-01"], "factor": [2.0]})
+    monkeypatch.setattr(tencent_sina, "tencent_raw", lambda *_a, **_k: raw.copy())
+    monkeypatch.setattr(tencent_sina, "sina_factors", lambda *_: factors)
+    checked = tencent_sina.fetch_tencent_sina("sh", "600519", False, "hfq")
+    assert checked.attrs["factor_hash"] == hashlib.sha1(factors.to_csv(index=False).encode()).hexdigest()[:8]
+    assert checked.attrs["adjustment"] == "hfq"
+    np.testing.assert_allclose(checked.close, raw.close * 2)
+
+
 def test_load_stock_hfq_factor_direction_and_date_boundary(monkeypatch):
     raw = pd.DataFrame(
         {
@@ -571,7 +655,7 @@ def test_history_is_point_in_time_and_matches_predict(monkeypatch, tmp_path):
         lambda code, start=None: (
             prices.copy(),
             version[0],
-            {"ipo_in_range": False, "source": "tencent_kline"},
+            {"adjustment": "hfq", "ipo_in_range": False, "source": "tencent_kline"},
         ),
     )
     monkeypatch.setattr(stock, "_name_and_st", lambda code: ("sample", False))
@@ -596,7 +680,7 @@ def test_history_is_point_in_time_and_matches_predict(monkeypatch, tmp_path):
     monkeypatch.setattr(
         stock,
         "load_stock",
-        lambda code, start=None: (appended.copy(), "v2", {"ipo_in_range": False}),
+        lambda code, start=None: (appended.copy(), "v2", {"adjustment": "hfq", "ipo_in_range": False}),
     )
     extended = stock.history(
         "600519", weeks=10, procs=1, cache_dir=tmp_path / "cache"
@@ -614,7 +698,7 @@ def test_history_cache_reuses_asofs_after_appending_one_bar(monkeypatch, tmp_pat
     monkeypatch.setattr(
         stock,
         "load_stock",
-        lambda code, start=None: (prices[0].copy(), "v1", {"ipo_in_range": False}),
+        lambda code, start=None: (prices[0].copy(), "v1", {"adjustment": "hfq", "ipo_in_range": False}),
     )
     monkeypatch.setattr(stock, "_name_and_st", lambda code: ("sample", False))
     calls = []
@@ -640,7 +724,7 @@ def test_history_cache_invalidates_restatement(monkeypatch, tmp_path):
     monkeypatch.setattr(
         stock,
         "load_stock",
-        lambda code, start=None: (prices[0].copy(), "same-vintage", {"ipo_in_range": False}),
+        lambda code, start=None: (prices[0].copy(), "same-vintage", {"adjustment": "hfq", "ipo_in_range": False}),
     )
     monkeypatch.setattr(stock, "_name_and_st", lambda code: ("sample", False))
     calls = []
@@ -996,7 +1080,7 @@ def test_history_phase_uses_sealed_snapshot_and_preserves_job_identity(
         encoding="utf-8",
     )
     before = current_path.read_bytes()
-    snapshot = (prices, "fixture-v1", {"ipo_in_range": False})
+    snapshot = (prices, "fixture-v1", {"adjustment": "hfq", "ipo_in_range": False})
     calls = []
     monkeypatch.setattr(stock, "predict", unexpected)
     monkeypatch.setattr(stock, "load_stock", unexpected)
@@ -1169,7 +1253,7 @@ def test_current_cli_does_not_schedule_history(tmp_path, monkeypatch):
 def test_current_and_history_reuse_identical_fit_cache(monkeypatch, tmp_path):
     _install_fake_model(monkeypatch)
     prices = _ohlc(600)
-    monkeypatch.setattr(stock, "load_stock", lambda *_args: (prices.copy(), "data-v1", {"ipo_in_range": False}))
+    monkeypatch.setattr(stock, "load_stock", lambda *_args: (prices.copy(), "data-v1", {"adjustment": "hfq", "ipo_in_range": False}))
     monkeypatch.setattr(stock, "_name_and_st", lambda _code: ("sample", False))
     calls = []
 
@@ -1206,7 +1290,7 @@ def test_history_reuses_sealed_price_snapshot_and_fit_cache(monkeypatch, tmp_pat
     snapshot = (
         prices,
         "fixture-v1",
-        {"ipo_in_range": False, "source": "sealed_fixture"},
+        {"adjustment": "hfq", "ipo_in_range": False, "source": "sealed_fixture"},
     )
     first = stock.history(
         "600519",
@@ -1298,7 +1382,7 @@ def test_thursday_history_stays_compatible_after_friday_append(monkeypatch, tmp_
     start = str(pd.bdate_range(end="2026-11-05", periods=600)[0].date())
     prices = [_ohlc(600, start=start)]
     version = ["thursday"]
-    monkeypatch.setattr(stock, "load_stock", lambda *_args: (prices[0].copy(), version[0], {"ipo_in_range": False}))
+    monkeypatch.setattr(stock, "load_stock", lambda *_args: (prices[0].copy(), version[0], {"adjustment": "hfq", "ipo_in_range": False}))
     monkeypatch.setattr(stock, "_name_and_st", lambda _code: ("sample", False))
     history = stock.history("600519", weeks=2, procs=1, cache_dir=tmp_path)
     assert history["frames"][-1]["asof"] == "2026-11-05"

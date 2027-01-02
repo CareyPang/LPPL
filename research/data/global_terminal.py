@@ -27,7 +27,8 @@ from .trading_calendar import completed_market_sessions, market_sessions
 
 NORMALIZER_VERSION = "global_yahoo_v3_raw_ohlcv"
 NAVER_NORMALIZER_VERSION = "global_naver_index_v1_unmodified_close"
-NAVER_HYNIX_NORMALIZER_VERSION = "global_naver_hynix_v1_provider_close"
+NAVER_HYNIX_NORMALIZER_VERSION = "global_naver_hynix_v2_quote_only"
+STOCK_NORMALIZER_VERSION = "global_yahoo_stock_v4_adjusted_required"
 NAVER_SYMBOLS = {"KR_KOSDAQ": "KOSDAQ", "KR_SKHYNIX": "000660"}
 FULL_HISTORY_PERIOD1 = -2208988800  # 1900-01-01; range=max may downgrade daily bars.
 CROSS_CHECK_LOOKBACK_SESSIONS = 250
@@ -58,6 +59,29 @@ ASSETS = {
 }
 
 
+class StockAdjustmentError(ValueError):
+    """Keep the quote for inspection, but refuse an unverified stock fit."""
+
+
+def require_stock_fit_basis(asset_id: str, frame: pd.DataFrame, info: dict) -> None:
+    """Enforce the same contract before a fresh fit and before any fit-cache lookup."""
+    asset = ASSETS[asset_id]
+    if asset["kind"] != "stock":
+        return
+    # v3 could pad a short adjusted series with raw closes. Hash equality alone
+    # verifies the file, not the economic meaning of its final rows.
+    if (info.get("id") != asset_id or info.get("ticker") != asset["ticker"]
+            or info.get("normalizer_version") != STOCK_NORMALIZER_VERSION
+            or info.get("adjustment") != "provider_adjclose_ratio_OHLC"):
+        raise StockAdjustmentError(f"{asset_id}: 缺少可核验的完整复权序列，保留原行情，暂停新拟合。")
+    if frame.empty or not {"close", "adj_close", "raw_close"}.issubset(frame.columns):
+        raise StockAdjustmentError(f"{asset_id}: 缺少原价或复权收盘价，暂停新拟合。")
+    prices = frame[["close", "adj_close", "raw_close"]].to_numpy(dtype=float)
+    if (not np.isfinite(prices).all() or (prices <= 0).any()
+            or not np.allclose(prices[:, 0], prices[:, 1], rtol=1e-12, atol=0)):
+        raise StockAdjustmentError(f"{asset_id}: 模型输入与有效复权收盘价不一致，暂停新拟合。")
+
+
 def normalise(payload: dict, asset_id: str, fetched_at: datetime) -> tuple[pd.DataFrame, dict]:
     """Use exchange dates; remove incomplete sessions and preserve missing OHLC."""
     asset = ASSETS[asset_id]
@@ -74,9 +98,10 @@ def normalise(payload: dict, asset_id: str, fetched_at: datetime) -> tuple[pd.Da
     local_now = fetched_at.astimezone(zone)
     quote_data = result["indicators"]["quote"][0]
     timestamps = result.get("timestamp") or []
-    adj = result["indicators"].get("adjclose", [{}])[0].get("adjclose")
-    if asset["kind"] == "stock" and not adj:
-        raise ValueError("Stock adjusted closes unavailable; refusing unlabelled input change")
+    records = result["indicators"].get("adjclose")
+    adj = records[0].get("adjclose") if isinstance(records, list) and records and isinstance(records[0], dict) else None
+    if asset["kind"] == "stock" and (not isinstance(adj, list) or not adj):
+        raise StockAdjustmentError("Stock adjusted closes unavailable; refusing unlabelled input change")
     close_hour, close_minute = (16, 0) if asset["market"] == "us" else (15, 30)
     latest_close = datetime.combine(local_now.date(), time(close_hour, close_minute), zone)
     regular = meta.get("currentTradingPeriod", {}).get("regular", {})
@@ -93,9 +118,12 @@ def normalise(payload: dict, asset_id: str, fetched_at: datetime) -> tuple[pd.Da
         raw_close = quote_data.get("close", [])[i]
         if raw_close is None or not np.isfinite(raw_close) or raw_close <= 0:
             continue
-        adjusted = adj[i] if adj and i < len(adj) else raw_close
-        if adjusted is None or not np.isfinite(adjusted) or adjusted <= 0:
-            continue
+        adjusted = raw_close
+        if asset["kind"] == "stock":
+            adjusted = adj[i] if i < len(adj) else None
+            if (isinstance(adjusted, bool) or not isinstance(adjusted, (int, float))
+                    or not np.isfinite(adjusted) or adjusted <= 0):
+                raise StockAdjustmentError(f"{asset_id}: missing or invalid adjusted close on {date}")
         ratio = float(adjusted / raw_close) if asset["kind"] == "stock" else 1.0
         row = {"date": pd.Timestamp(date), "close": float(raw_close) * ratio,
                "raw_close": float(raw_close), "adj_close": float(adjusted)}
@@ -117,6 +145,7 @@ def normalise(payload: dict, asset_id: str, fetched_at: datetime) -> tuple[pd.Da
         "dropped_unclosed_bars": dropped, "rows": len(frame),
         "first_date": str(frame.date.iloc[0].date()), "asof": str(frame.date.iloc[-1].date()),
         "source": "Yahoo Finance v8 chart", "adjustment": "provider_adjclose_ratio_OHLC" if asset["kind"] == "stock" else "none",
+        **({"normalizer_version": STOCK_NORMALIZER_VERSION} if asset["kind"] == "stock" else {}),
         "volume_unit": "vendor_native", "public_redistribution": "NOT_ESTABLISHED",
         "history_vintage": "current_download_reconstruction",
         "close_cutoff_policy": "exchange date; regular close plus 20 minutes; previous dates retained",
@@ -729,7 +758,8 @@ def normalise_naver(raw: bytes, asset_id: str, fetched_at: datetime) -> tuple[pd
         close = float(values[4])
         if not np.isfinite(close) or close <= 0:
             raise ValueError('Naver contains a nonpositive or nonfinite close')
-        row = {'date': pd.Timestamp(date), 'close': close, 'raw_close': close, 'adj_close': close}
+        row = {'date': pd.Timestamp(date), 'close': close, 'raw_close': close,
+               'adj_close': np.nan if asset['kind'] == 'stock' else close}
         for name, value in zip(('open', 'high', 'low', 'volume'), (values[1], values[2], values[3], values[5]), strict=True):
             valid = value is not None and np.isfinite(value) and (value >= 0 if name == 'volume' else value > 0)
             row[name] = float(value) if valid else np.nan

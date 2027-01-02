@@ -8,7 +8,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.data.global_terminal import normalise, save_snapshot
+from research.data.global_terminal import (
+    StockAdjustmentError,
+    normalise,
+    require_stock_fit_basis,
+    save_snapshot,
+)
 from research.pipeline import global_terminal as pipeline
 
 
@@ -61,6 +66,33 @@ def test_wrong_identity_or_missing_stock_adjustment_rejected():
     del p["chart"]["result"][0]["indicators"]["adjclose"]
     with pytest.raises(ValueError, match="adjusted closes"):
         normalise(p, "US_MRVL", datetime(2026, 11, 21, tzinfo=UTC))
+
+
+@pytest.mark.parametrize("adjusted", [[50], [None, 110], [50, 0], [50, -1], [50, np.nan],
+                                      [50, np.inf], [50, False], [50, "110"]])
+def test_no_padding_from_raw_close_or_dropping_invalid_adjusted_day(adjusted):
+    with pytest.raises(StockAdjustmentError, match="adjusted close"):
+        normalise(payload(adjusted=adjusted), "US_MRVL", datetime(2026, 11, 21, tzinfo=UTC))
+
+
+def test_unclosed_day_does_not_require_a_future_adjustment():
+    data, info = normalise(payload(adjusted=[50]), "US_MRVL", datetime(2026, 11, 20, 18, tzinfo=UTC))
+    assert data.close.tolist() == [50]
+    require_stock_fit_basis("US_MRVL", data, info)
+
+
+def test_fit_basis_accepts_unchanged_prices_but_checks_the_adjusted_column_and_vintage():
+    data, info = normalise(payload(adjusted=[100, 110]), "US_MRVL", datetime(2026, 11, 21, tzinfo=UTC))
+    require_stock_fit_basis("US_MRVL", data, info)
+    for bad in (data.drop(columns="adj_close"), data.assign(close=[100, 109]),
+                data.assign(raw_close=[100, 0]), data.assign(adj_close=[100, np.nan])):
+        with pytest.raises(StockAdjustmentError):
+            require_stock_fit_basis("US_MRVL", bad, info)
+    for patch in ({"normalizer_version": "global_yahoo_v3_raw_ohlcv"},
+                  {"id": "KR_SKHYNIX"}, {"adjustment": "none"}):
+        with pytest.raises(StockAdjustmentError):
+            require_stock_fit_basis("US_MRVL", data, {**info, **patch})
+    require_stock_fit_basis("US_IXIC", data[["date", "raw_close"]], {"adjustment": "none"})
 
 
 def test_index_close_unchanged_and_missing_ohlc_not_invented():
