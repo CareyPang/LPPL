@@ -3039,8 +3039,12 @@ footer { max-width: 1400px; margin: 0 auto; padding: var(--s3) var(--s4) var(--s
         : '数据未加载';
     }
     if (window.PaperAccount && $('paper-account-body')) {
+      const workerBase = (window.LPPL_QUERY_API || 'https://lppl-stock-query.careypang.workers.dev').replace(/\/$/, '');
       PaperAccount.mount($('paper-account-body'), data, {
         quote: (codes) => (typeof LPPL.quote === 'function' ? LPPL.quote(codes) : Promise.resolve({})),
+        paperEdge: () => fetch(`${workerBase}/paper-edge`, { cache: 'no-store' })
+          .then((r) => (r && r.ok ? r.json() : null))
+          .catch(() => null),
       });
     }
   };

@@ -688,3 +688,135 @@ def test_v4_morning_relay_thermometer_auction_trajectory_seal_decay_and_theme_le
     assert len(s_p2["closed_trades"]) == 1
     assert s_p2["closed_trades"][0]["code"] == "002788"
     assert "同题材高标天融信跳水先行联动" in s_p2["closed_trades"][0]["exit_reason"]
+
+
+def test_honest_rf2_sharpe_worker_do_edge_merge_and_consecutive_70pct_seal_shadow():
+    seed_file = Path(__file__).resolve().parents[1] / "data" / "market" / "paper_account_seed.json"
+    seed_doc = json.loads(seed_file.read_text(encoding="utf-8"))
+    summ = pa.recompute_summary(seed_doc)
+    # Honest rf=2.0% excess Sharpe is strictly lower than raw rf=0 Sharpe, alongside 5-year trade Sharpe & concentration
+    assert summ["risk_free_rate_pct"] == pytest.approx(2.0)
+    assert summ["sharpe"] < summ["raw_sharpe_rf0"]
+    assert 2.15 <= summ["sharpe"] <= 2.35
+    assert summ["five_year_trade_sharpe"] == pytest.approx(1.03)
+    assert summ["zero_cash_days_pct"] > 70.0
+    assert summ["top3_pnl_share_pct"] > 70.0
+
+    # Cloudflare DO /paper-edge merge replaces delayed morning quote with exact 09:30:10 5-level book & logs auction factors
+    base = {
+        "schema": pa.SCHEMA,
+        "asof": "2027-01-04",
+        "staged_asof": "2027-01-04",
+        "init_capital": 1_000_000.0,
+        "cash": 1_000_000.0,
+        "open_positions": [
+            {
+                "trade_id": "PA-0099",
+                "track": "L-R9_Clean",
+                "code": "600127",
+                "name": "金健米业",
+                "tier": "S",
+                "theme": "网络安全",
+                "entry_date": "2027-01-04",
+                "entry_open": 10.00,
+                "entry_fill": 10.02,
+                "qty": 10000,
+                "buy_fee": 25.0,
+                "target_weight_pct": 10.0,
+                "last_px": 11.00,
+            }
+        ],
+        "staged_orders": [{"code": "002268", "name": "电科网安", "track": "L-R9_Clean", "tier": "S"}],
+        "theme_leader_map": {"网络安全": {"code": "002212", "name": "天融信", "streak": 5}},
+        "closed_trades": [],
+        "nav_series": [],
+    }
+    edge_doc = {
+        "schema": "paper_edge.v1",
+        "ready": True,
+        "trade_date": "2027-01-05",
+        "stages_completed": ["09:19:50", "09:20:02", "09:22:02", "09:24:02", "09:25:05", "09:30:10"],
+        "updated_at": "2027-01-05T01:30:10Z",
+        "auction_frames": {
+            "002268": [
+                {"stage": "09:20:02", "px": 18.20, "pct": 1.11, "bid1_lots": 1000, "bid_depth_yuan": 1.2e7, "wobi5": 0.25},
+                {"stage": "09:24:02", "px": 18.36, "pct": 2.00, "bid1_lots": 1500, "bid_depth_yuan": 1.6e7, "wobi5": 0.35},
+                {"stage": "09:25:05", "px": 18.54, "pct": 3.00, "bid1_lots": 2600, "bid_depth_yuan": 2.8e7, "wobi5": 0.55},
+            ]
+        },
+        "auction_metrics": {
+            "002268": {
+                "n_frames": 3,
+                "early_peak_pct": 1.11,
+                "final_open_pct": 3.00,
+                "trial_cancel_ratio_0920": 0.0,
+                "late_90s_bid_slope_pct": 75.0,
+                "late_90s_px_slope_pct": 1.0,
+                "final_bid_depth_yuan": 2.8e7,
+                "signal": "LATE_90S_BID_SURGE",
+            }
+        },
+        "quotes_093010": {
+            "002268": {
+                "price": 18.56,
+                "prev_close": 18.00,
+                "open": 18.54,
+                "high": 18.60,
+                "low": 18.52,
+                "book": {
+                    "asks": [[18.56, 900], [18.57, 1200]],
+                    "bids": [[18.55, 1100]],
+                    "amount_yuan": 3.6e7,
+                    "volume_lots": 19400,
+                    "limit_up": 19.80,
+                    "limit_down": 16.20,
+                },
+            }
+        },
+    }
+    delayed_quotes = {
+        "sz002268": {"price": 19.50, "prev_close": 18.00, "open": 18.54, "high": 19.60, "low": 18.50}
+    }
+    merged_state, merged_quotes, fac_rows, m_ch = pa.merge_worker_edge_snapshot(
+        base, edge_doc, delayed_quotes, "2027-01-05", []
+    )
+    assert m_ch is True
+    assert merged_quotes["sz002268"]["price"] == pytest.approx(18.56)
+    assert merged_quotes["sz002268"]["edge_093010"] is True
+    assert len(fac_rows) == 1
+    assert fac_rows[0]["signal"] == "LATE_90S_BID_SURGE"
+    assert merged_state["edge_sync"]["auction_factor_samples"] == 1
+    assert merged_state["edge_sync"]["auction_factor_gate_active"] is False
+
+    # Consecutive two >70% seal drops + seal/turnover < 1.5% fires SHADOW_PREEMPTIVE_LOCK & attaches sector_leader_tape
+    st_cur = merged_state
+    for hm, lots in [("09:50:00", 250000), ("09:55:00", 50000), ("10:00:00", 8000)]:
+        q_step = {
+            "sh600127": {
+                "open": 12.10, "prev_close": 11.00, "high": 12.10, "low": 12.00, "price": 12.10,
+                "amount_yuan": 1.0e9, "limit_down": 9.90, "time": "20270105" + hm.replace(":", ""),
+                "asks": [], "bids": [[12.10, lots]],
+            },
+            "sz002212": {
+                "open": 10.20, "prev_close": 10.00, "high": 11.00, "low": 9.60, "price": 9.65,
+                "amount_yuan": 9.9e8, "volume_lots": 1000000, "limit_up": 11.00,
+                "asks": [[9.66, 900]], "bids": [[9.65, 300]],
+            },
+        }
+        st_cur, _ = pa.mark_and_settle_close(
+            st_cur,
+            q_step,
+            "2027-01-05",
+            is_after_close=False,
+            is_intraday_patrol=True,
+            recorded_at=f"2027-01-05T{hm}+08:00",
+        )
+    seal_rows = st_cur.get("seal_decay_shadow_records") or []
+    assert len(seal_rows) == 1
+    assert seal_rows[0]["shadow_lock_px"] == pytest.approx(12.10)
+    assert any(e["status"] == "SHADOW_PREEMPTIVE_LOCK" for e in st_cur["order_events"])
+    # Position remains held (shadow logging only until 2027 L1 series backtest validation) and carries sector_leader_tape
+    held_pos = st_cur["open_positions"][0]
+    assert held_pos["seal_monitor"]["preemptive_shadow_signal"] is True
+    assert held_pos["sector_leader_tape"]["blown_board"] is True
+

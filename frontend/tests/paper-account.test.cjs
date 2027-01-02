@@ -108,6 +108,17 @@ test('sweepOrderBook, dynamic slippage, liquidity participation cap, and live ti
   );
   assert.equal(sealAlert.sealed, true);
   assert.equal(sealAlert.alert, true);
+
+  // Consecutive two >70% seal drops with seal/turnover <1.5% triggers shadow preemptive lock signal
+  const shadowSeal = PA.evaluateSealMonitor(
+    { seal_monitor: { peak_seal_yuan: 3.0e8 } },
+    { book: { asks: [], bids: [[12.10, 7000]], amount_yuan: 9.0e8 } },
+    [250000, 50000, 7000],
+  );
+  assert.equal(shadowSeal.sealed, true);
+  assert.equal(shadowSeal.twoDrop70, true);
+  assert.equal(shadowSeal.preemptiveShadow, true);
+  assert.match(shadowSeal.label, /阴影抢跑锁利信号/);
 });
 
 test('calcTrialPosition applies 4-layer sizing: ATR inverse risk cap, regime cap, and drawdown breaker', () => {
@@ -178,6 +189,11 @@ test('renders pipeline, positions, trades, skipped, and events views cleanly wit
   });
   assert.match(posHtml, /双核量化规则模拟账户/);
   assert.match(posHtml, /竞价轨迹与温度/);
+  assert.match(posHtml, /09:20–09:25 竞价四帧轨迹/);
+  assert.match(posHtml, /Cloudflare DO 亚分钟边缘撮合/);
+  assert.match(posHtml, /扣2%无风险夏普/);
+  assert.match(posHtml, /5年逐笔夏普/);
+  assert.match(posHtml, /前3单占/);
   assert.match(posHtml, /本机试算折算：50\.00万本金/);
   assert.match(posHtml, /大唐电信/);
   assert.match(posHtml, /盘口微观结构策略四代演进/);

@@ -13,6 +13,9 @@ import worker, {
   fetchNewsSource,
   lastCloseInstant,
   md5,
+  PAPER_EDGE_OBJECT_NAME,
+  aggregateAuctionFrames,
+  appendSealSnapshot,
 } from '../src/index.js';
 
 const ORIGIN = 'https://careypang.github.io';
@@ -22,12 +25,15 @@ const TOKEN = 'fixture-secret-never-expose';
 
 class MemoryStorage {
   values = new Map();
+  alarmAt = null;
   async get(key) { return structuredClone(this.values.get(key)); }
   async put(key, value) {
     if (typeof key === 'object') {
       for (const [k, v] of Object.entries(key)) this.values.set(k, structuredClone(v));
     } else this.values.set(key, structuredClone(value));
   }
+  async setAlarm(ms) { this.alarmAt = ms; }
+  async getAlarm() { return this.alarmAt; }
 }
 
 class Namespace {
@@ -90,7 +96,7 @@ test('health reports configured bindings without exposing the token', async () =
     assert.equal(health.ai_key, true);
     assert.equal(health.repo, 'example/stocks');
     assert.equal(health.allowed_origin, 'https://example.test');
-    assert.deepEqual(health.routes, ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/query', '/status', '/result', '/replay', '/replay/result']);
+    assert.deepEqual(health.routes, ['/health', '/market', '/news', '/ai', '/quote', '/kline', '/paper-edge', '/query', '/status', '/result', '/replay', '/replay/result']);
   });
 });
 
@@ -1734,4 +1740,142 @@ test('POST /ai maps upstream failures to sanitized 502 responses', async () => {
     });
     assert.equal(text.includes(TOKEN), false);
   }
+});
+
+test('aggregateAuctionFrames detects fake trial limit-up cancellation vs late 90s bid surge', () => {
+  const fakeCancel = aggregateAuctionFrames([
+    { stage: '09:19:50', pct: 9.8, bid_depth_yuan: 6.0e7 },
+    { stage: '09:20:02', pct: 8.5, bid_depth_yuan: 4.5e7 },
+    { stage: '09:22:02', pct: 3.2, bid_depth_yuan: 1.5e7 },
+    { stage: '09:24:02', pct: 2.6, bid_depth_yuan: 1.2e7 },
+    { stage: '09:25:05', pct: 2.4, bid_depth_yuan: 1.1e7 },
+  ]);
+  assert.equal(fakeCancel.signal, 'FAKE_TRIAL_CANCEL');
+  assert.ok(fakeCancel.trial_cancel_ratio_0920 >= 0.80);
+
+  const lateSurge = aggregateAuctionFrames([
+    { stage: '09:20:02', pct: 1.2, bid_depth_yuan: 1.0e7 },
+    { stage: '09:22:02', pct: 1.5, bid_depth_yuan: 1.2e7 },
+    { stage: '09:24:02', pct: 2.0, bid_depth_yuan: 1.5e7 },
+    { stage: '09:25:05', pct: 3.4, bid_depth_yuan: 2.7e7 },
+  ]);
+  assert.equal(lateSurge.signal, 'LATE_90S_BID_SURGE');
+  assert.ok(lateSurge.late_90s_bid_slope_pct >= 75.0);
+  assert.ok(lateSurge.late_90s_px_slope_pct >= 1.2);
+});
+
+test('appendSealSnapshot fires preemptive shadow signal only after two consecutive >70% drops with seal/turnover <1.5%', () => {
+  // Snapshot 1: 300M seal on 1.0B turnover
+  const s1 = appendSealSnapshot([], { book: { asks: [], bids: [[11.0, 272727]], amount_yuan: 1.0e9 } }, '2027-01-05T02:00:00Z');
+  assert.equal(s1.preemptive_signal, false);
+  // Snapshot 2: drops 80% to 60M seal (1st >70% drop, still 6.0% of turnover)
+  const s2 = appendSealSnapshot(s1.series, { book: { asks: [], bids: [[11.0, 54545]], amount_yuan: 1.0e9 } }, '2027-01-05T02:00:05Z');
+  assert.equal(s2.preemptive_signal, false);
+  // Snapshot 3: drops another 83% to 10M seal on 1.0B turnover (1.0% < 1.5%, 2nd consecutive >70% drop!)
+  const s3 = appendSealSnapshot(s2.series, { book: { asks: [], bids: [[11.0, 9090]], amount_yuan: 1.0e9 } }, '2027-01-05T02:00:10Z');
+  assert.equal(s3.consecutive_two_drops_gt70, true);
+  assert.equal(s3.preemptive_signal, true);
+  assert.equal(s3.shadow_lock_px, 11.0);
+  assert.ok(s3.seal_to_turnover_pct < 1.5);
+});
+
+test('StockQueryState sub-minute DO alarm executes 09:20-09:25 frames, 09:30:10 5-level sweep, and GET /paper-edge', async () => {
+  function qtLine(sym, name, price, prevClose, open, high, low, bid1Px, bid1Lots, ask1Px, ask1Lots, amountWan = 8500) {
+    const f = new Array(50).fill('0');
+    f[0] = '51';
+    f[1] = name;
+    f[2] = sym.slice(2);
+    f[3] = String(price);
+    f[4] = String(prevClose);
+    f[5] = String(open);
+    f[6] = '50000';
+    f[7] = '30000';
+    f[8] = '20000';
+    f[9] = String(bid1Px); f[10] = String(bid1Lots);
+    f[19] = String(ask1Px); f[20] = String(ask1Lots);
+    f[30] = '20270105093010';
+    f[33] = String(high);
+    f[34] = String(low);
+    f[36] = '50000';
+    f[37] = String(amountWan);
+    f[47] = String((prevClose * 1.1).toFixed(2));
+    f[48] = String((prevClose * 0.9).toFixed(2));
+    return `v_${sym}="${f.join('~')}";`;
+  }
+
+  let stageMode = '09:19:50';
+  const dispatchedEvents = [];
+  const server = upstream({
+    handle: async (url, init) => {
+      if (url.includes('/contents/market/paper_account_latest.json')) {
+        return Response.json({
+          schema: 'paper_account.v1',
+          asof: '2027-01-04',
+          staged_asof: '2027-01-04',
+          staged_orders: [{ code: '002268', name: '电科网安', track: 'L-R9_Clean', tier: 'S', budget_yuan: 185800 }],
+          open_positions: [{ code: '600127', name: '金健米业' }],
+          watch_queue: [],
+          prev_relay_pool_codes: ['600001', '600002', '600003', '600004'],
+          theme_leader_map: { 网络安全: { code: '002212', name: '天融信', streak: 5 } },
+        });
+      }
+      if (url.startsWith('https://qt.gtimg.cn/q=')) {
+        const px2268 = stageMode === '09:19:50' ? 19.62 : (stageMode === '09:24:02' ? 18.36 : 18.60);
+        const bidLots2268 = stageMode === '09:19:50' ? 20000 : (stageMode === '09:24:02' ? 4000 : 8500);
+        const body = [
+          qtLine('sz002268', '电科网安', px2268, 18.00, 18.54, 18.68, 18.50, px2268 - 0.01, bidLots2268, px2268, 1500),
+          qtLine('sh600127', '金健米业', 11.00, 10.00, 11.00, 11.00, 10.90, 11.00, 5000, 0, 0, 90000),
+          qtLine('sz002212', '天融信', 9.50, 10.00, 10.20, 11.00, 9.45, 9.49, 400, 9.50, 1800, 98500),
+          qtLine('sh600001', '接力一', 9.50, 10.00, 9.50, 9.60, 9.40, 9.49, 200, 9.50, 400),
+          qtLine('sh600002', '接力二', 9.60, 10.00, 9.60, 9.70, 9.50, 9.59, 200, 9.60, 400),
+          qtLine('sh600003', '接力三', 9.80, 10.00, 9.80, 9.90, 9.70, 9.79, 200, 9.80, 400),
+          qtLine('sh600004', '接力四', 9.90, 10.00, 9.90, 9.95, 9.80, 9.89, 200, 9.90, 400),
+        ].join('\n');
+        return new Response(body, { status: 200 });
+      }
+      if (url.endsWith('/dispatches')) {
+        dispatchedEvents.push(JSON.parse(init.body));
+        return new Response(null, { status: 204 });
+      }
+    },
+  });
+
+  await withUpstream(server, async () => {
+    const env = environment();
+    const waitTasks = [];
+    const ctx = { waitUntil(p) { waitTasks.push(p); } };
+    // Tuesday 2027-01-05 09:15:00 Beijing = 2027-01-05T01:15:00Z
+    await worker.scheduled({ scheduledTime: Date.parse('2027-01-05T01:15:00Z') }, env, ctx);
+    await Promise.all(waitTasks);
+
+    const edgeStorage = env.STOCK_JOBS.storage.get(PAPER_EDGE_OBJECT_NAME);
+    assert.equal(await edgeStorage.getAlarm(), Date.parse('2027-01-05T01:19:50Z'));
+
+    const doObj = env.STOCK_JOBS.get(PAPER_EDGE_OBJECT_NAME);
+    for (const [isoUtc, stg] of [
+      ['2027-01-05T01:19:50Z', '09:19:50'],
+      ['2027-01-05T01:20:02Z', '09:20:02'],
+      ['2027-01-05T01:22:02Z', '09:22:02'],
+      ['2027-01-05T01:24:02Z', '09:24:02'],
+      ['2027-01-05T01:25:05Z', '09:25:05'],
+      ['2027-01-05T01:30:10Z', '09:30:10'],
+      ['2027-01-05T01:40:05Z', '09:40:05'],
+    ]) {
+      stageMode = stg;
+      await doObj.alarm(Date.parse(isoUtc));
+    }
+
+    const res = await worker.fetch(request('/paper-edge?date=2027-01-05'), env);
+    assert.equal(res.status, 200);
+    const edge = await res.json();
+    assert.equal(edge.ready, true);
+    assert.equal(edge.trade_date, '2027-01-05');
+    assert.deepEqual(edge.stages_completed, ['09:19:50', '09:20:02', '09:22:02', '09:24:02', '09:25:05', '09:30:10', '09:40:05']);
+    assert.equal(edge.auction_frames['002268'].length, 5);
+    assert.equal(edge.relay_thermometer_0925.is_relay_freeze, true);
+    assert.ok(edge.locked_orders_092505['002268'].prot_limit_px >= 18.54);
+    assert.ok(edge.edge_matches_093010['002268'].swept_shares >= 9000);
+    assert.equal(edge.leader_leadlag['网络安全'].blown_board_below_vwap, true);
+    assert.equal(dispatchedEvents.filter((e) => e.event_type === 'event_forecast').length, 3);
+  });
 });

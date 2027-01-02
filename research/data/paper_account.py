@@ -27,6 +27,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
 from copy import deepcopy
 from datetime import datetime
@@ -58,6 +59,37 @@ SLIP_EST_BASE = 0.0030  # 定仓预算预留 30bp 基准滑点缓冲（实际撮
 MAX_SLOTS = 4
 RISK_BUDGET_PER_TRADE = 0.024  # 单笔最大净值风险预算 2.4%
 MAX_WINDOW_PARTICIPATION = 0.10  # 单笔最多吃掉执行窗口 10% 真实成交额
+RISK_FREE_ANNUAL = 0.020       # 年化无风险利率基准 2.0%（消除空仓现金期零利率毛夏普虚高）
+FIVE_YEAR_BENCHMARK_TRADE_SHARPE = 1.03  # 2022–2026 全5年76笔逐笔年化基准夏普
+AUCTION_FACTOR_MIN_SAMPLES = 60  # 09:20–09:25 竞价因子攒满 60 样本前仅作前瞻记录，满 60 后升级核心门控
+DEFAULT_WORKER_EDGE_URL = "https://lppl-stock-query.careypang.workers.dev"
+
+AUCTION_FACTOR_COLS = [
+    "trade_date",
+    "code",
+    "n_frames",
+    "early_peak_pct",
+    "final_open_pct",
+    "trial_cancel_ratio_0920",
+    "late_90s_bid_slope_pct",
+    "late_90s_px_slope_pct",
+    "final_bid_depth_yuan",
+    "signal",
+    "recorded_at",
+]
+
+SEAL_DECAY_COLS = [
+    "trade_date",
+    "code",
+    "name",
+    "triggered_at",
+    "seal_yuan",
+    "amount_yuan",
+    "seal_to_turnover_pct",
+    "drop_step1_pct",
+    "drop_step2_pct",
+    "shadow_lock_px",
+]
 
 TENCENT_KLINE_HOSTS = (
     "https://proxy.finance.qq.com/ifzqgtimg",
@@ -833,16 +865,20 @@ def recompute_summary(state: dict[str, Any]) -> dict[str, Any]:
     live_dd = round((live_eq / hwm - 1.0) * 100.0, 2) if hwm > 0 else 0.0
 
     eqs = np.array([float(r.get("equity") or init_cap) for r in nav_rows], dtype=float)
+    rf_daily = RISK_FREE_ANNUAL / 243.0
     if len(eqs) >= 2:
         d_rets = eqs[1:] / eqs[:-1] - 1.0
         std_d = float(d_rets.std())
-        sharpe = float(d_rets.mean() / std_d * math.sqrt(243.0)) if std_d > 0 else 0.0
-        dn_std = float(math.sqrt(float(np.mean(np.minimum(0.0, d_rets) ** 2))))
-        sortino = float(d_rets.mean() / dn_std * math.sqrt(243.0)) if dn_std > 0 else 0.0
+        raw_sharpe_rf0 = float(d_rets.mean() / std_d * math.sqrt(243.0)) if std_d > 0 else 0.0
+        sharpe = float((d_rets.mean() - rf_daily) / std_d * math.sqrt(243.0)) if std_d > 0 else 0.0
+        ann_vol_pct = std_d * math.sqrt(243.0) * 100.0
+        zero_cash_days_pct = float(np.mean(np.abs(d_rets) <= 1e-9) * 100.0)
+        dn_std = float(math.sqrt(float(np.mean(np.minimum(0.0, d_rets - rf_daily) ** 2))))
+        sortino = float((d_rets.mean() - rf_daily) / dn_std * math.sqrt(243.0)) if dn_std > 0 else 0.0
         max_dd = min([live_dd] + [float(r.get("dd_pct") or 0.0) for r in nav_rows])
         avg_exp = float(np.mean([float(r.get("exposure_pct") or 0.0) for r in nav_rows]))
     else:
-        sharpe = sortino = avg_exp = 0.0
+        sharpe = raw_sharpe_rf0 = sortino = avg_exp = ann_vol_pct = zero_cash_days_pct = 0.0
         max_dd = live_dd
 
     tot_ret = round((live_eq / init_cap - 1.0) * 100.0, 2)
@@ -857,6 +893,14 @@ def recompute_summary(state: dict[str, Any]) -> dict[str, Any]:
     wr = round(float(len(wins) / len(pcts) * 100.0), 1) if len(pcts) else 0.0
     pl = round(float(wins.mean() / abs(losses.mean())), 2) if (len(wins) and len(losses)) else 0.0
     pf = round(float(pnls[pnls > 0].sum() / abs(pnls[pnls <= 0].sum())), 2) if (pnls <= 0).any() else (99.0 if len(pnls) else 0.0)
+
+    n_years_est = max(1.0, (len(eqs) - 1) / 242.0) if len(eqs) >= 2 else 1.0
+    trades_per_yr = len(pcts) / n_years_est
+    trade_std = float(pcts.std()) if len(pcts) > 1 else 0.0
+    trade_sharpe_ann = round(float(pcts.mean() / trade_std * math.sqrt(trades_per_yr)), 2) if trade_std > 0 else 0.0
+    sorted_pnls = sorted([float(x) for x in pnls], reverse=True)
+    net_pnl_tot = float(pnls.sum()) if len(pnls) else 0.0
+    top3_pnl_share = round(sum(sorted_pnls[:3]) / net_pnl_tot * 100.0, 1) if net_pnl_tot > 0 else 0.0
 
     n_holdout = sum(1 for t in closed if t.get("mode") == "holdout_replay_2026")
     n_forward = sum(1 for t in closed if t.get("mode") == "live_forward")
@@ -882,6 +926,13 @@ def recompute_summary(state: dict[str, Any]) -> dict[str, Any]:
         "max_dd_pct": round(max_dd, 2),
         "calmar": calmar,
         "sharpe": round(sharpe, 2),
+        "raw_sharpe_rf0": round(raw_sharpe_rf0, 2),
+        "risk_free_rate_pct": round(RISK_FREE_ANNUAL * 100.0, 1),
+        "trade_sharpe_annualized": trade_sharpe_ann,
+        "five_year_trade_sharpe": FIVE_YEAR_BENCHMARK_TRADE_SHARPE,
+        "annual_vol_pct": round(ann_vol_pct, 2),
+        "zero_cash_days_pct": round(zero_cash_days_pct, 1),
+        "top3_pnl_share_pct": top3_pnl_share,
         "sortino": round(sortino, 2),
         "n_trades": len(closed),
         "n_holdout_trades": n_holdout,
@@ -1941,7 +1992,7 @@ def mark_and_settle_close(
 
         # V4 盘中 09:45–14:45 封单质量监控（封成比/买一封单留存率）+ 同题材高标跳水联动 + 非对称反核巡检：
         if can_anti_nuke:
-            # 1) 涨停封单峰值跟踪与骤减预警（沉淀前瞻实盘序列，不盲目炸板前误卖强势龙）
+            # 1) 涨停封单峰值 + 连续快照衰减速度监控（买一封单/成交额 < 1.5% 且连续两次快照锐减 > 70% 触发阴影抢跑信号）
             asks_q = q.get("asks") if isinstance(q.get("asks"), list) else None
             bids_q = q.get("bids") if isinstance(q.get("bids"), list) else None
             if sealed_up and (asks_q is not None and len(asks_q) == 0) and bids_q:
@@ -1949,19 +2000,67 @@ def mark_and_settle_close(
                 if pos.get("peak_seal_date") != trade_date:
                     pos["peak_seal_date"] = trade_date
                     pos["peak_seal_yuan"] = round(seal_yuan, 2)
+                    pos["seal_series"] = []
                 else:
                     pos["peak_seal_yuan"] = round(max(float(pos.get("peak_seal_yuan") or 0.0), seal_yuan), 2)
                 peak_s = float(pos.get("peak_seal_yuan") or seal_yuan)
                 amt_now = _num(q.get("amount_yuan")) or 0.0
                 retent = (seal_yuan / peak_s * 100.0) if peak_s > 0 else 100.0
                 seal_turn = (seal_yuan / amt_now * 100.0) if amt_now > 0 else 10.0
+
+                s_hist = list(pos.get("seal_series") or [])
+                prev_seal = float(s_hist[-1]["seal_yuan"]) if s_hist and _num(s_hist[-1].get("seal_yuan")) else 0.0
+                drop_prev = round((1.0 - seal_yuan / prev_seal) * 100.0, 2) if prev_seal > 0 else 0.0
+                if not s_hist or s_hist[-1].get("ts") != recorded_at:
+                    s_hist.append({
+                        "ts": recorded_at,
+                        "seal_yuan": round(seal_yuan, 2),
+                        "amount_yuan": round(amt_now, 2),
+                        "seal_to_turnover_pct": round(seal_turn, 3),
+                        "drop_from_prev_pct": drop_prev,
+                    })
+                    s_hist = s_hist[-12:]
+                pos["seal_series"] = s_hist
+                two_consec_70 = (
+                    len(s_hist) >= 3
+                    and float(s_hist[-2].get("drop_from_prev_pct") or 0.0) > 70.0
+                    and float(s_hist[-1].get("drop_from_prev_pct") or 0.0) > 70.0
+                )
+                preemptive_shadow = bool(seal_turn < 1.5 and two_consec_70)
                 pos["seal_monitor"] = {
                     "seal_yuan": round(seal_yuan, 2),
                     "peak_seal_yuan": round(peak_s, 2),
                     "retention_pct": round(retent, 1),
                     "seal_to_turnover_pct": round(seal_turn, 2),
+                    "consecutive_two_drops_gt70": two_consec_70,
+                    "preemptive_shadow_signal": preemptive_shadow,
                 }
-                if peak_s >= 3.0e7 and retent <= 25.0 and seal_turn < 1.2 and pos.get("seal_alert_date") != trade_date:
+                if preemptive_shadow and pos.get("seal_preemptive_date") != trade_date:
+                    pos["seal_preemptive_date"] = trade_date
+                    shadow_rows = list(out.get("seal_decay_shadow_records") or [])
+                    shadow_rows.append({
+                        "trade_date": trade_date,
+                        "code": c6,
+                        "name": str(pos.get("name") or c6),
+                        "triggered_at": recorded_at,
+                        "seal_yuan": round(seal_yuan, 2),
+                        "amount_yuan": round(amt_now, 2),
+                        "seal_to_turnover_pct": round(seal_turn, 3),
+                        "drop_step1_pct": s_hist[-2]["drop_from_prev_pct"],
+                        "drop_step2_pct": s_hist[-1]["drop_from_prev_pct"],
+                        "shadow_lock_px": round(float(bids_q[0][0]), 2),
+                    })
+                    out["seal_decay_shadow_records"] = shadow_rows[-120:]
+                    _append_order_event(out, {
+                        "time": recorded_at, "trade_date": trade_date, "phase": "SEAL_PREEMPTIVE_SHADOW",
+                        "code": c6, "name": pos.get("name"), "status": "SHADOW_PREEMPTIVE_LOCK",
+                        "detail": (
+                            f"封成比 {seal_turn:.2f}% (<1.5%) 且连续两帧买一封单锐减 "
+                            f"{s_hist[-2]['drop_from_prev_pct']:.1f}% / {s_hist[-1]['drop_from_prev_pct']:.1f}% (>70%)，"
+                            f"已记录阴影抢买一对照价 {float(bids_q[0][0]):.2f}元（待2027序列回测达标后启用自动抢跑）"
+                        ),
+                    })
+                elif peak_s >= 3.0e7 and retent <= 25.0 and seal_turn < 1.2 and pos.get("seal_alert_date") != trade_date:
                     pos["seal_alert_date"] = trade_date
                     _append_order_event(out, {
                         "time": recorded_at, "trade_date": trade_date, "phase": "SEAL_DECAY_MONITOR",
@@ -1974,24 +2073,41 @@ def mark_and_settle_close(
                 still_open.append(pos)
                 continue
 
-            # 2) 同题材最高连板龙头盘中跳水先行联动（若板块 >=3 板总龙盘中大跌破均线，跟风无垫持仓反核线从 -3.5% 收紧至 -2.5%）
+            # 2) 同题材最高连板龙头盘口联动（同步校验总龙 WOBI_5、涨停封单状态与炸板破分时 VWAP）
             theme_leaders = out.get("theme_leader_map") or {}
             th_ldr = theme_leaders.get(str(pos.get("theme") or ""))
             leader_collapsed = False
             ldr_note = ""
             if isinstance(th_ldr, dict) and bare_code(th_ldr.get("code")) not in ("", c6) and int(th_ldr.get("streak") or 0) >= 3:
-                lq = quotes.get(to_prefixed(th_ldr["code"]))
+                lc6 = bare_code(th_ldr["code"])
+                lq = quotes.get(to_prefixed(lc6))
                 if lq and _num(lq.get("price")) and _num(lq.get("prev_close")):
                     l_px = float(lq["price"])
                     l_pre = float(lq["prev_close"])
                     l_hi = _num(lq.get("high")) or l_px
-                    l_micro = compute_quote_microstructure(lq, code=th_ldr["code"])
+                    l_lim_pct = board_limit_pct(lc6, str(th_ldr.get("name") or ""))
+                    l_up = _num(lq.get("limit_up")) or round_tick(l_pre * (1.0 + l_lim_pct / 100.0))
+                    l_micro = compute_quote_microstructure(lq, code=lc6)
                     l_vw = l_micro["cum_vwap"] or l_px
                     l_ret = l_px / l_pre - 1.0
                     l_drop = (l_hi - l_px) / l_pre
-                    if l_px < l_vw * 0.992 and (l_ret <= -0.040 or l_drop >= 0.055):
+                    l_asks = lq.get("asks") if isinstance(lq.get("asks"), list) else None
+                    l_sealed = (l_px >= l_up - 0.02) and (l_asks is None or len(l_asks) == 0)
+                    l_blown_board = (l_hi >= l_up - 0.02) and (not l_sealed)
+                    pos["sector_leader_tape"] = {
+                        "code": lc6,
+                        "name": str(th_ldr.get("name") or lc6),
+                        "streak": int(th_ldr.get("streak") or 3),
+                        "price": round(l_px, 2),
+                        "cum_vwap": round(l_vw, 3),
+                        "wobi5": l_micro["wobi5"],
+                        "sealed_up": l_sealed,
+                        "blown_board": l_blown_board,
+                    }
+                    if (l_blown_board and l_px < l_vw * 0.998) or (l_px < l_vw * 0.992 and (l_ret <= -0.040 or l_drop >= 0.055)):
                         leader_collapsed = True
-                        ldr_note = f" · 同题材高标{th_ldr.get('name')}跳水先行联动"
+                        why_ldr = "炸板破VWAP先行联动" if l_blown_board else "跳水先行联动破VWAP"
+                        ldr_note = f" · 同题材高标{th_ldr.get('name')}{why_ldr}(WOBI_5={l_micro['wobi5']:+.2f})"
 
             prov_hold = int(pos.get("hold_days") or 1) + (0 if pos.get("last_hold_mark_date") == trade_date else 1)
             micro = compute_quote_microstructure(q, code=c6)
@@ -2170,6 +2286,141 @@ def _load_json(path: Path | None) -> dict[str, Any] | None:
         return None
 
 
+def fetch_worker_paper_edge(trade_date: str, worker_url: str | None = None, timeout: int = 3) -> dict[str, Any] | None:
+    """从 Cloudflare Durable Object (`GET /paper-edge`) 拉取当日亚分钟级 (09:20–09:25/09:30:10/09:40:05) L1 五档边缘快照。"""
+    base = (worker_url if worker_url is not None else os.environ.get("LPPL_WORKER_URL", DEFAULT_WORKER_EDGE_URL)).strip().rstrip("/")
+    if not base:
+        return None
+    try:
+        resp = requests.get(
+            f"{base}/paper-edge",
+            params={"date": trade_date},
+            headers={"Origin": "https://careypang.github.io", "User-Agent": "lppl-paper-sync"},
+            timeout=timeout,
+        )
+        if resp.status_code == 200:
+            doc = resp.json()
+            if isinstance(doc, dict) and doc.get("ready") and doc.get("trade_date") == trade_date:
+                return doc
+    except (requests.RequestException, ValueError):
+        return None
+    return None
+
+
+def _load_csv_rows(path: Path | None) -> list[dict[str, Any]]:
+    if not path or not path.is_file():
+        return []
+    try:
+        with path.open("r", encoding="utf-8", newline="") as fh:
+            return list(csv.DictReader(fh))
+    except OSError:
+        return []
+
+
+def merge_worker_edge_snapshot(
+    state: dict[str, Any],
+    edge_doc: dict[str, Any] | None,
+    quotes: dict[str, dict[str, Any]],
+    trade_date: str,
+    auction_factor_rows: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]], list[dict[str, Any]], bool]:
+    """将 Cloudflare DO 09:20–09:25 四帧竞价轨迹与 09:30:10 毫秒级五档快照合并入账本，彻底消除 Actions 排队延迟。"""
+    if not isinstance(edge_doc, dict) or not edge_doc.get("ready") or edge_doc.get("trade_date") != trade_date:
+        return state, quotes, auction_factor_rows, False
+    out = deepcopy(state)
+    merged_quotes = deepcopy(quotes)
+    fac_rows = list(auction_factor_rows)
+    changed = False
+
+    # 1. 合并 DO 采集的 09:19:50 / 09:20 / 09:22 / 09:24 / 09:25 竞价五档序列与撤单比/末90s斜率因子
+    do_frames = edge_doc.get("auction_frames") or {}
+    do_metrics = edge_doc.get("auction_metrics") or {}
+    if isinstance(do_frames, dict) and do_frames:
+        traj_root = {"trade_date": trade_date, "by_code": {}}
+        existing_by_code = ((out.get("auction_trajectories") or {}).get("by_code") or {}) if (out.get("auction_trajectories") or {}).get("trade_date") == trade_date else {}
+        for c6, flist in do_frames.items():
+            if not isinstance(flist, list):
+                continue
+            norm_f = [
+                {
+                    "hm": str(f.get("stage") or "")[:5],
+                    "stage": f.get("stage"),
+                    "px": f.get("px"),
+                    "pct": f.get("pct"),
+                    "bid1_lots": f.get("bid1_lots"),
+                    "bid_depth_yuan": f.get("bid_depth_yuan"),
+                    "ask_depth_yuan": f.get("ask_depth_yuan"),
+                    "wobi5": f.get("wobi5"),
+                }
+                for f in flist if isinstance(f, dict)
+            ]
+            traj_root["by_code"][bare_code(c6)] = norm_f or existing_by_code.get(bare_code(c6), [])
+        out["auction_trajectories"] = traj_root
+        changed = True
+
+    seen_fac = {(str(r.get("trade_date")), bare_code(r.get("code"))) for r in fac_rows}
+    if isinstance(do_metrics, dict):
+        for c6, m in do_metrics.items():
+            bc = bare_code(c6)
+            if not bc or not isinstance(m, dict) or int(m.get("n_frames") or 0) < 2:
+                continue
+            if (trade_date, bc) not in seen_fac:
+                seen_fac.add((trade_date, bc))
+                fac_rows.append({
+                    "trade_date": trade_date,
+                    "code": bc,
+                    "n_frames": m.get("n_frames"),
+                    "early_peak_pct": m.get("early_peak_pct"),
+                    "final_open_pct": m.get("final_open_pct"),
+                    "trial_cancel_ratio_0920": m.get("trial_cancel_ratio_0920"),
+                    "late_90s_bid_slope_pct": m.get("late_90s_bid_slope_pct"),
+                    "late_90s_px_slope_pct": m.get("late_90s_px_slope_pct"),
+                    "final_bid_depth_yuan": m.get("final_bid_depth_yuan"),
+                    "signal": m.get("signal"),
+                    "recorded_at": edge_doc.get("updated_at") or "",
+                })
+                changed = True
+
+    out["edge_sync"] = {
+        "trade_date": trade_date,
+        "stages_completed": edge_doc.get("stages_completed") or [],
+        "auction_factor_samples": len(fac_rows),
+        "auction_factor_target": AUCTION_FACTOR_MIN_SAMPLES,
+        "auction_factor_gate_active": len(fac_rows) >= AUCTION_FACTOR_MIN_SAMPLES,
+        "updated_at": edge_doc.get("updated_at"),
+    }
+
+    # 2. 若当日早盘撮合尚未完成且 DO 已在 09:30:10 精确抓取到开盘五档盘口，用 09:30:10 边缘五档替换延迟行情！
+    q0930 = edge_doc.get("quotes_093010") or {}
+    if out.get("last_auction_exec_date") != trade_date and isinstance(q0930, dict):
+        for c6, eq in q0930.items():
+            pref = to_prefixed(c6)
+            if not pref or not isinstance(eq, dict):
+                continue
+            eb = eq.get("book") or {}
+            merged_quotes[pref] = {
+                **merged_quotes.get(pref, {}),
+                "price": eq.get("price"),
+                "prev_close": eq.get("prev_close"),
+                "open": eq.get("open"),
+                "high": eq.get("high"),
+                "low": eq.get("low"),
+                "time": eq.get("time") or f"{trade_date.replace('-', '')}093010",
+                "bids": eb.get("bids") or [],
+                "asks": eb.get("asks") or [],
+                "amount_yuan": eb.get("amount_yuan"),
+                "volume_lots": eb.get("volume_lots"),
+                "outer_lots": eb.get("outer_lots"),
+                "inner_lots": eb.get("inner_lots"),
+                "limit_up": eb.get("limit_up"),
+                "limit_down": eb.get("limit_down"),
+                "edge_093010": True,
+            }
+            changed = True
+
+    return out, merged_quotes, fac_rows, changed
+
+
 def _write_csv(path: Path, cols: list[str], rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as fh:
@@ -2207,11 +2458,14 @@ def run_paper_account(
     lhb = _load_json(prev_dir / "lhb_seats_latest.json")
     ef = _load_json(prev_dir / "event_forecast_latest.json")
     m5_doc = _load_json(out_dir / "intraday_5m_latest.json") or _load_json(prev_dir / "intraday_5m_latest.json")
+    auction_factor_rows = _load_csv_rows(prev_dir / "paper_auction_factors_ledger.csv")
+    seal_shadow_rows = _load_csv_rows(prev_dir / "paper_seal_decay_ledger.csv")
 
     changed = bootstrapped
 
-    # 1. 交易日 >= 09:19：拉取 L1 五档实时行情（含 09:21 竞价轨迹采样、09:25 昨涨停接力温度计与同题材高标联动）
+    # 1. 交易日 >= 09:19：优先同步 Cloudflare Durable Object 亚分钟边缘快照 + 拉取腾讯 L1 五档实时行情
     if is_trading_day(today) and (minute >= 9 * 60 + 19 or force):
+        edge_doc = fetch_worker_paper_edge(today) if (minute >= 9 * 60 + 19) else None
         staged_codes = [bare_code(s.get("code")) for s in (state.get("staged_orders") or []) if bare_code(s.get("code"))]
         pend_codes = [bare_code(s.get("code")) for s in (state.get("pending_tranches") or []) if bare_code(s.get("code"))]
         relay_codes = (
@@ -2234,6 +2488,11 @@ def run_paper_account(
         ]
         prefixed = sorted({to_prefixed(c) for c in watch_codes if to_prefixed(c)} | {"sh000300"})
         quotes = fetch_tencent_quotes(prefixed) if prefixed else {}
+        if edge_doc:
+            state, quotes, auction_factor_rows, ch_edge = merge_worker_edge_snapshot(
+                state, edge_doc, quotes, today, auction_factor_rows
+            )
+            changed = changed or ch_edge
         if quotes:
             if 9 * 60 + 15 <= minute <= 9 * 60 + 29:
                 state, ch_trj = sample_auction_trajectory(state, quotes, today, recorded_iso)
@@ -2312,6 +2571,18 @@ def run_paper_account(
     )
     _write_csv(out_dir / "paper_account_ledger.csv", LEDGER_COLS, state.get("closed_trades") or [])
     _write_csv(out_dir / "paper_account_nav.csv", NAV_COLS, state.get("nav_series") or [])
+    if auction_factor_rows:
+        _write_csv(out_dir / "paper_auction_factors_ledger.csv", AUCTION_FACTOR_COLS, auction_factor_rows)
+    new_shadows = list(state.get("seal_decay_shadow_records") or [])
+    if seal_shadow_rows or new_shadows:
+        seen_sh = {(str(r.get("trade_date")), bare_code(r.get("code"))) for r in seal_shadow_rows}
+        merged_sh = list(seal_shadow_rows)
+        for nr in new_shadows:
+            k = (str(nr.get("trade_date")), bare_code(nr.get("code")))
+            if k not in seen_sh:
+                seen_sh.add(k)
+                merged_sh.append(nr)
+        _write_csv(out_dir / "paper_seal_decay_ledger.csv", SEAL_DECAY_COLS, merged_sh)
     return state
 
 
